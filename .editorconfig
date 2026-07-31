@@ -1,0 +1,205 @@
+root = true
+
+# ----------------
+# НАЛАШТУВАННЯ ДЛЯ ПРОЄКТІВ
+# ----------------
+[src/ZyunSoft.VoliaRP.FiveM.Client/**/*.cs]
+build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Client
+
+[src/ZyunSoft.VoliaRP.FiveM.Server/**/*.cs]
+build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Server
+
+# ----------------
+# ГЛОБАЛЬНІ НАЛАШТУВАННЯ
+# ----------------
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+indent_style = tab
+indent_size = 2
+tab_width = 2
+
+max_line_length = 140
+
+# -----------------------------------------------------------------------------
+# ПРАВИЛА ІМЕНУВАННЯ C# — КОНВЕНЦІЯ ZYUNSOFT DDD
+# -----------------------------------------------------------------------------
+[*.cs]
+dotnet_diagnostic.CA1716.severity = none
+
+# Інтерфейси мають починатися з I
+dotnet_naming_rule.interfaces_rule.symbols = interfaces
+dotnet_naming_rule.interfaces_rule.style = prefix_i
+dotnet_naming_rule.interfaces_rule.severity = error
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_style.prefix_i.required_prefix = I
+dotnet_naming_style.prefix_i.capitalization = pascal_case
+
+# Класи мають бути у PascalCase
+dotnet_naming_rule.classes_rule.symbols = classes
+dotnet_naming_rule.classes_rule.style = pascal_case_style
+dotnet_naming_rule.classes_rule.severity = error
+dotnet_naming_symbols.classes.applicable_kinds = class
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+# Методи мають бути у PascalCase
+dotnet_naming_rule.methods_rule.symbols = methods
+dotnet_naming_rule.methods_rule.style = pascal_case_style
+dotnet_naming_rule.methods_rule.severity = error
+dotnet_naming_symbols.methods.applicable_kinds = method
+
+# -----------------------------------------------------------------------------
+# СТИЛЬ КОДУ C# — СУЧАСНИЙ C# 12/13
+# -----------------------------------------------------------------------------
+
+# Надаємо перевагу первинним конструкторам
+csharp_style_prefer_primary_constructors = true:suggestion
+
+# Надаємо перевагу просторам імен на рівні файлу
+csharp_style_namespace_declarations = file_scoped:error
+
+# Сучасне створення об'єктів
+csharp_style_prefer_collection_expression = true:suggestion
+csharp_style_prefer_simplified_object_creation = true:suggestion
+csharp_style_implicit_object_creation_when_type_is_apparent = true:suggestion
+
+# Члени з тілом-виразом
+csharp_expression_bodied_methods_style = when_on_single_line:suggestion
+csharp_expression_bodied_properties_style = when_on_single_line:suggestion
+
+# Надаємо перевагу структурам readonly
+csharp_style_prefer_readonly_struct = true:suggestion
+
+# Правила використання var
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = false:error
+csharp_style_var_elsewhere = false:error
+
+# Нульованість
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_coalesce_expression = true:suggestion
+csharp_style_null_forgiving = false:warning
+
+# Використання префікса this.
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+
+# -----------------------------------------------------------------------------
+# ФОРМАТУВАННЯ: ПРОБІЛИ / ПЕРЕВОДИ РЯДКА / ДУЖКИ
+# -----------------------------------------------------------------------------
+
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+csharp_indent_case_contents = true
+csharp_indent_case_contents_when_block = true
+csharp_indent_switch_labels = true
+csharp_indent_labels = flush_left
+
+# Нові рядки
+csharp_new_line_before_open_brace = all
+csharp_new_line_between_query_expression_clauses = true
+
+# Уникаємо однорядкових операторів
+csharp_style_allow_embedded_statements_on_same_line = false:suggestion
+
+# Порожні рядки
+csharp_style_blank_lines_between_members = true:error
+
+# Пробіли навколо операторів
+csharp_space_around_binary_operators = before_and_after
+csharp_space_around_declaration_statements = true
+
+# Using/імпорти
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = true
+
+# -----------------------------------------------------------------------------
+# НЕВИКОРИСТАНІ USING ТА ОЧИСТКА
+# -----------------------------------------------------------------------------
+
+# Видаляємо невикористані директиви імпорту
+dotnet_diagnostic.IDE0005.severity = error
+dotnet_remove_unnecessary_imports = true
+
+# Загальні автоматичні виправлення аналізаторів
+dotnet_analyzer_diagnostic.severity = warning
+
+# -----------------------------------------------------------------------------
+# ЧИСТОТА API (для шарів DDD Application/Domain)
+# -----------------------------------------------------------------------------
+
+# Вимикаємо IDE0046 - тернарники шкодять читабельності в DDD/validation
+dotnet_diagnostic.IDE0046.severity = none
+
+# Ніяких директив using всередині просторів імен
+dotnet_diagnostic.CA1200.severity = error
+
+# XML-документація обов'язкова для публічного API
+dotnet_diagnostic.CS1591.severity = error
+
+# CancellationToken має бути останнім
+dotnet_diagnostic.CA1068.severity = warning
+
+# Уникаємо невикористаних параметрів
+dotnet_diagnostic.CA1801.severity = warning
+
+# Уникаємо ArgumentNullException без назви параметра
+dotnet_diagnostic.CA2208.severity = warning
+
+# -----------------------------------------------------------------------------
+# ПРАВИЛА ПРОДУКТИВНОСТІ (CA18xx / CA183x / CA184x)
+# -----------------------------------------------------------------------------
+
+# Метод може бути static
+dotnet_diagnostic.CA1822.severity = suggestion
+
+# Надаємо перевагу AsSpan замість Substring
+dotnet_diagnostic.CA1831.severity = suggestion
+
+# Уникаємо повторних перебирань
+dotnet_diagnostic.CA1826.severity = suggestion
+
+# Використовуємо Array.Empty<T>()
+dotnet_diagnostic.CA1851.severity = suggestion
+
+# Надаємо перевагу перевантаженням для char
+dotnet_diagnostic.CA1850.severity = suggestion
+
+# Надаємо перевагу LoggerMessage замість структурованого логування
+dotnet_diagnostic.CA1848.severity = suggestion
+
+# Розглядаємо використання API Span/Memory
+dotnet_diagnostic.CA1835.severity = suggestion
+
+# Надаємо перевагу властивостям Count/Length замість LINQ Count()
+dotnet_diagnostic.CA1829.severity = suggestion
+
+# -----------------------------------------------------------------------------
+# АНАЛІЗАТОРИ БЕЗПЕКИ
+# -----------------------------------------------------------------------------
+
+# Забороняємо слабкі хеші
+dotnet_diagnostic.CA5350.severity = warning
+dotnet_diagnostic.CA5351.severity = warning
+
+# Уникаємо небезпечної випадковості
+dotnet_diagnostic.CA5394.severity = warning
+
+# Найкращі практики TLS/SSL
+dotnet_diagnostic.CA5392.severity = warning
+dotnet_diagnostic.CA5393.severity = warning
+
+# -----------------------------------------------------------------------------
+# ІНШІ ПРАВИЛА ЯКОСТІ
+# -----------------------------------------------------------------------------
+
+# Попередження про дубльований код та складність
+dotnet_diagnostic.CA1507.severity = warning
+
+# Уникаємо вкладених типів у публічних API
+dotnet_diagnostic.CA1034.severity = warning

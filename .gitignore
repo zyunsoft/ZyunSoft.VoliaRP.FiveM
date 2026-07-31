@@ -1,0 +1,10 @@
+bin
+obj
+node_modules/
+.pnp.*
+.yarn/
+
+NuGet.config
+.env.local
+
+fivem/

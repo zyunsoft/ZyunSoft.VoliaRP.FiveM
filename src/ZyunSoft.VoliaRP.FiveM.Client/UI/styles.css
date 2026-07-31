@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+@theme {
+	--font-sans: 'Montserrat Variable', sans-serif;
+	--font-display: 'Oswald Variable', sans-serif;
+}
+
+[x-cloak] {
+	display: none !important;
+}
+
+html,
+body,
+#app {
+	min-height: 100%;
+	margin: 0;
+}

@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ZyunSoft.VoliaRP.FiveM.Client/ZyunSoft.VoliaRP.FiveM.Client.csproj" />
+    <Project Path="src/ZyunSoft.VoliaRP.FiveM.Server/ZyunSoft.VoliaRP.FiveM.Server.csproj" />
+  </Folder>
+</Solution>

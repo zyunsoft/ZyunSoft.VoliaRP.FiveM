@@ -1,0 +1,29 @@
+{
+    "name": "ZyunSoft.VoliaRP.FiveM",
+    "build": {
+        "dockerfile": "../Dockerfile",
+        "context": "..",
+        "target": "dev"
+    },
+	"workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+    "workspaceFolder": "/workspace",
+    "remoteUser": "root",
+    "postCreateCommand": "PATH_TO_SCRIPT=.devcontainer/post-create.sh && chmod +x $PATH_TO_SCRIPT && $PATH_TO_SCRIPT",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "humao.rest-client",
+                "ms-dotnettools.csdevkit",
+                "esbenp.prettier-vscode",
+                "bradlc.vscode-tailwindcss",
+                "antfu.iconify",
+                "adrianwilczynski.alpine-js-intellisense",
+                "csstools.postcss",
+                "openai.chatgpt",
+                "SeyyedKhandon.firacode",
+                "DominicVonk.vscode-resx-editor",
+                "cweijan.vscode-database-client2"
+            ]
+        }
+    }
+}

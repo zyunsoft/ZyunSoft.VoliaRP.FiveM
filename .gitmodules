@@ -1,3 +1,3 @@
-[submodule "server/resources/[world]/bob74_ipl-enhanced"]
+[submodule "txData/server/resources/[world]/bob74_ipl-enhanced"]
 	path = txData/server/resources/[world]/bob74_ipl-enhanced
 	url = https://github.com/floppystudiodev/bob74_ipl-enhanced.git

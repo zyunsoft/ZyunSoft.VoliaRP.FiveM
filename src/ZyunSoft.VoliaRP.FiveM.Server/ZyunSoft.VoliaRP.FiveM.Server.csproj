@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ZyunSoft.VoliaRP.FiveM.Server.net</AssemblyName>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <FiveMResourcePath>$(MSBuildThisFileDirectory)..\..\txData\server\resources\volia</FiveMResourcePath>
+    <FiveMScriptPath>$(FiveMResourcePath)\server</FiveMScriptPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CitizenFX.FiveM.Server" />
+  </ItemGroup>
+
+  <Target Name="CopyToFiveMResource" AfterTargets="Build">
+    <MakeDir Directories="$(FiveMScriptPath)" />
+    <Copy
+      SourceFiles="$(TargetPath);@(ReferenceCopyLocalPaths)"
+      DestinationFolder="$(FiveMScriptPath)"
+      SkipUnchangedFiles="true" />
+  </Target>
+</Project>

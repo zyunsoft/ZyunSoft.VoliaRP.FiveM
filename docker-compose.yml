@@ -1,0 +1,52 @@
+services:
+  fivem:
+    build:
+      context: .
+      dockerfile: fivem.Dockerfile
+
+    security_opt:
+      - seccomp=unconfined
+
+    restart: unless-stopped
+    init: true
+
+    stdin_open: true
+    tty: true
+
+    env_file:
+      - .env
+      - path: .env.local
+        required: false
+
+    environment:
+      TXHOST_DATA_PATH: /txData
+
+    ports:
+      - "30120:30120/tcp"
+      - "30120:30120/udp"
+      - "40120:40120/tcp"
+
+    volumes:
+      - ./fivem:/opt/fivem
+      - ./txData:/txData
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${NETWORK_NAME}
+      - traefik.http.routers.voliarp_fivem.rule=Host(`${FIVEM_HOST}`)
+      - traefik.http.routers.voliarp_fivem.entrypoints=http
+      - traefik.http.routers.voliarp_fivem.service=voliarp_fivem
+      - traefik.http.routers.voliarp_fivem_secure.rule=Host(`${FIVEM_HOST}`)
+      - traefik.http.routers.voliarp_fivem_secure.entrypoints=https
+      - traefik.http.routers.voliarp_fivem_secure.tls=true
+      - traefik.http.routers.voliarp_fivem_secure.tls.certresolver=letsencrypt
+      - traefik.http.routers.voliarp_fivem_secure.service=voliarp_fivem
+      - traefik.http.services.voliarp_fivem.loadbalancer.server.port=40120
+
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${NETWORK_NAME}
