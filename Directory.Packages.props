@@ -6,5 +6,6 @@
   <ItemGroup>
     <PackageVersion Include="CitizenFX.FiveM.Client" Version="0.0.3-alpha" />
     <PackageVersion Include="CitizenFX.FiveM.Server" Version="0.0.3-alpha" />
+    <PackageVersion Include="ZyunSoft.Identity.ApiClient" Version="0.1.0" />
   </ItemGroup>
 </Project>

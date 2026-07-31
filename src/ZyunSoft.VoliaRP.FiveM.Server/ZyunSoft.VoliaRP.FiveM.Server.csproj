@@ -8,13 +8,11 @@
 
   <ItemGroup>
     <PackageReference Include="CitizenFX.FiveM.Server" />
+    <PackageReference Include="ZyunSoft.Identity.ApiClient" />
   </ItemGroup>
 
   <Target Name="CopyToFiveMResource" AfterTargets="Build">
     <MakeDir Directories="$(FiveMScriptPath)" />
-    <Copy
-      SourceFiles="$(TargetPath);@(ReferenceCopyLocalPaths)"
-      DestinationFolder="$(FiveMScriptPath)"
-      SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetPath);@(ReferenceCopyLocalPaths)" DestinationFolder="$(FiveMScriptPath)" SkipUnchangedFiles="true" />
   </Target>
 </Project>
