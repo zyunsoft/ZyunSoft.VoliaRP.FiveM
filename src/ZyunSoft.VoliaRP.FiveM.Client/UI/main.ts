@@ -3,7 +3,7 @@ import '@fontsource-variable/oswald';
 import Alpine from 'alpinejs';
 import persist from '@alpinejs/persist';
 import 'iconify-icon';
-import hudTemplate from './HUD.html?raw';
+import hudTemplate from './HUD.njk?template';
 import './styles.css';
 
 Alpine.plugin(persist);

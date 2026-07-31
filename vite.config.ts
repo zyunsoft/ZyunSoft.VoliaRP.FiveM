@@ -1,11 +1,65 @@
-import { resolve } from 'node:path';
-import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { relative, resolve } from 'node:path';
+import { minify } from 'html-minifier-terser';
+import * as nunjucks from 'nunjucks';
+import { defineConfig, type Plugin } from 'vite';
 import { createHtmlPlugin } from 'vite-plugin-html';
 import { frontendTargets, type FrontendTargetName } from './frontend.targets';
 
-export default defineConfig(({ mode }) => {
+const htmlMinifyOptions = {
+	collapseWhitespace: true,
+	removeComments: true,
+	removeEmptyAttributes: true,
+	removeRedundantAttributes: true,
+	useShortDoctype: true,
+};
+
+function htmlTemplatePlugin(templateRoot: string, isProductionBuild: boolean): Plugin {
+	const templateDependencies = new Map<string, Set<string>>();
+
+	return {
+		name: 'voliarp-html-template',
+		enforce: 'pre',
+		async load(id) {
+			const templateSuffix = '?template';
+
+			if (!id.endsWith(templateSuffix)) {
+				return null;
+			}
+
+			const templatePath = id.slice(0, -templateSuffix.length);
+			const templateName = relative(templateRoot, templatePath);
+			const dependencies = new Set<string>([templatePath]);
+			const loader = new nunjucks.FileSystemLoader(templateRoot, { noCache: true });
+
+			loader.on('load', (_name: string, source: { path?: string }) => {
+				if (source.path !== undefined) {
+					dependencies.add(source.path);
+				}
+			});
+
+			const environment = new nunjucks.Environment(loader, { autoescape: true });
+			const source = environment.render(templateName);
+			const template = isProductionBuild ? await minify(source, htmlMinifyOptions) : source;
+
+			templateDependencies.set(id, dependencies);
+
+			for (const dependency of dependencies) {
+				this.addWatchFile(dependency);
+			}
+
+			return `export default ${JSON.stringify(template)};`;
+		},
+		handleHotUpdate({ file, server }) {
+			return [...templateDependencies.entries()]
+				.filter(([, dependencies]) => dependencies.has(file))
+				.flatMap(([id]) => server.moduleGraph.getModuleById(id) ?? []);
+		},
+	};
+}
+
+export default defineConfig(({ command, mode }) => {
 	const target = frontendTargets[mode as FrontendTargetName];
+	const hmrHost = process.env.VITE_HMR_HOST;
 
 	if (target === undefined) {
 		throw new Error(`Невідома frontend-ціль: ${mode}`);
@@ -15,17 +69,25 @@ export default defineConfig(({ mode }) => {
 		root: target.root,
 		base: './',
 		plugins: [
-			tailwindcss(),
+			htmlTemplatePlugin(target.root, command === 'build'),
 			createHtmlPlugin({
-				minify: {
-					collapseWhitespace: true,
-					removeComments: true,
-					removeEmptyAttributes: true,
-					removeRedundantAttributes: true,
-					useShortDoctype: true,
-				},
+				minify: htmlMinifyOptions,
 			}),
 		],
+		server: {
+			allowedHosts: hmrHost === undefined ? undefined : [hmrHost],
+			hmr:
+				hmrHost === undefined
+					? undefined
+					: {
+							clientPort: 443,
+							host: hmrHost,
+							protocol: 'wss',
+						},
+			host: '0.0.0.0',
+			port: 5173,
+			strictPort: true,
+		},
 		build: {
 			cssMinify: true,
 			emptyOutDir: true,

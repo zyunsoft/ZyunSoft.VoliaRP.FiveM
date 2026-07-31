@@ -1,9 +1,6 @@
-@import 'tailwindcss';
-
-@theme {
-	--font-sans: 'Montserrat Variable', sans-serif;
-	--font-display: 'Oswald Variable', sans-serif;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 [x-cloak] {
 	display: none !important;

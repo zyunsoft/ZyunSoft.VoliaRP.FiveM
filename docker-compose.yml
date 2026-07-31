@@ -27,8 +27,8 @@ services:
       - "40120:40120/tcp"
 
     volumes:
-      - ./fivem:/opt/fivem
-      - ./txData:/txData
+      - ${HOST_WORKSPACE_FOLDER:-.}/fivem:/opt/fivem
+      - ${HOST_WORKSPACE_FOLDER:-.}/txData:/txData
 
     labels:
       - traefik.enable=true
@@ -45,6 +45,38 @@ services:
 
     networks:
       - proxy
+
+  ui-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: build-base
+
+    command: sh -c 'yarn install --immutable && yarn ui:client:dev'
+    working_dir: /workspace
+
+    restart: unless-stopped
+
+    environment:
+      VITE_HMR_HOST: ${UI_DEV_HOST}
+
+    volumes:
+      - ${HOST_WORKSPACE_FOLDER:-.}:/workspace
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${NETWORK_NAME}
+      - traefik.http.routers.voliarp_ui_dev.rule=Host(`${UI_DEV_HOST}`)
+      - traefik.http.routers.voliarp_ui_dev.entrypoints=https
+      - traefik.http.routers.voliarp_ui_dev.tls=true
+      - traefik.http.routers.voliarp_ui_dev.tls.certresolver=letsencrypt
+      - traefik.http.services.voliarp_ui_dev.loadbalancer.server.port=5173
+
+    networks:
+      - proxy
+
+    profiles:
+      - ui-dev
 
 networks:
   proxy:

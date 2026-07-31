@@ -7,7 +7,7 @@ public sealed class VoliaClient : IScript
 {
     public void Initialize()
     {
-        API.Log.Info("Вітаємо у Volia RP!");
+        API.Log.Info("Вітаємо у Volia RP! А він показував пісюн");
         API.SetTimeout(ShowHelloWorldHud, 1000);
     }
 

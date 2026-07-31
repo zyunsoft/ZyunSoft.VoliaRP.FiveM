@@ -5,14 +5,21 @@
         "context": "..",
         "target": "dev"
     },
-	"workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
     "workspaceFolder": "/workspace",
+    "remoteEnv": {
+        "IN_DEVCONTAINER": "1",
+        "HOST_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
+    },
+    "mounts": [
+        "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind",
+        "source=${localEnv:HOME}/.codex,target=/root/.codex,type=bind",
+        "source=${localEnv:HOME}/.ssh,target=/root/.ssh,type=bind,readonly"
+    ],
     "remoteUser": "root",
-    "postCreateCommand": "PATH_TO_SCRIPT=.devcontainer/post-create.sh && chmod +x $PATH_TO_SCRIPT && $PATH_TO_SCRIPT",
     "customizations": {
         "vscode": {
             "extensions": [
-                "humao.rest-client",
                 "ms-dotnettools.csdevkit",
                 "esbenp.prettier-vscode",
                 "bradlc.vscode-tailwindcss",
@@ -22,7 +29,8 @@
                 "openai.chatgpt",
                 "SeyyedKhandon.firacode",
                 "DominicVonk.vscode-resx-editor",
-                "cweijan.vscode-database-client2"
+                "cweijan.vscode-database-client2",
+                "ginfuru.better-nunjucks"
             ]
         }
     }

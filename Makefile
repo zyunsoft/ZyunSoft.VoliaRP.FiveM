@@ -5,6 +5,12 @@ include .env
 
 COMPOSE := docker compose
 
+ifneq ($(IN_DEVCONTAINER),)
+ifeq ($(strip $(HOST_WORKSPACE_FOLDER)),)
+$(error HOST_WORKSPACE_FOLDER має бути заданий у devcontainer)
+endif
+endif
+
 .PHONY: help
 help:
 	@echo "Доступні команди:"
@@ -19,6 +25,8 @@ help:
 	@echo "  make shell      - Відкрити shell контейнера"
 	@echo "  make clean      - Видалити зупинені контейнери"
 	@echo "  make build-resources - Зібрати C#-ресурс FiveM"
+	@echo "  make ui-client-dev  - Увімкнути Vite UI development режим"
+	@echo "  make ui-client-prod - Увімкнути локальний production UI"
 
 .PHONY: build
 build:
@@ -50,9 +58,8 @@ pull:
 
 .PHONY: rebuild
 rebuild:
-	$(COMPOSE) down
 	$(COMPOSE) build --no-cache
-	$(COMPOSE) up -d
+	$(COMPOSE) up -d --force-recreate
 
 .PHONY: shell
 shell:
@@ -70,3 +77,15 @@ build-resources:
 		docker build --target build-base -t voliarp-fivem-build-base .; \
 		docker run --rm -v "$(CURDIR):/workspace" -w /workspace voliarp-fivem-build-base dotnet build --configuration Release ZyunSoft.VoliaRP.FiveM.slnx; \
 	fi
+
+.PHONY: ui-client-dev
+ui-client-dev:
+	bash scripts/set-ui-mode.sh dev
+	$(COMPOSE) --profile ui-dev up -d ui-dev
+	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page dev-режиму."
+
+.PHONY: ui-client-prod
+ui-client-prod:
+	bash scripts/set-ui-mode.sh prod
+	$(COMPOSE) --profile ui-dev stop ui-dev
+	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page production-режиму."

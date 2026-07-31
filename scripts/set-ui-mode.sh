@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly mode="${1:-}"
+readonly manifest_path="txData/server/resources/volia/fxmanifest.lua"
+
+case "${mode}" in
+  prod)
+    ui_page="ui/index.html"
+    ;;
+  dev)
+    : "${UI_DEV_HOST:?UI_DEV_HOST має бути заданий для dev-режиму}"
+    ui_page="https://${UI_DEV_HOST}"
+    ;;
+  *)
+    echo "Використання: $0 <dev|prod>" >&2
+    exit 1
+    ;;
+esac
+
+[[ -f "${manifest_path}" ]] || {
+  echo "Маніфест не знайдено: ${manifest_path}" >&2
+  exit 1
+}
+
+temporary_path="$(mktemp)"
+
+cleanup() {
+  rm -f "${temporary_path}"
+}
+
+trap cleanup EXIT
+
+sed -E \
+  -e "s@^-- ui-mode: (dev|prod)\$@-- ui-mode: ${mode}@" \
+  -e "s@^ui_page '.*'\$@ui_page '${ui_page}'@" \
+  "${manifest_path}" > "${temporary_path}"
+
+grep -qx -- "-- ui-mode: ${mode}" "${temporary_path}" || {
+  echo "Не знайдено маркер ui-mode у ${manifest_path}" >&2
+  exit 1
+}
+
+mv "${temporary_path}" "${manifest_path}"
+trap - EXIT
+
+echo "UI-режим: ${mode} (${ui_page})"
