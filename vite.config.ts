@@ -2,6 +2,7 @@ import { relative, resolve } from 'node:path';
 import { minify } from 'html-minifier-terser';
 import * as nunjucks from 'nunjucks';
 import { defineConfig, type Plugin } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import { createHtmlPlugin } from 'vite-plugin-html';
 import { frontendTargets, type FrontendTargetName } from './frontend.targets';
 
@@ -69,13 +70,20 @@ export default defineConfig(({ command, mode }) => {
 		root: target.root,
 		base: './',
 		plugins: [
+			tailwindcss(),
 			htmlTemplatePlugin(target.root, command === 'build'),
 			createHtmlPlugin({
 				minify: htmlMinifyOptions,
 			}),
 		],
+		optimizeDeps: {
+			exclude: ['@alpinejs/persist', 'alpinejs', 'iconify-icon'],
+		},
 		server: {
 			allowedHosts: hmrHost === undefined ? undefined : [hmrHost],
+			headers: {
+				'Cache-Control': 'no-store',
+			},
 			hmr:
 				hmrHost === undefined
 					? undefined
