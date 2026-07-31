@@ -1,4 +1,4 @@
-[submodule "txData/server/resources/[maps]/bob74_ipl-enhanced"]
+[submodule "txData/server/resources/[maps]/bob74_ipl"]
 	path = txData/server/resources/[maps]/bob74_ipl
 	url = https://github.com/floppystudiodev/bob74_ipl-enhanced.git
 [submodule "txData/server/resources/[maps]/mnr_cayo"]
