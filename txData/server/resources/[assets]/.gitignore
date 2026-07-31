@@ -2,3 +2,5 @@
 !.gitignore
 !uaflags/
 !uaflags/**
+!uabanners/
+!uabanners/**
