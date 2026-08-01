@@ -1,6 +1,9 @@
-[submodule "txData/server/resources/[maps]/bob74_ipl"]
-	path = txData/server/resources/[maps]/bob74_ipl
+[submodule "txData/server/resources/bob74_ipl"]
+	path = txData/server/resources/bob74_ipl
 	url = https://github.com/floppystudiodev/bob74_ipl-enhanced.git
-[submodule "txData/server/resources/[maps]/mnr_cayo"]
-	path = txData/server/resources/[maps]/mnr_cayo
+[submodule "txData/server/resources/[maps]/[ymap]/mnr_cayo"]
+	path = txData/server/resources/[maps]/[ymap]/mnr_cayo
 	url = https://github.com/Monarch-Devs/mnr_cayo.git
+[submodule "txData/server/resources/[deps]/cfx-http"]
+	path = txData/server/resources/[deps]/cfx-http
+	url = https://github.com/itIsMaku/cfx-http.git
