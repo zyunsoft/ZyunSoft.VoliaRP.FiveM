@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Configuration;
-
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.Extensions;

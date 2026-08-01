@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 using Npgsql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;

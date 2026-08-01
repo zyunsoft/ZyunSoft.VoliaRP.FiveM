@@ -34,7 +34,7 @@ public static class EnvironmentVariables
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-		var value = System.Environment.GetEnvironmentVariable(name);
+		var value = Environment.GetEnvironmentVariable(name);
 		if (string.IsNullOrWhiteSpace(value))
 		{
 			throw new InvalidOperationException($"Змінну середовища '{name}' не знайдено.");
@@ -50,7 +50,7 @@ public static class EnvironmentVariables
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-		var value = System.Environment.GetEnvironmentVariable(name);
+		var value = Environment.GetEnvironmentVariable(name);
 		return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 	}
 }

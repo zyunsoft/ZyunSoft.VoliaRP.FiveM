@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-
 using ZyunSoft.Identity.ApiClient.Configuration;
 using ZyunSoft.Identity.ApiClient.Extensions;
 

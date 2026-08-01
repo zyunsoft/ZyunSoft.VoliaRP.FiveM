@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Configuration;
-
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Extensions;

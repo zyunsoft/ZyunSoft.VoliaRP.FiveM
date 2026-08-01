@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 using System.Xml.Linq;
 
 using Microsoft.AspNetCore.DataProtection.Repositories;
-using Microsoft.Extensions.Logging;
 
 using Npgsql;
+
 using NpgsqlTypes;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Security.DataProtection;

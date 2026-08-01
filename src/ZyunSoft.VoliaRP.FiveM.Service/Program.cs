@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Options;
 
 using Vite.AspNetCore;

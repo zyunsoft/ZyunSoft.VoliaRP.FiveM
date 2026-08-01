@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using RabbitMQ.Client;
@@ -26,7 +25,7 @@ internal static class ServiceCollectionExtensions
 		var connectionString = configuration.GetConnectionString(ConnectionStringName)
 			?? throw new InvalidOperationException($"Рядок підключення '{ConnectionStringName}' не знайдено.");
 
-		_ = services.AddSingleton<IConnection>(_ =>
+		_ = services.AddSingleton(_ =>
 		{
 			ConnectionFactory factory = new() { Uri = new(connectionString) };
 			return factory.CreateConnectionAsync().GetAwaiter().GetResult();
