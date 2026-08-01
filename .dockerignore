@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+node_modules/
+.pnp.*
+.yarn/
+
+.env.local
+
+fivem/
+src/ZyunSoft.VoliaRP.FiveM.Service/wwwroot/

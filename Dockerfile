@@ -70,3 +70,85 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         docker-ce-cli \
         docker-compose-plugin
 
+
+# =============================================================================
+# Service runtime
+# Окремий ASP.NET Core runtime-образ для ZyunSoft.VoliaRP.FiveM.Service.
+# =============================================================================
+
+FROM build-base AS service-restore
+
+COPY Directory.Build.props Directory.Packages.props NuGet.config ./
+COPY src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj src/ZyunSoft.VoliaRP.FiveM.Service/
+COPY src/ZyunSoft.VoliaRP.FiveM.Service.Client/ZyunSoft.VoliaRP.FiveM.Service.Client.csproj src/ZyunSoft.VoliaRP.FiveM.Service.Client/
+COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
+
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
+    dotnet restore src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj
+
+FROM service-restore AS service-publish
+
+COPY .yarnrc.yml package.json yarn.lock frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.service.json ./
+
+RUN --mount=type=cache,target=/usr/local/share/.cache/yarn,sharing=locked \
+    yarn install --immutable
+
+COPY src/ZyunSoft.VoliaRP.FiveM.Service/ src/ZyunSoft.VoliaRP.FiveM.Service/
+COPY src/ZyunSoft.VoliaRP.FiveM.Service.Client/ src/ZyunSoft.VoliaRP.FiveM.Service.Client/
+COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
+
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
+    dotnet publish src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
+
+WORKDIR /app
+
+ENV ASPNETCORE_URLS=http://+:8080 \
+    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+
+COPY --from=service-publish /app/publish ./
+
+EXPOSE 8080
+
+ENTRYPOINT ["dotnet", "ZyunSoft.VoliaRP.FiveM.Service.dll"]
+
+
+# =============================================================================
+# Migrator runtime
+# Консольний образ для застосування FluentMigrator-міграцій PostgreSQL.
+# Запускається через сервіс migrator у docker-compose.yml.
+# =============================================================================
+
+FROM build-base AS migrator-restore
+
+COPY Directory.Build.props Directory.Packages.props NuGet.config ./
+COPY src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj src/ZyunSoft.VoliaRP.FiveM.Migrator/
+COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
+
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
+    dotnet restore src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj
+
+FROM migrator-restore AS migrator-publish
+
+COPY src/ZyunSoft.VoliaRP.FiveM.Migrator/ src/ZyunSoft.VoliaRP.FiveM.Migrator/
+COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
+
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
+    dotnet publish src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish
+
+FROM mcr.microsoft.com/dotnet/runtime:${DOTNET_VERSION} AS migrator
+
+WORKDIR /app
+
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+
+COPY --from=migrator-publish /app/publish ./
+
+ENTRYPOINT ["dotnet", "ZyunSoft.VoliaRP.FiveM.Migrator.dll"]

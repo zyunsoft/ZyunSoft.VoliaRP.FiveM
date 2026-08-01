@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@source '../Razor';
+
+@theme {
+	--font-sans: 'Montserrat Variable', system-ui, sans-serif;
+	--font-display: 'Oswald Variable', system-ui, sans-serif;
+}
+
+@layer base {
+	body {
+		@apply min-h-screen bg-slate-950 font-sans text-slate-100;
+	}
+}

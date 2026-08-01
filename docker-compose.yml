@@ -33,10 +33,10 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=${NETWORK_NAME}
-      - traefik.http.routers.voliarp_fivem.rule=Host(`${FIVEM_HOST}`)
+      - traefik.http.routers.voliarp_fivem.rule=Host(`${TXADMIN_HOST}`)
       - traefik.http.routers.voliarp_fivem.entrypoints=http
       - traefik.http.routers.voliarp_fivem.service=voliarp_fivem
-      - traefik.http.routers.voliarp_fivem_secure.rule=Host(`${FIVEM_HOST}`)
+      - traefik.http.routers.voliarp_fivem_secure.rule=Host(`${TXADMIN_HOST}`)
       - traefik.http.routers.voliarp_fivem_secure.entrypoints=https
       - traefik.http.routers.voliarp_fivem_secure.tls=true
       - traefik.http.routers.voliarp_fivem_secure.tls.certresolver=letsencrypt
@@ -77,6 +77,71 @@ services:
 
     profiles:
       - ui-dev
+
+  service-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: build-base
+
+    command: >
+      dotnet watch --project src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj
+      run --no-launch-profile --property:StaticWebAssetsEnabled=false
+    working_dir: /workspace
+
+    restart: unless-stopped
+
+    env_file:
+      - .env
+      - path: .env.local
+        required: false
+
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      DOTNET_USE_POLLING_FILE_WATCHER: "true"
+      DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: "true"
+      DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: "true"
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      - ${HOST_WORKSPACE_FOLDER:-.}:/workspace
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${NETWORK_NAME}
+      - traefik.http.routers.voliarp_service_dev.rule=Host(`${SERVICE_DEV_HOST}`)
+      - traefik.http.routers.voliarp_service_dev.entrypoints=https
+      - traefik.http.routers.voliarp_service_dev.tls=true
+      - traefik.http.routers.voliarp_service_dev.tls.certresolver=letsencrypt
+      - traefik.http.services.voliarp_service_dev.loadbalancer.server.port=8080
+
+    networks:
+      - proxy
+
+    profiles:
+      - service-dev
+
+  migrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+
+    image: ${MIGRATOR_IMAGE}
+
+    env_file:
+      - .env
+      - path: .env.local
+        required: false
+
+    networks:
+      - proxy
+
+    profiles:
+      - migrator
 
 networks:
   proxy:

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>ZyunSoft.VoliaRP.FiveM.Service</RootNamespace>
+    <FrontendRootDirectory>$(MSBuildThisFileDirectory)..\..\</FrontendRootDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+	<PackageReference Include="AspNetCore.HealthChecks.Rabbitmq" />
+	<PackageReference Include="AspNetCore.HealthChecks.Redis" />
+	<PackageReference Include="Npgsql" />
+	<PackageReference Include="RabbitMQ.Client" />
+	<PackageReference Include="StackExchange.Redis" />
+    <PackageReference Include="Vite.AspNetCore" />
+    <PackageReference Include="ZyunSoft.Identity.ApiClient" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\ZyunSoft.VoliaRP.FiveM.Service.Client\ZyunSoft.VoliaRP.FiveM.Service.Client.csproj" />
+    <ProjectReference Include="..\ZyunSoft.VoliaRP.FiveM.SharedKernel\ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <Target Name="BuildFrontend" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="yarn ui:service:build" WorkingDirectory="$(FrontendRootDirectory)" />
+  </Target>
+</Project>

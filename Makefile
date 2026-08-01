@@ -27,6 +27,12 @@ help:
 	@echo "  make build-resources - Зібрати C#-ресурс FiveM"
 	@echo "  make ui-client-dev  - Увімкнути Vite UI development режим"
 	@echo "  make ui-client-prod - Увімкнути локальний production UI"
+	@echo "  make service-dev-up   - Запустити ASP.NET Service у режимі watch"
+	@echo "  make service-dev-down - Зупинити ASP.NET Service у режимі watch"
+	@echo "  make service-dev-logs - Перегляд логів ASP.NET Service"
+	@echo "  make migrator-build - Зібрати образ мігратора PostgreSQL"
+	@echo "  make migrate-up     - Застосувати всі міграції"
+	@echo "  make migrate-down [VERSION=<версія>] - Відкотити останню або до вказаної міграції"
 
 .PHONY: build
 build:
@@ -89,3 +95,27 @@ ui-client-prod:
 	bash scripts/set-ui-mode.sh prod
 	$(COMPOSE) --profile ui-dev stop ui-dev
 	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page production-режиму."
+
+.PHONY: service-dev-up
+service-dev-up:
+	$(COMPOSE) --profile service-dev up -d service-dev
+
+.PHONY: service-dev-down
+service-dev-down:
+	$(COMPOSE) --profile service-dev stop service-dev
+
+.PHONY: service-dev-logs
+service-dev-logs:
+	$(COMPOSE) --profile service-dev logs -f service-dev
+
+.PHONY: migrator-build
+migrator-build:
+	$(COMPOSE) build migrator
+
+.PHONY: migrate-up
+migrate-up: migrator-build
+	$(COMPOSE) run --rm migrator up
+
+.PHONY: migrate-down
+migrate-down: migrator-build
+	$(COMPOSE) run --rm migrator down $(VERSION)

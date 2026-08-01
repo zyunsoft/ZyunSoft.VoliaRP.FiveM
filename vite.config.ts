@@ -68,7 +68,7 @@ export default defineConfig(({ command, mode }) => {
 
 	return {
 		root: target.root,
-		base: './',
+		base: target.base,
 		plugins: [
 			tailwindcss(),
 			htmlTemplatePlugin(target.root, command === 'build'),
@@ -99,6 +99,7 @@ export default defineConfig(({ command, mode }) => {
 		build: {
 			cssMinify: true,
 			emptyOutDir: true,
+			manifest: target.manifest,
 			minify: true,
 			outDir: target.outDir,
 			sourcemap: false,

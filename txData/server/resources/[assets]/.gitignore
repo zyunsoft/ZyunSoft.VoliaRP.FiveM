@@ -1,6 +1,4 @@
 *
 !.gitignore
-!uaflags/
-!uaflags/**
-!uabanners/
-!uabanners/**
+!ukr-police-aventador/
+!ukr-police-aventador/**

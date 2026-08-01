@@ -1,0 +1,9 @@
+{
+	"extends": "./tsconfig.json",
+	"include": [
+		"src/ZyunSoft.VoliaRP.FiveM.Service/Frontend/**/*.ts",
+		"src/ZyunSoft.VoliaRP.FiveM.Service/Frontend/**/*.d.ts",
+		"frontend.targets.ts",
+		"vite.config.ts"
+	]
+}

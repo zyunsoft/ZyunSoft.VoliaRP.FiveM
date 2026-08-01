@@ -8,7 +8,12 @@
 
   <ItemGroup>
     <PackageReference Include="CitizenFX.FiveM.Server" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="ZyunSoft.Identity.ApiClient" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\ZyunSoft.VoliaRP.FiveM.Service.Client\ZyunSoft.VoliaRP.FiveM.Service.Client.csproj" />
   </ItemGroup>
 
   <Target Name="CopyToFiveMResource" AfterTargets="Build">

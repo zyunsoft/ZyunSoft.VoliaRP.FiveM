@@ -2,5 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/ZyunSoft.VoliaRP.FiveM.Client/ZyunSoft.VoliaRP.FiveM.Client.csproj" />
     <Project Path="src/ZyunSoft.VoliaRP.FiveM.Server/ZyunSoft.VoliaRP.FiveM.Server.csproj" />
+    <Project Path="src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj" />
+    <Project Path="src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj" />
+    <Project Path="src/ZyunSoft.VoliaRP.FiveM.Service.Client/ZyunSoft.VoliaRP.FiveM.Service.Client.csproj" />
+    <Project Path="src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj" />
   </Folder>
 </Solution>

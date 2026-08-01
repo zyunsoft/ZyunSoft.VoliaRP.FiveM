@@ -30,6 +30,16 @@ log() {
     printf '[fivem] %s\n' "$*"
 }
 
+start_current() {
+    [[ -x "${CURRENT_DIR}/run.sh" ]] || {
+        log "Локальна версія FiveM відсутня або пошкоджена"
+        exit 1
+    }
+
+    log "Запуск FiveM..."
+    exec "${CURRENT_DIR}/run.sh" "$@"
+}
+
 mkdir -p "${INSTALL_ROOT}"
 
 HTML_FILE="$(mktemp)"
@@ -50,11 +60,14 @@ trap cleanup EXIT
 
 log "Перевірка оновлень..."
 
-curl -fsSL \
+if ! curl -fsSL \
     https://docs.fivem.net/docs/server-download/ \
-    -o "${HTML_FILE}"
+    -o "${HTML_FILE}"; then
+    log "Не вдалося перевірити оновлення; використовується локальна версія"
+    start_current "$@"
+fi
 
-python3 - "${HTML_FILE}" "${INFO_FILE}" "${CHANNEL}" <<'PY'
+if ! python3 - "${HTML_FILE}" "${INFO_FILE}" "${CHANNEL}" <<'PY'
 import json
 import sys
 
@@ -95,6 +108,10 @@ else:
 with open(info_path, "w", encoding="utf-8") as f:
     f.write(f"{version}\n{download}\n")
 PY
+then
+    log "Не вдалося прочитати інформацію про оновлення; використовується локальна версія"
+    start_current "$@"
+fi
 
 LATEST_VERSION="$(sed -n '1p' "${INFO_FILE}")"
 DOWNLOAD_URL="$(sed -n '2p' "${INFO_FILE}")"
@@ -155,9 +172,7 @@ else
     log "Вже встановлена остання версія (${LATEST_VERSION})"
 fi
 
-log "Запуск FiveM..."
-
-exec "${CURRENT_DIR}/run.sh" "$@"
+start_current "$@"
 ENTRYPOINT
 
 RUN chmod +x /usr/local/bin/fivem-entrypoint
