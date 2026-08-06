@@ -35,6 +35,7 @@ help:
 	@echo "  make migrator-build - Зібрати образ мігратора PostgreSQL"
 	@echo "  make migrate-up     - Застосувати всі міграції"
 	@echo "  make migrate-down [VERSION=<версія>] - Відкотити останню або до вказаної міграції"
+	@echo "  make submodules-update - Підтягнути останні версії git submodule"
 
 .PHONY: build
 build:
@@ -129,3 +130,8 @@ migrate-up: migrator-build
 .PHONY: migrate-down
 migrate-down: migrator-build
 	$(COMPOSE) run --rm migrator down $(VERSION)
+
+.PHONY: submodules-update
+submodules-update:
+	git submodule sync --recursive
+	git submodule update --init --recursive --remote
