@@ -3,7 +3,9 @@ include .env
 
 .EXPORT_ALL_VARIABLES:
 
+SHELL := bash
 COMPOSE := docker compose
+RESOURCE_DIR := txData/server/resources/volia
 
 ifneq ($(IN_DEVCONTAINER),)
 ifeq ($(strip $(HOST_WORKSPACE_FOLDER)),)
@@ -24,7 +26,7 @@ help:
 	@echo "  make rebuild    - Повністю перебудувати образ"
 	@echo "  make shell      - Відкрити shell контейнера"
 	@echo "  make clean      - Видалити зупинені контейнери"
-	@echo "  make build-resources - Зібрати C#-ресурс FiveM"
+	@echo "  make build-resources - Зібрати Lua-ресурс FiveM"
 	@echo "  make ui-client-dev  - Увімкнути Vite UI development режим"
 	@echo "  make ui-client-prod - Увімкнути локальний production UI"
 	@echo "  make service-dev-up   - Запустити ASP.NET Service у режимі watch"
@@ -77,12 +79,20 @@ clean:
 
 .PHONY: build-resources
 build-resources:
-	@if command -v dotnet >/dev/null 2>&1; then \
-		dotnet build --configuration Release ZyunSoft.VoliaRP.FiveM.slnx; \
-	else \
-		docker build --target build-base -t voliarp-fivem-build-base .; \
-		docker run --rm -v "$(CURDIR):/workspace" -w /workspace voliarp-fivem-build-base dotnet build --configuration Release ZyunSoft.VoliaRP.FiveM.slnx; \
-	fi
+	@set -Eeuo pipefail; \
+	for side in client server; do \
+		if [ -d "$(RESOURCE_DIR)/$$side" ]; then rm -r -- "$(RESOURCE_DIR)/$$side"; fi; \
+		mkdir -p "$(RESOURCE_DIR)/$$side"; \
+	done; \
+	while IFS= read -r -d '' source; do \
+		relative="$${source#src/Client/}"; \
+		install -Dm644 "$$source" "$(RESOURCE_DIR)/client/$$relative"; \
+	done < <(find src/Client -type f -name '*.lua' -print0); \
+	while IFS= read -r -d '' source; do \
+		relative="$${source#src/Server/}"; \
+		install -Dm644 "$$source" "$(RESOURCE_DIR)/server/$$relative"; \
+	done < <(find src/Server -type f -name '*.lua' -print0)
+	yarn ui:client:build
 
 .PHONY: ui-client-dev
 ui-client-dev:

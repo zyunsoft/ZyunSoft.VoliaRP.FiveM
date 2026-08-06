@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>ZyunSoft.VoliaRP.FiveM.Service.Client</RootNamespace>
-  </PropertyGroup>
-</Project>

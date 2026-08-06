@@ -6,4 +6,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Constants;
 internal static class DatabaseTableNames
 {
 	internal const string DataProtectionKeys = "data_protection_keys";
+	internal const string Users = "users";
 }

@@ -2,7 +2,5 @@
 !.gitignore
 !mnr_cayo/
 !mnr_cayo/**
-!uaflags/
-!uaflags/**
 !uabanners/
 !uabanners/**

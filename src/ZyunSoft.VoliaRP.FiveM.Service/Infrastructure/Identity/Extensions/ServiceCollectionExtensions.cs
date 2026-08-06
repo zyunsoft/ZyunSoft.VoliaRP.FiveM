@@ -1,27 +1,31 @@
-using ZyunSoft.Identity.ApiClient.Configuration;
 using ZyunSoft.Identity.ApiClient.Extensions;
 
-using ZyunSoft.VoliaRP.FiveM.SharedKernel.Configuration;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Identity.Extensions;
 
+/// <summary>
+/// Реєструє клієнт ZyunSoft Identity API.
+/// </summary>
 internal static class ServiceCollectionExtensions
 {
-	private const string BaseAddressVariableName = "Identity__BaseAddress";
-	private const string ProjectExternalIdVariableName = "ServiceIdentity__ProjectExternalId";
-	private const string ProjectSecretVariableName = "ServiceIdentity__ProjectSecret";
+	private const string BaseAddressKey = "Identity:BaseAddress";
+	private const string ProjectExternalIdKey = "Identity:ProjectExternalId";
+	private const string ProjectSecretKey = "Identity:ProjectSecret";
 
-	internal static IServiceCollection AddIdentityClientDependencies(this IServiceCollection services)
+	/// <summary>
+	/// Додає типізований клієнт ZyunSoft Identity API.
+	/// </summary>
+	internal static IServiceCollection AddIdentityDependencies(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
+		ArgumentNullException.ThrowIfNull(configuration);
 
-		return services.AddZyunSoftIdentityClient(ConfigureIdentityClient);
-	}
-
-	private static void ConfigureIdentityClient(IdentityClientOptions options)
-	{
-		options.BaseAddress = new Uri(EnvironmentVariables.GetRequiredString(BaseAddressVariableName), UriKind.Absolute);
-		options.ProjectExternalId = EnvironmentVariables.GetRequiredGuid(ProjectExternalIdVariableName);
-		options.ProjectSecret = EnvironmentVariables.GetRequiredString(ProjectSecretVariableName);
+		return services.AddZyunSoftIdentityClient(options =>
+		{
+			options.BaseAddress = configuration.GetRequiredUri(BaseAddressKey);
+			options.ProjectExternalId = configuration.GetRequiredGuid(ProjectExternalIdKey);
+			options.ProjectSecret = configuration.GetRequiredString(ProjectSecretKey);
+		});
 	}
 }

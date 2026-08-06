@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Messaging.RabbitMq.Extensions;
+// using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Messaging.RabbitMq.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Messaging.Extensions;
 
@@ -15,6 +15,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
-		return services.AddRabbitMqDependencies(configuration);
+		return services;
+		// return services.AddRabbitMqDependencies(configuration);
 	}
 }

@@ -28,9 +28,12 @@ function htmlTemplatePlugin(templateRoot: string, isProductionBuild: boolean): P
 			}
 
 			const templatePath = id.slice(0, -templateSuffix.length);
-			const templateName = relative(templateRoot, templatePath);
+			const templateBaseDirectory = templatePath.startsWith(`${templateRoot}/`)
+				? templateRoot
+				: resolve(templateRoot, '..');
+			const templateName = relative(templateBaseDirectory, templatePath);
 			const dependencies = new Set<string>([templatePath]);
-			const loader = new nunjucks.FileSystemLoader(templateRoot, { noCache: true });
+			const loader = new nunjucks.FileSystemLoader(templateBaseDirectory, { noCache: true });
 
 			loader.on('load', (_name: string, source: { path?: string }) => {
 				if (source.path !== undefined) {

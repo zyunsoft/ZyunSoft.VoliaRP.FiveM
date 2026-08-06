@@ -15,6 +15,8 @@ RUN apt-get update \
 
 WORKDIR /opt/fivem
 
+COPY --chmod=755 scripts/generate-fivem-environment-config.sh /usr/local/bin/generate-fivem-environment-config
+
 RUN cat > /usr/local/bin/fivem-entrypoint <<'ENTRYPOINT'
 #!/bin/bash
 set -Eeuo pipefail
@@ -41,6 +43,7 @@ start_current() {
 }
 
 mkdir -p "${INSTALL_ROOT}"
+/usr/local/bin/generate-fivem-environment-config
 
 HTML_FILE="$(mktemp)"
 INFO_FILE="$(mktemp)"

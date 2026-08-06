@@ -8,3 +8,4 @@ NuGet.config
 .env.local
 
 fivem/
+txData/server/environment.cfg

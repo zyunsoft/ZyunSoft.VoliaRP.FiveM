@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="HomeTitle" xml:space="preserve"><value>VoliaRP</value></data>
+  <data name="WelcomeTitle" xml:space="preserve"><value>Ласкаво просимо до VoliaRP</value></data>
+  <data name="WelcomeDescription" xml:space="preserve"><value>Вебсервіс готовий до роботи.</value></data>
+  <data name="AuthResultTitle" xml:space="preserve"><value>Авторизація</value></data>
+  <data name="AuthResultSucceededTitle" xml:space="preserve"><value>Авторизацію підтверджено</value></data>
+  <data name="AuthResultSucceededDescription" xml:space="preserve"><value>Повернись до гри — доступ буде оновлено автоматично.</value></data>
+  <data name="AuthResultAlreadyCompletedTitle" xml:space="preserve"><value>Запит уже оброблено</value></data>
+  <data name="AuthResultAlreadyCompletedDescription" xml:space="preserve"><value>Авторизацію вже було підтверджено. Повернись до гри.</value></data>
+  <data name="AuthResultCancelledTitle" xml:space="preserve"><value>Авторизацію скасовано</value></data>
+  <data name="AuthResultCancelledDescription" xml:space="preserve"><value>Повернись до гри й створи новий запит, коли будеш готовий.</value></data>
+  <data name="AuthResultFailedTitle" xml:space="preserve"><value>Не вдалося завершити авторизацію</value></data>
+  <data name="AuthResultFailedDescription" xml:space="preserve"><value>Повернись до гри й створи новий запит авторизації.</value></data>
+  <data name="AuthResultReturnToGame" xml:space="preserve"><value>Цю вкладку можна закрити.</value></data>
+</root>

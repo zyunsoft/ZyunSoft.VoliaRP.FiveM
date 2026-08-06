@@ -85,7 +85,7 @@ services:
       target: build-base
 
     command: >
-      dotnet watch --project src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj
+      dotnet watch --non-interactive --project src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj
       run --no-launch-profile --property:StaticWebAssetsEnabled=false
     working_dir: /workspace
 
@@ -98,10 +98,11 @@ services:
 
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_URLS: http://+:8080
       DOTNET_USE_POLLING_FILE_WATCHER: "true"
       DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: "true"
       DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: "true"
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
 
     ports:
       - "8080:8080"

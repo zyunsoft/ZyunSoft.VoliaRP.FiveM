@@ -11,16 +11,15 @@
 		"ui:service:build": "vite build --mode service",
 		"ui:service:typecheck": "tsc --project tsconfig.ui.service.json",
 		"ui:build": "yarn ui:client:build && yarn ui:service:build",
-		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/**/{UI,Frontend}/**/*.{html,css,ts,d.ts}\"",
-		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/**/{UI,Frontend}/**/*.{html,css,ts,d.ts}\""
+		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/**/{UI,Razor}/**/*.{html,css,ts,d.ts}\"",
+		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/**/{UI,Razor}/**/*.{html,css,ts,d.ts}\""
 	},
 	"dependencies": {
 		"@alpinejs/persist": "^3.15.12",
 		"@fontsource-variable/montserrat": "^5.3.0",
 		"@fontsource-variable/oswald": "^5.3.0",
 		"alpinejs": "^3.15.12",
-		"iconify-icon": "^3.0.2",
-		"qrcode": "^1.5.4"
+		"iconify-icon": "^3.0.2"
 	},
 	"devDependencies": {
 		"@csstools/postcss-color-mix-function": "^4.0.7",
@@ -32,7 +31,6 @@
 		"@types/html-minifier-terser": "^7.0.2",
 		"@types/node": "^26.1.2",
 		"@types/nunjucks": "^3.2.6",
-		"@types/qrcode": "^1.5.6",
 		"autoprefixer": "^10.5.4",
 		"html-minifier-terser": "^7.2.0",
 		"nunjucks": "^3.2.4",

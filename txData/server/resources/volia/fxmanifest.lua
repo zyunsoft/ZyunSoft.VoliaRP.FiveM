@@ -5,14 +5,17 @@ author 'ZyunSoft'
 description 'Volia RP'
 version '0.1.0'
 
-client_script 'client/ZyunSoft.VoliaRP.FiveM.Client.net.dll'
-server_script 'server/ZyunSoft.VoliaRP.FiveM.Server.net.dll'
+client_scripts {
+    'client/**/*.lua'
+}
+server_scripts {
+    'server/**/*.lua'
+}
 
--- ui-mode: prod
-ui_page 'ui/index.html'
+-- ui-mode: dev
+ui_page 'https://ui-dev.voliarp.com'
 
 files {
-    'client/*.dll',
     'ui/index.html',
     'ui/assets/*'
 }

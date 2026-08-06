@@ -80,8 +80,6 @@ FROM build-base AS service-restore
 
 COPY Directory.Build.props Directory.Packages.props NuGet.config ./
 COPY src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj src/ZyunSoft.VoliaRP.FiveM.Service/
-COPY src/ZyunSoft.VoliaRP.FiveM.Service.Client/ZyunSoft.VoliaRP.FiveM.Service.Client.csproj src/ZyunSoft.VoliaRP.FiveM.Service.Client/
-COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
 
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet restore src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj
@@ -94,8 +92,6 @@ RUN --mount=type=cache,target=/usr/local/share/.cache/yarn,sharing=locked \
     yarn install --immutable
 
 COPY src/ZyunSoft.VoliaRP.FiveM.Service/ src/ZyunSoft.VoliaRP.FiveM.Service/
-COPY src/ZyunSoft.VoliaRP.FiveM.Service.Client/ src/ZyunSoft.VoliaRP.FiveM.Service.Client/
-COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
 
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj \
@@ -107,8 +103,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 
 WORKDIR /app
 
-ENV ASPNETCORE_URLS=http://+:8080 \
-    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 
 COPY --from=service-publish /app/publish ./
 
@@ -127,7 +122,6 @@ FROM build-base AS migrator-restore
 
 COPY Directory.Build.props Directory.Packages.props NuGet.config ./
 COPY src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj src/ZyunSoft.VoliaRP.FiveM.Migrator/
-COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
 
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet restore src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj
@@ -135,7 +129,6 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
 FROM migrator-restore AS migrator-publish
 
 COPY src/ZyunSoft.VoliaRP.FiveM.Migrator/ src/ZyunSoft.VoliaRP.FiveM.Migrator/
-COPY src/ZyunSoft.VoliaRP.FiveM.SharedKernel/ src/ZyunSoft.VoliaRP.FiveM.SharedKernel/
 
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj \
@@ -148,6 +141,13 @@ FROM mcr.microsoft.com/dotnet/runtime:${DOTNET_VERSION} AS migrator
 WORKDIR /app
 
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+
+# Npgsql завантажує GSSAPI під час ініціалізації PostgreSQL-підключення.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+	--mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+	apt-get update \
+	&& apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+	&& rm -rf /var/lib/apt/lists/*
 
 COPY --from=migrator-publish /app/publish ./
 

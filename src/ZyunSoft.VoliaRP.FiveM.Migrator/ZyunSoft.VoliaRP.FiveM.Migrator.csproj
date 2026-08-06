@@ -10,8 +10,4 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Npgsql" />
   </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\ZyunSoft.VoliaRP.FiveM.SharedKernel\ZyunSoft.VoliaRP.FiveM.SharedKernel.csproj" />
-  </ItemGroup>
 </Project>

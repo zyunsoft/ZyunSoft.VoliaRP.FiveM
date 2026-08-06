@@ -1,5 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Localization.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Extensions;
 
@@ -17,7 +17,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddServiceInfrastructureDependencies(configuration)
-			.AddLocalizationDependencies();
+			.AddInfrastructureDependencies(configuration)
+			.AddPresentationDependencies(configuration);
 	}
 }

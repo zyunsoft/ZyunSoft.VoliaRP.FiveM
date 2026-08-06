@@ -7,8 +7,6 @@
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.Rabbitmq" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.Redis" Version="9.0.0" />
-    <PackageVersion Include="CitizenFX.FiveM.Client" Version="0.0.3-alpha" />
-    <PackageVersion Include="CitizenFX.FiveM.Server" Version="0.0.3-alpha" />
     <PackageVersion Include="Dapper" Version="2.1.79" />
     <PackageVersion Include="FluentMigrator.Runner" Version="8.0.1" />
     <PackageVersion Include="FluentMigrator.Runner.Postgres" Version="8.0.1" />

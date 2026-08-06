@@ -3,23 +3,11 @@ root = true
 # ----------------
 # НАЛАШТУВАННЯ ДЛЯ ПРОЄКТІВ
 # ----------------
-[src/ZyunSoft.VoliaRP.FiveM.Client/**/*.cs]
-build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Client
-
-[src/ZyunSoft.VoliaRP.FiveM.Server/**/*.cs]
-build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Server
-
 [src/ZyunSoft.VoliaRP.FiveM.Migrator/**/*.cs]
 build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Migrator
 
 [src/ZyunSoft.VoliaRP.FiveM.Service/**/*.cs]
 build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Service
-
-[src/ZyunSoft.VoliaRP.FiveM.Service.Client/**/*.cs]
-build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.Service.Client
-
-[src/ZyunSoft.VoliaRP.FiveM.SharedKernel/**/*.cs]
-build_property.RootNamespace = ZyunSoft.VoliaRP.FiveM.SharedKernel
 
 # ----------------
 # ГЛОБАЛЬНІ НАЛАШТУВАННЯ
