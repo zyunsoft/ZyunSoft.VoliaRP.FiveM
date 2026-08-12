@@ -18,7 +18,7 @@ internal static class ApplicationBuilderExtensions
 		return application
 			.UseRequestLocalization(localizationOptions)
 			.UseStaticFiles()
-			.UseServiceMiddlewares()
+			.UseMiddlewares()
 			.UseAuthentication()
 			.UseAuthorization();
 	}

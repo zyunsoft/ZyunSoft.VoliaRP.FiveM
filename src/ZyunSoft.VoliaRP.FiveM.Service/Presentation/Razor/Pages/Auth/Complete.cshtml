@@ -1,0 +1,24 @@
+@page "/auth/complete"
+@model ZyunSoft.VoliaRP.FiveM.Service.Presentation.Razor.Pages.Auth.CompleteModel
+
+@{
+	ViewData["Title"] = "Авторизація";
+}
+
+<main class="auth-result">
+	@if (Model.IsCompleted)
+	{
+		<h1>Авторизацію завершено</h1>
+		<p>Можете повернутися до гри.</p>
+	}
+	else if (Model.HasError)
+	{
+		<h1>Не вдалося завершити авторизацію</h1>
+		<p>@Model.ErrorMessage</p>
+	}
+	else
+	{
+		<h1>Обробка авторизації</h1>
+		<p>Зачекайте, будь ласка.</p>
+	}
+</main>

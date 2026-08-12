@@ -87,14 +87,19 @@ export default defineConfig(({ command, mode }) => {
 			headers: {
 				'Cache-Control': 'no-store',
 			},
+			// FiveM CEF інжектує власні `nui://patches`. Разом із Vite HMR це
+			// створює повторні observer-и та ламає виконання NUI. Для ігрового
+			// клієнта dev-сервер лишається доступним, але без HMR.
 			hmr:
-				hmrHost === undefined
-					? undefined
-					: {
-							clientPort: 443,
-							host: hmrHost,
-							protocol: 'wss',
-						},
+				target === frontendTargets.client
+					? false
+					: hmrHost === undefined
+						? undefined
+						: {
+								clientPort: 443,
+								host: hmrHost,
+								protocol: 'wss',
+							},
 			host: '0.0.0.0',
 			port: 5173,
 			strictPort: true,

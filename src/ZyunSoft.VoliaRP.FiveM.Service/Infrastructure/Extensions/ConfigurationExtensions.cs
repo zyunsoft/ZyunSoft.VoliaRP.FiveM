@@ -41,4 +41,16 @@ internal static class ConfigurationExtensions
 			? value
 			: throw new InvalidOperationException($"Значення налаштування '{key}' не є абсолютним URI.");
 	}
+
+	/// <summary>
+	/// Повертає обов'язкове значення конфігурації типу <see cref="TimeSpan"/>.
+	/// </summary>
+	internal static TimeSpan GetRequiredTimeSpan(this IConfiguration configuration, string key)
+	{
+		ArgumentNullException.ThrowIfNull(configuration);
+
+		return TimeSpan.TryParse(configuration.GetRequiredString(key), out TimeSpan value)
+			? value
+			: throw new InvalidOperationException($"Значення налаштування '{key}' не є TimeSpan.");
+	}
 }

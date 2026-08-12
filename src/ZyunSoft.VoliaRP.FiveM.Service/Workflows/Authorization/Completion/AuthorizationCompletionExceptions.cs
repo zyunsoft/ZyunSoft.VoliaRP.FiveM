@@ -1,0 +1,15 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Exceptions;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Completion;
+
+public abstract class AuthorizationCompletionException : DomainException;
+
+public sealed class AuthorizationCompletionFlowIdRequiredException : AuthorizationCompletionException;
+
+public sealed class AuthorizationCompletionStateRequiredException : AuthorizationCompletionException;
+
+public sealed class AuthorizationCompletionCancelledException : AuthorizationCompletionException;
+
+public sealed class AuthorizationCompletionStateInvalidException : AuthorizationCompletionException;
+
+public sealed class AuthorizationCompletionSocialClubIdRequiredException : AuthorizationCompletionException;

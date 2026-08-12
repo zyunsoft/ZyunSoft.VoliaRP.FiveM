@@ -11,11 +11,54 @@ dependencies {
     'volia-textures'
 }
 
+shared_scripts {
+    'shared/state/resource_definitions.lua',
+    'shared/state/player_definitions.lua'
+}
+
 client_scripts {
-    'client/**/*.lua'
+    'client/core/state/store.lua',
+    'client/core/world/player_guard/effect_registry.lua',
+    'client/core/world/player_guard/effect_reconciler.lua',
+    'client/core/world/player_guard/effects/entity.lua',
+    'client/core/world/player_guard/effects/controls.lua',
+    'client/core/world/player_guard/effects/interface.lua',
+    'client/core/world/player_guard/state_policy.lua',
+    'client/core/world/player_guard/policies/guest.lua',
+    'client/core/world/player_guard/policies/authorization.lua',
+    'client/core/world/player_guard.lua',
+    'client/core/transport/request_bus.lua',
+    'client/features/authorization/session_store.lua',
+    'client/features/authorization/bootstrap.lua',
+    'client/ui/state_bridge.lua',
+    'client/ui/authorization_bridge.lua',
+    'client/core/state/synchronizer.lua',
+    'client/core/lifecycle/native_events.lua',
+    'client/bootstrap.lua'
 }
 server_scripts {
-    'server/**/*.lua'
+    'server/core/state/resource_store.lua',
+    'server/core/state/resource_dispatcher.lua',
+    'server/core/runtime/session_registry.lua',
+    'server/core/runtime/auth_flow_registry.lua',
+    'server/core/state/synchronizer.lua',
+    'server/core/world/dimensions.lua',
+    'server/core/security/player_state_guard.lua',
+    'server/core/lifecycle/readiness.lua',
+    'server/core/lifecycle/native_events.lua',
+    'server/features/players/state_store.lua',
+    'server/features/players/state_dispatcher.lua',
+    'server/features/players/session.lua',
+    'server/features/authorization/completion.lua',
+    'server/core/transport/request_dispatcher.lua',
+    'server/features/authorization/session_middleware.lua',
+    'server/features/authorization/request_handlers.lua',
+    'server/features/service_events/dispatcher.lua',
+    'server/features/service_events/authorization_handlers.lua',
+    'server/integrations/service/client.lua',
+    'server/integrations/service/monitor.lua',
+    'server/integrations/service/poller.lua',
+    'server/bootstrap.lua'
 }
 
 -- ui-mode: dev

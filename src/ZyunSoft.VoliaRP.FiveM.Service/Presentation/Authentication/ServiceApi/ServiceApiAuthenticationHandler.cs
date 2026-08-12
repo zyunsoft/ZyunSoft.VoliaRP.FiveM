@@ -1,0 +1,64 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
+using Microsoft.Net.Http.Headers;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.ServiceApi;
+
+/// <summary>
+/// Авторизує запити від FiveM сервера через статичний bearer token.
+/// </summary>
+internal sealed class ServiceApiAuthenticationHandler(
+	IOptionsMonitor<AuthenticationSchemeOptions> schemeOptions,
+	ILoggerFactory loggerFactory,
+	UrlEncoder encoder,
+	IOptions<ServiceApiAuthenticationOptions> serviceApiAuthenticationOptions)
+	: AuthenticationHandler<AuthenticationSchemeOptions>(schemeOptions, loggerFactory, encoder)
+{
+	private const string BearerScheme = "Bearer";
+
+	protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+	{
+		if (!Request.Headers.TryGetValue(HeaderNames.Authorization, out StringValues authorizationHeaderValues))
+		{
+			return Task.FromResult(AuthenticateResult.NoResult());
+		}
+
+		var authorizationHeader = authorizationHeaderValues.FirstOrDefault();
+		if (string.IsNullOrWhiteSpace(authorizationHeader))
+		{
+			return Task.FromResult(AuthenticateResult.NoResult());
+		}
+
+		if (!AuthenticationHeaderValue.TryParse(authorizationHeader, out AuthenticationHeaderValue? parsedHeader))
+		{
+			return Task.FromResult(AuthenticateResult.Fail("Некоректний заголовок авторизації."));
+		}
+
+		if (!string.Equals(parsedHeader.Scheme, BearerScheme, StringComparison.OrdinalIgnoreCase))
+		{
+			return Task.FromResult(AuthenticateResult.NoResult());
+		}
+
+		var expectedAccessToken = serviceApiAuthenticationOptions.Value.AccessToken;
+		if (!string.Equals(parsedHeader.Parameter, expectedAccessToken, StringComparison.Ordinal))
+		{
+			return Task.FromResult(AuthenticateResult.Fail("Некоректний токен доступу."));
+		}
+
+		Claim[] claims =
+		[
+			new(ClaimTypes.NameIdentifier, "fivem-server"),
+			new(ClaimTypes.Name, "FiveM Server")
+		];
+		ClaimsIdentity identity = new(claims, ServiceApiAuthenticationDefaults.SchemeName);
+		ClaimsPrincipal principal = new(identity);
+		AuthenticationTicket ticket = new(principal, ServiceApiAuthenticationDefaults.SchemeName);
+
+		return Task.FromResult(AuthenticateResult.Success(ticket));
+	}
+}

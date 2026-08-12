@@ -1,5 +1,6 @@
 using Vite.AspNetCore;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Localization.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Extensions;
@@ -23,6 +24,7 @@ internal static class ServiceCollectionExtensions
 		_ = services.AddViteServices(options => options.Manifest = "manifest.json");
 
 		return services
+			.AddAuthenticationDependencies(configuration)
 			.AddLocalizationDependencies();
 	}
 }

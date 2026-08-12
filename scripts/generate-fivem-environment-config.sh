@@ -23,4 +23,3 @@ umask 077
 
 write_convar Service__BaseAddress
 write_convar Service__AccessToken
-write_convar Service__ConsumerId

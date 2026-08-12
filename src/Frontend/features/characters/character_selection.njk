@@ -1,0 +1,9 @@
+{% from 'shared/components/screen.njk' import render as screen %}
+
+{% call screen("page === 'characterSelection'") %}
+	<div class="text-center">
+		{% include 'shared/components/brand.njk' %}
+		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Оберіть персонажа</h1>
+		<p class="mx-auto mt-5 max-w-md text-sm leading-6 text-slate-300">Вхід виконано, тут з’явиться список ваших персонажів</p>
+	</div>
+{% endcall %}

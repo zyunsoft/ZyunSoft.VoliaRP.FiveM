@@ -1,6 +1,7 @@
 using ZyunSoft.Identity.ApiClient.Extensions;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Serialization;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Identity.Extensions;
 
@@ -20,6 +21,8 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
+
+		_ = services.AddSingleton<JsonPayloadDeserializer>();
 
 		return services.AddZyunSoftIdentityClient(options =>
 		{

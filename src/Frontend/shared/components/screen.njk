@@ -1,0 +1,5 @@
+{% macro render(visibleWhen) %}
+<section x-show="{{ visibleWhen }}" x-cloak class="min-h-screen w-full bg-slate-950 text-white grid place-items-center px-4 py-12">
+	{{ caller() }}
+</section>
+{% endmacro %}

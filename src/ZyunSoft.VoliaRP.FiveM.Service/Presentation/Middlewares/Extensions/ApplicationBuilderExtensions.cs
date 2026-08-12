@@ -5,7 +5,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Extensions;
 /// </summary>
 internal static class ApplicationBuilderExtensions
 {
-	internal static IApplicationBuilder UseServiceMiddlewares(this IApplicationBuilder application)
+	internal static IApplicationBuilder UseMiddlewares(this IApplicationBuilder application)
 	{
 		ArgumentNullException.ThrowIfNull(application);
 

@@ -81,10 +81,14 @@ clean:
 .PHONY: build-resources
 build-resources:
 	@set -Eeuo pipefail; \
-	for side in client server; do \
+	for side in client server shared; do \
 		if [ -d "$(RESOURCE_DIR)/$$side" ]; then rm -r -- "$(RESOURCE_DIR)/$$side"; fi; \
 		mkdir -p "$(RESOURCE_DIR)/$$side"; \
 	done; \
+	while IFS= read -r -d '' source; do \
+		relative="$${source#src/Shared/}"; \
+		install -Dm644 "$$source" "$(RESOURCE_DIR)/shared/$$relative"; \
+	done < <(find src/Shared -type f -name '*.lua' -print0); \
 	while IFS= read -r -d '' source; do \
 		relative="$${source#src/Client/}"; \
 		install -Dm644 "$$source" "$(RESOURCE_DIR)/client/$$relative"; \

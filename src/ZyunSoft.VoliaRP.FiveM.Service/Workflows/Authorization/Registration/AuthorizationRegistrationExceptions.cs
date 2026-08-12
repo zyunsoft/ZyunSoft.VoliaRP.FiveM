@@ -1,0 +1,17 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Exceptions;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Registration;
+
+public abstract class AuthorizationRegistrationException : DomainException;
+
+public sealed class AuthorizationRegistrationCommandRequiredException : AuthorizationRegistrationException;
+
+public sealed class AuthorizationRegistrationTargetInvalidException : AuthorizationRegistrationException;
+
+public sealed class AuthorizationRegistrationStateRequiredException : AuthorizationRegistrationException;
+
+public sealed class AuthorizationRegistrationSocialClubIdRequiredException : AuthorizationRegistrationException;
+
+public sealed class AuthorizationRegistrationClientIpAddressInvalidException : AuthorizationRegistrationException;
+
+public sealed class AuthorizationRegistrationUrlRequiredException : AuthorizationRegistrationException;

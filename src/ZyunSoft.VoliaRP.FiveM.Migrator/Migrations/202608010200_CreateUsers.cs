@@ -19,7 +19,8 @@ public sealed class CreateUsers : Migration
 		_ = Create.Table(DatabaseTableNames.Users)
 			.WithColumn("id").AsInt64().PrimaryKey().Identity()
 			.WithColumn("external_id").AsGuid().NotNullable()
-			.WithColumn("social_club_identifier").AsString(256).NotNullable()
+			.WithColumn("social_club_id").AsString(256).Nullable()
+			.WithColumn("discord_id").AsString(256).Nullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
@@ -31,9 +32,15 @@ public sealed class CreateUsers : Migration
 			.Ascending()
 			.WithOptions().Unique();
 
-		_ = Create.Index("ux_users_social_club_identifier")
+		_ = Create.Index("ux_users_social_club_id")
 			.OnTable(DatabaseTableNames.Users)
-			.OnColumn("social_club_identifier")
+			.OnColumn("social_club_id")
+			.Ascending()
+			.WithOptions().Unique();
+
+		_ = Create.Index("ux_users_discord_id")
+			.OnTable(DatabaseTableNames.Users)
+			.OnColumn("discord_id")
 			.Ascending()
 			.WithOptions().Unique();
 	}
