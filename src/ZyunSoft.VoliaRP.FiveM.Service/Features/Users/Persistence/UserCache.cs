@@ -65,7 +65,7 @@ internal sealed class UserCache(
 		{
 			throw new UserRequiredException();
 		}
-		var aliases = new List<string> { ComposeExternalIdKey(user.Data.ExternalId) };
+		List<string> aliases = [ComposeExternalIdKey(user.Data.ExternalId)];
 		if (user.Data.SocialClubId is not null)
 		{
 			aliases.Add(ComposeSocialClubIdKey(user.Data.SocialClubId));

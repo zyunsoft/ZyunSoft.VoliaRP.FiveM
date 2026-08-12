@@ -33,7 +33,7 @@ public sealed class CompleteAuthorizationWorkflow(
 	{
 		return await completionCoordinator.ExecuteAsync(
 			flowId,
-			() => ExecuteCoreAsync(flowId, state, cancelled, CancellationToken.None));
+			() => ExecuteCoreAsync(flowId, state, cancelled, cancellationToken));
 	}
 
 	private async Task<AuthorizationCompletionResult> ExecuteCoreAsync(

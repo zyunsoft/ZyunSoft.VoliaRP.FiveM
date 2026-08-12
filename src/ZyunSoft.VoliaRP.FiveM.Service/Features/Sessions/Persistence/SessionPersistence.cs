@@ -70,16 +70,25 @@ internal sealed class SessionPersistence(SessionCache cache) : ISessionRepositor
 
 	public async Task<IReadOnlyList<Session>> RevokeByIdentitySessionIdAsync(Guid identitySessionId, CancellationToken cancellationToken = default)
 	{
-		if (identitySessionId == Guid.Empty) throw new SessionIdRequiredException();
+		if (identitySessionId == Guid.Empty)
+		{
+			throw new SessionIdRequiredException();
+		}
 
-		var revoked = new List<Session>();
+		List<Session> revoked = [];
 		foreach (SessionTarget target in Enum.GetValues<SessionTarget>())
 		{
 			SessionCache.SessionEntry? entry = await cache.FindByIdentitySessionIdAsync(target, identitySessionId, cancellationToken);
-			if (entry is null) continue;
+			if (entry is null)
+			{
+				continue;
+			}
 
 			Session session = entry.ToSession(string.Empty);
-			if (await cache.RemoveAsync(target, session.Id, cancellationToken)) revoked.Add(session);
+			if (await cache.RemoveAsync(target, session.Id, cancellationToken))
+			{
+				revoked.Add(session);
+			}
 		}
 
 		return revoked;

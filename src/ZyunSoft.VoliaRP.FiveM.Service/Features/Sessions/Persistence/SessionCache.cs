@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
@@ -47,8 +47,12 @@ internal sealed class SessionCache(
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 		SessionEntry? entry = await FindAsync(target, sessionId, cancellationToken);
-		bool removed = await database.KeyDeleteAsync(ComposeKey(target, sessionId));
-		if (entry is not null) _ = await database.KeyDeleteAsync(ComposeIdentityKey(target, entry.IdentitySessionId));
+		var removed = await database.KeyDeleteAsync(ComposeKey(target, sessionId));
+		if (entry is not null)
+		{
+			_ = await database.KeyDeleteAsync(ComposeIdentityKey(target, entry.IdentitySessionId));
+		}
+
 		return removed;
 	}
 
