@@ -7,7 +7,7 @@ version '0.1.0'
 
 dependencies {
     'bob74_ipl',
-	'mnr_cayo',
+	'cayo-perico-ultimate',
     'volia-textures'
 }
 

@@ -1,6 +1,6 @@
 [submodule "txData/server/resources/[deps]/bob74_ipl"]
 	path = txData/server/resources/[deps]/bob74_ipl
 	url = https://github.com/Bob74/bob74_ipl
-[submodule "txData/server/resources/[deps]/mnr_cayo"]
-	path = txData/server/resources/[deps]/mnr_cayo
-	url = https://github.com/Monarch-Devs/mnr_cayo.git
+[submodule "txData/server/resources/[deps]/cayo-perico-ultimate"]
+	path = txData/server/resources/[deps]/cayo-perico-ultimate
+	url = https://github.com/alexlicuriceanu/cayo-perico-ultimate.git
