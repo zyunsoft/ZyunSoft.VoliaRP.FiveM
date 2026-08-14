@@ -16,7 +16,7 @@ txAdmin, база гравців і журнали не залежать від 
 Production-режим використовує зібрані файли ресурсу: `ui/index.html`.
 
 ```bash
-make ui-client-dev
+make ui-dev
 ```
 
 Команда запускає Vite через Traefik на `https://${UI_DEV_HOST}` і
@@ -27,7 +27,7 @@ server один раз. Далі зміни UI застосовуються че
 Щоб повернути локальну production-збірку:
 
 ```bash
-make ui-client-prod
+make ui-prod
 ```
 
 Після цього також перезапустіть FiveM server.

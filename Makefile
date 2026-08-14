@@ -15,22 +15,24 @@ endif
 .PHONY: help
 help:
 	@echo "Доступні команди:"
-	@echo "  make build      - Зібрати образ"
-	@echo "  make up         - Запустити контейнер"
-	@echo "  make down       - Зупинити контейнер"
-	@echo "  make restart    - Перезапустити контейнер"
-	@echo "  make logs       - Перегляд логів"
+	@echo "  make build      - Зібрати локальний стек"
+	@echo "  make up         - Запустити FiveM, Service та UI"
+	@echo "  make down       - Зупинити локальний стек"
+	@echo "  make restart    - Перезапустити локальний стек"
+	@echo "  make logs       - Перегляд логів локального стека"
 	@echo "  make ps         - Список контейнерів"
 	@echo "  make pull       - Оновити базові образи"
 	@echo "  make rebuild    - Повністю перебудувати образ"
 	@echo "  make shell      - Відкрити shell контейнера"
-	@echo "  make clean      - Видалити зупинені контейнери"
-	@echo "  make build-ui       - Зібрати frontend UI"
-	@echo "  make ui-client-dev  - Увімкнути Vite UI development режим"
-	@echo "  make ui-client-prod - Увімкнути локальний production UI"
-	@echo "  make service-dev-up   - Запустити ASP.NET Service у режимі watch"
-	@echo "  make service-dev-down - Зупинити ASP.NET Service у режимі watch"
-	@echo "  make service-dev-logs - Перегляд логів ASP.NET Service"
+	@echo "  make clean      - Видалити контейнери локального стека"
+	@echo "  make ui-build       - Зібрати Client UI"
+	@echo "  make ui-dev         - Запустити Vite та підключити UI з нього"
+	@echo "  make ui-prod        - Зупинити Vite та повернути зібраний UI"
+	@echo "  make ui-logs        - Перегляд логів Vite"
+	@echo "  make service-up      - Запустити ASP.NET Service з watch"
+	@echo "  make service-down    - Зупинити ASP.NET Service"
+	@echo "  make service-restart - Перезапустити ASP.NET Service"
+	@echo "  make service-logs    - Перегляд логів ASP.NET Service"
 	@echo "  make migrator-build - Зібрати образ мігратора PostgreSQL"
 	@echo "  make migrate-up     - Застосувати всі міграції"
 	@echo "  make migrate-down [VERSION=<версія>] - Відкотити останню або до вказаної міграції"
@@ -42,7 +44,8 @@ build:
 
 .PHONY: up
 up:
-	$(COMPOSE) up -d
+	bash scripts/set-ui-mode.sh dev
+	$(COMPOSE) up -d --remove-orphans
 
 .PHONY: down
 down:
@@ -67,7 +70,8 @@ pull:
 .PHONY: rebuild
 rebuild:
 	$(COMPOSE) build --no-cache
-	$(COMPOSE) up -d --force-recreate
+	bash scripts/set-ui-mode.sh dev
+	$(COMPOSE) up -d --force-recreate --remove-orphans
 
 .PHONY: shell
 shell:
@@ -77,40 +81,48 @@ shell:
 clean:
 	$(COMPOSE) down --remove-orphans
 
-.PHONY: build-ui
-build-ui:
+.PHONY: ui-build
+ui-build:
 ifneq ($(IN_DEVCONTAINER),)
 	corepack yarn install --immutable
 	corepack yarn ui:client:typecheck
 	corepack yarn ui:client:build
 else
-	$(COMPOSE) --profile ui-dev run --rm --build --no-deps ui-dev \
+	$(COMPOSE) run --rm --build --no-deps ui \
 		sh -lc 'yarn install --immutable && yarn ui:client:typecheck && yarn ui:client:build'
 endif
 
-.PHONY: ui-client-dev
-ui-client-dev:
+.PHONY: ui-dev
+ui-dev:
 	bash scripts/set-ui-mode.sh dev
-	$(COMPOSE) --profile ui-dev up -d ui-dev
+	$(COMPOSE) up -d ui
 	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page dev-режиму."
 
-.PHONY: ui-client-prod
-ui-client-prod:
+.PHONY: ui-prod
+ui-prod:
 	bash scripts/set-ui-mode.sh prod
-	$(COMPOSE) --profile ui-dev stop ui-dev
+	$(COMPOSE) stop ui
 	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page production-режиму."
 
-.PHONY: service-dev-up
-service-dev-up:
-	$(COMPOSE) --profile service-dev up -d service-dev
+.PHONY: ui-logs
+ui-logs:
+	$(COMPOSE) logs -f ui
 
-.PHONY: service-dev-down
-service-dev-down:
-	$(COMPOSE) --profile service-dev stop service-dev
+.PHONY: service-up
+service-up:
+	$(COMPOSE) up -d service
 
-.PHONY: service-dev-logs
-service-dev-logs:
-	$(COMPOSE) --profile service-dev logs -f service-dev
+.PHONY: service-down
+service-down:
+	$(COMPOSE) stop service
+
+.PHONY: service-restart
+service-restart:
+	$(COMPOSE) restart service
+
+.PHONY: service-logs
+service-logs:
+	$(COMPOSE) logs -f service
 
 .PHONY: migrator-build
 migrator-build:

@@ -46,7 +46,7 @@ services:
     networks:
       - proxy
 
-  ui-dev:
+  ui:
     build:
       context: .
       dockerfile: Dockerfile
@@ -75,10 +75,7 @@ services:
     networks:
       - proxy
 
-    profiles:
-      - ui-dev
-
-  service-dev:
+  service:
     build:
       context: .
       dockerfile: Dockerfile
@@ -118,9 +115,6 @@ services:
 
     networks:
       - proxy
-
-    profiles:
-      - service-dev
 
   migrator:
     build:
