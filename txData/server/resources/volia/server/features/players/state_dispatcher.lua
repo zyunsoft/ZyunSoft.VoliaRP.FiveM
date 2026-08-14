@@ -115,7 +115,7 @@ end
 ---@param playerSource integer
 ---@param modelOverride string|nil
 ---@param reason string|nil
----@return boolean, string|table
+---@return boolean, VoliaPlayerState|string
 function VoliaPlayerStateDispatcher.setRuntimeModelOverride(playerSource, modelOverride, reason)
     if modelOverride ~= nil and not VoliaContracts.isNonEmptyString(modelOverride, 256) then
         return false, "Тимчасова модель має бути непорожнім assetId"
@@ -130,7 +130,7 @@ function VoliaPlayerStateDispatcher.setRuntimeModelOverride(playerSource, modelO
         return false, "Тимчасова модель вже має це значення"
     end
 
-    local nextState = VoliaPlayerStateStore.get(playerSource)
+	local nextState = currentState
     nextState.runtimeAppearance.modelOverride = modelOverride
     nextState.revision = VoliaPlayerSession.nextStateRevision(playerSource)
     nextState.updatedAt = os.time()
