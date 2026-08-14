@@ -30,8 +30,29 @@
                 "SeyyedKhandon.firacode",
                 "DominicVonk.vscode-resx-editor",
                 "cweijan.vscode-database-client2",
-                "ginfuru.better-nunjucks"
-            ]
+                "ginfuru.better-nunjucks",
+                "sumneko.lua"
+            ],
+            "settings": {
+                "Lua.runtime.version": "Lua 5.4",
+                "Lua.runtime.nonstandardSymbol": [
+                    "/**/",
+                    "`",
+                    "+=",
+                    "-=",
+                    "*=",
+                    "/=",
+                    "<<=",
+                    ">>=",
+                    "&=",
+                    "|=",
+                    "^="
+                ],
+                "Lua.runtime.plugin": "/workspace/tools/lua-addons/fivem-lls-addon/plugin.lua",
+                "Lua.workspace.library": [
+                    "/workspace/tools/lua-addons/fivem-lls-addon/library"
+                ]
+            }
         }
     }
 }
