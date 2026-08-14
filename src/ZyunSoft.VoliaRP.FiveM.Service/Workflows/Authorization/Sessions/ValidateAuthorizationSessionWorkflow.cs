@@ -26,7 +26,14 @@ public sealed class ValidateAuthorizationSessionWorkflow(
 			throw new AuthorizationSessionCredentialsRequiredException();
 		}
 
-		if (credentials.SessionId.Value == Guid.Empty || string.IsNullOrWhiteSpace(credentials.SessionSecret))
+		if (credentials.SessionId.Value == Guid.Empty
+			|| string.IsNullOrWhiteSpace(credentials.SessionSecret)
+			|| credentials.SessionSecret.Length > 4096
+			|| string.IsNullOrWhiteSpace(credentials.SocialClubId.Value)
+			|| credentials.SocialClubId.Value.Length > 128
+			|| (credentials.DiscordId is not null
+				&& (string.IsNullOrWhiteSpace(credentials.DiscordId.Value.Value)
+					|| credentials.DiscordId.Value.Value.Length > 64)))
 		{
 			throw new AuthorizationSessionCredentialsInvalidException();
 		}
@@ -74,6 +81,7 @@ public sealed class ValidateAuthorizationSessionWorkflow(
 		{
 			throw new AuthorizationSessionCredentialsInvalidException();
 		}
+		EnsurePlayerIdentifiers(user, credentials);
 		if (recovery is not null)
 		{
 			serverSession = await sessionRepository.RestoreAsync(recovery, cancellationToken);
@@ -103,8 +111,22 @@ public sealed class ValidateAuthorizationSessionWorkflow(
 			throw new AuthorizationSessionCredentialsInvalidException();
 		}
 	}
+
+	private static void EnsurePlayerIdentifiers(User user, AuthorizationSessionCredentials credentials)
+	{
+		if (user.Data.SocialClubId is null
+			|| user.Data.SocialClubId.Value != credentials.SocialClubId
+			|| (credentials.DiscordId is not null && user.Data.DiscordId != credentials.DiscordId.Value))
+		{
+			throw new AuthorizationSessionIdentifierMismatchException();
+		}
+	}
 }
 
-public sealed record AuthorizationSessionCredentials(SessionId SessionId, string SessionSecret);
+public sealed record AuthorizationSessionCredentials(
+	SessionId SessionId,
+	string SessionSecret,
+	SocialClubId SocialClubId,
+	DiscordId? DiscordId);
 
 public sealed record AuthorizationSessionValidationResult(Session Session, User User);

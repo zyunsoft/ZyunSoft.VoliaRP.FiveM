@@ -8,6 +8,28 @@ function VoliaContracts.isNonEmptyString(value, maximumLength)
         and (maximumLength == nil or #value <= maximumLength)
 end
 
+local function isBoundedClientPayload(value, depth, budget)
+    if depth > 4 then return false end
+
+    for key, item in pairs(value) do
+        budget.count = budget.count + 1
+        if budget.count > 64 or not VoliaContracts.isNonEmptyString(key, 100) then
+            return false
+        end
+
+        local itemType = type(item)
+        if itemType == "string" then
+            if #item > 4096 then return false end
+        elseif itemType == "table" then
+            if not isBoundedClientPayload(item, depth + 1, budget) then return false end
+        elseif itemType ~= "number" and itemType ~= "boolean" then
+            return false
+        end
+    end
+
+    return true
+end
+
 ---@param value unknown
 ---@return boolean
 function VoliaContracts.isPlayerState(value)
@@ -43,7 +65,9 @@ function VoliaContracts.isClientRequest(value)
     return type(value) == "table"
         and VoliaContracts.isNonEmptyString(value.id, 128)
         and VoliaContracts.isNonEmptyString(value.action, 100)
-        and (value.payload == nil or type(value.payload) == "table")
+        and (value.payload == nil
+            or (type(value.payload) == "table"
+                and isBoundedClientPayload(value.payload, 1, { count = 0 })))
 end
 
 function VoliaContracts.isServiceEvent(value)

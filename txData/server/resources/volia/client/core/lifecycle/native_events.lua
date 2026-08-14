@@ -5,7 +5,7 @@ AddEventHandler("onClientResourceStart", function(resourceName)
         return
     end
 
-    TriggerServerEvent("volia:state:requestSnapshot")
+    VoliaRequestBus.send("state.requestSnapshot")
 end)
 
 AddEventHandler("onClientResourceStop", function(resourceName)

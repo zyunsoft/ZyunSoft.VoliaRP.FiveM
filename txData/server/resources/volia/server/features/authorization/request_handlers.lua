@@ -1,13 +1,5 @@
 -- Дії авторизації, доступні лише через VoliaRequestDispatcher.
 
-local function removePrefix(value, prefix)
-    if type(value) ~= "string" then
-        return nil
-    end
-
-    return value:sub(1, #prefix) == prefix and value:sub(#prefix + 1) or value
-end
-
 local function createCorrelationId(playerSource)
     return ("authorization:%s:%s:%s")
         :format(playerSource, VoliaPlayerSession.getGeneration(playerSource), GetGameTimer())
@@ -148,13 +140,19 @@ VoliaRequestDispatcher.register(
         lifecycle = "guest",
         authorization = { required = true, denied = true, expired = true, session_terminated = true }
     },
-    function(playerSource, payload, _, respond)
-        if type(payload) ~= "table"
-            or type(payload.id) ~= "string" or payload.id == ""
-            or type(payload.secret) ~= "string" or payload.secret == "" then
-            respond(false, "Збережені дані сесії некоректні")
-            return
-        end
+	function(playerSource, payload, _, respond)
+		if type(payload) ~= "table"
+			or not VoliaContracts.isNonEmptyString(payload.id, 64)
+			or not VoliaContracts.isNonEmptyString(payload.secret, 4096) then
+			respond(false, "Збережені дані сесії некоректні")
+			return
+		end
+
+		local identifiers, identifiersError = VoliaPlayerIdentifiers.resolve(playerSource)
+		if identifiers == nil then
+			respond(false, identifiersError)
+			return
+		end
 
         local operation, operationError = VoliaAuthorizationOperationRegistry.begin(playerSource, "resume_session")
         if operation == nil then
@@ -164,21 +162,28 @@ VoliaRequestDispatcher.register(
 
         ServiceClient.post(
             "/api/server/authorization/session/validate",
-            {
-                sessionId = payload.id,
-                sessionSecret = payload.secret
-            },
+			{
+				sessionId = payload.id,
+				sessionSecret = payload.secret,
+				socialClubId = identifiers.socialClubId,
+				discordId = identifiers.discordId
+			},
             function(validation, error)
                 if not VoliaAuthorizationOperationRegistry.isCurrent(operation) then
                     return
                 end
 
-                if error ~= nil or not VoliaContracts.isSessionValidation(validation) then
+				if error ~= nil or not VoliaContracts.isSessionValidation(validation) then
                     print(("[Volia] Не вдалося відновити сесію гравця %s: %s")
                         :format(tostring(playerSource),
                             describeServiceError(error, "Service повернув некоректну відповідь")))
-                    VoliaAuthorizationOperationRegistry.finish(operation)
-                    respond(false, "Збережена сесія більше не дійсна")
+					VoliaAuthorizationOperationRegistry.finish(operation)
+					if error ~= nil and error.code == "authorization_identifier_mismatch" then
+						Citizen.SetTimeout(0, function()
+							DropPlayer(playerSource, "Ідентифікатори Rockstar або Discord не відповідають сесії")
+						end)
+					end
+					respond(false, "Збережена сесія більше не дійсна")
                     return
                 end
 
@@ -370,19 +375,16 @@ VoliaRequestDispatcher.register(
 		lifecycle = "guest",
 		authorization = { required = true, denied = true, expired = true, session_terminated = true }
     },
-    function(playerSource, _, _, respond)
-        -- FiveM не надає окремого Social Club identifier на сервері.
-        -- License є стабільним Rockstar/FiveM-ідентифікатором, який використовуємо як local social club id.
-        local socialClubId = removePrefix(GetPlayerIdentifierByType(playerSource, "license"), "license:")
-        if socialClubId == nil then
-            return false, "Не вдалося визначити ідентифікатор Rockstar"
-        end
+	function(playerSource, _, _, respond)
+		local identifiers, identifiersError = VoliaPlayerIdentifiers.resolve(playerSource)
+		if identifiers == nil then
+			return false, identifiersError
+		end
 
-        local discordId = removePrefix(GetPlayerIdentifierByType(playerSource, "discord"), "discord:")
-        local correlationId = createCorrelationId(playerSource)
-        startFlow(playerSource, "/api/server/authorization/identifiers", {
-            socialClubId = socialClubId,
-            discordId = discordId,
+		local correlationId = createCorrelationId(playerSource)
+		startFlow(playerSource, "/api/server/authorization/identifiers", {
+			socialClubId = identifiers.socialClubId,
+			discordId = identifiers.discordId,
             correlationId = correlationId,
             clientIpAddress = getClientIpAddress(playerSource)
         }, respond)
@@ -394,18 +396,20 @@ VoliaRequestDispatcher.register(
 		lifecycle = "guest",
 		authorization = { required = true, denied = true, expired = true, session_terminated = true }
     },
-    function(playerSource, payload, _, respond)
+	function(playerSource, payload, _, respond)
         if type(payload) ~= "table" or type(payload.nickname) ~= "string" then
             return false, "Вкажіть нікнейм"
         end
 
-        local nickname = payload.nickname:match("^%s*(.-)%s*$")
-        if nickname == "" or #nickname > 64 then return false, "Нікнейм має містити від 1 до 64 символів" end
+		local nickname = payload.nickname:match("^%s*(.-)%s*$")
+		if nickname == "" or #nickname > 64 then return false, "Нікнейм має містити від 1 до 64 символів" end
+		local identifiers, identifiersError = VoliaPlayerIdentifiers.resolve(playerSource)
+		if identifiers == nil then return false, identifiersError end
 
-        startFlow(playerSource, "/api/server/authorization/nickname", {
-            nickname = nickname,
-			socialClubId = removePrefix(GetPlayerIdentifierByType(playerSource, "license"), "license:"),
-			discordId = removePrefix(GetPlayerIdentifierByType(playerSource, "discord"), "discord:"),
+		startFlow(playerSource, "/api/server/authorization/nickname", {
+			nickname = nickname,
+			socialClubId = identifiers.socialClubId,
+			discordId = identifiers.discordId,
             correlationId = createCorrelationId(playerSource),
             clientIpAddress = getClientIpAddress(playerSource)
         }, respond)
@@ -417,12 +421,12 @@ VoliaRequestDispatcher.register(
 		lifecycle = "guest",
 		authorization = { required = true, denied = true, expired = true, session_terminated = true }
     },
-    function(playerSource, _, _, respond)
-        local socialClubId = removePrefix(GetPlayerIdentifierByType(playerSource, "license"), "license:")
-        local discordId = removePrefix(GetPlayerIdentifierByType(playerSource, "discord"), "discord:")
-        startFlow(playerSource, "/api/server/authorization/registration", {
-			socialClubId = socialClubId,
-			discordId = discordId,
+	function(playerSource, _, _, respond)
+		local identifiers, identifiersError = VoliaPlayerIdentifiers.resolve(playerSource)
+		if identifiers == nil then return false, identifiersError end
+		startFlow(playerSource, "/api/server/authorization/registration", {
+			socialClubId = identifiers.socialClubId,
+			discordId = identifiers.discordId,
             correlationId = createCorrelationId(playerSource),
             clientIpAddress = getClientIpAddress(playerSource)
         }, respond)

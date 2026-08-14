@@ -29,7 +29,15 @@ local function decodeResponse(responseBody)
 end
 
 local function buildError(statusCode, errorData, responseBody)
-    local message = errorData
+    local responseData = nil
+    if type(responseBody) == "string" and responseBody ~= "" then
+        local decoded, decodeError = decodeResponse(responseBody)
+        if decodeError == nil and type(decoded) == "table" then
+            responseData = decoded
+        end
+    end
+
+    local message = responseData and (responseData.message or responseData.detail or responseData.title) or errorData
 
     if message == nil or message == "" then
         message = "Запит до Service завершився помилкою HTTP зі статусом " .. tostring(statusCode)
@@ -38,7 +46,7 @@ local function buildError(statusCode, errorData, responseBody)
     return {
         status = statusCode,
         message = message,
-        body = responseBody
+        code = responseData and responseData.code or nil
     }
 end
 
@@ -109,8 +117,7 @@ function ServiceClient.request(method, path, body, callback)
         if decodeError ~= nil then
             complete(nil, {
                 status = statusCode,
-                message = decodeError,
-                body = responseBody
+                message = decodeError
             })
             return
         end

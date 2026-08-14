@@ -65,25 +65,27 @@ local function sendResponse(playerSource, request, success, message, data)
 end
 
 RegisterNetEvent("volia:request", function(request)
-		local playerSource = tonumber(source)
-		if not VoliaContracts.isClientRequest(request) then
-			return
-		end
-		if not consumeRateLimit(playerSource)
-			or not consumeAuthorizationRateLimit(playerSource, request.action) then
-			TriggerClientEvent("volia:request:response", playerSource, {
-				id = request.id,
-				action = request.action,
-				success = false,
-				message = "Забагато запитів. Спробуйте трохи пізніше"
-			})
-			return
-		end
+	local playerSource = tonumber(source)
+	if playerSource == nil or not consumeRateLimit(playerSource) then
+		return
+	end
+	if not VoliaContracts.isClientRequest(request) then
+		return
+	end
+	if not consumeAuthorizationRateLimit(playerSource, request.action) then
+		TriggerClientEvent("volia:request:response", playerSource, {
+			id = request.id,
+			action = request.action,
+			success = false,
+			message = "Забагато запитів. Спробуйте трохи пізніше"
+		})
+		return
+	end
 
-		local action = request.action
-		local registered = handlers[action]
-		local responded = false
-		local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
+	local action = request.action
+	local registered = handlers[action]
+	local responded = false
+	local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
 
 	local function respond(success, message, data)
 		if responded then
@@ -91,12 +93,12 @@ RegisterNetEvent("volia:request", function(request)
 		end
 
 		responded = true
-			if sessionGeneration ~= nil and VoliaPlayerSession.isCurrent(playerSource, sessionGeneration) then
-				sendResponse(playerSource, request, success, message, data)
-			end
+		if sessionGeneration ~= nil and VoliaPlayerSession.isCurrent(playerSource, sessionGeneration) then
+			sendResponse(playerSource, request, success, message, data)
 		end
+	end
 
-		if registered == nil then
+	if registered == nil then
 		respond(false, "Невідомий або некоректний запит")
 		return
 	end
@@ -106,8 +108,8 @@ RegisterNetEvent("volia:request", function(request)
 		action = action,
 		payload = request.payload,
 		state = nil,
-			requirements = registered.requirements,
-			sessionGeneration = sessionGeneration
+		requirements = registered.requirements,
+		sessionGeneration = sessionGeneration
 	}
 
 	local function execute(index)
@@ -126,7 +128,9 @@ RegisterNetEvent("volia:request", function(request)
 			respond)
 
 		if not ok then
-			respond(false, success)
+			print(("[Volia] Помилка handler '%s' гравця %s: %s")
+				:format(tostring(action), tostring(playerSource), tostring(success)))
+			respond(false, "Внутрішня помилка обробки запиту")
 			return
 		end
 
@@ -137,7 +141,9 @@ RegisterNetEvent("volia:request", function(request)
 
 	local ok, errorMessage = pcall(execute, 1)
 	if not ok then
-		respond(false, errorMessage)
+		print(("[Volia] Помилка pipeline '%s' гравця %s: %s")
+			:format(tostring(action), tostring(playerSource), tostring(errorMessage)))
+		respond(false, "Внутрішня помилка обробки запиту")
 	end
 end)
 

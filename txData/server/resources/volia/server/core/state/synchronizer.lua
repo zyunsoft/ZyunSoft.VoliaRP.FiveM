@@ -24,10 +24,6 @@ local function sendPlayerSnapshot(playerSource)
         playerState)
 end
 
-RegisterNetEvent("volia:state:requestSnapshot", function()
-    sendSnapshot(source)
-end)
-
 RegisterNetEvent("volia:state:applied", function(revision)
     local playerSource = source
     local currentState = VoliaServerState.getSnapshot()

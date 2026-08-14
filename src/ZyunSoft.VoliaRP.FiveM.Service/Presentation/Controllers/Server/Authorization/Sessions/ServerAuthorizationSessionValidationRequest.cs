@@ -8,5 +8,13 @@ public sealed class ServerAuthorizationSessionValidationRequest
 	public Guid SessionId { get; init; }
 
 	[Required]
+	[StringLength(4096, MinimumLength = 1)]
 	public string SessionSecret { get; init; } = string.Empty;
+
+	[Required]
+	[StringLength(128, MinimumLength = 1)]
+	public string SocialClubId { get; init; } = string.Empty;
+
+	[StringLength(64, MinimumLength = 1)]
+	public string? DiscordId { get; init; }
 }

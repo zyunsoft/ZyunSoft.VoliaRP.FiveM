@@ -51,6 +51,7 @@ server_scripts {
     'server/core/lifecycle/native_events.lua',
     'server/features/players/state_store.lua',
     'server/features/players/state_dispatcher.lua',
+    'server/features/players/identifiers.lua',
     'server/features/players/session.lua',
     'server/features/authorization/completion.lua',
     'server/features/authorization/operation_registry.lua',

@@ -9,3 +9,5 @@ public sealed class AuthorizationSessionCredentialsRequiredException : Authoriza
 public sealed class AuthorizationSessionCredentialsInvalidException : AuthorizationSessionException;
 
 public sealed class AuthorizationSessionUserNotFoundException : AuthorizationSessionException;
+
+public sealed class AuthorizationSessionIdentifierMismatchException : AuthorizationSessionException;
