@@ -104,9 +104,6 @@ services:
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
 
-    ports:
-      - "8080:8080"
-
     volumes:
       - ${HOST_WORKSPACE_FOLDER:-.}:/workspace
 

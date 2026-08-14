@@ -6,7 +6,7 @@ export const frontendTargets = {
 	client: {
 		base: './',
 		manifest: false,
-		root: resolve(projectRoot, 'src/Frontend'),
+		root: resolve(projectRoot, 'src/UI'),
 		outDir: resolve(projectRoot, 'txData/server/resources/volia/ui'),
 		inputs: {
 			index: 'index.html',

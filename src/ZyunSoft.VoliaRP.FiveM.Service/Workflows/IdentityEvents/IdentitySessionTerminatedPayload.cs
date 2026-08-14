@@ -1,5 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.ServiceEvents;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Sessions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.IdentityEvents;
 
@@ -10,5 +11,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.IdentityEvents;
 [ServiceEventType("identity.session-terminated")]
 public sealed record IdentitySessionTerminatedPayload(
 	Guid DeliveryId,
-	Guid SessionId,
+	SessionId SessionId,
 	SessionTarget Target) : IServiceEventPayload;

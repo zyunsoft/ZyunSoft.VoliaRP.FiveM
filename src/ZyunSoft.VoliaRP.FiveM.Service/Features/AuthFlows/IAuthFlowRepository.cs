@@ -6,11 +6,11 @@ public interface IAuthFlowRepository
 
 	Task<AuthFlow?> FindAsync(
 		AuthFlowTarget target,
-		Guid flowId,
+		AuthFlowId flowId,
 		CancellationToken cancellationToken = default);
 
 	Task<bool> RemoveAsync(
 		AuthFlowTarget target,
-		Guid flowId,
+		AuthFlowId flowId,
 		CancellationToken cancellationToken = default);
 }

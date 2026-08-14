@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
@@ -21,41 +22,31 @@ internal sealed class UserCache(
 {
 	private const string ModelKeyPrefix = "users:id:";
 
-	public Task<UserCacheEntry?> FindByExternalIdAsync(
-		Guid externalId,
+	public Task<UserCacheEntry?> FindByIdentityUserIdAsync(
+		IdentityUserId identityUserId,
 		CancellationToken cancellationToken = default)
 	{
-		return GetByAliasAsync(ComposeExternalIdKey(externalId), cancellationToken);
+		return GetByAliasAsync(ComposeIdentityUserIdKey(identityUserId), cancellationToken);
 	}
 
 	public Task<UserCacheEntry?> FindByIdAsync(
-		long id,
+		UserId id,
 		CancellationToken cancellationToken = default)
 	{
 		return GetAsync(ComposeIdKey(id), cancellationToken);
 	}
 
 	public Task<UserCacheEntry?> FindBySocialClubIdAsync(
-		string socialClubId,
+		SocialClubId socialClubId,
 		CancellationToken cancellationToken = default)
 	{
-		if (string.IsNullOrWhiteSpace(socialClubId))
-		{
-			throw new UserSocialClubIdRequiredException();
-		}
-
 		return GetByAliasAsync(ComposeSocialClubIdKey(socialClubId), cancellationToken);
 	}
 
 	public Task<UserCacheEntry?> FindByDiscordIdAsync(
-		string discordId,
+		DiscordId discordId,
 		CancellationToken cancellationToken = default)
 	{
-		if (string.IsNullOrWhiteSpace(discordId))
-		{
-			throw new UserDiscordIdRequiredException();
-		}
-
 		return GetByAliasAsync(ComposeDiscordIdKey(discordId), cancellationToken);
 	}
 
@@ -65,16 +56,13 @@ internal sealed class UserCache(
 		{
 			throw new UserRequiredException();
 		}
-		List<string> aliases = [ComposeExternalIdKey(user.Data.ExternalId)];
+		List<string> aliases = [ComposeIdentityUserIdKey(user.Data.IdentityUserId)];
 		if (user.Data.SocialClubId is not null)
 		{
-			aliases.Add(ComposeSocialClubIdKey(user.Data.SocialClubId));
+			aliases.Add(ComposeSocialClubIdKey(user.Data.SocialClubId.Value));
 		}
 
-		if (user.Data.DiscordId is not null)
-		{
-			aliases.Add(ComposeDiscordIdKey(user.Data.DiscordId));
-		}
+		aliases.Add(ComposeDiscordIdKey(user.Data.DiscordId));
 
 		return StoreAsync(
 			ComposeIdKey(user.Id),
@@ -83,29 +71,29 @@ internal sealed class UserCache(
 			cancellationToken: cancellationToken);
 	}
 
-	private string ComposeIdKey(long id)
+	private string ComposeIdKey(UserId id)
 	{
-		return ComposeKey(ModelKeyPrefix) + id.ToString(CultureInfo.InvariantCulture);
+		return ComposeKey(ModelKeyPrefix) + id.Value.ToString(CultureInfo.InvariantCulture);
 	}
 
-	private string ComposeExternalIdKey(Guid externalId)
+	private string ComposeIdentityUserIdKey(IdentityUserId identityUserId)
 	{
-		return ComposeKey($"users:external-id:{externalId:D}".ToLowerInvariant());
+		return ComposeKey($"users:identity-user-id:{identityUserId.Value:D}".ToLowerInvariant());
 	}
 
-	private string ComposeSocialClubIdKey(string socialClubId)
+	private string ComposeSocialClubIdKey(SocialClubId socialClubId)
 	{
-		return ComposeKey($"users:social-club-id:{socialClubId.Trim()}");
+		return ComposeKey($"users:social-club-id:{socialClubId.Value}");
 	}
 
-	private string ComposeDiscordIdKey(string discordId)
+	private string ComposeDiscordIdKey(DiscordId discordId)
 	{
-		return ComposeKey($"users:discord-id:{discordId.Trim()}");
+		return ComposeKey($"users:discord-id:{discordId.Value}");
 	}
 }
 
 internal sealed record UserCacheEntry(
-	long Id,
+	UserId Id,
 	UserData Data)
 {
 	public User ToAggregate()

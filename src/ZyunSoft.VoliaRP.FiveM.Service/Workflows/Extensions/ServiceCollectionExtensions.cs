@@ -1,5 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.IdentityEvents.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.TwoFactorAuthentication.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
@@ -14,6 +15,7 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddAuthorizationWorkflowDependencies()
-			.AddIdentityEventWorkflowDependencies();
+			.AddIdentityEventWorkflowDependencies()
+			.AddTwoFactorAuthenticationWorkflowDependencies();
 	}
 }

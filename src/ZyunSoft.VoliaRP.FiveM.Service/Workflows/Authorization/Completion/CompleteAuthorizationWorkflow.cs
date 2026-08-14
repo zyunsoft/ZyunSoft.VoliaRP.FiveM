@@ -4,11 +4,13 @@ using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 
 using ZyunSoft.Identity.ApiClient;
+using ZyunSoft.Identity.ApiClient.Contracts.Constants;
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.Session;
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.ServiceEvents;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Sessions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Completion;
@@ -23,10 +25,11 @@ public sealed class CompleteAuthorizationWorkflow(
 	ServiceEventPublisher serviceEventPublisher,
 	AuthorizationCompletionCoordinator completionCoordinator,
 	ISessionRepository sessionRepository,
-	IAuthFlowRepository authFlowRepository)
+	IAuthFlowRepository authFlowRepository,
+	JsonSerializerOptions jsonSerializerOptions)
 {
 	public async Task<AuthorizationCompletionResult> ExecuteAsync(
-		Guid flowId,
+		AuthFlowId flowId,
 		string state,
 		bool cancelled,
 		CancellationToken cancellationToken = default)
@@ -37,12 +40,12 @@ public sealed class CompleteAuthorizationWorkflow(
 	}
 
 	private async Task<AuthorizationCompletionResult> ExecuteCoreAsync(
-		Guid flowId,
+		AuthFlowId flowId,
 		string state,
 		bool cancelled,
 		CancellationToken cancellationToken)
 	{
-		if (flowId == Guid.Empty)
+		if (flowId.Value == Guid.Empty)
 		{
 			throw new AuthorizationCompletionFlowIdRequiredException();
 		}
@@ -59,9 +62,9 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowId,
 				flowState,
 				AuthorizationCompletionStatus.Cancelled,
-				externalUserId: null,
+				identityUserId: null,
 				session: null,
-				errorCode: "authorization_cancelled",
+				errorCode: AuthorizationErrorCodes.Cancelled,
 				cancellationToken);
 			_ = await authFlowRepository.RemoveAsync(flowState.Target, flowId, cancellationToken);
 
@@ -70,25 +73,30 @@ public sealed class CompleteAuthorizationWorkflow(
 
 		try
 		{
-			if (flowState.Target == AuthFlowTarget.Server && string.IsNullOrWhiteSpace(flowState.SocialClubId))
+			if (flowState.Target == AuthFlowTarget.Server && flowState.SocialClubId is null)
 			{
 				throw new AuthorizationCompletionSocialClubIdRequiredException();
 			}
 
 			SessionCredentialsDto session = await identityClient.CreateSessionFromConfirmedAuthFlowAsync(
-				flowId,
+				flowId.Value,
 				cancellationToken);
 			UserDto identityUser = await identityClient.GetUserBySessionAsync(session, cancellationToken);
+			DiscordId identityDiscordId = GetDiscordId(identityUser);
+			if (flowState.DiscordId is not null && flowState.DiscordId != identityDiscordId)
+			{
+				throw new AuthorizationCompletionDiscordIdMismatchException();
+			}
 
 			User user = await userRepository.SaveAsync(
 				new UserData(
-					identityUser.ExternalId,
+					new IdentityUserId(identityUser.ExternalId),
 					flowState.SocialClubId,
-					flowState.DiscordId),
+					identityDiscordId),
 				cancellationToken);
 			Session serverSession = await sessionRepository.SaveAsync(
 				SessionTarget.Server,
-				identityUser.ExternalId,
+				new IdentityUserId(identityUser.ExternalId),
 				user.Id,
 				session,
 				cancellationToken);
@@ -97,8 +105,8 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowId,
 				flowState,
 				AuthorizationCompletionStatus.Completed,
-				identityUser.ExternalId,
-				new SessionCredentialsDto(serverSession.Id, serverSession.Secret),
+				new IdentityUserId(identityUser.ExternalId),
+				new AuthorizationCompletionSession(serverSession.Id, serverSession.Secret),
 				errorCode: null,
 				cancellationToken);
 			_ = await authFlowRepository.RemoveAsync(flowState.Target, flowId, cancellationToken);
@@ -119,9 +127,9 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowId,
 				flowState,
 				AuthorizationCompletionStatus.Failed,
-				externalUserId: null,
+				identityUserId: null,
 				session: null,
-				errorCode: exception.GetType().Name,
+				errorCode: ResolveErrorCode(exception),
 				cancellationToken);
 
 			throw;
@@ -129,11 +137,11 @@ public sealed class CompleteAuthorizationWorkflow(
 	}
 
 	private async Task PublishStateAsync(
-		Guid flowId,
+		AuthFlowId flowId,
 		AuthFlowState flowState,
 		AuthorizationCompletionStatus status,
-		Guid? externalUserId,
-		SessionCredentialsDto? session,
+		IdentityUserId? identityUserId,
+		AuthorizationCompletionSession? session,
 		string? errorCode,
 		CancellationToken cancellationToken)
 	{
@@ -148,15 +156,40 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowState.Target,
 				flowState.CorrelationId,
 				status,
-				externalUserId,
-				session is null ? null : new AuthorizationCompletionSession(session.Id, session.Secret),
+				identityUserId,
+				session,
 				errorCode),
 			new ServiceEventContext
 			{
-				CorrelationId = flowState.CorrelationId,
+				CorrelationId = flowState.CorrelationId.Value,
 				Origin = "identity.authorization"
 			},
 			cancellationToken);
+	}
+
+	private static string ResolveErrorCode(Exception exception)
+	{
+		return exception switch
+		{
+			UserDataMismatchException or
+			UserSocialClubIdAlreadyAssignedException or
+			UserDiscordIdAlreadyAssignedException or
+			AuthorizationCompletionDiscordIdMismatchException => AuthorizationErrorCodes.IdentifierMismatch,
+			_ => exception.GetType().Name
+		};
+	}
+
+	private static DiscordId GetDiscordId(UserDto identityUser)
+	{
+		ArgumentNullException.ThrowIfNull(identityUser);
+		UserExternalAccountDto? discordAccount = identityUser.ExternalAccounts.FirstOrDefault(
+			account => account.Provider == AuthenticationProviders.Discord);
+		if (discordAccount is null || string.IsNullOrWhiteSpace(discordAccount.ProviderId))
+		{
+			throw new AuthorizationCompletionDiscordIdRequiredException();
+		}
+
+		return new DiscordId(discordAccount.ProviderId);
 	}
 
 	private AuthFlowState UnprotectState(string protectedState)
@@ -167,7 +200,7 @@ public sealed class CompleteAuthorizationWorkflow(
 				.CreateProtector(AuthFlowConstants.StateProtectionPurpose)
 				.Unprotect(protectedState);
 
-			return JsonSerializer.Deserialize<AuthFlowState>(json)
+			return JsonSerializer.Deserialize<AuthFlowState>(json, jsonSerializerOptions)
 				?? throw new AuthorizationCompletionStateInvalidException();
 		}
 		catch (AuthorizationCompletionStateInvalidException)
@@ -182,7 +215,7 @@ public sealed class CompleteAuthorizationWorkflow(
 }
 
 public sealed record AuthorizationCompletionResult(
-	Guid FlowId,
+	AuthFlowId FlowId,
 	AuthFlowState State,
 	User User,
 	SessionCredentialsDto Session);

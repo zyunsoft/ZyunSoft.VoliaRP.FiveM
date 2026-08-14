@@ -1,6 +1,7 @@
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.Session;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.ServiceEvents;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Sessions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.IdentityEvents;
 
@@ -18,7 +19,7 @@ public sealed class DispatchIdentitySessionTerminatedWorkflow(
 		ArgumentNullException.ThrowIfNull(delivery);
 
 		IReadOnlyList<Session> sessions = await sessionRepository.RevokeByIdentitySessionIdAsync(
-			delivery.SessionId,
+			new IdentitySessionId(delivery.SessionId),
 			cancellationToken);
 
 		foreach (Session session in sessions)

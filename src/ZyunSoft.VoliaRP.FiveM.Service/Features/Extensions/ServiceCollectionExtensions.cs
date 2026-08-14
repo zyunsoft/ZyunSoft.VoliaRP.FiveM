@@ -1,6 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.ServiceEvents.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Sessions.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.TwoFactorAuthentication.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Extensions;
@@ -22,6 +23,7 @@ internal static class ServiceCollectionExtensions
 			.AddServiceEventDependencies(configuration)
 			.AddAuthFlowDependencies()
 			.AddSessionDependencies()
+			.AddTwoFactorAuthenticationDependencies(configuration)
 			.AddUserDependencies();
 	}
 }

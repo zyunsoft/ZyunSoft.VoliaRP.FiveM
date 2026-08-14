@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 
 using Microsoft.Extensions.Caching.Memory;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Completion;
 
 /// <summary>
@@ -10,10 +12,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Completion;
 public sealed class AuthorizationCompletionCoordinator(IMemoryCache memoryCache)
 {
 	private static readonly TimeSpan ResultLifetime = TimeSpan.FromMinutes(30);
-	private readonly ConcurrentDictionary<Guid, Lazy<Task<AuthorizationCompletionResult>>> inFlight = new();
+	private readonly ConcurrentDictionary<AuthFlowId, Lazy<Task<AuthorizationCompletionResult>>> inFlight = new();
 
 	public async Task<AuthorizationCompletionResult> ExecuteAsync(
-		Guid flowId,
+		AuthFlowId flowId,
 		Func<Task<AuthorizationCompletionResult>> operation)
 	{
 		ArgumentNullException.ThrowIfNull(operation);
@@ -39,20 +41,20 @@ public sealed class AuthorizationCompletionCoordinator(IMemoryCache memoryCache)
 		}
 		catch
 		{
-			_ = inFlight.TryRemove(new KeyValuePair<Guid, Lazy<Task<AuthorizationCompletionResult>>>(flowId, lazyOperation));
+			_ = inFlight.TryRemove(new KeyValuePair<AuthFlowId, Lazy<Task<AuthorizationCompletionResult>>>(flowId, lazyOperation));
 			throw;
 		}
 		finally
 		{
 			if (lazyOperation.IsValueCreated && lazyOperation.Value.IsCompletedSuccessfully)
 			{
-				_ = inFlight.TryRemove(new KeyValuePair<Guid, Lazy<Task<AuthorizationCompletionResult>>>(flowId, lazyOperation));
+				_ = inFlight.TryRemove(new KeyValuePair<AuthFlowId, Lazy<Task<AuthorizationCompletionResult>>>(flowId, lazyOperation));
 			}
 		}
 	}
 
-	private static string GetResultKey(Guid flowId)
+	private static string GetResultKey(AuthFlowId flowId)
 	{
-		return $"authorization-completion:{flowId:D}";
+		return $"authorization-completion:{flowId.Value:D}";
 	}
 }

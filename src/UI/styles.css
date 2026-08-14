@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@source './**/*.{html,njk,ts}';
+
+@theme {
+	--font-display: 'Oswald Variable', sans-serif;
+	--font-sans: 'Montserrat Variable', sans-serif;
+}
+
+[x-cloak] {
+	display: none !important;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	@apply font-display font-medium;
+}
+
+html,
+body,
+#app {
+	@apply m-0 h-full overflow-hidden;
+}
+
+body,
+button,
+input {
+	@apply font-sans;
+}
+
+body {
+	@apply select-none;
+}
+
+input,
+textarea {
+	@apply select-text;
+}

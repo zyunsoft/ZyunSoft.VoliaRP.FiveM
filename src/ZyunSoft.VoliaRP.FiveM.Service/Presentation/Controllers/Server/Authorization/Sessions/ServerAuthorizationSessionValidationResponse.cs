@@ -5,7 +5,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Server.Authori
 public sealed class ServerAuthorizationSessionValidationResponse
 {
 	public required Guid SessionId { get; init; }
-	public required Guid ExternalUserId { get; init; }
+	public required Guid IdentityUserId { get; init; }
 	public required long UserId { get; init; }
 
 	public static ServerAuthorizationSessionValidationResponse FromResult(
@@ -15,9 +15,9 @@ public sealed class ServerAuthorizationSessionValidationResponse
 
 		return new ServerAuthorizationSessionValidationResponse
 		{
-			SessionId = result.Session.Id,
-			ExternalUserId = result.User.Data.ExternalId,
-			UserId = result.User.Id
+			SessionId = result.Session.Id.Value,
+			IdentityUserId = result.User.Data.IdentityUserId.Value,
+			UserId = result.User.Id.Value
 		};
 	}
 }

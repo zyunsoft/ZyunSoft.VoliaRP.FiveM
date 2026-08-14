@@ -9,7 +9,7 @@ public abstract class SessionException : DomainException;
 
 public sealed class SessionTargetInvalidException : SessionException;
 
-public sealed class SessionExternalUserIdRequiredException : SessionException;
+public sealed class SessionIdentityUserIdRequiredException : SessionException;
 
 public sealed class SessionUserIdRequiredException : SessionException;
 

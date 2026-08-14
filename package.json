@@ -11,8 +11,8 @@
 		"ui:service:build": "vite build --mode service",
 		"ui:service:typecheck": "tsc --project tsconfig.ui.service.json",
 		"ui:build": "yarn ui:client:build && yarn ui:service:build",
-		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/Frontend/**/*.{html,css,ts,d.ts}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\"",
-		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/Frontend/**/*.{html,css,ts,d.ts}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\""
+		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\"",
+		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.client.json tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\""
 	},
 	"dependencies": {
 		"@alpinejs/persist": "^3.15.12",

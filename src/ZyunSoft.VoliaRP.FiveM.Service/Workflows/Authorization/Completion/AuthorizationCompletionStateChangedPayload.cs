@@ -1,5 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.ServiceEvents;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Completion;
 
@@ -16,11 +17,11 @@ public enum AuthorizationCompletionStatus
 /// </summary>
 [ServiceEventType("authorization.state-changed")]
 public sealed record AuthorizationCompletionStateChangedPayload(
-	Guid FlowId,
+	AuthFlowId FlowId,
 	AuthFlowTarget Target,
-	string CorrelationId,
+	CorrelationId CorrelationId,
 	AuthorizationCompletionStatus Status,
-	Guid? ExternalUserId,
+	IdentityUserId? IdentityUserId,
 	AuthorizationCompletionSession? Session,
 	string? ErrorCode) : IServiceEventPayload;
 
@@ -28,4 +29,4 @@ public sealed record AuthorizationCompletionStateChangedPayload(
 /// Мінімальні дані Identity-сесії для FiveM-сервера.
 /// Це контракт service event, незалежний від DTO Identity API.
 /// </summary>
-public sealed record AuthorizationCompletionSession(Guid Id, string Secret);
+public sealed record AuthorizationCompletionSession(SessionId Id, string Secret);

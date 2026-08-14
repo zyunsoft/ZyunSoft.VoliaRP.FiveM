@@ -8,6 +8,7 @@ using ZyunSoft.Identity.ApiClient.Contracts.Constants;
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.AuthFlow;
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization;
@@ -19,7 +20,8 @@ public sealed class StartAuthorizationWorkflow(
 	IdentityClient identityClient,
 	IUserRepository userRepository,
 	IDataProtectionProvider dataProtectionProvider,
-	IAuthFlowRepository authFlowRepository)
+	IAuthFlowRepository authFlowRepository,
+	JsonSerializerOptions jsonSerializerOptions)
 {
 	public async Task<IdentityFlowStartResult> ExecuteAsync(
 		AuthFlowTarget target,
@@ -33,32 +35,27 @@ public sealed class StartAuthorizationWorkflow(
 
 		ValidateTarget(target);
 
-		if (string.IsNullOrWhiteSpace(command.SocialClubId))
-		{
-			throw new AuthorizationSocialClubIdRequiredException();
-		}
-
 		ValidateCommonArguments(command.CorrelationId, command.ClientIpAddress);
 
 		User? localUser = await userRepository.FindBySocialClubIdAsync(command.SocialClubId, cancellationToken);
-		Guid? externalId = localUser?.Data.ExternalId;
-		if (externalId is null && !string.IsNullOrWhiteSpace(command.DiscordId))
+		IdentityUserId? identityUserId = localUser?.Data.IdentityUserId;
+		if (identityUserId is null && command.DiscordId is not null)
 		{
 			UserDto? identityUser = await identityClient.FindUserByProviderAsync(
 				provider: AuthenticationProviders.Discord,
-				providerId: command.DiscordId.Trim(),
+				providerId: command.DiscordId.Value.Value,
 				cancellationToken);
-			externalId = identityUser?.ExternalId;
+			identityUserId = identityUser is null ? null : new IdentityUserId(identityUser.ExternalId);
 		}
 
-		if (externalId is null)
+		if (identityUserId is null)
 		{
 			throw new AuthorizationUserNotFoundException();
 		}
 
 		return await CreateAuthorizationFlowAsync(
 			target,
-			externalId.Value,
+			identityUserId.Value,
 			command.SocialClubId,
 			command.DiscordId,
 			command.CorrelationId,
@@ -82,11 +79,6 @@ public sealed class StartAuthorizationWorkflow(
 			throw new AuthorizationNicknameRequiredException();
 		}
 
-		if (target == AuthFlowTarget.Server && string.IsNullOrWhiteSpace(command.SocialClubId))
-		{
-			throw new AuthorizationSocialClubIdRequiredException();
-		}
-
 		ValidateCommonArguments(command.CorrelationId, command.ClientIpAddress);
 
 		UserDto? identityUser = await identityClient.FindUserByNicknameAsync(
@@ -94,7 +86,7 @@ public sealed class StartAuthorizationWorkflow(
 			cancellationToken) ?? throw new AuthorizationUserNotFoundException();
 		return await CreateAuthorizationFlowAsync(
 			target,
-			identityUser.ExternalId,
+			new IdentityUserId(identityUser.ExternalId),
 			command.SocialClubId,
 			command.DiscordId,
 			command.CorrelationId,
@@ -110,9 +102,9 @@ public sealed class StartAuthorizationWorkflow(
 		}
 	}
 
-	private static void ValidateCommonArguments(string correlationId, string clientIpAddress)
+	private static void ValidateCommonArguments(CorrelationId correlationId, string clientIpAddress)
 	{
-		if (string.IsNullOrWhiteSpace(correlationId))
+		if (string.IsNullOrWhiteSpace(correlationId.Value))
 		{
 			throw new AuthorizationStateRequiredException();
 		}
@@ -125,28 +117,28 @@ public sealed class StartAuthorizationWorkflow(
 
 	private async Task<IdentityFlowStartResult> CreateAuthorizationFlowAsync(
 		AuthFlowTarget target,
-		Guid externalId,
-		string? socialClubId,
-		string? discordId,
-		string correlationId,
+		IdentityUserId identityUserId,
+		SocialClubId? socialClubId,
+		DiscordId? discordId,
+		CorrelationId correlationId,
 		string clientIpAddress,
 		CancellationToken cancellationToken)
 	{
-		AuthFlowState state = new(target, correlationId, socialClubId?.Trim(), discordId?.Trim(), DateTimeOffset.UtcNow);
+		AuthFlowState state = new(target, correlationId, socialClubId, discordId, DateTimeOffset.UtcNow);
 		var protectedState = dataProtectionProvider
 			.CreateProtector(AuthFlowConstants.StateProtectionPurpose)
-			.Protect(JsonSerializer.Serialize(state));
+			.Protect(JsonSerializer.Serialize(state, jsonSerializerOptions));
 
 		AuthFlowStartDto flow = await identityClient.StartUserAuthorizationRequestByExternalIdAsync(
-			externalId,
+			identityUserId.Value,
 			clientIpAddress,
 			protectedState,
 			cancellationToken);
 
 		IdentityFlowStartResult result = new(
 			target,
-			externalId,
-			flow.FlowId,
+			identityUserId,
+			new AuthFlowId(flow.FlowId),
 			flow.AuthorizationUrl ?? throw new AuthorizationUrlRequiredException(),
 			flow.State ?? throw new AuthorizationStateRequiredException());
 
@@ -154,9 +146,9 @@ public sealed class StartAuthorizationWorkflow(
 			new AuthFlow(
 				result.FlowId,
 				result.Target,
-				result.ExternalUserId,
-				socialClubId?.Trim(),
-				discordId?.Trim(),
+				result.IdentityUserId,
+				socialClubId,
+				discordId,
 				correlationId,
 				result.AuthorizationUrl,
 				result.State,
@@ -171,8 +163,8 @@ public sealed class StartAuthorizationWorkflow(
 
 public sealed record IdentityFlowStartResult(
 	AuthFlowTarget Target,
-	Guid? ExternalUserId,
-	Guid FlowId,
+	IdentityUserId? IdentityUserId,
+	AuthFlowId FlowId,
 	string AuthorizationUrl,
 	string State);
 
@@ -180,14 +172,14 @@ public sealed record IdentityFlowStartResult(
 /// Аргументи для початку авторизації користувача.
 /// </summary>
 public sealed record AuthorizationByIdentifiersCommand(
-	string SocialClubId,
-	string? DiscordId,
-	string CorrelationId,
+	SocialClubId SocialClubId,
+	DiscordId? DiscordId,
+	CorrelationId CorrelationId,
 	string ClientIpAddress);
 
 public sealed record AuthorizationByNicknameCommand(
 	string Nickname,
-	string SocialClubId,
-	string? DiscordId,
-	string CorrelationId,
+	SocialClubId SocialClubId,
+	DiscordId? DiscordId,
+	CorrelationId CorrelationId,
 	string ClientIpAddress);

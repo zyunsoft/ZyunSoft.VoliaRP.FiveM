@@ -1,0 +1,90 @@
+-- Runtime-контракти для даних, що перетинають client/server/HTTP межі.
+-- Lua залишається динамічним, тому ці перевірки є реальною гарантією форми DTO.
+
+VoliaContracts = {}
+
+function VoliaContracts.isNonEmptyString(value, maximumLength)
+    return type(value) == "string" and value ~= ""
+        and (maximumLength == nil or #value <= maximumLength)
+end
+
+---@param value unknown
+---@return boolean
+function VoliaContracts.isPlayerState(value)
+    return type(value) == "table"
+        and type(value.source) == "number"
+        and type(value.revision) == "number"
+        and type(value.sessionGeneration) == "number"
+        and VoliaPlayerStateDefinitions.lifecycle[value.lifecycle] ~= nil
+        and VoliaPlayerStateDefinitions.authorization[value.authorization] ~= nil
+        and VoliaPlayerStateDefinitions.authorizationFailure[value.authorizationFailure] ~= nil
+        and type(value.spawn) == "table"
+        and VoliaPlayerStateDefinitions.spawn[value.spawn.status] ~= nil
+        and type(value.world) == "table"
+        and type(value.world.accessProfile) == "string"
+        and type(value.world.area) == "string"
+        and type(value.world.dimension) == "table"
+        and type(value.world.dimension.id) == "number"
+        and type(value.world.bucket) == "number"
+end
+
+---@param value unknown
+---@return boolean
+function VoliaContracts.isResourceState(value)
+    return type(value) == "table"
+        and type(value.revision) == "number"
+        and VoliaStateDefinitions.resourceLifecycle[value.resourceLifecycle] ~= nil
+        and VoliaStateDefinitions.service[value.service] ~= nil
+        and VoliaStateDefinitions.authorization[value.authorization] ~= nil
+        and type(value.errors) == "table"
+end
+
+function VoliaContracts.isClientRequest(value)
+    return type(value) == "table"
+        and VoliaContracts.isNonEmptyString(value.id, 128)
+        and VoliaContracts.isNonEmptyString(value.action, 100)
+        and (value.payload == nil or type(value.payload) == "table")
+end
+
+function VoliaContracts.isServiceEvent(value)
+    return type(value) == "table"
+        and VoliaContracts.isNonEmptyString(value.id, 64)
+        and VoliaContracts.isNonEmptyString(value.type, 128)
+        and type(value.payload) == "table"
+end
+
+function VoliaContracts.isAuthorizationFlow(value)
+    return type(value) == "table"
+        and VoliaContracts.isNonEmptyString(value.flowId, 64)
+        and VoliaContracts.isNonEmptyString(value.authorizationUrl, 4096)
+end
+
+function VoliaContracts.isSessionValidation(value)
+    return type(value) == "table"
+        and VoliaContracts.isNonEmptyString(value.sessionId, 64)
+        and VoliaContracts.isNonEmptyString(value.identityUserId, 64)
+        and type(value.userId) == "number"
+end
+
+function VoliaContracts.isTwoFactorAuthenticationRequirement(value)
+    if type(value) ~= "table" or type(value.status) ~= "string" then
+        return false
+    end
+
+    if value.status == "notrequired" then
+        return true
+    end
+
+    return VoliaContracts.isNonEmptyString(value.challengeId, 64)
+        and VoliaContracts.isNonEmptyString(value.correlationId, 256)
+        and type(value.remainingAttempts) == "number"
+        and VoliaContracts.isNonEmptyString(value.expiresAt, 64)
+end
+
+function VoliaContracts.isTwoFactorAuthenticationVerification(value)
+    return type(value) == "table"
+        and type(value.status) == "string"
+        and VoliaContracts.isNonEmptyString(value.challengeId, 64)
+        and type(value.remainingAttempts) == "number"
+        and VoliaContracts.isNonEmptyString(value.expiresAt, 64)
+end

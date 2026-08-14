@@ -23,25 +23,25 @@ internal sealed class AuthFlowCache(
 	{
 		ArgumentNullException.ThrowIfNull(flow);
 		cancellationToken.ThrowIfCancellationRequested();
-		_ = await database.StringSetAsync(ComposeKey(flow.Target, flow.FlowId), JsonSerializer.Serialize(flow, jsonSerializerOptions), FlowLifetime);
+		_ = await database.StringSetAsync(ComposeKey(flow.Target, flow.Id), JsonSerializer.Serialize(flow, jsonSerializerOptions), FlowLifetime);
 		return flow;
 	}
 
-	public async Task<AuthFlow?> FindAsync(AuthFlowTarget target, Guid flowId, CancellationToken cancellationToken = default)
+	public async Task<AuthFlow?> FindAsync(AuthFlowTarget target, AuthFlowId flowId, CancellationToken cancellationToken = default)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 		RedisValue value = await database.StringGetAsync(ComposeKey(target, flowId));
 		return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<AuthFlow>(value.ToString(), jsonSerializerOptions);
 	}
 
-	public async Task<bool> RemoveAsync(AuthFlowTarget target, Guid flowId, CancellationToken cancellationToken = default)
+	public async Task<bool> RemoveAsync(AuthFlowTarget target, AuthFlowId flowId, CancellationToken cancellationToken = default)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 		return await database.KeyDeleteAsync(ComposeKey(target, flowId));
 	}
 
-	private string ComposeKey(AuthFlowTarget target, Guid flowId)
+	private string ComposeKey(AuthFlowTarget target, AuthFlowId flowId)
 	{
-		return cacheOptions.ComposeKey($"auth-flows:{target.ToString().ToLowerInvariant()}:{flowId:D}");
+		return cacheOptions.ComposeKey($"auth-flows:{target.ToString().ToLowerInvariant()}:{flowId.Value:D}");
 	}
 }

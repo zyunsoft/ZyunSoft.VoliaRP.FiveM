@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
@@ -8,21 +9,21 @@ using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.Session;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Sessions.Persistence;
 
-/// <summary>Redis-кеш активних сесій.</summary>
+/// <summary>Redis-сховище активних сесій із універсальними alias-ключами.</summary>
 internal sealed class SessionCache(
 	IConnectionMultiplexer connectionMultiplexer,
 	JsonSerializerOptions jsonSerializerOptions,
 	IOptions<CacheOptions> cacheOptions,
 	IDataProtectionProvider dataProtectionProvider)
+	: RedisCache<SessionCache.SessionEntry>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
-	private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
-	private readonly IDatabase database = connectionMultiplexer.GetDatabase();
-	private readonly JsonSerializerOptions jsonSerializerOptions = jsonSerializerOptions;
-	private readonly CacheOptions cacheOptions = cacheOptions.Value;
+	internal static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
 	private readonly IDataProtector identitySecretProtector = dataProtectionProvider.CreateProtector("VoliaRP.Sessions.IdentitySecret.v1");
 
 	public async Task<Session> SaveAsync(Session session, SessionCredentialsDto identitySession, CancellationToken cancellationToken = default)
@@ -31,41 +32,38 @@ internal sealed class SessionCache(
 		ArgumentNullException.ThrowIfNull(identitySession);
 		cancellationToken.ThrowIfCancellationRequested();
 		SessionEntry entry = SessionEntry.Create(session, identitySession, identitySecretProtector);
-		_ = await database.StringSetAsync(ComposeKey(session.Target, session.Id), JsonSerializer.Serialize(entry, jsonSerializerOptions), SessionLifetime);
-		_ = await database.StringSetAsync(ComposeIdentityKey(session.Target, identitySession.Id), session.Id.ToString("D"), SessionLifetime);
+		await StoreAsync(
+			ComposeSessionKey(session.Target, session.Id),
+			entry,
+			[ComposeIdentitySessionKey(session.Target, new IdentitySessionId(identitySession.Id))],
+			SessionLifetime,
+			cancellationToken);
 		return session;
 	}
 
-	public async Task<SessionEntry?> FindAsync(SessionTarget target, Guid sessionId, CancellationToken cancellationToken = default)
+	public async Task<SessionEntry?> FindAsync(SessionTarget target, SessionId sessionId, CancellationToken cancellationToken = default)
 	{
-		cancellationToken.ThrowIfCancellationRequested();
-		RedisValue value = await database.StringGetAsync(ComposeKey(target, sessionId));
-		return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<SessionEntry>(value.ToString(), jsonSerializerOptions);
+		return await GetAsync(ComposeSessionKey(target, sessionId), cancellationToken);
 	}
 
-	public async Task<bool> RemoveAsync(SessionTarget target, Guid sessionId, CancellationToken cancellationToken = default)
+	public async Task<bool> RemoveAsync(SessionTarget target, SessionId sessionId, CancellationToken cancellationToken = default)
 	{
-		cancellationToken.ThrowIfCancellationRequested();
-		SessionEntry? entry = await FindAsync(target, sessionId, cancellationToken);
-		var removed = await database.KeyDeleteAsync(ComposeKey(target, sessionId));
-		if (entry is not null)
-		{
-			_ = await database.KeyDeleteAsync(ComposeIdentityKey(target, entry.IdentitySessionId));
-		}
-
-		return removed;
+		return await RemoveModelAsync(ComposeSessionKey(target, sessionId), cancellationToken);
 	}
 
-	public async Task<SessionEntry?> FindByIdentitySessionIdAsync(SessionTarget target, Guid identitySessionId, CancellationToken cancellationToken = default)
+	public async Task<SessionEntry?> FindByIdentitySessionIdAsync(
+		SessionTarget target,
+		IdentitySessionId identitySessionId,
+		CancellationToken cancellationToken = default)
 	{
-		cancellationToken.ThrowIfCancellationRequested();
-		RedisValue value = await database.StringGetAsync(ComposeIdentityKey(target, identitySessionId));
-		return value.IsNullOrEmpty || !Guid.TryParse(value.ToString(), out Guid sessionId)
-			? null
-			: await FindAsync(target, sessionId, cancellationToken);
+		return await GetByAliasAsync(ComposeIdentitySessionKey(target, identitySessionId), cancellationToken);
 	}
 
-	public async Task<SessionCredentialsDto?> FindIdentityCredentialsAsync(SessionTarget target, Guid sessionId, string secret, CancellationToken cancellationToken = default)
+	public async Task<SessionCredentialsDto?> FindIdentityCredentialsAsync(
+		SessionTarget target,
+		SessionId sessionId,
+		string secret,
+		CancellationToken cancellationToken = default)
 	{
 		SessionEntry? entry = await FindAsync(target, sessionId, cancellationToken);
 		return entry is null || !entry.IsSecretValid(secret) ? null : entry.GetIdentityCredentials(identitySecretProtector);
@@ -73,36 +71,41 @@ internal sealed class SessionCache(
 
 	public async Task SaveRefreshAsync(SessionEntry entry, CancellationToken cancellationToken = default)
 	{
-		cancellationToken.ThrowIfCancellationRequested();
-		_ = await database.StringSetAsync(ComposeKey(entry.Target, entry.Id), JsonSerializer.Serialize(entry, jsonSerializerOptions), SessionLifetime);
+		await StoreAsync(
+			ComposeSessionKey(entry.Target, entry.Id),
+			entry,
+			[ComposeIdentitySessionKey(entry.Target, entry.IdentitySessionId)],
+			SessionLifetime,
+			cancellationToken);
 	}
 
-	private string ComposeKey(SessionTarget target, Guid sessionId)
+	private string ComposeSessionKey(SessionTarget target, SessionId sessionId)
 	{
-		return cacheOptions.ComposeKey($"sessions:{target.ToString().ToLowerInvariant()}:{sessionId:D}");
+		return ComposeKey($"sessions:{target.ToString().ToLowerInvariant()}:{sessionId.Value:D}");
 	}
 
-	private string ComposeIdentityKey(SessionTarget target, Guid identitySessionId)
+	private string ComposeIdentitySessionKey(SessionTarget target, IdentitySessionId identitySessionId)
 	{
-		return cacheOptions.ComposeKey($"sessions:identity:{target.ToString().ToLowerInvariant()}:{identitySessionId:D}");
+		return ComposeKey($"sessions:identity:{target.ToString().ToLowerInvariant()}:{identitySessionId.Value:D}");
 	}
 
 	internal sealed record SessionEntry(
-		Guid Id, Guid ExternalUserId, long UserId, SessionTarget Target, SessionStatus Status,
+		SessionId Id, [property: JsonPropertyName("identityUserId")] IdentityUserId IdentityUserId,
+		UserId UserId, SessionTarget Target, SessionStatus Status,
 		DateTimeOffset CreatedAt, DateTimeOffset LastValidatedAt, DateTimeOffset ExpiresAt,
-		string SecretHash, Guid IdentitySessionId, string ProtectedIdentitySessionSecret)
+		string SecretHash, IdentitySessionId IdentitySessionId, string ProtectedIdentitySessionSecret)
 	{
 		public static SessionEntry Create(Session session, SessionCredentialsDto identitySession, IDataProtector protector)
 		{
 			return new(
-			session.Id, session.ExternalUserId, session.UserId, session.Target, session.Status,
+			session.Id, session.IdentityUserId, session.UserId, session.Target, session.Status,
 			session.CreatedAt, session.LastValidatedAt, session.ExpiresAt,
-			HashSecret(session.Secret), identitySession.Id, protector.Protect(identitySession.Secret));
+			HashSecret(session.Secret), new IdentitySessionId(identitySession.Id), protector.Protect(identitySession.Secret));
 		}
 
 		public Session ToSession(string secret)
 		{
-			return new(Id, secret, ExternalUserId, UserId, Target, Status, CreatedAt, LastValidatedAt, ExpiresAt);
+			return new(Id, secret, IdentityUserId, UserId, Target, Status, CreatedAt, LastValidatedAt, ExpiresAt);
 		}
 
 		public bool IsSecretValid(string secret)
@@ -113,7 +116,7 @@ internal sealed class SessionCache(
 
 		public SessionCredentialsDto GetIdentityCredentials(IDataProtector protector)
 		{
-			return new SessionCredentialsDto(IdentitySessionId, protector.Unprotect(ProtectedIdentitySessionSecret));
+			return new SessionCredentialsDto(IdentitySessionId.Value, protector.Unprotect(ProtectedIdentitySessionSecret));
 		}
 
 		private static string HashSecret(string secret)

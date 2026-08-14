@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.DataProtection;
 using ZyunSoft.Identity.ApiClient;
 using ZyunSoft.Identity.ApiClient.Contracts.Dtos.AuthFlow;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Registration;
 
@@ -15,7 +16,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Registration;
 public sealed class StartAuthorizationRegistrationWorkflow(
 	IdentityClient identityClient,
 	IDataProtectionProvider dataProtectionProvider,
-	IAuthFlowRepository authFlowRepository)
+	IAuthFlowRepository authFlowRepository,
+	JsonSerializerOptions jsonSerializerOptions)
 {
 	public async Task<IdentityFlowStartResult> ExecuteAsync(
 		AuthFlowTarget target,
@@ -32,12 +34,7 @@ public sealed class StartAuthorizationRegistrationWorkflow(
 			throw new AuthorizationRegistrationTargetInvalidException();
 		}
 
-		if (string.IsNullOrWhiteSpace(command.CorrelationId))
-		{
-			throw new AuthorizationRegistrationStateRequiredException();
-		}
-
-		if (target == AuthFlowTarget.Server && string.IsNullOrWhiteSpace(command.SocialClubId))
+		if (target == AuthFlowTarget.Server && command.SocialClubId is null)
 		{
 			throw new AuthorizationRegistrationSocialClubIdRequiredException();
 		}
@@ -50,12 +47,12 @@ public sealed class StartAuthorizationRegistrationWorkflow(
 		AuthFlowState state = new(
 			target,
 			command.CorrelationId,
-			command.SocialClubId?.Trim(),
-			command.DiscordId?.Trim(),
+			command.SocialClubId,
+			command.DiscordId,
 			DateTimeOffset.UtcNow);
 		var protectedState = dataProtectionProvider
 			.CreateProtector(AuthFlowConstants.StateProtectionPurpose)
-			.Protect(JsonSerializer.Serialize(state));
+			.Protect(JsonSerializer.Serialize(state, jsonSerializerOptions));
 
 		AuthFlowStartDto flow = await identityClient.StartAuthFlowAsync(
 			command.ClientIpAddress,
@@ -65,7 +62,7 @@ public sealed class StartAuthorizationRegistrationWorkflow(
 		IdentityFlowStartResult result = new(
 			target,
 			null,
-			flow.FlowId,
+			new AuthFlowId(flow.FlowId),
 			flow.AuthorizationUrl ?? throw new AuthorizationRegistrationUrlRequiredException(),
 			flow.State ?? throw new AuthorizationRegistrationStateRequiredException());
 
@@ -73,9 +70,9 @@ public sealed class StartAuthorizationRegistrationWorkflow(
 			new AuthFlow(
 				result.FlowId,
 				result.Target,
-				result.ExternalUserId,
-				command.SocialClubId?.Trim(),
-				command.DiscordId?.Trim(),
+				result.IdentityUserId,
+				command.SocialClubId,
+				command.DiscordId,
 				command.CorrelationId,
 				result.AuthorizationUrl,
 				result.State,
@@ -89,7 +86,7 @@ public sealed class StartAuthorizationRegistrationWorkflow(
 }
 
 public sealed record AuthorizationRegistrationCommand(
-	string? SocialClubId,
-	string? DiscordId,
-	string CorrelationId,
+	SocialClubId? SocialClubId,
+	DiscordId? DiscordId,
+	CorrelationId CorrelationId,
 	string ClientIpAddress);

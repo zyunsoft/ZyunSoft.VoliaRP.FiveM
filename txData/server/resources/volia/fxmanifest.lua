@@ -5,15 +5,17 @@ author 'ZyunSoft'
 description 'Volia RP'
 version '0.1.0'
 
+this_is_a_map 'yes'
+
 dependencies {
-    'bob74_ipl',
-	'cayo-perico-ultimate',
-    'volia-textures'
+	'bob74_ipl',
+	'cayo-perico-ultimate'
 }
 
 shared_scripts {
     'shared/state/resource_definitions.lua',
-    'shared/state/player_definitions.lua'
+    'shared/state/player_definitions.lua',
+    'shared/state/contracts.lua'
 }
 
 client_scripts {
@@ -40,7 +42,8 @@ server_scripts {
     'server/core/state/resource_store.lua',
     'server/core/state/resource_dispatcher.lua',
     'server/core/runtime/session_registry.lua',
-    'server/core/runtime/auth_flow_registry.lua',
+    'server/core/runtime/authorization_attempt_registry.lua',
+    'server/core/runtime/two_factor_authentication_challenge_registry.lua',
     'server/core/state/synchronizer.lua',
     'server/core/world/dimensions.lua',
     'server/core/security/player_state_guard.lua',
@@ -50,6 +53,7 @@ server_scripts {
     'server/features/players/state_dispatcher.lua',
     'server/features/players/session.lua',
     'server/features/authorization/completion.lua',
+    'server/features/authorization/operation_registry.lua',
     'server/core/transport/request_dispatcher.lua',
     'server/features/authorization/session_middleware.lua',
     'server/features/authorization/request_handlers.lua',

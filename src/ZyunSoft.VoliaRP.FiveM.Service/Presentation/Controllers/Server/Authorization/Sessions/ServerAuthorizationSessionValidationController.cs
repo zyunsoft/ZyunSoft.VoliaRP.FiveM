@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Sessions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Server.Authorization.Sessions;
@@ -15,10 +16,30 @@ public sealed class ServerAuthorizationSessionValidationController(
 	{
 		ArgumentNullException.ThrowIfNull(request);
 
-		AuthorizationSessionValidationResult result = await validateAuthorizationSessionWorkflow.ExecuteAsync(
-			new AuthorizationSessionCredentials(request.SessionId, request.SessionSecret),
-			cancellationToken);
+		try
+		{
+			AuthorizationSessionValidationResult result = await validateAuthorizationSessionWorkflow.ExecuteAsync(
+				new AuthorizationSessionCredentials(new SessionId(request.SessionId), request.SessionSecret),
+				cancellationToken);
 
-		return Ok(ServerAuthorizationSessionValidationResponse.FromResult(result));
+			return Ok(ServerAuthorizationSessionValidationResponse.FromResult(result));
+		}
+		catch (AuthorizationSessionException exception) when (
+			exception is AuthorizationSessionCredentialsRequiredException or AuthorizationSessionCredentialsInvalidException)
+		{
+			return Unauthorized(new ProblemDetails
+			{
+				Status = StatusCodes.Status401Unauthorized,
+				Title = "Сесія авторизації недійсна"
+			});
+		}
+		catch (AuthorizationSessionUserNotFoundException)
+		{
+			return Unauthorized(new ProblemDetails
+			{
+				Status = StatusCodes.Status401Unauthorized,
+				Title = "Користувача сесії не знайдено"
+			});
+		}
 	}
 }

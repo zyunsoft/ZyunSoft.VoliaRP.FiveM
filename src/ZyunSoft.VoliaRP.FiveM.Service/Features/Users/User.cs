@@ -1,3 +1,8 @@
+
+using System.Text.Json.Serialization;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 /// <summary>
 /// Aggregate root локального користувача Service.
@@ -5,7 +10,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 public sealed class User
 {
 	private User(
-		long id,
+		UserId id,
 		UserData data)
 	{
 		if (data is null)
@@ -13,12 +18,17 @@ public sealed class User
 			throw new UserDataRequiredException();
 		}
 
-		if (data.ExternalId == Guid.Empty)
+		if (data.IdentityUserId.Value == Guid.Empty)
 		{
-			throw new UserExternalIdRequiredException();
+			throw new UserIdentityUserIdRequiredException();
 		}
 
-		if (id < 0)
+		if (string.IsNullOrWhiteSpace(data.DiscordId.Value))
+		{
+			throw new UserDiscordIdRequiredException();
+		}
+
+		if (id.Value < 0)
 		{
 			throw new UserIdMustBeNonNegativeException();
 		}
@@ -27,7 +37,7 @@ public sealed class User
 		Data = data;
 	}
 
-	public long Id { get; }
+	public UserId Id { get; }
 
 	public UserData Data { get; }
 
@@ -54,9 +64,9 @@ public sealed class User
 			throw new UserDataRequiredException();
 		}
 
-		if (Data.ExternalId != data.ExternalId ||
+		if (Data.IdentityUserId != data.IdentityUserId ||
 			(Data.SocialClubId is not null && data.SocialClubId is not null && Data.SocialClubId != data.SocialClubId) ||
-			(Data.DiscordId is not null && data.DiscordId is not null && Data.DiscordId != data.DiscordId))
+			Data.DiscordId != data.DiscordId)
 		{
 			throw new UserDataMismatchException();
 		}
@@ -64,18 +74,18 @@ public sealed class User
 		return Restore(
 			Id,
 			new UserData(
-				Data.ExternalId,
+				Data.IdentityUserId,
 				Data.SocialClubId ?? data.SocialClubId,
-				Data.DiscordId ?? data.DiscordId));
+				Data.DiscordId));
 	}
 
 	public static User Create(UserData data)
 	{
-		return new User(id: 0, data);
+		return new User(new UserId(0), data);
 	}
 
 	internal static User Restore(
-		long id,
+		UserId id,
 		UserData data)
 	{
 		return new User(id, data);
@@ -86,6 +96,6 @@ public sealed class User
 /// Дані локального користувача, які не містять локальний aggregate id.
 /// </summary>
 public sealed record UserData(
-	Guid ExternalId,
-	string? SocialClubId,
-	string? DiscordId);
+	[property: JsonPropertyName("identityUserId")] IdentityUserId IdentityUserId,
+	SocialClubId? SocialClubId,
+	DiscordId DiscordId);

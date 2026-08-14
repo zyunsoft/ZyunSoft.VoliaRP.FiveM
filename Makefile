@@ -5,7 +5,6 @@ include .env
 
 SHELL := bash
 COMPOSE := docker compose
-RESOURCE_DIR := txData/server/resources/volia
 
 ifneq ($(IN_DEVCONTAINER),)
 ifeq ($(strip $(HOST_WORKSPACE_FOLDER)),)
@@ -26,7 +25,7 @@ help:
 	@echo "  make rebuild    - Повністю перебудувати образ"
 	@echo "  make shell      - Відкрити shell контейнера"
 	@echo "  make clean      - Видалити зупинені контейнери"
-	@echo "  make build-resources - Зібрати Lua-ресурс FiveM"
+	@echo "  make build-ui       - Зібрати frontend UI"
 	@echo "  make ui-client-dev  - Увімкнути Vite UI development режим"
 	@echo "  make ui-client-prod - Увімкнути локальний production UI"
 	@echo "  make service-dev-up   - Запустити ASP.NET Service у режимі watch"
@@ -78,26 +77,16 @@ shell:
 clean:
 	$(COMPOSE) down --remove-orphans
 
-.PHONY: build-resources
-build-resources:
-	@set -Eeuo pipefail; \
-	for side in client server shared; do \
-		if [ -d "$(RESOURCE_DIR)/$$side" ]; then rm -r -- "$(RESOURCE_DIR)/$$side"; fi; \
-		mkdir -p "$(RESOURCE_DIR)/$$side"; \
-	done; \
-	while IFS= read -r -d '' source; do \
-		relative="$${source#src/Shared/}"; \
-		install -Dm644 "$$source" "$(RESOURCE_DIR)/shared/$$relative"; \
-	done < <(find src/Shared -type f -name '*.lua' -print0); \
-	while IFS= read -r -d '' source; do \
-		relative="$${source#src/Client/}"; \
-		install -Dm644 "$$source" "$(RESOURCE_DIR)/client/$$relative"; \
-	done < <(find src/Client -type f -name '*.lua' -print0); \
-	while IFS= read -r -d '' source; do \
-		relative="$${source#src/Server/}"; \
-		install -Dm644 "$$source" "$(RESOURCE_DIR)/server/$$relative"; \
-	done < <(find src/Server -type f -name '*.lua' -print0)
-	yarn ui:client:build
+.PHONY: build-ui
+build-ui:
+ifneq ($(IN_DEVCONTAINER),)
+	corepack yarn install --immutable
+	corepack yarn ui:client:typecheck
+	corepack yarn ui:client:build
+else
+	$(COMPOSE) --profile ui-dev run --rm --build --no-deps ui-dev \
+		sh -lc 'yarn install --immutable && yarn ui:client:typecheck && yarn ui:client:build'
+endif
 
 .PHONY: ui-client-dev
 ui-client-dev:

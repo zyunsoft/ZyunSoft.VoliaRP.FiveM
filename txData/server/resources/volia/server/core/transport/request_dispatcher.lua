@@ -1,0 +1,191 @@
+-- Єдина server-side точка входу для всіх запитів клієнта.
+
+VoliaRequestDispatcher = {}
+
+local handlers = {}
+local middlewares = {}
+local limitsByPlayer = {}
+local authorizationLimitsByPlayer = {}
+local rateLimitWindowMilliseconds = 10000
+local maxRequestsPerWindow = 30
+local authorizationWindowMilliseconds = 30000
+local maxAuthorizationRequestsPerWindow = 5
+
+local function consumeRateLimit(playerSource)
+	local now = GetGameTimer()
+	local limit = limitsByPlayer[playerSource]
+	if limit == nil or now < limit.startedAt or now - limit.startedAt >= rateLimitWindowMilliseconds then
+		limitsByPlayer[playerSource] = { startedAt = now, count = 1 }
+		return true
+	end
+
+	if limit.count >= maxRequestsPerWindow then return false end
+	limit.count = limit.count + 1
+	return true
+end
+
+local function consumeAuthorizationRateLimit(playerSource, action)
+	if action:sub(1, 14) ~= "authorization." then return true end
+
+	local now = GetGameTimer()
+	local limit = authorizationLimitsByPlayer[playerSource]
+	if limit == nil or now < limit.startedAt or now - limit.startedAt >= authorizationWindowMilliseconds then
+		authorizationLimitsByPlayer[playerSource] = { startedAt = now, count = 1 }
+		return true
+	end
+	if limit.count >= maxAuthorizationRequestsPerWindow then return false end
+	limit.count = limit.count + 1
+	return true
+end
+
+function VoliaRequestDispatcher.use(middleware)
+	assert(type(middleware) == "function", "Middleware запиту має бути функцією")
+	table.insert(middlewares, middleware)
+end
+
+function VoliaRequestDispatcher.register(action, requirements, handler)
+	assert(type(action) == "string" and action ~= "", "Action запиту не може бути порожнім")
+	assert(type(handler) == "function", "Handler запиту має бути функцією")
+	assert(handlers[action] == nil, ("Action вже зареєстрований: %s"):format(action))
+
+	handlers[action] = {
+		requirements = requirements,
+		handler = handler
+	}
+end
+
+local function sendResponse(playerSource, request, success, message, data)
+	TriggerClientEvent("volia:request:response", playerSource, {
+		id = request.id,
+		action = request.action,
+		success = success,
+		message = message,
+		data = data
+	})
+end
+
+RegisterNetEvent("volia:request", function(request)
+		local playerSource = tonumber(source)
+		if not VoliaContracts.isClientRequest(request) then
+			return
+		end
+		if not consumeRateLimit(playerSource)
+			or not consumeAuthorizationRateLimit(playerSource, request.action) then
+			TriggerClientEvent("volia:request:response", playerSource, {
+				id = request.id,
+				action = request.action,
+				success = false,
+				message = "Забагато запитів. Спробуйте трохи пізніше"
+			})
+			return
+		end
+
+		local action = request.action
+		local registered = handlers[action]
+		local responded = false
+		local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
+
+	local function respond(success, message, data)
+		if responded then
+			return
+		end
+
+		responded = true
+			if sessionGeneration ~= nil and VoliaPlayerSession.isCurrent(playerSource, sessionGeneration) then
+				sendResponse(playerSource, request, success, message, data)
+			end
+		end
+
+		if registered == nil then
+		respond(false, "Невідомий або некоректний запит")
+		return
+	end
+
+	local context = {
+		playerSource = playerSource,
+		action = action,
+		payload = request.payload,
+		state = nil,
+			requirements = registered.requirements,
+			sessionGeneration = sessionGeneration
+	}
+
+	local function execute(index)
+		if index <= #middlewares then
+			local middleware = middlewares[index]
+			return middleware(context, function()
+				return execute(index + 1)
+			end, respond)
+		end
+
+		local ok, success, message, data = pcall(
+			registered.handler,
+			context.playerSource,
+			context.payload,
+			context.state,
+			respond)
+
+		if not ok then
+			respond(false, success)
+			return
+		end
+
+		if success ~= nil then
+			respond(success ~= false, message, data)
+		end
+	end
+
+	local ok, errorMessage = pcall(execute, 1)
+	if not ok then
+		respond(false, errorMessage)
+	end
+end)
+
+function VoliaRequestDispatcher.removePlayer(playerSource)
+	limitsByPlayer[playerSource] = nil
+	authorizationLimitsByPlayer[playerSource] = nil
+end
+
+VoliaRequestDispatcher.register(
+	"state.requestSnapshot",
+	nil,
+	function(playerSource)
+		VoliaStateSynchronizer.sendSnapshot(playerSource)
+		VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
+
+		local flow = VoliaAuthorizationAttemptRegistry.getByPlayer(playerSource)
+		if flow ~= nil and type(flow.authorizationUrl) == "string" then
+			TriggerClientEvent("volia:authorization:flowStarted", playerSource, {
+				flowId = flow.flowId,
+				authorizationUrl = flow.authorizationUrl
+			})
+		end
+
+		local twoFactorChallenge = VoliaTwoFactorAuthenticationChallengeRegistry.get(playerSource)
+		if twoFactorChallenge ~= nil then
+			TriggerClientEvent("volia:authorization:twoFactorRequired", playerSource, {
+				challengeId = twoFactorChallenge.id,
+				status = twoFactorChallenge.status,
+				remainingAttempts = twoFactorChallenge.remainingAttempts,
+				expiresAt = twoFactorChallenge.expiresAt
+			})
+		end
+
+		return true, "Стан синхронізовано"
+	end)
+
+-- Базова state middleware. Інші middleware (session, rate limit, permissions)
+-- додаються через VoliaRequestDispatcher.use().
+VoliaRequestDispatcher.use(function(context, next, respond)
+	local allowed, reason, playerState = VoliaPlayerStateGuard.require(
+		context.playerSource,
+		context.requirements)
+
+	if not allowed then
+		respond(false, reason)
+		return
+	end
+
+	context.state = playerState
+	return next()
+end)

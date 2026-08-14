@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using Microsoft.AspNetCore.Http.Json;
+using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
+using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Serialization.Extensions;
 
@@ -18,9 +19,11 @@ internal static class ServiceCollectionExtensions
 		{
 			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 		};
+		serializerOptions.Converters.Add(new StrongIdentifierJsonConverterFactory());
 
 		_ = services.AddSingleton(serializerOptions);
-		_ = services.Configure<JsonOptions>(options => Copy(serializerOptions, options.SerializerOptions));
+		_ = services.Configure<HttpJsonOptions>(options => Copy(serializerOptions, options.SerializerOptions));
+		_ = services.Configure<MvcJsonOptions>(options => Copy(serializerOptions, options.JsonSerializerOptions));
 
 		return services;
 	}
@@ -30,5 +33,9 @@ internal static class ServiceCollectionExtensions
 		target.PropertyNamingPolicy = source.PropertyNamingPolicy;
 		target.PropertyNameCaseInsensitive = source.PropertyNameCaseInsensitive;
 		target.DefaultIgnoreCondition = source.DefaultIgnoreCondition;
+		foreach (JsonConverter converter in source.Converters)
+		{
+			target.Converters.Add(converter);
+		}
 	}
 }

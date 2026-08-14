@@ -13,3 +13,7 @@ public sealed class AuthorizationCompletionCancelledException : AuthorizationCom
 public sealed class AuthorizationCompletionStateInvalidException : AuthorizationCompletionException;
 
 public sealed class AuthorizationCompletionSocialClubIdRequiredException : AuthorizationCompletionException;
+
+public sealed class AuthorizationCompletionDiscordIdRequiredException : AuthorizationCompletionException;
+
+public sealed class AuthorizationCompletionDiscordIdMismatchException : AuthorizationCompletionException;

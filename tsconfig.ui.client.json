@@ -1,9 +1,4 @@
 {
 	"extends": "./tsconfig.json",
-	"include": [
-		"src/Frontend/**/*.ts",
-		"src/Frontend/**/*.d.ts",
-		"frontend.targets.ts",
-		"vite.config.ts"
-	]
+	"include": ["src/UI/**/*.ts", "src/UI/**/*.d.ts", "frontend.targets.ts", "vite.config.ts"]
 }

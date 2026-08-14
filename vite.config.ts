@@ -28,9 +28,7 @@ function htmlTemplatePlugin(templateRoot: string, isProductionBuild: boolean): P
 			}
 
 			const templatePath = id.slice(0, -templateSuffix.length);
-			const templateBaseDirectory = templatePath.startsWith(`${templateRoot}/`)
-				? templateRoot
-				: resolve(templateRoot, '..');
+			const templateBaseDirectory = templatePath.startsWith(`${templateRoot}/`) ? templateRoot : resolve(templateRoot, '..');
 			const templateName = relative(templateBaseDirectory, templatePath);
 			const dependencies = new Set<string>([templatePath]);
 			const loader = new nunjucks.FileSystemLoader(templateBaseDirectory, { noCache: true });

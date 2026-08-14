@@ -18,17 +18,17 @@ public sealed class CreateUsers : Migration
 
 		_ = Create.Table(DatabaseTableNames.Users)
 			.WithColumn("id").AsInt64().PrimaryKey().Identity()
-			.WithColumn("external_id").AsGuid().NotNullable()
+			.WithColumn("identity_user_id").AsGuid().NotNullable()
 			.WithColumn("social_club_id").AsString(256).Nullable()
-			.WithColumn("discord_id").AsString(256).Nullable()
+			.WithColumn("discord_id").AsString(256).NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
-		_ = Create.Index("ux_users_external_id")
+		_ = Create.Index("ux_users_identity_user_id")
 			.OnTable(DatabaseTableNames.Users)
-			.OnColumn("external_id")
+			.OnColumn("identity_user_id")
 			.Ascending()
 			.WithOptions().Unique();
 

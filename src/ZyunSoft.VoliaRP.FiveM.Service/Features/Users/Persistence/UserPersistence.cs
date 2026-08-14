@@ -2,6 +2,7 @@ using Dapper;
 
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
@@ -15,10 +16,10 @@ internal sealed class UserPersistence(
 	UserCache cache) : IUserRepository
 {
 	public async Task<User?> FindByIdAsync(
-		long id,
+		UserId id,
 		CancellationToken cancellationToken = default)
 	{
-		if (id <= 0)
+		if (id.Value <= 0)
 		{
 			throw new UserIdRequiredException();
 		}
@@ -35,7 +36,7 @@ internal sealed class UserPersistence(
 		const string sql = """
 			SELECT
 				id AS Id,
-				external_id AS ExternalId,
+				identity_user_id AS IdentityUserId,
 				social_club_id AS SocialClubId,
 				discord_id AS DiscordId,
 				created_at AS CreatedAt,
@@ -46,7 +47,7 @@ internal sealed class UserPersistence(
 
 		CommandDefinition command = new(
 			sql,
-			new { Id = id },
+			new { Id = id.Value },
 			transaction.Transaction,
 			cancellationToken: cancellationToken);
 
@@ -67,13 +68,13 @@ internal sealed class UserPersistence(
 		return user;
 	}
 
-	public async Task<User?> FindByExternalIdAsync(
-		Guid externalId,
+	public async Task<User?> FindByIdentityUserIdAsync(
+		IdentityUserId identityUserId,
 		CancellationToken cancellationToken = default)
 	{
 		if (transaction.Connection is null)
 		{
-			UserCacheEntry? cached = await cache.FindByExternalIdAsync(externalId, cancellationToken);
+			UserCacheEntry? cached = await cache.FindByIdentityUserIdAsync(identityUserId, cancellationToken);
 			if (cached is not null)
 			{
 				return cached.ToAggregate();
@@ -83,18 +84,18 @@ internal sealed class UserPersistence(
 		const string sql = """
 			SELECT
 				id AS Id,
-				external_id AS ExternalId,
+				identity_user_id AS IdentityUserId,
 				social_club_id AS SocialClubId,
 				discord_id AS DiscordId,
 				created_at AS CreatedAt,
 				updated_at AS UpdatedAt
 			FROM users
-			WHERE external_id = @ExternalId;
+			WHERE identity_user_id = @IdentityUserId;
 			""";
 
 		CommandDefinition command = new(
 			sql,
-			new { ExternalId = externalId },
+			new { IdentityUserId = identityUserId.Value },
 			transaction.Transaction,
 			cancellationToken: cancellationToken);
 
@@ -116,14 +117,9 @@ internal sealed class UserPersistence(
 	}
 
 	public async Task<User?> FindBySocialClubIdAsync(
-		string socialClubId,
+		SocialClubId socialClubId,
 		CancellationToken cancellationToken = default)
 	{
-		if (string.IsNullOrWhiteSpace(socialClubId))
-		{
-			throw new UserSocialClubIdRequiredException();
-		}
-
 		if (transaction.Connection is null)
 		{
 			UserCacheEntry? cached = await cache.FindBySocialClubIdAsync(socialClubId, cancellationToken);
@@ -136,7 +132,7 @@ internal sealed class UserPersistence(
 		const string sql = """
 			SELECT
 				id AS Id,
-				external_id AS ExternalId,
+				identity_user_id AS IdentityUserId,
 				social_club_id AS SocialClubId,
 				discord_id AS DiscordId,
 				created_at AS CreatedAt,
@@ -147,7 +143,7 @@ internal sealed class UserPersistence(
 
 		CommandDefinition command = new(
 			sql,
-			new { SocialClubId = socialClubId },
+			new { SocialClubId = socialClubId.Value },
 			transaction.Transaction,
 			cancellationToken: cancellationToken);
 
@@ -169,14 +165,9 @@ internal sealed class UserPersistence(
 	}
 
 	public async Task<User?> FindByDiscordIdAsync(
-		string discordId,
+		DiscordId discordId,
 		CancellationToken cancellationToken = default)
 	{
-		if (string.IsNullOrWhiteSpace(discordId))
-		{
-			throw new UserDiscordIdRequiredException();
-		}
-
 		if (transaction.Connection is null)
 		{
 			UserCacheEntry? cached = await cache.FindByDiscordIdAsync(discordId, cancellationToken);
@@ -189,7 +180,7 @@ internal sealed class UserPersistence(
 		const string sql = """
 			SELECT
 				id AS Id,
-				external_id AS ExternalId,
+				identity_user_id AS IdentityUserId,
 				social_club_id AS SocialClubId,
 				discord_id AS DiscordId,
 				created_at AS CreatedAt,
@@ -200,7 +191,7 @@ internal sealed class UserPersistence(
 
 		CommandDefinition command = new(
 			sql,
-			new { DiscordId = discordId.Trim() },
+			new { DiscordId = discordId.Value },
 			transaction.Transaction,
 			cancellationToken: cancellationToken);
 
@@ -230,11 +221,11 @@ internal sealed class UserPersistence(
 			throw new UserDataRequiredException();
 		}
 
-		return SaveAsync(id: 0, data, cancellationToken);
+		return SaveAsync(new UserId(0), data, cancellationToken);
 	}
 
 	public async Task<User> SaveAsync(
-		long id,
+		UserId id,
 		UserData data,
 		CancellationToken cancellationToken = default)
 	{
@@ -276,61 +267,61 @@ internal sealed class UserPersistence(
 		NpgsqlConnection connection = transaction.Connection
 			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
 
-		// Серіалізуємо Save для одного external_id між паралельними запитами.
+		// Серіалізуємо Save для одного identity_user_id між паралельними запитами.
 		const string lockSql = """
 			SELECT pg_advisory_xact_lock(
-				hashtextextended(CAST(@ExternalId AS text), 0));
+				hashtextextended(CAST(@IdentityUserId AS text), 0));
 			""";
 
 		_ = await connection.ExecuteAsync(new CommandDefinition(
 			lockSql,
-			new { user.Data.ExternalId },
+			new { IdentityUserId = user.Data.IdentityUserId.Value },
 			transaction.Transaction,
 			cancellationToken: cancellationToken));
 
 		await EnsureIdentifierAvailableAsync(
 			connection,
 			"social_club_id",
-			user.Data.SocialClubId,
-			user.Data.ExternalId,
+			user.Data.SocialClubId?.Value,
+			user.Data.IdentityUserId,
 			cancellationToken);
 		await EnsureIdentifierAvailableAsync(
 			connection,
 			"discord_id",
-			user.Data.DiscordId,
-			user.Data.ExternalId,
+			user.Data.DiscordId.Value,
+			user.Data.IdentityUserId,
 			cancellationToken);
 
-		var selectExistingSql = user.Id > 0
+		var selectExistingSql = user.Id.Value > 0
 			? """
 				SELECT
 					id AS Id,
-					external_id AS ExternalId,
+					identity_user_id AS IdentityUserId,
 					social_club_id AS SocialClubId,
 					discord_id AS DiscordId,
 					created_at AS CreatedAt,
 					updated_at AS UpdatedAt
 				FROM users
-				WHERE id = @Id AND external_id = @ExternalId;
+				WHERE id = @Id AND identity_user_id = @IdentityUserId;
 				"""
 			: """
 				SELECT
 					id AS Id,
-					external_id AS ExternalId,
+					identity_user_id AS IdentityUserId,
 					social_club_id AS SocialClubId,
 					discord_id AS DiscordId,
 					created_at AS CreatedAt,
 					updated_at AS UpdatedAt
 				FROM users
-				WHERE external_id = @ExternalId;
+				WHERE identity_user_id = @IdentityUserId;
 				""";
 
 		UserRow? existingRow = await connection.QuerySingleOrDefaultAsync<UserRow>(new CommandDefinition(
 			selectExistingSql,
 			new
 			{
-				user.Id,
-				user.Data.ExternalId
+				Id = user.Id.Value,
+				IdentityUserId = user.Data.IdentityUserId.Value
 			},
 			transaction.Transaction,
 			cancellationToken: cancellationToken));
@@ -352,7 +343,7 @@ internal sealed class UserPersistence(
 				WHERE id = @Id
 				RETURNING
 					id AS Id,
-					external_id AS ExternalId,
+					identity_user_id AS IdentityUserId,
 					social_club_id AS SocialClubId,
 					discord_id AS DiscordId,
 					created_at AS CreatedAt,
@@ -363,9 +354,9 @@ internal sealed class UserPersistence(
 				updateSql,
 				new
 				{
-					mergedUser.Id,
-					mergedUser.Data.SocialClubId,
-					mergedUser.Data.DiscordId
+					Id = mergedUser.Id.Value,
+					SocialClubId = mergedUser.Data.SocialClubId?.Value,
+					DiscordId = mergedUser.Data.DiscordId.Value
 				},
 				transaction.Transaction,
 				cancellationToken: cancellationToken));
@@ -373,25 +364,25 @@ internal sealed class UserPersistence(
 			return updatedRow.ToAggregate();
 		}
 
-		if (user.Id > 0)
+		if (user.Id.Value > 0)
 		{
 			throw new UserForSaveNotFoundException();
 		}
 
 		const string insertSql = """
 			INSERT INTO users (
-				external_id,
+				identity_user_id,
 				social_club_id,
 				discord_id
 			)
 			VALUES (
-				@ExternalId,
+				@IdentityUserId,
 				@SocialClubId,
 				@DiscordId
 			)
 			RETURNING
 				id AS Id,
-				external_id AS ExternalId,
+				identity_user_id AS IdentityUserId,
 				social_club_id AS SocialClubId,
 				discord_id AS DiscordId,
 				created_at AS CreatedAt,
@@ -402,9 +393,9 @@ internal sealed class UserPersistence(
 			insertSql,
 			new
 			{
-				user.Data.ExternalId,
-				user.Data.SocialClubId,
-				user.Data.DiscordId
+				IdentityUserId = user.Data.IdentityUserId.Value,
+				SocialClubId = user.Data.SocialClubId?.Value,
+				DiscordId = user.Data.DiscordId.Value
 			},
 			transaction.Transaction,
 			cancellationToken: cancellationToken));
@@ -416,7 +407,7 @@ internal sealed class UserPersistence(
 		NpgsqlConnection connection,
 		string columnName,
 		string? identifier,
-		Guid externalId,
+		IdentityUserId identityUserId,
 		CancellationToken cancellationToken)
 	{
 		if (string.IsNullOrWhiteSpace(identifier))
@@ -437,17 +428,17 @@ internal sealed class UserPersistence(
 
 		var ownerSql = columnName switch
 		{
-			"social_club_id" => "SELECT external_id FROM users WHERE social_club_id = @Identifier;",
-			"discord_id" => "SELECT external_id FROM users WHERE discord_id = @Identifier;",
+			"social_club_id" => "SELECT identity_user_id FROM users WHERE social_club_id = @Identifier;",
+			"discord_id" => "SELECT identity_user_id FROM users WHERE discord_id = @Identifier;",
 			_ => throw new InvalidOperationException("Непідтримуваний ідентифікатор користувача.")
 		};
 
-		Guid? ownerExternalId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
+		Guid? ownerIdentityUserId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
 			ownerSql,
 			new { Identifier = identifier.Trim() },
 			transaction.Transaction,
 			cancellationToken: cancellationToken));
-		if (ownerExternalId is null || ownerExternalId == externalId)
+		if (ownerIdentityUserId is null || ownerIdentityUserId == identityUserId.Value)
 		{
 			return;
 		}
@@ -463,17 +454,20 @@ internal sealed class UserPersistence(
 	private sealed class UserRow
 	{
 		public required long Id { get; init; }
-		public required Guid ExternalId { get; init; }
+		public required Guid IdentityUserId { get; init; }
 		public string? SocialClubId { get; init; }
-		public string? DiscordId { get; init; }
+		public required string DiscordId { get; init; }
 		public required DateTimeOffset CreatedAt { get; init; }
 		public required DateTimeOffset UpdatedAt { get; init; }
 
 		public User ToAggregate()
 		{
 			return User.Restore(
-				Id,
-				new UserData(ExternalId, SocialClubId, DiscordId));
+				new UserId(Id),
+				new UserData(
+					new IdentityUserId(IdentityUserId),
+					SocialClubId is null ? null : new SocialClubId(SocialClubId),
+					new DiscordId(DiscordId)));
 		}
 	}
 }

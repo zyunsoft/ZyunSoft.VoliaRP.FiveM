@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Registration;
 
@@ -20,9 +21,9 @@ public sealed class ServerAuthorizationRegistrationController(
 		IdentityFlowStartResult result = await startAuthorizationRegistrationWorkflow.ExecuteAsync(
 			AuthFlowTarget.Server,
 			new AuthorizationRegistrationCommand(
-				request.SocialClubId,
-				request.DiscordId,
-				request.CorrelationId,
+				new SocialClubId(request.SocialClubId),
+				request.DiscordId is null ? null : new DiscordId(request.DiscordId),
+				new CorrelationId(request.CorrelationId),
 				request.ClientIpAddress),
 			cancellationToken);
 

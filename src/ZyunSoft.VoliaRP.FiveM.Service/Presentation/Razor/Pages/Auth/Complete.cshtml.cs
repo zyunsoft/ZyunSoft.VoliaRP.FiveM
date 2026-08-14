@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Completion;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Razor.Pages.Auth;
@@ -27,14 +29,20 @@ public sealed class CompleteModel(
 		try
 		{
 			AuthorizationCompletionResult result = await completeAuthorizationWorkflow.ExecuteAsync(
-				flowId,
+				new AuthFlowId(flowId),
 				state ?? string.Empty,
 				cancelled,
 				cancellationToken);
 
 			IsCompleted = true;
-			CorrelationId = result.State.CorrelationId;
-			UserId = result.User.Id;
+			CorrelationId = result.State.CorrelationId.Value;
+			UserId = result.User.Id.Value;
+		}
+		catch (Exception exception) when (IsIdentifierMismatch(exception))
+		{
+			logger.LogWarning(exception, "Ідентифікатори authorization flow {FlowId} не відповідають користувачу.", flowId);
+			HasError = true;
+			ErrorMessage = "Обліковий запис прив’язаний до інших ідентифікаторів Rockstar або Discord. Підключіться з правильного облікового запису та повторіть вхід.";
 		}
 		catch (Exception exception)
 		{
@@ -42,5 +50,14 @@ public sealed class CompleteModel(
 			HasError = true;
 			ErrorMessage = "Авторизацію не вдалося завершити. Поверніться до гри та повторіть спробу.";
 		}
+	}
+
+	private static bool IsIdentifierMismatch(Exception exception)
+	{
+		return exception is
+			UserDataMismatchException or
+			UserSocialClubIdAlreadyAssignedException or
+			UserDiscordIdAlreadyAssignedException or
+			AuthorizationCompletionDiscordIdMismatchException;
 	}
 }

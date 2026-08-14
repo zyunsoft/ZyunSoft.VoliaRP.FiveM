@@ -1,10 +1,13 @@
+
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Sessions;
 
 public sealed record Session(
-	Guid Id,
+	SessionId Id,
 	string Secret,
-	Guid ExternalUserId,
-	long UserId,
+	IdentityUserId IdentityUserId,
+	UserId UserId,
 	SessionTarget Target,
 	SessionStatus Status,
 	DateTimeOffset CreatedAt,

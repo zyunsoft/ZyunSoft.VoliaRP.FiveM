@@ -8,6 +8,7 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddSingleton<SessionCache>()
+			.AddSingleton<SessionRecoveryTokenProtector>()
 			.AddSingleton<ISessionRepository, SessionPersistence>();
 	}
 }

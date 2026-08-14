@@ -11,7 +11,7 @@ public sealed class UserDataRequiredException : UserException;
 
 public sealed class UserRequiredException : UserException;
 
-public sealed class UserExternalIdRequiredException : UserException;
+public sealed class UserIdentityUserIdRequiredException : UserException;
 
 public sealed class UserIdRequiredException : UserException;
 

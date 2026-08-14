@@ -1,0 +1,24 @@
+{% from 'shared/components/panel.njk' import render as panel %}
+{% from 'features/authorization/components/authorization_browser_button.njk' import render as authorizationBrowserButton %}
+{% from 'features/authorization/components/authorization_status_message.njk' import render as authorizationStatusMessage %}
+
+<div x-show="authorization.view === 'form'" x-transition class="absolute inset-x-0 top-20">
+	{% call panel() %}
+		{% include 'shared/components/brand.njk' %}
+		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Авторизація</h1>
+		{{ authorizationStatusMessage() }}
+		<div x-show="!authorization.retryAvailable" x-transition>
+			{{ authorizationBrowserButton('mx-auto mt-7 w-fit min-w-64') }}
+		</div>
+		<button x-show="authorization.retryAvailable" x-transition class="mx-auto mt-4 flex w-fit min-w-64 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" @click="retryAuthorization" :disabled="authorization.loading">
+			<iconify-icon icon="solar:restart-linear" aria-hidden="true"></iconify-icon>
+			<span>Почати авторизацію знову</span>
+		</button>
+		<div x-show="authorization.accountNotFound" class="mx-auto mt-9 max-w-md space-y-4 text-left">
+			<p class="text-xs uppercase tracking-[0.18em] text-slate-500">Інші варіанти</p>
+			<label class="block text-sm text-slate-300">Нікнейм<input x-model.trim="authorization.nickname" class="mt-2 w-full border-b border-slate-600 bg-transparent px-0 py-3 outline-none transition placeholder:text-slate-600 focus:border-emerald-400" placeholder="Введіть нікнейм" /></label>
+			<button class="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" @click="startByNickname" :disabled="authorization.loading"><iconify-icon icon="solar:user-search-linear" aria-hidden="true"></iconify-icon><span>Знайти обліковий запис</span></button>
+			<button class="flex w-full items-center justify-center gap-2 px-4 py-3 text-slate-300 transition hover:text-white disabled:opacity-50" @click="startRegistration" :disabled="authorization.loading"><iconify-icon icon="solar:user-plus-linear" aria-hidden="true"></iconify-icon><span>Створити новий обліковий запис</span></button>
+		</div>
+	{% endcall %}
+</div>

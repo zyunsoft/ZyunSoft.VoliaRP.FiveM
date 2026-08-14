@@ -1,0 +1,11 @@
+{% from 'shared/components/panel.njk' import render as panel %}
+{% from 'features/authorization/components/authorization_status_message.njk' import render as authorizationStatusMessage %}
+
+<div x-show="authorization.view === 'sessionTerminated'" x-transition class="absolute inset-x-0 top-20">
+	{% call panel() %}
+		{% include 'shared/components/brand.njk' %}
+		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Сесію завершено</h1>
+		{{ authorizationStatusMessage() }}
+		<button class="mx-auto mt-7 flex w-fit min-w-64 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" @click="retryAuthorization" :disabled="authorization.loading"><iconify-icon icon="solar:restart-linear" aria-hidden="true"></iconify-icon><span>Увійти знову</span></button>
+	{% endcall %}
+</div>

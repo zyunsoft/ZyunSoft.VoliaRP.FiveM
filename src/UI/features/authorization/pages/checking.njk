@@ -1,0 +1,13 @@
+{% from 'shared/components/panel.njk' import render as panel %}
+{% from 'features/authorization/components/authorization_status_message.njk' import render as authorizationStatusMessage %}
+
+<div x-show="authorization.view === 'checking'" x-transition class="absolute inset-x-0 top-20">
+	{% call panel() %}
+		{% include 'shared/components/brand.njk' %}
+		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Підключення</h1>
+		{{ authorizationStatusMessage() }}
+		<div class="mt-8 flex justify-center" aria-label="Завантаження">
+			<iconify-icon icon="solar:refresh-circle-linear" class="text-3xl text-emerald-400 animate-spin" aria-hidden="true"></iconify-icon>
+		</div>
+	{% endcall %}
+</div>

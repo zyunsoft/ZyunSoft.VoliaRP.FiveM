@@ -17,7 +17,8 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 	IDataProtectionProvider dataProtectionProvider,
 	ServiceEventPublisher serviceEventPublisher,
 	CompleteAuthorizationWorkflow completeAuthorizationWorkflow,
-	IAuthFlowRepository authFlowRepository)
+	IAuthFlowRepository authFlowRepository,
+	JsonSerializerOptions jsonSerializerOptions)
 {
 	public async Task ProcessConfirmedAsync(
 		AuthFlowDeliveryDto delivery,
@@ -31,7 +32,7 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 		}
 
 		_ = await completeAuthorizationWorkflow.ExecuteAsync(
-			delivery.FlowId,
+			new AuthFlowId(delivery.FlowId),
 			delivery.State,
 			cancelled: false,
 			cancellationToken);
@@ -44,7 +45,7 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 		return ProcessLifecycleAsync(
 			delivery,
 			AuthorizationCompletionStatus.Cancelled,
-			"authorization_cancelled",
+			AuthorizationErrorCodes.Cancelled,
 			cancellationToken);
 	}
 
@@ -55,7 +56,7 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 		return ProcessLifecycleAsync(
 			delivery,
 			AuthorizationCompletionStatus.Failed,
-			"authorization_expired",
+			AuthorizationErrorCodes.Expired,
 			cancellationToken);
 	}
 
@@ -79,7 +80,7 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 				.CreateProtector(AuthFlowConstants.StateProtectionPurpose)
 				.Unprotect(delivery.State);
 
-			state = JsonSerializer.Deserialize<AuthFlowState>(json)!;
+			state = JsonSerializer.Deserialize<AuthFlowState>(json, jsonSerializerOptions)!;
 		}
 		catch (Exception exception) when (exception is CryptographicException or JsonException)
 		{
@@ -93,19 +94,19 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 
 		_ = await serviceEventPublisher.PublishAsync(
 			new AuthorizationCompletionStateChangedPayload(
-				delivery.FlowId,
+				new AuthFlowId(delivery.FlowId),
 				state.Target,
 				state.CorrelationId,
 				status,
-				ExternalUserId: null,
+				IdentityUserId: null,
 				Session: null,
 				ErrorCode: errorCode),
 			new ServiceEventContext
 			{
-				CorrelationId = state.CorrelationId,
+				CorrelationId = state.CorrelationId.Value,
 				Origin = "identity.authorization"
 			},
 			cancellationToken);
-		_ = await authFlowRepository.RemoveAsync(state.Target, delivery.FlowId, cancellationToken);
+		_ = await authFlowRepository.RemoveAsync(state.Target, new AuthFlowId(delivery.FlowId), cancellationToken);
 	}
 }

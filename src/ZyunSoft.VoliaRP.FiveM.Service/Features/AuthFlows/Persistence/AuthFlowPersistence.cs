@@ -8,12 +8,12 @@ internal sealed class AuthFlowPersistence(AuthFlowCache cache) : IAuthFlowReposi
 		return cache.SaveAsync(flow, cancellationToken);
 	}
 
-	public Task<AuthFlow?> FindAsync(AuthFlowTarget target, Guid flowId, CancellationToken cancellationToken = default)
+	public Task<AuthFlow?> FindAsync(AuthFlowTarget target, AuthFlowId flowId, CancellationToken cancellationToken = default)
 	{
 		return cache.FindAsync(target, flowId, cancellationToken);
 	}
 
-	public Task<bool> RemoveAsync(AuthFlowTarget target, Guid flowId, CancellationToken cancellationToken = default)
+	public Task<bool> RemoveAsync(AuthFlowTarget target, AuthFlowId flowId, CancellationToken cancellationToken = default)
 	{
 		return cache.RemoveAsync(target, flowId, cancellationToken);
 	}

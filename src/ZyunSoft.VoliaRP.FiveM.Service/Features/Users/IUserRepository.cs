@@ -1,24 +1,26 @@
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 /// <summary>
 /// Надає доступ до локальних користувачів Service.
 /// </summary>
 public interface IUserRepository
 {
 	Task<User?> FindByIdAsync(
-		long id,
+		UserId id,
 		CancellationToken cancellationToken = default);
 
-	Task<User?> FindByExternalIdAsync(
-		Guid externalId,
+	Task<User?> FindByIdentityUserIdAsync(
+		IdentityUserId identityUserId,
 		CancellationToken cancellationToken = default);
 
 	Task<User?> FindBySocialClubIdAsync(
-		string socialClubId,
+		SocialClubId socialClubId,
 		CancellationToken cancellationToken = default);
 
 	Task<User?> FindByDiscordIdAsync(
-		string discordId,
+		DiscordId discordId,
 		CancellationToken cancellationToken = default);
 
 	Task<User> SaveAsync(
@@ -26,7 +28,7 @@ public interface IUserRepository
 		CancellationToken cancellationToken = default);
 
 	Task<User> SaveAsync(
-		long id,
+		UserId id,
 		UserData data,
 		CancellationToken cancellationToken = default);
 
