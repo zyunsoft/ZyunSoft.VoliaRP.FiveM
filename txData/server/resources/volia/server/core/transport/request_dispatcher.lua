@@ -43,10 +43,27 @@ function VoliaRequestDispatcher.use(middleware)
 	table.insert(middlewares, middleware)
 end
 
+local function validateRequirements(action, requirements)
+	assert(type(requirements) == "table",
+		("Action '%s' повинен мати явні вимоги доступу або public = true"):format(action))
+
+	local isPublic = requirements.public == true
+	local hasAccessRequirements = requirements.lifecycle ~= nil
+		or requirements.authorization ~= nil
+		or requirements.spawnStatus ~= nil
+		or requirements.accessProfile ~= nil
+
+	assert(isPublic or hasAccessRequirements,
+		("Action '%s' повинен мати хоча б одну вимогу доступу або public = true"):format(action))
+	assert(not (isPublic and hasAccessRequirements),
+		("Публічний action '%s' не може одночасно мати вимоги доступу"):format(action))
+end
+
 function VoliaRequestDispatcher.register(action, requirements, handler)
 	assert(type(action) == "string" and action ~= "", "Action запиту не може бути порожнім")
 	assert(type(handler) == "function", "Handler запиту має бути функцією")
 	assert(handlers[action] == nil, ("Action вже зареєстрований: %s"):format(action))
+	validateRequirements(action, requirements)
 
 	handlers[action] = {
 		requirements = requirements,
@@ -154,7 +171,7 @@ end
 
 VoliaRequestDispatcher.register(
 	"state.requestSnapshot",
-	nil,
+	{ public = true },
 	function(playerSource)
 		VoliaStateSynchronizer.sendSnapshot(playerSource)
 		VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)

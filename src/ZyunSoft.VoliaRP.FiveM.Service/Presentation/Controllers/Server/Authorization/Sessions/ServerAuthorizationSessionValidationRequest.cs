@@ -17,4 +17,6 @@ public sealed class ServerAuthorizationSessionValidationRequest
 
 	[StringLength(64, MinimumLength = 1)]
 	public string? DiscordId { get; init; }
+
+	public bool RequireFreshIdentityValidation { get; init; }
 }

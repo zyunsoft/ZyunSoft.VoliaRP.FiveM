@@ -24,7 +24,8 @@ public sealed class ServerAuthorizationSessionValidationController(
 					new SessionId(request.SessionId),
 					request.SessionSecret,
 					new SocialClubId(request.SocialClubId),
-					string.IsNullOrWhiteSpace(request.DiscordId) ? null : new DiscordId(request.DiscordId)),
+					string.IsNullOrWhiteSpace(request.DiscordId) ? null : new DiscordId(request.DiscordId),
+					request.RequireFreshIdentityValidation),
 				cancellationToken);
 
 			return Ok(ServerAuthorizationSessionValidationResponse.FromResult(result));

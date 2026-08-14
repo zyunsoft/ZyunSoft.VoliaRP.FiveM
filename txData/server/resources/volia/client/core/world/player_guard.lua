@@ -2,7 +2,6 @@
 
 VoliaPlayerGuard = {}
 
-local appliedRevision = nil
 local previousEffects = {}
 local controlsBlocked = false
 
@@ -17,15 +16,6 @@ local function resolveEffects(policy)
     return requestedEffects
 end
 
-local function acknowledgeAppliedState(state)
-    if state == nil or state.revision == appliedRevision then
-        return
-    end
-
-    appliedRevision = state.revision
-    TriggerServerEvent("volia:player-state:applied", state.revision)
-end
-
 local function applyState(playerState)
     local policy = VoliaPlayerGuardPolicy.resolve(playerState)
     local effects = resolveEffects(policy)
@@ -33,10 +23,8 @@ local function applyState(playerState)
     if effects ~= nil then
         previousEffects = VoliaPlayerEffectReconciler.reconcile(effects, previousEffects)
         controlsBlocked = effects["player.controls"] == false
-        acknowledgeAppliedState(playerState)
     else
         controlsBlocked = false
-        acknowledgeAppliedState(playerState)
     end
 end
 
@@ -47,7 +35,6 @@ end
 function VoliaPlayerGuard.reset()
     previousEffects = VoliaPlayerEffectReconciler.reconcile({}, previousEffects)
     controlsBlocked = false
-    appliedRevision = nil
 end
 
 CreateThread(function()

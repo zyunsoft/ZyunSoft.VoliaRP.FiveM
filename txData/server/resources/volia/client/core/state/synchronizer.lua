@@ -20,4 +20,14 @@ RegisterNetEvent("volia:player-state:snapshot", function(snapshot)
 		VoliaPlayerGuard.onStateChanged(appliedState)
 		VoliaClientAuthorizationBootstrap.onPlayerStateChanged(appliedState)
 	end
+
+	-- ACK надсилається і для повторного snapshot тієї самої ревізії. Якщо
+	-- попередній ACK загубився, сервер припинить повторне надсилання стану.
+	local appliedState = VoliaClientPlayerState.getSnapshot()
+	if VoliaContracts.isPlayerState(snapshot)
+		and appliedState ~= nil
+		and appliedState.sessionGeneration == snapshot.sessionGeneration
+		and appliedState.revision == snapshot.revision then
+		TriggerServerEvent("volia:player-state:applied", appliedState.revision)
+	end
 end)

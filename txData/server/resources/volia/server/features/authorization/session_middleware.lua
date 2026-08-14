@@ -1,10 +1,60 @@
 -- Перевіряє server session через Service не частіше ніж раз на п'ять хвилин.
+-- Для критичних handler використовується:
+-- authorization = { authorized = true, freshSession = true }
 
 local function requiresAuthorizedSession(requirements)
     if type(requirements) ~= "table" then return false end
     if requirements.authorization == "authorized" then return true end
     return type(requirements.authorization) == "table"
         and requirements.authorization.authorized == true
+end
+
+local function requiresFreshSession(requirements)
+    return type(requirements) == "table"
+        and type(requirements.authorization) == "table"
+        and requirements.authorization.authorized == true
+        and requirements.authorization.freshSession == true
+end
+
+local freshValidationBatches = {}
+local maxFreshValidationWaiters = 16
+local freshValidationTimeoutMilliseconds = 35000
+
+local function finishFreshValidationBatch(sessionId, batch, validation, error)
+    if freshValidationBatches[sessionId] ~= batch then return end
+    freshValidationBatches[sessionId] = nil
+
+    for _, waiter in ipairs(batch.waiters) do
+        waiter(validation, error)
+    end
+end
+
+local function requestFreshValidation(sessionId, payload, callback, reject)
+    local batch = freshValidationBatches[sessionId]
+    if batch ~= nil then
+        if #batch.waiters >= maxFreshValidationWaiters then
+            reject()
+            return
+        end
+
+        batch.waiters[#batch.waiters + 1] = callback
+        return
+    end
+
+    batch = { waiters = { callback } }
+    freshValidationBatches[sessionId] = batch
+    ServiceClient.post(
+        "/api/server/authorization/session/validate",
+        payload,
+        function(validation, error)
+            finishFreshValidationBatch(sessionId, batch, validation, error)
+        end)
+
+    Citizen.SetTimeout(freshValidationTimeoutMilliseconds, function()
+        finishFreshValidationBatch(sessionId, batch, nil, {
+            message = "Перевищено час очікування свіжої перевірки сесії"
+        })
+    end)
 end
 
 VoliaRequestDispatcher.use(function(context, next, respond)
@@ -23,7 +73,8 @@ VoliaRequestDispatcher.use(function(context, next, respond)
         return
     end
 
-	if VoliaRuntimeSessionRegistry.isValidationCurrent(context.playerSource) then
+	local freshSessionRequired = requiresFreshSession(context.requirements)
+	if not freshSessionRequired and VoliaRuntimeSessionRegistry.isValidationCurrent(context.playerSource) then
         context.session = session
         return next()
 	end
@@ -40,15 +91,14 @@ VoliaRequestDispatcher.use(function(context, next, respond)
 		return
 	end
 
-	ServiceClient.post(
-        "/api/server/authorization/session/validate",
-        {
-            sessionId = session.id,
-			sessionSecret = session.secret,
-			socialClubId = identifiers.socialClubId,
-			discordId = identifiers.discordId
-        },
-        function(validation, error)
+    local validationPayload = {
+        sessionId = session.id,
+        sessionSecret = session.secret,
+		socialClubId = identifiers.socialClubId,
+		discordId = identifiers.discordId,
+		requireFreshIdentityValidation = freshSessionRequired
+    }
+    local function completeValidation(validation, error)
             if not VoliaPlayerSession.isCurrent(context.playerSource, context.sessionGeneration) then
                 return
             end
@@ -72,5 +122,16 @@ VoliaRequestDispatcher.use(function(context, next, respond)
 
             context.session = VoliaRuntimeSessionRegistry.getByPlayer(context.playerSource)
             next()
+    end
+
+	if freshSessionRequired then
+        requestFreshValidation(session.id, validationPayload, completeValidation, function()
+            respond(false, "Забагато одночасних критичних запитів")
         end)
+    else
+        ServiceClient.post(
+            "/api/server/authorization/session/validate",
+            validationPayload,
+            completeValidation)
+    end
 end)

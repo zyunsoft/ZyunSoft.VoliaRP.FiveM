@@ -17,6 +17,9 @@ public sealed class ValidateAuthorizationSessionWorkflow(
 	IUserRepository userRepository,
 	ISessionRepository sessionRepository)
 {
+	private static readonly TimeSpan RegularValidationLifetime = TimeSpan.FromMinutes(5);
+	private static readonly TimeSpan FreshValidationLifetime = TimeSpan.FromSeconds(5);
+
 	public async Task<AuthorizationSessionValidationResult> ExecuteAsync(
 		AuthorizationSessionCredentials credentials,
 		CancellationToken cancellationToken = default)
@@ -45,6 +48,7 @@ public sealed class ValidateAuthorizationSessionWorkflow(
 			cancellationToken);
 
 		SessionRecovery? recovery = null;
+		var identitySessionValidated = false;
 		if (serverSession is null)
 		{
 			recovery = await sessionRepository.RecoverAsync(
@@ -55,9 +59,14 @@ public sealed class ValidateAuthorizationSessionWorkflow(
 			UserDto identityUser = await GetIdentityUserAsync(recovery.IdentityCredentials, cancellationToken);
 			EnsureIdentityUser(identityUser, recovery.Session.IdentityUserId);
 			serverSession = recovery.Session;
+			identitySessionValidated = true;
 		}
 
-		if (serverSession.LastValidatedAt.AddMinutes(5) <= DateTimeOffset.UtcNow)
+		TimeSpan validationLifetime = credentials.RequireFreshIdentityValidation
+			? FreshValidationLifetime
+			: RegularValidationLifetime;
+		if (!identitySessionValidated
+			&& serverSession.LastValidatedAt.Add(validationLifetime) <= DateTimeOffset.UtcNow)
 		{
 			SessionCredentialsDto? identitySession = await sessionRepository.FindIdentityCredentialsAsync(
 				SessionTarget.Server,
@@ -127,6 +136,7 @@ public sealed record AuthorizationSessionCredentials(
 	SessionId SessionId,
 	string SessionSecret,
 	SocialClubId SocialClubId,
-	DiscordId? DiscordId);
+	DiscordId? DiscordId,
+	bool RequireFreshIdentityValidation);
 
 public sealed record AuthorizationSessionValidationResult(Session Session, User User);
