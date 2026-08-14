@@ -4,3 +4,6 @@
 [submodule "txData/server/resources/[deps]/cayo-perico-ultimate"]
 	path = txData/server/resources/[deps]/cayo-perico-ultimate
 	url = https://github.com/alexlicuriceanu/cayo-perico-ultimate.git
+[submodule "tools/lua-addons/fivem-lls-addon"]
+	path = tools/lua-addons/fivem-lls-addon
+	url = https://github.com/overextended/fivem-lls-addon.git
