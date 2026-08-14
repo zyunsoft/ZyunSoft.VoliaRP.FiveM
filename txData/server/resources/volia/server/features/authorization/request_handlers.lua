@@ -21,6 +21,29 @@ local function describeServiceError(serviceError, fallback)
         or message
 end
 
+local function getAuthorizationErrorCode(serviceError)
+    if type(serviceError) ~= "table" then
+        return nil
+    end
+
+    if type(serviceError.code) == "string" then
+        return serviceError.code
+    end
+
+    -- Сумісність із старим ServiceClient, який міг передати ProblemDetails
+    -- як сирий JSON у message.
+    if type(serviceError.message) == "string" then
+        if serviceError.message:find('"authorization_user_not_found"', 1, true) ~= nil then
+            return "authorization_user_not_found"
+        end
+        if serviceError.message:find('"authorization_identifiers_not_linked"', 1, true) ~= nil then
+            return "authorization_identifiers_not_linked"
+        end
+    end
+
+    return nil
+end
+
 local function transitionToAuthenticating(playerSource)
     local changed = VoliaPlayerStateDispatcher.apply(playerSource, {
         lifecycle = "authenticating",
@@ -328,9 +351,31 @@ local function startFlow(playerSource, path, body, respond)
             return
         end
 
-        if error ~= nil or not VoliaContracts.isAuthorizationFlow(flow) then
-            local details = describeServiceError(error, "Service повернув неповні дані flow")
-            print(("[Volia] Не вдалося створити authorization flow для гравця %s: %s")
+		if error ~= nil or not VoliaContracts.isAuthorizationFlow(flow) then
+			local details = describeServiceError(error, "Service повернув неповні дані flow")
+			local errorCode = getAuthorizationErrorCode(error)
+			if errorCode == "authorization_user_not_found"
+				or errorCode == "authorization_identifiers_not_linked" then
+				VoliaAuthorizationOperationRegistry.finish(operation)
+				local changed, stateError = VoliaPlayerStateDispatcher.apply(playerSource, {
+					lifecycle = "guest",
+					authorization = "denied",
+					authorizationFailure = "none"
+				}, "Користувача не знайдено за доступними ідентифікаторами")
+				if not changed and stateError ~= "Стан гравця вже актуальний" then
+					print(("[Volia] Не вдалося показати альтернативні способи авторизації гравця %s: %s")
+						:format(tostring(playerSource), tostring(stateError)))
+				end
+				local message = errorCode == "authorization_identifiers_not_linked"
+					and "Цей nickname не прив’язаний до поточного Social Club або Discord облікового запису"
+					or "Користувача не знайдено. Введіть nickname або створіть новий обліковий запис"
+				respond(false, message, {
+					code = errorCode
+				})
+				return
+			end
+
+			print(("[Volia] Не вдалося створити authorization flow для гравця %s: %s")
                 :format(tostring(playerSource), tostring(details)))
             VoliaAuthorizationOperationRegistry.finish(operation)
             VoliaPlayerSession.resetToGuest(

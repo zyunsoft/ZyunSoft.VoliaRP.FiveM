@@ -2,6 +2,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.AuthFlows;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Assets;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Colors;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Eyes;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Features;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.HeadBlend;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Model;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.TwoFactorAuthentication;
 
@@ -13,6 +21,16 @@ internal sealed class StrongIdentifierJsonConverterFactory : JsonConverterFactor
 	public override bool CanConvert(Type typeToConvert)
 	{
 		return typeToConvert == typeof(UserId) ||
+			typeToConvert == typeof(CharacterId) ||
+			typeToConvert == typeof(CharacterModelId) ||
+			typeToConvert == typeof(CharacterFirstName) ||
+			typeToConvert == typeof(CharacterSurname) ||
+			typeToConvert == typeof(CharacterAppearanceAssetId) ||
+			typeToConvert == typeof(CharacterColorId) ||
+			typeToConvert == typeof(CharacterEyeColor) ||
+			typeToConvert == typeof(FaceMorph) ||
+			typeToConvert == typeof(FaceBlendIndex) ||
+			typeToConvert == typeof(FaceMix) ||
 			typeToConvert == typeof(IdentityUserId) ||
 			typeToConvert == typeof(IdentitySessionId) ||
 			typeToConvert == typeof(SessionId) ||
@@ -31,6 +49,56 @@ internal sealed class StrongIdentifierJsonConverterFactory : JsonConverterFactor
 		if (typeToConvert == typeof(UserId))
 		{
 			return new StrongIdentifierJsonConverter<UserId, long>(value => new UserId(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterId))
+		{
+			return new StrongIdentifierJsonConverter<CharacterId, long>(value => new CharacterId(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterModelId))
+		{
+			return new StrongIdentifierJsonConverter<CharacterModelId, string>(value => new CharacterModelId(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterFirstName))
+		{
+			return new StrongIdentifierJsonConverter<CharacterFirstName, string>(value => new CharacterFirstName(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterSurname))
+		{
+			return new StrongIdentifierJsonConverter<CharacterSurname, string>(value => new CharacterSurname(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterAppearanceAssetId))
+		{
+			return new StrongIdentifierJsonConverter<CharacterAppearanceAssetId, string>(value => new CharacterAppearanceAssetId(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterColorId))
+		{
+			return new StrongIdentifierJsonConverter<CharacterColorId, int>(value => new CharacterColorId(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterEyeColor))
+		{
+			return new StrongIdentifierJsonConverter<CharacterEyeColor, int>(value => new CharacterEyeColor(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(FaceMorph))
+		{
+			return new StrongIdentifierJsonConverter<FaceMorph, float>(value => new FaceMorph(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(FaceBlendIndex))
+		{
+			return new StrongIdentifierJsonConverter<FaceBlendIndex, int>(value => new FaceBlendIndex(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(FaceMix))
+		{
+			return new StrongIdentifierJsonConverter<FaceMix, float>(value => new FaceMix(value), id => id.Value);
 		}
 
 		if (typeToConvert == typeof(IdentityUserId))

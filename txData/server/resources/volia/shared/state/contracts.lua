@@ -40,6 +40,9 @@ function VoliaContracts.isPlayerState(value)
         and VoliaPlayerStateDefinitions.lifecycle[value.lifecycle] ~= nil
         and VoliaPlayerStateDefinitions.authorization[value.authorization] ~= nil
         and VoliaPlayerStateDefinitions.authorizationFailure[value.authorizationFailure] ~= nil
+        and type(value.runtimeAppearance) == "table"
+        and (value.runtimeAppearance.modelOverride == nil
+            or VoliaContracts.isNonEmptyString(value.runtimeAppearance.modelOverride, 256))
         and type(value.spawn) == "table"
         and VoliaPlayerStateDefinitions.spawn[value.spawn.status] ~= nil
         and type(value.world) == "table"

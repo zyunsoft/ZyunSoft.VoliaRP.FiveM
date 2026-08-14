@@ -110,3 +110,38 @@ function VoliaPlayerStateDispatcher.apply(playerSource, changes, reason)
 
     return true, nextState
 end
+
+---Змінює тимчасову модель гравця. Значення nil відновлює базову модель персонажа.
+---@param playerSource integer
+---@param modelOverride string|nil
+---@param reason string|nil
+---@return boolean, string|table
+function VoliaPlayerStateDispatcher.setRuntimeModelOverride(playerSource, modelOverride, reason)
+    if modelOverride ~= nil and not VoliaContracts.isNonEmptyString(modelOverride, 256) then
+        return false, "Тимчасова модель має бути непорожнім assetId"
+    end
+
+    local currentState = VoliaPlayerStateStore.get(playerSource)
+    if currentState == nil then
+        return false, "Стан гравця ще не ініціалізований"
+    end
+
+    if currentState.runtimeAppearance.modelOverride == modelOverride then
+        return false, "Тимчасова модель вже має це значення"
+    end
+
+    local nextState = VoliaPlayerStateStore.get(playerSource)
+    nextState.runtimeAppearance.modelOverride = modelOverride
+    nextState.revision = VoliaPlayerSession.nextStateRevision(playerSource)
+    nextState.updatedAt = os.time()
+    VoliaPlayerStateStore.set(playerSource, nextState)
+    VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
+
+    print(('[Volia] Тимчасова модель гравця %s %s%s')
+        :format(
+            tostring(playerSource),
+            modelOverride == nil and "скинута" or ("встановлена: " .. modelOverride),
+            reason and ("; причина: " .. reason) or ""))
+
+    return true, nextState
+end

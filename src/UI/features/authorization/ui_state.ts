@@ -7,7 +7,7 @@ type AuthorizationMessage = {
 };
 
 export type AuthorizationUiState = {
-	view: 'checking' | 'form' | 'pending' | 'twoFactorAuthentication' | 'sessionTerminated';
+	view: 'checking' | 'form' | 'accountNotFound' | 'pending' | 'twoFactorAuthentication' | 'sessionTerminated';
 	message: string;
 	error: boolean;
 	accountNotFound: boolean;
@@ -81,6 +81,16 @@ export const applyAuthorizationPlayerState = (state: AuthorizationUiState, playe
 		return;
 	}
 
+	if (playerState.authorization === 'denied' && playerState.authorizationFailure === 'none') {
+		state.view = 'accountNotFound';
+		state.accountNotFound = true;
+		state.authorizationUrl = '';
+		state.loading = false;
+		state.message = 'Не знайдено прив’язаний обліковий запис. Введіть nickname або створіть новий.';
+		state.error = true;
+		return;
+	}
+
 	state.view = 'form';
 	switch (playerState.authorizationFailure) {
 		case 'cancelled':
@@ -110,6 +120,8 @@ export const handleAuthorizationMessage = (state: AuthorizationUiState, message:
 	switch (message.action) {
 		case 'authorizationFlowStarted':
 			state.view = 'pending';
+			state.accountNotFound = false;
+			state.retryAvailable = false;
 			state.authorizationUrl = typeof message.data?.authorizationUrl === 'string' ? message.data.authorizationUrl : '';
 			state.message = 'Відкрийте сторінку у браузері та підтвердіть вхід';
 			state.error = false;
@@ -240,8 +252,12 @@ const handleRequestResult = (state: AuthorizationUiState, result?: RequestResult
 
 	if (result?.success === true) return;
 	state.loading = false;
-	state.view = 'form';
-	state.accountNotFound = true;
+	const accountNotFound = result?.data?.code === 'authorization_user_not_found'
+		|| result?.data?.code === 'authorization_identifiers_not_linked';
+	state.view = accountNotFound ? 'accountNotFound' : 'form';
+	state.accountNotFound = accountNotFound;
+	state.authorizationUrl = '';
+	state.retryAvailable = !accountNotFound;
 	state.message = result?.message || 'Не вдалося розпочати вхід, спробуйте ще раз';
 	state.error = true;
 };

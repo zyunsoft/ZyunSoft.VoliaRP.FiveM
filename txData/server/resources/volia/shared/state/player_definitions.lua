@@ -11,12 +11,16 @@
 ---@field dimension VoliaPlayerDimension
 ---@field bucket integer
 
+---@class VoliaPlayerRuntimeAppearance
+---@field modelOverride string|nil
+
 ---@class VoliaPlayerState
 ---@field source integer
 ---@field revision integer
 ---@field lifecycle string
 ---@field authorization string
 ---@field authorizationFailure string
+---@field runtimeAppearance VoliaPlayerRuntimeAppearance
 ---@field spawn { status: string }
 ---@field world VoliaPlayerWorldState
 ---@field sessionGeneration integer
@@ -115,6 +119,9 @@ function VoliaCreateGuestPlayerState(playerSource, sessionGeneration)
         authorization = "required",
         authorizationFailure = "none",
         character = nil,
+        runtimeAppearance = {
+            modelOverride = nil
+        },
         spawn = {
             status = "not_spawned"
         },

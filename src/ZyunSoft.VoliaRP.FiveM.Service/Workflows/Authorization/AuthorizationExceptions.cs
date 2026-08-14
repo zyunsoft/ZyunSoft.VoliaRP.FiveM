@@ -16,6 +16,8 @@ public sealed class AuthorizationClientIpAddressInvalidException : Authorization
 
 public sealed class AuthorizationUserNotFoundException : AuthorizationException;
 
+public sealed class AuthorizationIdentifiersNotLinkedException : AuthorizationException;
+
 public sealed class AuthorizationUrlRequiredException : AuthorizationException;
 
 public sealed class AuthorizationStateRequiredException : AuthorizationException;

@@ -84,9 +84,24 @@ public sealed class StartAuthorizationWorkflow(
 		UserDto? identityUser = await identityClient.FindUserByNicknameAsync(
 			command.Nickname.Trim(),
 			cancellationToken) ?? throw new AuthorizationUserNotFoundException();
+		IdentityUserId identityUserId = new(identityUser.ExternalId);
+		User? linkedUser = await userRepository.FindByIdentityUserIdAsync(identityUserId, cancellationToken);
+		var socialClubMismatch = linkedUser?.Data.SocialClubId is not null
+			&& linkedUser.Data.SocialClubId != command.SocialClubId;
+		var discordMismatch = linkedUser is not null
+			&& command.DiscordId is not null
+			&& linkedUser.Data.DiscordId != command.DiscordId.Value;
+		var noMatchingIdentifier = linkedUser is not null
+			&& linkedUser.Data.SocialClubId is null
+			&& (command.DiscordId is null || linkedUser.Data.DiscordId != command.DiscordId.Value);
+		if (linkedUser is null || socialClubMismatch || discordMismatch || noMatchingIdentifier)
+		{
+			throw new AuthorizationIdentifiersNotLinkedException();
+		}
+
 		return await CreateAuthorizationFlowAsync(
 			target,
-			new IdentityUserId(identityUser.ExternalId),
+			identityUserId,
 			command.SocialClubId,
 			command.DiscordId,
 			command.CorrelationId,
