@@ -12,7 +12,19 @@ end
 
 local previewStopSent = {}
 
-local function synchronizeCharacterPlayerState(playerSource, selection, openEditor)
+VoliaCharacterRequestRuntime = {}
+
+function VoliaCharacterRequestRuntime.removePlayer(playerSource)
+    previewStopSent[playerSource] = nil
+end
+
+local function hasExpectedPlayerState(playerSource, sessionGeneration, stateRevision)
+    if not VoliaPlayerSession.isCurrent(playerSource, sessionGeneration) then return false end
+    local state = VoliaPlayerStateStore.get(playerSource)
+    return state ~= nil and state.revision == stateRevision
+end
+
+local function createCharacterProjection(playerSource, selection, openEditor)
     local characterStatus = "ready"
     local draftId = nil
     local draftVersion = nil
@@ -25,7 +37,7 @@ local function synchronizeCharacterPlayerState(playerSource, selection, openEdit
             and currentState.character.status or nil
         if openEditor == true then
             characterStatus = currentStatus == "naming" and "naming" or "editing"
-        elseif currentStatus == "editing" or currentStatus == "naming" then
+        elseif openEditor == nil and (currentStatus == "editing" or currentStatus == "naming") then
             characterStatus = currentStatus
         else
             characterStatus = "ready"
@@ -39,56 +51,51 @@ local function synchronizeCharacterPlayerState(playerSource, selection, openEdit
         gender = model and model.gender or nil
     end
 
-    local accessProfile = characterStatus == "editing" and "character_editor" or "character_selection"
-    local worldArea = characterStatus == "editing" and "character_creation" or "character_selection"
-    local changed, result = VoliaPlayerStateDispatcher.apply(
-        playerSource,
-        {
-            characterStatus = characterStatus,
-            characterDraftId = draftId,
-            characterDraftVersion = draftVersion,
-            characterGender = gender,
-            accessProfile = accessProfile,
-            worldArea = worldArea
-        },
-        "синхронізація персонажа")
-
-    if not changed and type(result) == "string"
-        and result ~= "Стан гравця вже актуальний" then
-        print(("[Volia] Не вдалося синхронізувати стан персонажа гравця %s: %s")
-            :format(tostring(playerSource), result))
-    end
-    if draftId == nil then
-        VoliaPlayerStateDispatcher.clearCharacterDraftId(playerSource, "драфт не активний")
-        VoliaPlayerStateDispatcher.clearCharacterDraftVersion(playerSource, "драфт не активний")
-    end
-    if gender == nil then
-        VoliaPlayerStateDispatcher.clearCharacterGender(playerSource, "стать ще не обрана")
-    end
+    return {
+        status = characterStatus,
+        draftId = draftId,
+        draftVersion = draftVersion,
+        gender = gender
+    }
 end
 
-local function requestSelection(playerSource, respond, openEditor, afterSelection)
+local function requestSelection(
+    playerSource,
+    respond,
+    openEditor,
+    enterGameplay,
+    expectedGeneration,
+    expectedStateRevision,
+    refreshPreview)
+    expectedGeneration = expectedGeneration or VoliaPlayerSession.getGeneration(playerSource)
+    local currentState = VoliaPlayerStateStore.get(playerSource)
+    expectedStateRevision = expectedStateRevision or (currentState and currentState.revision)
+    if not hasExpectedPlayerState(playerSource, expectedGeneration, expectedStateRevision) then
+        respond(false, "Стан гравця вже змінився. Повторіть дію")
+        return
+    end
     local session = getSession(playerSource, respond)
     if session == nil then return end
 
     ServiceClient.get(
         ("/api/server/characters/selection?userId=%s"):format(tostring(session.userId)),
         function(selection, error)
+            if not VoliaPlayerSession.isCurrent(playerSource, expectedGeneration) then return end
+            if not hasExpectedPlayerState(playerSource, expectedGeneration, expectedStateRevision) then
+                respond(false, "Стан гравця вже змінився. Повторіть дію")
+                return
+            end
             if error ~= nil or not VoliaContracts.isCharacterSelection(selection) then
                 respond(false, error and error.message or "Service повернув некоректний стан персонажа")
                 return
             end
 
-            synchronizeCharacterPlayerState(playerSource, selection, openEditor == true)
+            local character = createCharacterProjection(playerSource, selection, openEditor)
 
             -- Preview запускається лише для активного драфта. Дані приходять із
             -- Service, а не з клієнта, тому клієнт не може підмінити модель чи
             -- параметри обличчя через NUI.
-            local synchronizedState = VoliaPlayerStateStore.get(playerSource)
-            local editorActive = synchronizedState ~= nil
-                and synchronizedState.character ~= nil
-                and (synchronizedState.character.status == "editing"
-                    or synchronizedState.character.status == "naming")
+            local editorActive = character.status == "editing" or character.status == "naming"
             if editorActive and selection.status == "draft" and selection.draft ~= nil
                 and type(selection.draft.data) == "table" then
                 local moved, moveError = VoliaPlayerWorld.enterCharacterPreview(playerSource)
@@ -98,7 +105,21 @@ local function requestSelection(playerSource, respond, openEditor, afterSelectio
                     return
                 end
                 previewStopSent[playerSource] = false
-                TriggerClientEvent("volia:character:preview", playerSource, selection.draft.data)
+                -- Під час autosave клієнт уже показує найновіший локальний стан.
+                -- Повторне надсилання підтвердженого, але потенційно старішого
+                -- snapshot спричиняло короткий відкат волосся та overlays.
+                if refreshPreview ~= false then
+                    TriggerClientEvent("volia:character:preview", playerSource, selection.draft.data)
+                end
+            elseif enterGameplay == true and selection.status == "ready" then
+                local moved, moveError = VoliaPlayerWorld.enterGameplay(playerSource)
+                if not moved then
+                    respond(false, moveError or "Не вдалося перейти до ігрового світу")
+                    return
+                end
+                character.status = "selected"
+                TriggerClientEvent("volia:character:previewStop", playerSource)
+                previewStopSent[playerSource] = true
             else
                 local moved, moveError = VoliaPlayerWorld.enterCharacterSelection(playerSource)
                 if not moved and moveError ~= "Світ гравця вже актуальний" then
@@ -112,12 +133,14 @@ local function requestSelection(playerSource, respond, openEditor, afterSelectio
                     previewStopSent[playerSource] = true
                 end
             end
-            if afterSelection ~= nil then
-                local completed, completionError = afterSelection(selection)
-                if completed == false then
-                    respond(false, completionError or "Не вдалося завершити переміщення гравця")
-                    return
-                end
+
+            local changed, stateError = VoliaPlayerStateDispatcher.setCharacter(
+                playerSource,
+                character,
+                "синхронізація персонажа")
+            if not changed and stateError ~= "Стан гравця вже актуальний" then
+                respond(false, stateError or "Не вдалося синхронізувати стан персонажа")
+                return
             end
             respond(true, "Стан персонажа отримано", selection)
         end)
@@ -125,15 +148,26 @@ end
 
 VoliaRequestDispatcher.register(
     "character.getSelection",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, _, _, respond)
-        requestSelection(playerSource, respond)
+    {
+        lifecycle = "authorized",
+        authorization = "authorized",
+        characterStatus = { none = true, gender_selection = true, ready = true, editing = true, naming = true }
+    },
+    function(playerSource, _, state, respond)
+        requestSelection(
+            playerSource, respond, nil, nil,
+            VoliaPlayerSession.getGeneration(playerSource), state.revision)
     end)
 
 VoliaRequestDispatcher.register(
     "character.restartDraft",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, _, _, respond)
+    {
+        lifecycle = "authorized",
+        authorization = "authorized",
+        characterStatus = { ready = true, editing = true, naming = true }
+    },
+    function(playerSource, _, state, respond)
+        local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
         local session = getSession(playerSource, respond)
         if session == nil then return end
         ServiceClient.post(
@@ -144,14 +178,19 @@ VoliaRequestDispatcher.register(
                     respond(false, error.message or "Не вдалося почати налаштування спочатку")
                     return
                 end
-                requestSelection(playerSource, respond, false)
+                requestSelection(playerSource, respond, false, nil, sessionGeneration, state.revision)
             end)
     end)
 
 VoliaRequestDispatcher.register(
     "character.startDraft",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, payload, _, respond)
+    {
+        lifecycle = "authorized",
+        authorization = "authorized",
+        characterStatus = { gender_selection = true, ready = true }
+    },
+    function(playerSource, payload, state, respond)
+        local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
         local session = getSession(playerSource, respond)
         if session == nil then return end
         if type(payload) ~= "table" or type(payload.gender) ~= "number"
@@ -168,41 +207,60 @@ VoliaRequestDispatcher.register(
                     respond(false, error.message or "Не вдалося створити драфт персонажа")
                     return
                 end
-                requestSelection(playerSource, respond, true)
+                requestSelection(playerSource, respond, true, nil, sessionGeneration, state.revision)
             end)
     end)
 
 VoliaRequestDispatcher.register(
     "character.select",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, payload, _, respond)
+    { lifecycle = "authorized", authorization = "authorized", characterStatus = "ready" },
+    function(playerSource, payload, state, respond)
+        local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
         if type(payload) ~= "table" or type(payload.characterId) ~= "number" or payload.characterId <= 0 then
             respond(false, "Некоректний ідентифікатор персонажа")
             return
         end
 
-        local changed, reason = VoliaPlayerStateDispatcher.apply(
-            playerSource,
-            {
-                characterStatus = "selected",
-                characterDraftId = nil,
-                characterDraftVersion = nil,
-                accessProfile = "player",
-                worldArea = "gameplay"
-            },
-            "персонаж обраний")
-        if not changed and type(reason) == "string" and reason ~= "Стан гравця вже актуальний" then
-            respond(false, reason)
-            return
-        end
-        local moved, moveError = VoliaPlayerWorld.enterGameplay(playerSource)
-        if not moved then
-            respond(false, moveError or "Не вдалося перейти до ігрового світу")
-            return
-        end
-        TriggerClientEvent("volia:character:previewStop", playerSource)
-        previewStopSent[playerSource] = true
-        respond(true, "Персонажа обрано")
+        local session = getSession(playerSource, respond)
+        if session == nil then return end
+        ServiceClient.get(
+            ("/api/server/characters/selection?userId=%s"):format(tostring(session.userId)),
+            function(selection, error)
+                if not VoliaPlayerSession.isCurrent(playerSource, sessionGeneration) then return end
+                if not hasExpectedPlayerState(playerSource, sessionGeneration, state.revision) then
+                    respond(false, "Стан гравця вже змінився. Повторіть дію")
+                    return
+                end
+                if error ~= nil or not VoliaContracts.isCharacterSelection(selection) then
+                    respond(false, error and error.message or "Service повернув некоректний стан персонажа")
+                    return
+                end
+                if selection.status ~= "ready" or selection.character == nil
+                    or selection.character.id ~= payload.characterId then
+                    respond(false, "Персонаж недоступний для вибору")
+                    return
+                end
+
+                local moved, moveError = VoliaPlayerWorld.enterGameplay(playerSource)
+                if not moved then
+                    respond(false, moveError or "Не вдалося перейти до ігрового світу")
+                    return
+                end
+                local model = selection.character.data and selection.character.data.model
+                local changed, stateError = VoliaPlayerStateDispatcher.setCharacter(playerSource, {
+                    status = "selected",
+                    draftId = nil,
+                    draftVersion = nil,
+                    gender = model and model.gender or nil
+                }, "персонаж обраний")
+                if not changed and stateError ~= "Стан гравця вже актуальний" then
+                    respond(false, stateError)
+                    return
+                end
+                TriggerClientEvent("volia:character:previewStop", playerSource)
+                previewStopSent[playerSource] = true
+                respond(true, "Персонажа обрано")
+            end)
     end)
 
 local function transitionDraftEditorState(playerSource, nextStatus, respond)
@@ -212,12 +270,13 @@ local function transitionDraftEditorState(playerSource, nextStatus, respond)
         return
     end
 
-    local changed, reason = VoliaPlayerStateDispatcher.apply(
+    local changed, reason = VoliaPlayerStateDispatcher.setCharacter(
         playerSource,
         {
-            characterStatus = nextStatus,
-            accessProfile = "character_editor",
-            worldArea = "character_creation"
+            status = nextStatus,
+            draftId = state.character.draftId,
+            draftVersion = state.character.draftVersion,
+            gender = state.character.gender
         },
         nextStatus == "naming" and "перехід до імені" or "повернення до редагування")
     if not changed and reason ~= "Стан гравця вже актуальний" then
@@ -229,41 +288,40 @@ end
 
 VoliaRequestDispatcher.register(
     "character.beginNaming",
-    { lifecycle = "authorized", authorization = "authorized" },
+    { lifecycle = "authorized", authorization = "authorized", characterStatus = "editing" },
     function(playerSource, _, _, respond)
         transitionDraftEditorState(playerSource, "naming", respond)
     end)
 
 VoliaRequestDispatcher.register(
     "character.resumeEditing",
-    { lifecycle = "authorized", authorization = "authorized" },
+    { lifecycle = "authorized", authorization = "authorized", characterStatus = "naming" },
     function(playerSource, _, _, respond)
         transitionDraftEditorState(playerSource, "editing", respond)
     end)
 
 VoliaRequestDispatcher.register(
     "character.leaveEditor",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, _, _, respond)
-        local changed, reason = VoliaPlayerStateDispatcher.apply(
-            playerSource,
-            {
-                characterStatus = "ready",
-                accessProfile = "character_selection",
-                worldArea = "character_selection"
-            },
-            "вихід з редактора")
-        if not changed and reason ~= "Стан гравця вже актуальний" then
-            respond(false, reason)
-            return
-        end
-        requestSelection(playerSource, respond, false)
+    {
+        lifecycle = "authorized",
+        authorization = "authorized",
+        characterStatus = { editing = true, naming = true }
+    },
+    function(playerSource, _, state, respond)
+        requestSelection(
+            playerSource, respond, false, nil,
+            VoliaPlayerSession.getGeneration(playerSource), state.revision)
     end)
 
 VoliaRequestDispatcher.register(
     "character.updateDraft",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, payload, _, respond)
+    {
+        lifecycle = "authorized",
+        authorization = "authorized",
+        characterStatus = { editing = true, naming = true }
+    },
+    function(playerSource, payload, state, respond)
+        local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
         local session = getSession(playerSource, respond)
         if session == nil then return end
         if type(payload) ~= "table"
@@ -282,14 +340,19 @@ VoliaRequestDispatcher.register(
                     respond(false, error.message or "Не вдалося зберегти драфт персонажа")
                     return
                 end
-                requestSelection(playerSource, respond, true)
+                requestSelection(playerSource, respond, true, nil, sessionGeneration, state.revision, false)
             end)
     end)
 
 VoliaRequestDispatcher.register(
     "character.finalizeDraft",
-    { lifecycle = "authorized", authorization = "authorized" },
-    function(playerSource, payload, _, respond)
+    {
+        lifecycle = "authorized",
+        authorization = "authorized",
+        characterStatus = { editing = true, naming = true }
+    },
+    function(playerSource, payload, state, respond)
+        local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
         local session = getSession(playerSource, respond)
         if session == nil then return end
         if type(payload) ~= "table" or type(payload.draftId) ~= "number" or payload.draftId <= 0 then
@@ -305,17 +368,6 @@ VoliaRequestDispatcher.register(
                     respond(false, error.message or "Не вдалося завершити створення персонажа")
                     return
                 end
-                requestSelection(playerSource, respond, false, function(selection)
-                    if selection.status ~= "ready" then
-                        return true
-                    end
-                    local moved, moveError = VoliaPlayerWorld.enterGameplay(playerSource)
-                    if not moved then
-                        print(("[Volia] Не вдалося перемістити гравця %s до ігрового світу: %s")
-                            :format(tostring(playerSource), tostring(moveError)))
-                        return false, moveError
-                    end
-                    return true
-                end)
+                requestSelection(playerSource, respond, false, true, sessionGeneration, state.revision)
             end)
     end)

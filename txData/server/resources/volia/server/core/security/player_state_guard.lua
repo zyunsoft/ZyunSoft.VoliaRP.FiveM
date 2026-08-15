@@ -25,12 +25,17 @@ local function matchesExpected(state, requirements)
     end
 
     if requirements.spawnStatus ~= nil
-        and (state.spawn == nil or state.spawn.status ~= requirements.spawnStatus) then
+        and (state.spawn == nil or not matches(state.spawn.status, requirements.spawnStatus)) then
         return false
     end
 
     if requirements.accessProfile ~= nil
-        and (state.world == nil or state.world.accessProfile ~= requirements.accessProfile) then
+        and (state.world == nil or not matches(state.world.accessProfile, requirements.accessProfile)) then
+		return false
+	end
+
+	if requirements.characterStatus ~= nil
+		and (state.character == nil or not matches(state.character.status, requirements.characterStatus)) then
         return false
     end
 

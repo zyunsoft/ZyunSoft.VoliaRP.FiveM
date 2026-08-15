@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Drafts;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
@@ -26,6 +27,10 @@ public sealed class FinalizeCharacterDraftWorkflow(
 		if (draft.OwnerId != ownerId)
 		{
 			throw new CharacterDraftOwnerMismatchException();
+		}
+		if (draft.CharacterId is null)
+		{
+			CharacterCreationPolicy.Validate(draft.Data);
 		}
 
 		return await transaction.ExecuteAsync(async token =>

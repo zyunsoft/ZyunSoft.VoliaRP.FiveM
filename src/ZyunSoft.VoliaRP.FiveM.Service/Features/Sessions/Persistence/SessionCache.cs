@@ -26,6 +26,9 @@ internal sealed class SessionCache(
 	internal static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
 	private readonly IDataProtector identitySecretProtector = dataProtectionProvider.CreateProtector("VoliaRP.Sessions.IdentitySecret.v1");
 
+	// Активні сесії зберігаються лише в Redis: помилку не можна маскувати як cache miss.
+	protected override bool SuppressFailures => false;
+
 	public async Task<Session> SaveAsync(Session session, SessionCredentialsDto identitySession, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(session);
@@ -110,8 +113,15 @@ internal sealed class SessionCache(
 
 		public bool IsSecretValid(string secret)
 		{
-			return CryptographicOperations.FixedTimeEquals(
-			Convert.FromBase64String(HashSecret(secret)), Convert.FromBase64String(SecretHash));
+			try
+			{
+				return CryptographicOperations.FixedTimeEquals(
+					Convert.FromBase64String(HashSecret(secret)), Convert.FromBase64String(SecretHash));
+			}
+			catch (FormatException)
+			{
+				return false;
+			}
 		}
 
 		public SessionCredentialsDto GetIdentityCredentials(IDataProtector protector)

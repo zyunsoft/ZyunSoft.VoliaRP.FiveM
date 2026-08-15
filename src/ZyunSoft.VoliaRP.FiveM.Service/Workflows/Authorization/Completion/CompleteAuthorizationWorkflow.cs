@@ -63,6 +63,7 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowState,
 				AuthorizationCompletionStatus.Cancelled,
 				identityUserId: null,
+				userId: null,
 				session: null,
 				errorCode: AuthorizationErrorCodes.Cancelled,
 				cancellationToken);
@@ -106,6 +107,7 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowState,
 				AuthorizationCompletionStatus.Completed,
 				new IdentityUserId(identityUser.ExternalId),
+				user.Id,
 				new AuthorizationCompletionSession(serverSession.Id, serverSession.Secret),
 				errorCode: null,
 				cancellationToken);
@@ -128,6 +130,7 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowState,
 				AuthorizationCompletionStatus.Failed,
 				identityUserId: null,
+				userId: null,
 				session: null,
 				errorCode: ResolveErrorCode(exception),
 				cancellationToken);
@@ -141,6 +144,7 @@ public sealed class CompleteAuthorizationWorkflow(
 		AuthFlowState flowState,
 		AuthorizationCompletionStatus status,
 		IdentityUserId? identityUserId,
+		UserId? userId,
 		AuthorizationCompletionSession? session,
 		string? errorCode,
 		CancellationToken cancellationToken)
@@ -157,6 +161,7 @@ public sealed class CompleteAuthorizationWorkflow(
 				flowState.CorrelationId,
 				status,
 				identityUserId,
+				userId,
 				session,
 				errorCode),
 			new ServiceEventContext

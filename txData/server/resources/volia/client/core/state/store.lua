@@ -4,8 +4,17 @@ VoliaClientState = {}
 
 local state = nil
 
+local function clone(source)
+    if type(source) ~= "table" then return source end
+    local result = {}
+    for key, value in pairs(source) do
+        result[key] = clone(value)
+    end
+    return result
+end
+
 function VoliaClientState.getSnapshot()
-    return state
+    return state == nil and nil or clone(state)
 end
 
 function VoliaClientState.replace(nextState)
@@ -17,7 +26,7 @@ function VoliaClientState.replace(nextState)
         return false
     end
 
-    state = nextState
+    state = clone(nextState)
     return true
 end
 
@@ -26,7 +35,7 @@ VoliaClientPlayerState = {}
 local playerState = nil
 
 function VoliaClientPlayerState.getSnapshot()
-    return playerState
+    return playerState == nil and nil or clone(playerState)
 end
 
 function VoliaClientPlayerState.replace(nextState)
@@ -39,7 +48,7 @@ function VoliaClientPlayerState.replace(nextState)
     if playerState ~= nil
         and nextState.lifecycle == "guest"
         and playerState.lifecycle ~= "guest" then
-        playerState = nextState
+        playerState = clone(nextState)
         return true
     end
 
@@ -47,6 +56,6 @@ function VoliaClientPlayerState.replace(nextState)
         return false
     end
 
-    playerState = nextState
+    playerState = clone(nextState)
     return true
 end

@@ -6,13 +6,7 @@ local writableKeys = {
     lifecycle = true,
     authorization = true,
     authorizationFailure = true,
-    spawnStatus = true,
-    accessProfile = true,
-    worldArea = true,
-    characterStatus = true,
-    characterDraftId = true,
-    characterDraftVersion = true,
-    characterGender = true
+    spawnStatus = true
 }
 
 local function canTransition(stateKey, currentValue, nextValue)
@@ -31,36 +25,6 @@ local function setNestedValue(state, key, value)
         return "spawn.status"
     end
 
-    if key == "accessProfile" then
-        state.world.accessProfile = value
-        return "world.accessProfile"
-    end
-
-    if key == "worldArea" then
-        state.world.area = value
-        return "world.area"
-    end
-
-    if key == "characterStatus" then
-        state.character.status = value
-        return "character.status"
-    end
-
-    if key == "characterDraftId" then
-        state.character.draftId = value
-        return "character.draftId"
-    end
-
-    if key == "characterDraftVersion" then
-        state.character.draftVersion = value
-        return "character.draftVersion"
-    end
-
-    if key == "characterGender" then
-        state.character.gender = value
-        return "character.gender"
-    end
-
     state[key] = value
     return key
 end
@@ -68,30 +32,6 @@ end
 local function getCurrentValue(state, key)
     if key == "spawnStatus" then
         return state.spawn.status
-    end
-
-    if key == "accessProfile" then
-        return state.world.accessProfile
-    end
-
-    if key == "worldArea" then
-        return state.world.area
-    end
-
-    if key == "characterStatus" then
-        return state.character.status
-    end
-
-    if key == "characterDraftId" then
-        return state.character.draftId
-    end
-
-    if key == "characterDraftVersion" then
-        return state.character.draftVersion
-    end
-
-    if key == "characterGender" then
-        return state.character.gender
     end
 
     return state[key]
@@ -114,28 +54,11 @@ function VoliaPlayerStateDispatcher.apply(playerSource, changes, reason)
         if writableKeys[key] ~= true then
             return false, ("Невідоме або недоступне поле player state: '%s'"):format(tostring(key))
         end
-        if (key == "accessProfile" or key == "worldArea" or key == "characterStatus")
-            and type(nextValue) ~= "string" then
-            return false, ("Поле player state '%s' має бути рядком"):format(key)
-        end
-        if key == "characterDraftId" and nextValue ~= nil and type(nextValue) ~= "number" then
-            return false, "Поле player state 'characterDraftId' має бути числом або nil"
-        end
-        if key == "characterDraftVersion" and nextValue ~= nil and type(nextValue) ~= "number" then
-            return false, "Поле player state 'characterDraftVersion' має бути числом або nil"
-        end
-        if key == "characterGender" and nextValue ~= nil
-            and nextValue ~= 1 and nextValue ~= 2 then
-            return false, "Поле player state 'characterGender' має бути 1, 2 або nil"
-        end
-
         local currentValue = getCurrentValue(currentState, key)
         if currentValue ~= nextValue then
             local stateKey = key
             if key == "spawnStatus" then
                 stateKey = "spawn"
-            elseif key == "characterStatus" then
-                stateKey = "character"
             end
 
             if VoliaPlayerStateDefinitions[stateKey] ~= nil
@@ -222,32 +145,62 @@ function VoliaPlayerStateDispatcher.setWorld(playerSource, world, reason)
     return true, nextState
 end
 
-local function clearCharacterField(playerSource, fieldName, reason)
+---Атомарно замінює всю projection персонажа, включно з очищенням nullable-полів.
+---Це не дозволяє UI побачити проміжні комбінації status/draft/version/gender.
+---@param playerSource integer
+---@param character table
+---@param reason string|nil
+---@return boolean, VoliaPlayerState|string
+function VoliaPlayerStateDispatcher.setCharacter(playerSource, character, reason)
     local currentState = VoliaPlayerStateStore.get(playerSource)
-    if currentState == nil or currentState.character == nil or currentState.character[fieldName] == nil then
-        return false, "Поле стану персонажа вже очищене"
+    if currentState == nil then
+        return false, "Стан гравця ще не ініціалізований"
+    end
+    local hasDraft = type(character) == "table" and character.draftId ~= nil
+    local validDraft = type(character) == "table"
+        and ((character.draftId == nil and character.draftVersion == nil)
+            or (type(character.draftId) == "number" and character.draftId > 0
+                and character.draftId % 1 == 0
+                and type(character.draftVersion) == "number" and character.draftVersion > 0
+                and character.draftVersion % 1 == 0))
+    if type(character) ~= "table"
+        or VoliaPlayerStateDefinitions.character[character.status] == nil
+        or not validDraft
+        or (character.gender ~= nil and character.gender ~= 1 and character.gender ~= 2)
+        or ((character.status == "editing" or character.status == "naming") and not hasDraft)
+        or ((character.status == "none" or character.status == "gender_selection" or character.status == "selected") and hasDraft)
+        or ((character.status == "none" or character.status == "gender_selection") and character.gender ~= nil)
+        or ((character.status == "ready" or character.status == "selected") and character.gender == nil) then
+        return false, "Projection стану персонажа некоректна"
     end
 
-    currentState.character[fieldName] = nil
+    local current = currentState.character
+    if current.status ~= character.status
+        and not canTransition("character", current.status, character.status) then
+        return false, ("Недозволений перехід player state 'characterStatus': '%s' → '%s'")
+            :format(tostring(current.status), tostring(character.status))
+    end
+    if current.status == character.status
+        and current.draftId == character.draftId
+        and current.draftVersion == character.draftVersion
+        and current.gender == character.gender then
+        return false, "Стан гравця вже актуальний"
+    end
+
+    currentState.character = {
+        status = character.status,
+        draftId = character.draftId,
+        draftVersion = character.draftVersion,
+        gender = character.gender
+    }
     currentState.revision = VoliaPlayerSession.nextStateRevision(playerSource)
     currentState.updatedAt = os.time()
     VoliaPlayerStateStore.set(playerSource, currentState)
     VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
-    print(('[Volia] Поле стану персонажа %s очищено%s')
-        :format(fieldName, reason and (": " .. reason) or ""))
+
+    print(('[Volia] Стан персонажа гравця %s змінено%s')
+        :format(tostring(playerSource), reason and (": " .. reason) or ""))
     return true, currentState
-end
-
-function VoliaPlayerStateDispatcher.clearCharacterDraftId(playerSource, reason)
-    return clearCharacterField(playerSource, "draftId", reason)
-end
-
-function VoliaPlayerStateDispatcher.clearCharacterDraftVersion(playerSource, reason)
-    return clearCharacterField(playerSource, "draftVersion", reason)
-end
-
-function VoliaPlayerStateDispatcher.clearCharacterGender(playerSource, reason)
-    return clearCharacterField(playerSource, "gender", reason)
 end
 
 ---Змінює тимчасову модель гравця. Значення nil відновлює базову модель персонажа.

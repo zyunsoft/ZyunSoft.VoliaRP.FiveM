@@ -4,7 +4,7 @@
 <div x-show="authorization.view === 'sessionTerminated'" x-transition class="absolute inset-x-0 top-20">
 	{% call panel() %}
 		{% include 'shared/components/brand.njk' %}
-		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Сесію завершено</h1>
+		<div class="mt-5 flex items-center justify-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><iconify-icon icon="solar:logout-3-linear" width="26" height="26" aria-hidden="true"></iconify-icon></span><h1 class="font-display text-5xl uppercase tracking-tight">Сесію завершено</h1></div>
 		{{ authorizationStatusMessage() }}
 		<button class="mx-auto mt-7 flex w-fit min-w-64 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" @click="retryAuthorization" :disabled="authorization.loading"><iconify-icon icon="solar:restart-linear" aria-hidden="true"></iconify-icon><span>Увійти знову</span></button>
 	{% endcall %}

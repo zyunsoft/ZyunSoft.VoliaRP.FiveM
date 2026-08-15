@@ -47,10 +47,12 @@ RegisterNUICallback("volia:character:camera", function(data, callback)
 end)
 
 RegisterNUICallback("volia:character:preview", function(data, callback)
-	if VoliaCharacterPreview.isActive() and type(data) == "table" then
-		VoliaCharacterPreview.update(data)
-	end
-	callback({ accepted = true })
+    if VoliaCharacterPreview.acceptsUpdates()
+        and type(data) == "table" and type(data.data) == "table"
+        and type(data.revision) == "number" then
+        VoliaCharacterPreview.update(data.data, data.revision)
+    end
+    callback({ accepted = true })
 end)
 
 RegisterNetEvent("volia:request:response", function(result)

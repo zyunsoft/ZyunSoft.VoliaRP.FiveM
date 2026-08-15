@@ -3,6 +3,9 @@
 VoliaServiceEventDispatcher = {}
 
 local handlers = {}
+local handlerTimeoutMilliseconds = math.max(
+    1000,
+    GetConvarInt("ServiceEvents__HandlerTimeoutMilliseconds", 35000))
 
 function VoliaServiceEventDispatcher.register(eventType, handler)
     if type(eventType) ~= "string" or eventType == "" then
@@ -42,6 +45,10 @@ function VoliaServiceEventDispatcher.dispatch(event, callback)
         completed = true
         callback(success, errorMessage)
     end
+
+    Citizen.SetTimeout(handlerTimeoutMilliseconds, function()
+        complete(false, ("Перевищено час обробки service event '%s'"):format(event.type))
+    end)
 
     local ok, errorMessage = pcall(handler, event, complete)
     if not ok then

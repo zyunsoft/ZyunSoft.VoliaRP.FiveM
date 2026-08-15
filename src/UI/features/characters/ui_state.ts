@@ -1,45 +1,7 @@
 import { sendServerRequest } from '../../shared/transport/request_client';
+import type { CharacterDraftSummary, CharacterMessage, CharacterSelectionPayload, CharacterSummary } from './contracts';
 
-export type CharacterData = {
-	name?: {
-		firstName?: string;
-		currentSurname?: string;
-	};
-	model?: {
-		id?: string;
-		gender?: number;
-	};
-};
-
-export type CharacterSummary = {
-	id: number;
-	data: CharacterData;
-};
-
-export type CharacterDraftSummary = {
-	id: number;
-	characterId?: number | null;
-	data: CharacterData;
-	version: number;
-	expiresAt?: string;
-};
-
-type CharacterSelectionPayload = {
-	status?: 'empty' | 'draft' | 'ready';
-	character?: CharacterSummary | null;
-	draft?: CharacterDraftSummary | null;
-};
-
-type CharacterMessage = {
-	action?: string;
-	data?: CharacterSelectionPayload;
-	result?: {
-		action?: string;
-		success?: boolean;
-		message?: string;
-		data?: CharacterSelectionPayload;
-	};
-};
+export type { CharacterData, CharacterDraftSummary, CharacterSummary } from './contracts';
 
 export type CharacterSelectionUiState = {
 	status: 'loading' | 'empty' | 'draft' | 'ready' | 'error';
@@ -61,10 +23,7 @@ export const createCharacterSelectionUiState = (): CharacterSelectionUiState => 
 	gender: null,
 });
 
-export const handleCharacterMessage = (
-	state: CharacterSelectionUiState,
-	message: CharacterMessage,
-): boolean => {
+export const handleCharacterMessage = (state: CharacterSelectionUiState, message: CharacterMessage): boolean => {
 	if (message.action === 'characterSelectionChanged') {
 		applySelection(state, message.data);
 		return true;
@@ -129,7 +88,7 @@ const applySelection = (state: CharacterSelectionUiState, payload?: CharacterSel
 		? 'Не вдалося отримати стан персонажа'
 		: state.status === 'draft'
 			? ''
-		: state.status === 'ready'
-			? 'Персонаж готовий до гри'
-			: '';
+			: state.status === 'ready'
+				? 'Персонаж готовий до гри'
+				: '';
 };

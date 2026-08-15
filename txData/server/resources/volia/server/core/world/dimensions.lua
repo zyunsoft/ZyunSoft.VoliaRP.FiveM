@@ -13,16 +13,16 @@ local function validateType(dimensionType)
 end
 
 local function allocateId()
-    local dimensionId = nextDimensionId
-
     repeat
+        local dimensionId = nextDimensionId
         nextDimensionId = nextDimensionId + 1
         if nextDimensionId > 2147483647 then
             nextDimensionId = firstDynamicDimensionId
         end
-    until dimensions[dimensionId] == nil
-
-    return dimensionId
+        if dimensions[dimensionId] == nil then
+            return dimensionId
+        end
+    until false
 end
 
 function VoliaDimensionManager.allocate(dimensionType, owner)

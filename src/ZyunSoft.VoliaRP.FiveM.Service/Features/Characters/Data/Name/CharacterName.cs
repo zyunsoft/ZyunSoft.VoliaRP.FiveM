@@ -1,11 +1,29 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
 
-public sealed record CharacterName(
-	CharacterFirstName FirstName,
-	CharacterSurname BirthSurname,
-	CharacterSurname CurrentSurname,
-	CharacterSurnameOrigin SurnameOrigin)
+public sealed record CharacterName
 {
+	public CharacterName(
+		CharacterFirstName firstName,
+		CharacterSurname birthSurname,
+		CharacterSurname currentSurname,
+		CharacterSurnameOrigin surnameOrigin)
+	{
+		if (!Enum.IsDefined(surnameOrigin))
+		{
+			throw new CharacterSurnameOriginInvalidException();
+		}
+
+		FirstName = firstName;
+		BirthSurname = birthSurname;
+		CurrentSurname = currentSurname;
+		SurnameOrigin = surnameOrigin;
+	}
+
+	public CharacterFirstName FirstName { get; }
+	public CharacterSurname BirthSurname { get; }
+	public CharacterSurname CurrentSurname { get; }
+	public CharacterSurnameOrigin SurnameOrigin { get; }
+
 	public string FullName => $"{FirstName.Value} {CurrentSurname.Value}";
 
 	public static CharacterName Create(

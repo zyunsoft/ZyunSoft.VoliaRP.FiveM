@@ -4,6 +4,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Ey
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Features;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.HeadBlend;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Skin;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Hair;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Model;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
@@ -35,7 +36,8 @@ public static class CharacterDataDefaults
 						),
 					new CharacterEyeColor(0),
 					new CharacterSkinDetails(
-						CreateOverlay(), CreateOverlay(), CreateOverlay(), CreateOverlay(), CreateOverlay()))));
+						CreateOverlay(), CreateOverlay(), CreateOverlay(), CreateOverlay(), CreateOverlay())),
+				new CharacterHair()));
 	}
 
 	private static CharacterSkinOverlay CreateOverlay()

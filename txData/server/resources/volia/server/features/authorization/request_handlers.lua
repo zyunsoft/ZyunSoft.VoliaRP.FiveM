@@ -95,7 +95,7 @@ local function requestTwoFactorAuthentication(operation, correlationId, respond)
     local session = VoliaRuntimeSessionRegistry.getByPlayer(operation.playerSource)
     if session == nil then
         VoliaAuthorizationOperationRegistry.finish(operation)
-        respond(false, "Сесію не знайдено")
+        respond(false, "Сесію не знайдено", { code = "authorization_session_not_found" })
         return
     end
 
@@ -167,7 +167,7 @@ VoliaRequestDispatcher.register(
 		if type(payload) ~= "table"
 			or not VoliaContracts.isNonEmptyString(payload.id, 64)
 			or not VoliaContracts.isNonEmptyString(payload.secret, 4096) then
-			respond(false, "Збережені дані сесії некоректні")
+			respond(false, "Збережені дані сесії некоректні", { code = "authorization_session_invalid" })
 			return
 		end
 
@@ -206,7 +206,7 @@ VoliaRequestDispatcher.register(
 							DropPlayer(playerSource, "Ідентифікатори Rockstar або Discord не відповідають сесії")
 						end)
 					end
-					respond(false, "Збережена сесія більше не дійсна")
+					respond(false, "Збережена сесія більше не дійсна", { code = "authorization_session_invalid" })
                     return
                 end
 
@@ -259,8 +259,14 @@ VoliaRequestDispatcher.register(
 
         local challenge = VoliaTwoFactorAuthenticationChallengeRegistry.get(playerSource)
         local session = VoliaRuntimeSessionRegistry.getByPlayer(playerSource)
-        if challenge == nil or session == nil then
-            respond(false, "Запит двоетапної автентифікації більше не дійсний")
+        if session == nil then
+            respond(false, "Сесію не знайдено", { code = "authorization_session_not_found" })
+            return
+        end
+        if challenge == nil then
+            respond(false, "Запит двоетапної автентифікації більше не дійсний", {
+                code = "authorization_two_factor_challenge_invalid"
+            })
             return
         end
 

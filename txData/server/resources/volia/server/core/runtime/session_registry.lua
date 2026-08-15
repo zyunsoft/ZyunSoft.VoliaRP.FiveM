@@ -13,6 +13,8 @@ function VoliaRuntimeSessionRegistry.bind(playerSource, session, user)
     assert(VoliaContracts.isNonEmptyString(session.secret, 4096), "Потрібен service session secret")
     assert(type(user) == "table" and VoliaContracts.isNonEmptyString(user.identityUserId, 64),
         "Потрібен runtime-користувач")
+    assert(type(user.userId) == "number" and user.userId > 0,
+        "Потрібен локальний user id runtime-користувача")
 
     local displacedPlayers = {}
     local displacedSet = {}

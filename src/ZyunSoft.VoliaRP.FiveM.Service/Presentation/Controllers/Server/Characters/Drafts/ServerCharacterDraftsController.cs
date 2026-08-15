@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Eyes;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Hair;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Drafts;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Characters;
@@ -73,6 +76,22 @@ public sealed class ServerCharacterDraftsController(
 		{
 			return Conflict(new ProblemDetails { Title = "Драфт вже оновлено іншою операцією." });
 		}
+		catch (CharacterDraftProtectedDataChangedException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Власника, статус або модель не можна змінювати через редактор." });
+		}
+		catch (CharacterEyeColorInvalidException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Для нового персонажа доступні лише природні кольори очей." });
+		}
+		catch (CharacterFemaleBeardNotAllowedException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Борода доступна лише чоловічому персонажу." });
+		}
+		catch (CharacterSurnameOriginInvalidException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Прізвище нового персонажа має бути вказане коректно." });
+		}
 	}
 
 	[HttpPost("{draftId:long}/finalize")]
@@ -97,6 +116,18 @@ public sealed class ServerCharacterDraftsController(
 		catch (CharacterDraftOwnerMismatchException)
 		{
 			return Forbid();
+		}
+		catch (CharacterEyeColorInvalidException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Для нового персонажа доступні лише природні кольори очей." });
+		}
+		catch (CharacterFemaleBeardNotAllowedException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Борода доступна лише чоловічому персонажу." });
+		}
+		catch (CharacterSurnameOriginInvalidException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Прізвище нового персонажа має бути вказане коректно." });
 		}
 	}
 }

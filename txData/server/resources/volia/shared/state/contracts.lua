@@ -16,7 +16,9 @@ local function isBoundedClientPayload(value, depth, budget)
 
     for key, item in pairs(value) do
         budget.count = budget.count + 1
-        if budget.count > 256 or not VoliaContracts.isNonEmptyString(key, 100) then
+        local validKey = VoliaContracts.isNonEmptyString(key, 100)
+            or (type(key) == "number" and key >= 1 and key % 1 == 0)
+        if budget.count > 256 or not validKey then
             return false
         end
 
@@ -35,6 +37,24 @@ end
 
 ---@param value unknown
 ---@return boolean
+local function isPlayerCharacterState(value)
+    if type(value) ~= "table" or VoliaPlayerStateDefinitions.character[value.status] == nil then
+        return false
+    end
+    local hasDraft = value.draftId ~= nil
+    local validDraft = (value.draftId == nil and value.draftVersion == nil)
+        or (type(value.draftId) == "number" and value.draftId > 0 and value.draftId % 1 == 0
+            and type(value.draftVersion) == "number" and value.draftVersion > 0 and value.draftVersion % 1 == 0)
+    return validDraft
+        and (value.gender == nil or value.gender == 1 or value.gender == 2)
+        and ((value.status ~= "editing" and value.status ~= "naming") or hasDraft)
+        and ((value.status ~= "none" and value.status ~= "gender_selection" and value.status ~= "selected") or not hasDraft)
+        and ((value.status ~= "none" and value.status ~= "gender_selection") or value.gender == nil)
+        and ((value.status ~= "ready" and value.status ~= "selected") or value.gender ~= nil)
+end
+
+---@param value unknown
+---@return boolean
 function VoliaContracts.isPlayerState(value)
     return type(value) == "table"
         and type(value.source) == "number"
@@ -43,11 +63,7 @@ function VoliaContracts.isPlayerState(value)
         and VoliaPlayerStateDefinitions.lifecycle[value.lifecycle] ~= nil
         and VoliaPlayerStateDefinitions.authorization[value.authorization] ~= nil
         and VoliaPlayerStateDefinitions.authorizationFailure[value.authorizationFailure] ~= nil
-        and type(value.character) == "table"
-        and VoliaPlayerStateDefinitions.character[value.character.status] ~= nil
-        and (value.character.draftId == nil or type(value.character.draftId) == "number")
-        and (value.character.draftVersion == nil or type(value.character.draftVersion) == "number")
-        and (value.character.gender == nil or value.character.gender == 1 or value.character.gender == 2)
+        and isPlayerCharacterState(value.character)
         and type(value.runtimeAppearance) == "table"
         and (value.runtimeAppearance.modelOverride == nil
             or VoliaContracts.isNonEmptyString(value.runtimeAppearance.modelOverride, 256))
@@ -108,9 +124,30 @@ function VoliaContracts.isCharacterSelection(value)
     if value.status ~= "empty" and value.status ~= "draft" and value.status ~= "ready" then
         return false
     end
-    if value.character ~= nil and type(value.character) ~= "table" then return false end
-    if value.draft ~= nil and type(value.draft) ~= "table" then return false end
-    return true
+    local function hasCharacterData(model)
+        return type(model) == "table"
+            and type(model.id) == "number" and model.id > 0
+            and type(model.data) == "table"
+            and type(model.data.model) == "table"
+            and (model.data.model.gender == 1 or model.data.model.gender == 2)
+    end
+    local function hasDraftData(draft)
+        return type(draft) == "table"
+            and type(draft.id) == "number" and draft.id > 0
+            and type(draft.version) == "number" and draft.version > 0
+            and type(draft.data) == "table"
+            and type(draft.data.model) == "table"
+            and (draft.data.model.gender == 1 or draft.data.model.gender == 2)
+    end
+
+    if value.status == "empty" then
+        return value.character == nil and value.draft == nil
+    end
+    if value.status == "draft" then
+        return hasDraftData(value.draft)
+            and (value.character == nil or hasCharacterData(value.character))
+    end
+    return hasCharacterData(value.character) and value.draft == nil
 end
 
 function VoliaContracts.isTwoFactorAuthenticationRequirement(value)

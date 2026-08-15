@@ -36,9 +36,97 @@ body {
 	@apply select-none bg-transparent;
 }
 
+button,
+label,
+input {
+	-webkit-tap-highlight-color: transparent;
+}
+
+button {
+	@apply cursor-pointer;
+}
+
+/* Iconify завантажує SVG асинхронно. Фіксуємо розмір custom element наперед,
+   щоб поява іконки не зсувала текст та сусідні елементи. */
+iconify-icon {
+	display: inline-block;
+	flex: 0 0 auto;
+	inline-size: 1em;
+	block-size: 1em;
+	vertical-align: middle;
+}
+
+iconify-icon[width='18'], iconify-icon[height='18'] { inline-size: 18px; block-size: 18px; }
+iconify-icon[width='19'], iconify-icon[height='19'] { inline-size: 19px; block-size: 19px; }
+iconify-icon[width='20'], iconify-icon[height='20'] { inline-size: 20px; block-size: 20px; }
+iconify-icon[width='23'], iconify-icon[height='23'] { inline-size: 23px; block-size: 23px; }
+iconify-icon[width='24'], iconify-icon[height='24'] { inline-size: 24px; block-size: 24px; }
+iconify-icon[width='25'], iconify-icon[height='25'] { inline-size: 25px; block-size: 25px; }
+iconify-icon[width='26'], iconify-icon[height='26'] { inline-size: 26px; block-size: 26px; }
+iconify-icon[width='28'], iconify-icon[height='28'] { inline-size: 28px; block-size: 28px; }
+iconify-icon[width='30'], iconify-icon[height='30'] { inline-size: 30px; block-size: 30px; }
+
+:where(button, input, textarea, select, [role='button'], [role='tab']):focus-visible {
+	outline: 2px solid rgb(110 231 183 / 0.9);
+	outline-offset: 3px;
+	box-shadow: 0 0 0 6px rgb(16 185 129 / 0.14);
+}
+
+input[type='range'] {
+	height: 1.25rem;
+	cursor: ew-resize;
+}
+
+input[type='range']::-webkit-slider-thumb {
+	width: 0.9rem;
+	height: 0.9rem;
+	border: 2px solid #a7f3d0;
+	border-radius: 9999px;
+	background: #10b981;
+	box-shadow: 0 0 0 0 rgb(16 185 129 / 0.25);
+	transition: transform 150ms ease, box-shadow 150ms ease;
+	-webkit-appearance: none;
+}
+
+input[type='range']::-moz-range-thumb {
+	width: 0.7rem;
+	height: 0.7rem;
+	border: 2px solid #a7f3d0;
+	border-radius: 9999px;
+	background: #10b981;
+	box-shadow: 0 0 0 0 rgb(16 185 129 / 0.25);
+	transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+input[type='range']:focus-visible::-webkit-slider-thumb {
+	transform: scale(1.3);
+	box-shadow: 0 0 0 6px rgb(16 185 129 / 0.2);
+}
+
+input[type='range']:focus-visible::-moz-range-thumb {
+	transform: scale(1.3);
+	box-shadow: 0 0 0 6px rgb(16 185 129 / 0.2);
+}
+
 input,
 textarea {
 	@apply select-text;
+}
+
+/* Chromium/CEF often renders the native select menu with a light background.
+   Keep its palette aligned with the dark character editor. */
+.eye-color-select {
+	color-scheme: dark;
+}
+
+.eye-color-select option {
+	background: #0f172a;
+	color: #e2e8f0;
+}
+
+.eye-color-select option:checked {
+	background: #10b981;
+	color: #022c22;
 }
 
 * {

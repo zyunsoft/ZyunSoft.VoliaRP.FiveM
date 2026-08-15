@@ -141,6 +141,12 @@ internal sealed class CharacterDraftPersistence(
 		const string insertSql = """
 			INSERT INTO character_drafts (user_id, character_id, data, version, expires_at)
 			VALUES (@OwnerId, @CharacterId, CAST(@Data AS jsonb), 1, @ExpiresAt)
+			ON CONFLICT (user_id) DO UPDATE
+			SET character_id = EXCLUDED.character_id,
+				data = EXCLUDED.data,
+				version = character_drafts.version + 1,
+				updated_at = CURRENT_TIMESTAMP,
+				expires_at = EXCLUDED.expires_at
 			RETURNING id AS Id, user_id AS OwnerId, character_id AS CharacterId, data::text AS Data, version AS Version, created_at AS CreatedAt, updated_at AS UpdatedAt, expires_at AS ExpiresAt;
 			""";
 		CharacterDraftRow inserted = await connection.QuerySingleAsync<CharacterDraftRow>(new CommandDefinition(insertSql, Parameters(draft, data, 1), transaction.Transaction, cancellationToken: cancellationToken));

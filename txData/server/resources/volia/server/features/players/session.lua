@@ -84,7 +84,8 @@ function VoliaPlayerSession.nextStateRevision(playerSource)
 end
 
 function VoliaPlayerSession.isCurrent(playerSource, sessionGeneration)
-    return sessionGenerations[playerSource] == sessionGeneration
+    return type(sessionGeneration) == "number"
+        and sessionGenerations[playerSource] == sessionGeneration
 end
 
 function VoliaPlayerSession.remove(playerSource)
@@ -99,6 +100,9 @@ function VoliaPlayerSession.remove(playerSource)
     VoliaTwoFactorAuthenticationChallengeRegistry.clearPlayer(playerSource)
     VoliaPlayerStateStore.remove(playerSource)
     VoliaRequestDispatcher.removePlayer(playerSource)
+    if VoliaCharacterRequestRuntime ~= nil then
+        VoliaCharacterRequestRuntime.removePlayer(playerSource)
+    end
     sessionGenerations[playerSource] = nil
     playerStateRevisions[playerSource] = nil
     VoliaStateSynchronizer.removePlayer(playerSource)

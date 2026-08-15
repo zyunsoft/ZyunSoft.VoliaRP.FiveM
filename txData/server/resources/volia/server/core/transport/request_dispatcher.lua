@@ -10,6 +10,8 @@ local rateLimitWindowMilliseconds = 10000
 local maxRequestsPerWindow = 30
 local authorizationWindowMilliseconds = 30000
 local maxAuthorizationRequestsPerWindow = 5
+-- Деякі workflows мають два послідовні Service-запити по 30 секунд максимум.
+local handlerTimeoutMilliseconds = math.max(1000, GetConvarInt("Request__HandlerTimeoutMilliseconds", 65000))
 
 local function consumeRateLimit(playerSource)
 	local now = GetGameTimer()
@@ -52,6 +54,7 @@ local function validateRequirements(action, requirements)
 		or requirements.authorization ~= nil
 		or requirements.spawnStatus ~= nil
 		or requirements.accessProfile ~= nil
+		or requirements.characterStatus ~= nil
 
 	assert(isPublic or hasAccessRequirements,
 		("Action '%s' повинен мати хоча б одну вимогу доступу або public = true"):format(action))
@@ -83,18 +86,18 @@ end
 
 RegisterNetEvent("volia:request", function(request)
 	local playerSource = tonumber(source)
-	if playerSource == nil or not consumeRateLimit(playerSource) then
+	if playerSource == nil or not VoliaContracts.isClientRequest(request) then
 		return
 	end
-	if not VoliaContracts.isClientRequest(request) then
+	if not consumeRateLimit(playerSource) then
+		sendResponse(playerSource, request, false, "Забагато запитів. Спробуйте трохи пізніше", {
+			code = "request_rate_limited"
+		})
 		return
 	end
 	if not consumeAuthorizationRateLimit(playerSource, request.action) then
-		TriggerClientEvent("volia:request:response", playerSource, {
-			id = request.id,
-			action = request.action,
-			success = false,
-			message = "Забагато запитів. Спробуйте трохи пізніше"
+		sendResponse(playerSource, request, false, "Забагато запитів авторизації. Спробуйте трохи пізніше", {
+			code = "authorization_rate_limited"
 		})
 		return
 	end
@@ -114,6 +117,12 @@ RegisterNetEvent("volia:request", function(request)
 			sendResponse(playerSource, request, success, message, data)
 		end
 	end
+
+	Citizen.SetTimeout(handlerTimeoutMilliseconds, function()
+		respond(false, "Перевищено час виконання запиту", {
+			code = "request_timeout"
+		})
+	end)
 
 	if registered == nil then
 		respond(false, "Невідомий або некоректний запит")

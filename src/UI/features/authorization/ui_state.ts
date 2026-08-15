@@ -18,6 +18,7 @@ export type AuthorizationUiState = {
 	twoFactorAuthenticationCode: string;
 	twoFactorAuthenticationRemainingAttempts: number | null;
 	twoFactorAuthenticationLocked: boolean;
+	sessionTerminatedLocked: boolean;
 };
 
 type AuthorizationPlayerState = {
@@ -33,6 +34,27 @@ type RequestResult = {
 	data?: Record<string, unknown>;
 };
 
+const isMissingAuthorizationSession = (result?: RequestResult): boolean => {
+	const code = typeof result?.data?.code === 'string' ? result.data.code : '';
+
+	return code === 'authorization_session_not_found'
+		|| code === 'authorization_session_invalid'
+		|| code === 'authorization_session_terminated';
+};
+
+const showSessionTerminated = (state: AuthorizationUiState): void => {
+	state.sessionTerminatedLocked = true;
+	state.view = 'sessionTerminated';
+	state.loading = false;
+	state.error = true;
+	state.retryAvailable = true;
+	state.authorizationUrl = '';
+	state.twoFactorAuthenticationCode = '';
+	state.twoFactorAuthenticationRemainingAttempts = null;
+	state.twoFactorAuthenticationLocked = false;
+	state.message = 'Сесію авторизації завершено. Авторизуйтеся знову, щоб продовжити.';
+};
+
 export const createAuthorizationUiState = (): AuthorizationUiState => ({
 	view: 'checking',
 	message: 'Перевіряємо збережений вхід…',
@@ -45,9 +67,12 @@ export const createAuthorizationUiState = (): AuthorizationUiState => ({
 	twoFactorAuthenticationCode: '',
 	twoFactorAuthenticationRemainingAttempts: null,
 	twoFactorAuthenticationLocked: false,
+	sessionTerminatedLocked: false,
 });
 
 export const applyAuthorizationPlayerState = (state: AuthorizationUiState, playerState: AuthorizationPlayerState | null): void => {
+	if (state.sessionTerminatedLocked) return;
+
 	if (playerState?.lifecycle === 'authenticating' && playerState.authorization === 'two_factor_required') {
 		state.view = 'twoFactorAuthentication';
 		state.message = 'Введіть код із застосунку-автентифікатора';
@@ -59,11 +84,7 @@ export const applyAuthorizationPlayerState = (state: AuthorizationUiState, playe
 
 	state.retryAvailable = false;
 	if (playerState.authorization === 'session_terminated') {
-		state.view = 'sessionTerminated';
-		state.authorizationUrl = '';
-		state.message = 'Ваш вхід завершено, авторизуйтеся знову, щоб продовжити';
-		state.error = true;
-		state.retryAvailable = true;
+		showSessionTerminated(state);
 		return;
 	}
 
@@ -117,6 +138,10 @@ export const applyAuthorizationPlayerState = (state: AuthorizationUiState, playe
 };
 
 export const handleAuthorizationMessage = (state: AuthorizationUiState, message: AuthorizationMessage): boolean => {
+	if (state.sessionTerminatedLocked) {
+		return true;
+	}
+
 	switch (message.action) {
 		case 'authorizationFlowStarted':
 			state.view = 'pending';
@@ -127,10 +152,7 @@ export const handleAuthorizationMessage = (state: AuthorizationUiState, message:
 			state.error = false;
 			return true;
 		case 'authorizationSessionCleared':
-			state.view = 'form';
-			state.authorizationUrl = '';
-			state.loading = false;
-			state.error = false;
+			showSessionTerminated(state);
 			return true;
 		case 'authorizationTwoFactorRequired':
 			state.view = 'twoFactorAuthentication';
@@ -179,6 +201,7 @@ export const startAuthorizationRegistration = async (state: AuthorizationUiState
 };
 
 export const retryAuthorization = async (state: AuthorizationUiState): Promise<void> => {
+	state.sessionTerminatedLocked = false;
 	state.loading = true;
 	state.accountNotFound = false;
 	state.retryAvailable = false;
@@ -211,6 +234,11 @@ export const openAuthorizationUrl = (state: AuthorizationUiState): void => {
 };
 
 const handleRequestResult = (state: AuthorizationUiState, result?: RequestResult): void => {
+	if (isMissingAuthorizationSession(result)) {
+		showSessionTerminated(state);
+		return;
+	}
+
 	if (result?.action === 'authorization.verifyTwoFactorAuthentication') {
 		state.loading = false;
 		state.twoFactorAuthenticationCode = '';

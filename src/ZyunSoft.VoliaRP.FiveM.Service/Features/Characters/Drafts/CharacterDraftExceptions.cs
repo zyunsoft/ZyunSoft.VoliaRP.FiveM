@@ -21,3 +21,5 @@ public sealed class CharacterDraftConcurrencyException : CharacterDraftException
 public sealed class CharacterDraftNotFoundException : CharacterDraftException;
 
 public sealed class CharacterDraftOwnerMismatchException : CharacterDraftException;
+
+public sealed class CharacterDraftProtectedDataChangedException : CharacterDraftException;

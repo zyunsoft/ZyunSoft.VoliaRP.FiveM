@@ -1,130 +1,34 @@
 import Alpine from 'alpinejs';
 
 import { sendClientCamera, sendClientCharacterPreview, sendServerRequest } from '../../shared/transport/request_client';
-import type { CharacterDraftSummary } from './ui_state';
+import { subscribeNuiMessages } from '../../shared/transport/nui_messages';
+import type { CharacterDraftSummary, CharacterMessage, CharacterSelectionPayload, NumericCharacterValue } from './contracts';
 
-type HeritageType = 'mother' | 'father';
-export type HeritageOption = { id: number; name: string; row: number; column: number; type: HeritageType; key: string; spriteCenter: readonly [number, number] };
-
-const motherSpriteCenters: readonly (readonly [number, number])[] = [
-	[132, 128], [405, 133], [645, 135], [897, 134], [1173, 130], [1429, 131], [1676, 134],
-	[148, 387], [383, 387], [653, 389], [915, 391], [1163, 391], [1422, 389], [1676, 389],
-	[141, 646], [407, 647], [645, 646], [914, 647], [1149, 644], [1434, 648], [1675, 645],
-	[144, 905],
-];
-
-const fatherSpriteCenters: readonly (readonly [number, number])[] = [
-	[134, 130], [398, 130], [656, 130], [910, 130], [1164, 130], [1430, 130], [1688, 130],
-	[147, 390], [399, 390], [656, 390], [918, 390], [1176, 390], [1420, 390], [1682, 390],
-	[136, 645], [399, 645], [656, 645], [918, 645], [1175, 645], [1430, 645], [1688, 645],
-	[138, 900], [405, 900], [660, 900],
-];
-
-const createHeritageOptions = (
-	rows: readonly (readonly string[])[],
-	ids: readonly number[],
-	type: HeritageType,
-	spriteCenters: readonly (readonly [number, number])[],
-): readonly HeritageOption[] => rows.flatMap((row, rowIndex) =>
-	row.map((name, column) => {
-		const spriteIndex = rowIndex * 7 + column;
-		const id = ids[spriteIndex];
-		return { id, name, row: rowIndex, column, type, key: `${type}:${id}`, spriteCenter: spriteCenters[spriteIndex] };
-	}),
-);
-
-export const heritageMothers: readonly HeritageOption[] = createHeritageOptions(
-	[
-		['Ганна', 'Одрі', 'Джасмін', 'Жизель', 'Амелія', 'Ізабелла', 'Зої'],
-		['Ава', 'Каміла', 'Вайолет', 'Софія', 'Евелін', 'Ніколь', 'Ешлі'],
-		['Грейс', 'Бріанна', 'Наталі', 'Олівія', 'Елізабет', 'Шарлотта', 'Емма'],
-		['Місті'],
-	],
-	[21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45],
-	'mother',
-	motherSpriteCenters,
-);
-
-export const heritageFathers: readonly HeritageOption[] = createHeritageOptions(
-	[
-		['Бенджамін', 'Деніел', 'Джошуа', 'Ной', 'Ендрю', 'Хуан', 'Алекс'],
-		['Айзек', 'Еван', 'Ітан', 'Вінсент', 'Енджел', 'Дієго', 'Едріан'],
-		['Габріель', 'Майкл', 'Сантьяго', 'Кевін', 'Луїс', 'Семюел', 'Ентоні'],
-		['Клод', 'Ніко', 'Джон'],
-	],
-	[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 44, 43, 42],
-	'father',
-	fatherSpriteCenters,
-);
+import {
+	allHeritageOptions,
+	eyeColorOptions,
+	faceFeatureGroups,
+	faceFeatureNames,
+	hairColorHex,
+	hairColorOptions,
+	heritageFathers,
+	heritageMothers,
+	type HeritageOption,
+	type HeritageType,
+} from './editor_catalog';
 
 const heritageSpriteUrls: Record<HeritageType, string> = {
 	mother: new URL('../../images/heritages-mothers.png', import.meta.url).href,
 	father: new URL('../../images/heritages-fathers.png', import.meta.url).href,
 };
-const allHeritageOptions: readonly HeritageOption[] = [...heritageMothers, ...heritageFathers];
 const heritageSpriteCropSize = 240;
 const heritageSpriteScaleX = (1920 / heritageSpriteCropSize) * 100;
 const heritageSpriteScaleY = (1080 / heritageSpriteCropSize) * 100;
 
-type SelectionPayload = { status?: string; draft?: CharacterDraftSummary | null };
-type CharacterMessage = {
-	action?: string;
-	data?: SelectionPayload;
-	result?: { action?: string; success?: boolean; message?: string; data?: SelectionPayload };
-};
-
-export const faceFeatureNames = [
-	['noseWidth', 'Ширина носа'],
-	['nosePeakHeight', 'Висота кінчика носа'],
-	['nosePeakLength', 'Довжина кінчика носа'],
-	['noseBoneHeight', 'Висота перенісся'],
-	['nosePeakLowering', 'Опущення кінчика носа'],
-	['noseBoneTwist', 'Викривлення носа'],
-	['eyebrowHeight', 'Висота брів'],
-	['eyebrowDepth', 'Глибина брів'],
-	['cheekboneHeight', 'Висота вилиць'],
-	['cheekboneWidth', 'Ширина вилиць'],
-	['cheekWidth', 'Ширина щік'],
-	['eyesSize', 'Розмір очей'],
-	['lipsThickness', 'Товщина губ'],
-	['jawBoneWidth', 'Ширина щелепи'],
-	['jawBoneBackLength', 'Довжина щелепи'],
-	['chinBoneLowering', 'Висота підборіддя'],
-	['chinBoneLength', 'Довжина підборіддя'],
-	['chinBoneWidth', 'Ширина підборіддя'],
-	['chinDimple', 'Ямка на підборідді'],
-	['neckThickness', 'Товщина шиї'],
-] as const;
-
-export const faceFeatureGroups = [
-	{ id: 'shape', label: 'Форма обличчя', fields: [] as readonly string[] },
-	{
-		id: 'nose',
-		label: 'Ніс',
-		fields: ['noseWidth', 'nosePeakHeight', 'nosePeakLength', 'noseBoneHeight', 'nosePeakLowering', 'noseBoneTwist'],
-	},
-	{ id: 'eyes', label: 'Очі та брови', fields: ['eyebrowHeight', 'eyebrowDepth', 'eyesSize'] },
-	{
-		id: 'cheeks',
-		label: 'Щоки та щелепа',
-		fields: [
-			'cheekboneHeight',
-			'cheekboneWidth',
-			'cheekWidth',
-			'jawBoneWidth',
-			'jawBoneBackLength',
-			'chinBoneLowering',
-			'chinBoneLength',
-			'chinBoneWidth',
-			'chinDimple',
-			'neckThickness',
-		],
-	},
-] as const;
-
 const headBlendIndexNames = new Set(['shapeFirst', 'shapeSecond', 'shapeThird', 'skinFirst', 'skinSecond', 'skinThird']);
+const previewDebounceMilliseconds = 40;
+const autosaveDebounceMilliseconds = 600;
 
-type NumericValue = number | { value?: number } | null | undefined;
 type EditorStep = 'face' | 'name';
 type EditorMode = 'create' | 'edit';
 type HeritageSlot = 'shapeMother' | 'shapeFather' | 'shapeThird' | 'skinMother' | 'skinFather' | 'skinThird';
@@ -136,9 +40,23 @@ export type CharacterEditorUiState = {
 	featureNames: readonly (readonly [string, string])[];
 	featureGroups: typeof faceFeatureGroups;
 	featureLabels: Record<string, string>;
+	eyeColorOptions: typeof eyeColorOptions;
 	activeGroup: string;
 	activeSection: string;
 	sections: readonly { id: string; label: string; icon: string; disabled?: boolean; availableModes?: readonly EditorMode[] }[];
+	hair: {
+		style: number;
+		color: number;
+		highlight: number;
+		eyebrowStyle: number;
+		eyebrowColor: number;
+		beardStyle: number;
+		beardColor: number;
+		beardOpacity: number;
+	};
+	hairColorOptions: readonly { value: number; label: string }[];
+	hairColorPickerOpen: boolean;
+	activeHairColorTarget: 'color' | 'highlight' | 'eyebrowColor' | 'beardColor';
 	heritageMothers: readonly HeritageOption[];
 	heritageFathers: readonly HeritageOption[];
 	heritageSelections: Record<HeritageSlot, string>;
@@ -159,13 +77,15 @@ export type CharacterEditorUiState = {
 	messages: string;
 	pendingFinalize: boolean;
 	pendingNaming: boolean;
+	previewStatus: 'loading' | 'ready' | 'error';
+	previewMessage: string;
 	/** Локальна редакція даних, яка ще не підтверджена Service. */
 	editRevision: number;
 	inFlightRevision: number | null;
 	saving: boolean;
-	saveAgain: boolean;
 	dirty: boolean;
 	syncing: boolean;
+	syncTimer: ReturnType<typeof setTimeout> | null;
 	autosaveTimer: ReturnType<typeof setTimeout> | null;
 	previewTimer: ReturnType<typeof setTimeout> | null;
 	cameraDragging: boolean;
@@ -173,7 +93,7 @@ export type CharacterEditorUiState = {
 	cameraLastY: number;
 };
 
-const valueOf = (value: NumericValue, fallback = 0): number => {
+const valueOf = (value: NumericCharacterValue, fallback = 0): number => {
 	const unwrapped = typeof value === 'object' && value !== null ? value.value : value;
 	return typeof unwrapped === 'number' && Number.isFinite(unwrapped) ? unwrapped : fallback;
 };
@@ -184,12 +104,13 @@ const createEditorState = (): CharacterEditorUiState => ({
 	featureNames: faceFeatureNames,
 	featureGroups: faceFeatureGroups,
 	featureLabels: Object.fromEntries(faceFeatureNames.map(([name, label]) => [name, label])),
+	eyeColorOptions,
 	activeGroup: 'shape',
 	activeSection: 'genetics',
 	sections: [
 		{ id: 'genetics', label: 'Генетика', icon: 'solar:dna-bold-duotone' },
-		{ id: 'face', label: 'Риси обличчя', icon: 'solar:user-scan-bold-duotone', disabled: true },
-		{ id: 'hair', label: 'Волосся', icon: 'solar:scissors-square-bold-duotone', disabled: true },
+		{ id: 'face', label: 'Риси обличчя', icon: 'solar:face-scan-circle-bold-duotone' },
+		{ id: 'hair', label: 'Волосся', icon: 'solar:scissors-square-bold-duotone' },
 		{ id: 'clothes', label: 'Одяг', icon: 'solar:t-shirt-bold-duotone', disabled: true },
 	],
 	heritageMothers,
@@ -231,17 +152,23 @@ const createEditorState = (): CharacterEditorUiState => ({
 	},
 	features: Object.fromEntries(faceFeatureNames.map(([name]) => [name, 0])),
 	eyeColor: 0,
+	hair: { style: 0, color: 0, highlight: 0, eyebrowStyle: 0, eyebrowColor: 0, beardStyle: -1, beardColor: 0, beardOpacity: 1 },
+	hairColorOptions,
+	hairColorPickerOpen: false,
+	activeHairColorTarget: 'color',
 	loading: true,
 	error: false,
 	messages: 'Готуємо редактор персонажа…',
 	pendingFinalize: false,
 	pendingNaming: false,
+	previewStatus: 'loading',
+	previewMessage: 'Готуємо модель персонажа та камеру…',
 	editRevision: 0,
 	inFlightRevision: null,
 	saving: false,
-	saveAgain: false,
 	dirty: false,
 	syncing: false,
+	syncTimer: null,
 	autosaveTimer: null,
 	previewTimer: null,
 	cameraDragging: false,
@@ -249,10 +176,17 @@ const createEditorState = (): CharacterEditorUiState => ({
 	cameraLastY: 0,
 });
 
-const applySelection = (state: CharacterEditorUiState, payload?: SelectionPayload, preserveLocalData = false): void => {
+const applySelection = (state: CharacterEditorUiState, payload?: CharacterSelectionPayload, preserveLocalData = false): void => {
 	if (payload?.status !== 'draft' || !payload.draft) return;
 	const data = payload.draft.data as CharacterDraftSummary['data'] & {
-		appearance?: { face?: { headBlend?: Record<string, NumericValue>; features?: Record<string, NumericValue>; eyeColor?: NumericValue } };
+		appearance?: {
+			face?: {
+				headBlend?: Record<string, NumericCharacterValue>;
+				features?: Record<string, NumericCharacterValue>;
+				eyeColor?: NumericCharacterValue;
+			};
+			hair?: Partial<CharacterEditorUiState['hair']>;
+		};
 	};
 	const face = data.appearance?.face;
 	state.syncing = true;
@@ -270,23 +204,56 @@ const applySelection = (state: CharacterEditorUiState, payload?: SelectionPayloa
 			const currentOption = allHeritageOptions.find((option) => option.key === currentSelection);
 			const value = state.headBlend[slot.key];
 			if (!currentOption || currentOption.id !== value) {
-				const expectedType: HeritageType | undefined = slot.id.includes('Father') ? 'father' : slot.id.includes('Mother') ? 'mother' : undefined;
+				const expectedType: HeritageType | undefined = slot.id.includes('Father')
+					? 'father'
+					: slot.id.includes('Mother')
+						? 'mother'
+						: undefined;
 				const option = allHeritageOptions.find((item) => item.id === value && (!expectedType || item.type === expectedType));
 				state.heritageSelections[slot.id] = option?.key ?? (expectedType === 'father' ? 'father:0' : 'mother:21');
 			}
 		}
 		for (const [name] of faceFeatureNames) state.features[name] = valueOf(face?.features?.[name]);
 		state.eyeColor = valueOf(face?.eyeColor);
+		state.hair.style = valueOf(data.appearance?.hair?.style, state.hair.style);
+		state.hair.color = valueOf(data.appearance?.hair?.color, state.hair.color);
+		state.hair.highlight = valueOf(data.appearance?.hair?.highlight, state.hair.highlight);
+		state.hair.eyebrowStyle = valueOf(data.appearance?.hair?.eyebrowStyle, state.hair.eyebrowStyle);
+		state.hair.eyebrowColor = valueOf(data.appearance?.hair?.eyebrowColor, state.hair.eyebrowColor);
+		state.hair.beardStyle = valueOf(data.appearance?.hair?.beardStyle, state.hair.beardStyle);
+		state.hair.beardColor = valueOf(data.appearance?.hair?.beardColor, state.hair.beardColor);
+		state.hair.beardOpacity = valueOf(data.appearance?.hair?.beardOpacity, state.hair.beardOpacity);
 	}
 	state.loading = false;
 	state.error = false;
 	state.messages = state.mode === 'create' ? 'Налаштуйте зовнішність персонажа' : 'Змініть зовнішність персонажа';
-	setTimeout(() => {
+	if (state.syncTimer !== null) clearTimeout(state.syncTimer);
+	state.syncTimer = setTimeout(() => {
+		state.syncTimer = null;
 		state.syncing = false;
+		// Якщо відповідь сервера надійшла під час нової зміни, попередня спроба
+		// автозбереження пропускається через `syncing`. Запускаємо її після
+		// синхронізації, інакше індикатор незбережених змін може залишитися назавжди.
+		if (state.dirty) scheduleDraftSave(state);
 	}, 0);
 };
 
 const applyMessage = (state: CharacterEditorUiState, message: CharacterMessage): void => {
+	if (message.action === 'characterPreviewLoading') {
+		state.previewStatus = 'loading';
+		state.previewMessage = message.data?.message || 'Готуємо модель персонажа та камеру…';
+		return;
+	}
+	if (message.action === 'characterPreviewReady') {
+		state.previewStatus = 'ready';
+		state.previewMessage = '';
+		return;
+	}
+	if (message.action === 'characterPreviewFailed') {
+		state.previewStatus = 'error';
+		state.previewMessage = message.data?.message || 'Не вдалося підготувати модель персонажа';
+		return;
+	}
 	if (message.action === 'characterSelectionChanged') {
 		applySelection(state, message.data, state.dirty);
 		return;
@@ -328,6 +295,10 @@ const applyMessage = (state: CharacterEditorUiState, message: CharacterMessage):
 		state.pendingFinalize = false;
 		state.pendingNaming = false;
 	}
+	if (message.result.action === 'character.getSelection' && state.previewStatus === 'loading') {
+		state.previewStatus = 'error';
+		state.previewMessage = message.result.message || 'Не вдалося повторно підготувати модель персонажа';
+	}
 	state.loading = false;
 	state.error = true;
 	state.messages = message.result.message || 'Не вдалося зберегти персонажа';
@@ -339,7 +310,7 @@ function scheduleDraftSave(state: CharacterEditorUiState): void {
 	state.autosaveTimer = setTimeout(() => {
 		state.autosaveTimer = null;
 		void saveDraft(state);
-	}, 250);
+	}, autosaveDebounceMilliseconds);
 }
 
 function markEdited(state: CharacterEditorUiState): void {
@@ -355,8 +326,8 @@ function schedulePreview(state: CharacterEditorUiState): void {
 	state.previewTimer = setTimeout(() => {
 		state.previewTimer = null;
 		const data = createData(state);
-		if (data) void sendClientCharacterPreview(data).catch(() => undefined);
-	}, 0);
+		if (data) void sendClientCharacterPreview(data, state.editRevision).catch(() => undefined);
+	}, previewDebounceMilliseconds);
 }
 
 const createData = (state: CharacterEditorUiState) => {
@@ -365,7 +336,12 @@ const createData = (state: CharacterEditorUiState) => {
 	const face = existing.appearance?.face ?? {};
 	return {
 		...existing,
-		name: { ...existing.name, firstName: state.firstName, currentSurname: state.currentSurname },
+		name: {
+			...existing.name,
+			firstName: state.firstName,
+			currentSurname: state.currentSurname,
+			...(state.mode === 'create' ? { birthSurname: state.currentSurname, surnameOrigin: 1 } : {}),
+		},
 		appearance: {
 			...existing.appearance,
 			face: {
@@ -379,6 +355,16 @@ const createData = (state: CharacterEditorUiState) => {
 				features: Object.fromEntries(Object.entries(state.features).map(([key, value]) => [key, Math.max(-1, Math.min(1, value))])),
 				eyeColor: Math.round(state.eyeColor),
 			},
+			hair: {
+				style: Math.round(state.hair.style),
+				color: Math.round(state.hair.color),
+				highlight: Math.round(state.hair.highlight),
+				eyebrowStyle: Math.round(state.hair.eyebrowStyle),
+				eyebrowColor: Math.round(state.hair.eyebrowColor),
+				beardStyle: Math.round(state.hair.beardStyle),
+				beardColor: Math.round(state.hair.beardColor),
+				beardOpacity: Math.max(0, Math.min(1, state.hair.beardOpacity)),
+			},
 		},
 	};
 };
@@ -388,10 +374,8 @@ const saveDraft = async (state: CharacterEditorUiState): Promise<void> => {
 	const data = createData(state);
 	if (!data) return;
 	if (state.saving) {
-		state.saveAgain = true;
 		return;
 	}
-	state.saveAgain = false;
 	state.saving = true;
 	state.inFlightRevision = state.editRevision;
 	// Збереження відбувається у фоні: локальний preview і взаємодія з редактором
@@ -423,18 +407,35 @@ const heritageSpriteStyle = (selectionKey: string): Record<string, string> => {
 	};
 };
 
+const hairColorStyle = (value: number): Record<string, string> => {
+	return { backgroundColor: hairColorHex[Math.max(0, Math.min(hairColorHex.length - 1, Math.round(value)))] };
+};
+
 export const registerCharacterEditorFeature = (): void => {
 	Alpine.data('characterEditorFeature', () => ({
 		editor: createEditorState(),
+		unsubscribeNuiMessages: null as (() => void) | null,
 		init() {
-			window.addEventListener('message', (event: MessageEvent<CharacterMessage>) => applyMessage(this.editor, event.data));
+			this.unsubscribeNuiMessages?.();
+			this.unsubscribeNuiMessages = subscribeNuiMessages<CharacterMessage>((message) => applyMessage(this.editor, message));
 			// Зміна повзунка спочатку потрапляє в draft через єдиний серверний
 			// обробник. Lua отримує вже підтверджений стан від сервера.
 			this.$watch('editor.features', () => markEdited(this.editor));
 			this.$watch('editor.headBlend', () => markEdited(this.editor));
 			this.$watch('editor.eyeColor', () => markEdited(this.editor));
+			this.$watch('editor.hair', () => markEdited(this.editor));
 			this.$watch('editor.firstName', () => markEdited(this.editor));
 			this.$watch('editor.currentSurname', () => markEdited(this.editor));
+		},
+		destroy() {
+			if (this.editor.autosaveTimer !== null) clearTimeout(this.editor.autosaveTimer);
+			if (this.editor.previewTimer !== null) clearTimeout(this.editor.previewTimer);
+			if (this.editor.syncTimer !== null) clearTimeout(this.editor.syncTimer);
+			this.editor.autosaveTimer = null;
+			this.editor.previewTimer = null;
+			this.editor.syncTimer = null;
+			this.unsubscribeNuiMessages?.();
+			this.unsubscribeNuiMessages = null;
 		},
 		selectSection(sectionId: string) {
 			const section = this.editor.sections.find((item) => item.id === sectionId);
@@ -445,6 +446,23 @@ export const registerCharacterEditorFeature = (): void => {
 		},
 		heritageSpriteStyle(selectionKey: string) {
 			return heritageSpriteStyle(selectionKey);
+		},
+		hairColorStyle(value: number) {
+			return hairColorStyle(value);
+		},
+		openHairColorPicker(target: 'color' | 'highlight' | 'eyebrowColor' | 'beardColor') {
+			this.editor.activeHairColorTarget = target;
+			this.editor.hairColorPickerOpen = true;
+		},
+		closeHairColorPicker() {
+			this.editor.hairColorPickerOpen = false;
+		},
+		activeHairColor() {
+			return this.editor.hair[this.editor.activeHairColorTarget];
+		},
+		selectHairColor(value: number) {
+			this.editor.hair[this.editor.activeHairColorTarget] = value;
+			this.editor.hairColorPickerOpen = false;
 		},
 		heritageSelected(slot: HeritageSlot) {
 			return this.editor.heritageSelections[slot] ?? 'mother:21';
@@ -461,7 +479,6 @@ export const registerCharacterEditorFeature = (): void => {
 				this.editor.heritageSelections.shapeThird = 'mother:21';
 				this.editor.heritageSelections.skinThird = 'mother:21';
 			}
-			markEdited(this.editor);
 		},
 		baseHeritageSlots() {
 			return this.editor.heritageSlots.filter((slot) => !slot.optional);
@@ -505,7 +522,6 @@ export const registerCharacterEditorFeature = (): void => {
 			this.editor.heritageSelections[slot] = option.key;
 			this.editor.headBlend[heritageSlot.key] = option.id;
 			this.editor.heritagePickerOpen = false;
-			markEdited(this.editor);
 		},
 		startCameraDrag(event: PointerEvent) {
 			if (event.button !== 0) return;
@@ -523,17 +539,22 @@ export const registerCharacterEditorFeature = (): void => {
 			this.editor.cameraLastX = event.clientX;
 			this.editor.cameraLastY = event.clientY;
 			// Горизонталь обертає навколо голови, вертикаль змінює кут огляду.
-			void sendClientCamera(deltaX * 0.35, 0, -deltaY * 0.25);
+			void sendClientCamera(deltaX * 0.35, 0, -deltaY * 0.25).catch(() => undefined);
 		},
 		zoomCamera(event: WheelEvent) {
 			const direction = event.deltaY > 0 ? 0.18 : -0.18;
-			void sendClientCamera(0, direction);
+			void sendClientCamera(0, direction).catch(() => undefined);
 		},
 		stopCameraDrag() {
 			this.editor.cameraDragging = false;
 		},
 		async saveDraft() {
 			await saveDraft(this.editor);
+		},
+		async retryPreview() {
+			this.editor.previewStatus = 'loading';
+			this.editor.previewMessage = 'Повторно готуємо модель персонажа та камеру…';
+			await sendServerRequest('character.getSelection');
 		},
 		scheduleDraftSave() {
 			scheduleDraftSave(this.editor);

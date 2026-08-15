@@ -69,7 +69,7 @@ VoliaRequestDispatcher.use(function(context, next, respond)
             "Локальна сесія авторизації відсутня",
             "session_terminated",
             "session_terminated")
-        respond(false, "Потрібна авторизація")
+		respond(false, "Потрібна авторизація", { code = "authorization_session_not_found" })
         return
     end
 
@@ -111,7 +111,9 @@ VoliaRequestDispatcher.use(function(context, next, respond)
                     "Identity-сесія більше не дійсна",
                     "session_terminated",
                     "session_terminated")
-				respond(false, "Сесію завершено. Авторизуйтеся повторно")
+				respond(false, "Сесію завершено. Авторизуйтеся повторно", {
+					code = "authorization_session_terminated"
+				})
 				if error ~= nil and error.code == "authorization_identifier_mismatch" then
 					Citizen.SetTimeout(0, function()
 						DropPlayer(context.playerSource, "Ідентифікатори Rockstar або Discord не відповідають сесії")

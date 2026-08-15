@@ -99,6 +99,7 @@ public sealed class ProcessAuthorizationFlowEventWorkflow(
 				state.CorrelationId,
 				status,
 				IdentityUserId: null,
+				UserId: null,
 				Session: null,
 				ErrorCode: errorCode),
 			new ServiceEventContext

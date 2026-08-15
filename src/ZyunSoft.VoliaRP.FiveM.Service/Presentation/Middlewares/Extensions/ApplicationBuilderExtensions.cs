@@ -9,6 +9,6 @@ internal static class ApplicationBuilderExtensions
 	{
 		ArgumentNullException.ThrowIfNull(application);
 
-		return application;
+		return application.UseExceptionHandler();
 	}
 }

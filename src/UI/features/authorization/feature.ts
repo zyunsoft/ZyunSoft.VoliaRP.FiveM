@@ -1,6 +1,8 @@
 import Alpine from 'alpinejs';
 
 import { sendServerRequest } from '../../shared/transport/request_client';
+import { subscribeNuiMessages } from '../../shared/transport/nui_messages';
+import { subscribePlayerState } from '../../shared/state/player_state';
 import {
 	applyAuthorizationPlayerState,
 	createAuthorizationUiState,
@@ -14,11 +16,6 @@ import {
 
 type NuiMessage = {
 	action?: string;
-	state?: {
-		lifecycle?: string;
-		authorization?: string;
-		authorizationFailure?: string;
-	};
 	data?: Record<string, unknown>;
 	result?: Record<string, unknown>;
 };
@@ -27,6 +24,9 @@ type NuiMessage = {
 export const registerAuthorizationFeature = (): void => {
 	Alpine.data('authorizationFeature', () => ({
 		authorization: createAuthorizationUiState(),
+		unsubscribeNuiMessages: null as (() => void) | null,
+		unsubscribePlayerState: null as (() => void) | null,
+		stopSnapshotRetry: null as (() => void) | null,
 
 		init() {
 			let snapshotRetryTimer: number | null = null;
@@ -65,18 +65,28 @@ export const registerAuthorizationFeature = (): void => {
 				}, 2000);
 			};
 
-			window.addEventListener('message', (event: MessageEvent<NuiMessage>) => {
-				if (event.data.action === 'playerStateChanged') {
-					stopSnapshotRetry();
-					applyAuthorizationPlayerState(this.authorization, event.data.state ?? null);
-					return;
-				}
-
-				handleAuthorizationMessage(this.authorization, event.data);
+			this.unsubscribeNuiMessages?.();
+			this.unsubscribeNuiMessages = subscribeNuiMessages<NuiMessage>((message) => {
+				handleAuthorizationMessage(this.authorization, message);
+			});
+			this.unsubscribePlayerState?.();
+			this.unsubscribePlayerState = subscribePlayerState((state) => {
+				stopSnapshotRetry();
+				applyAuthorizationPlayerState(this.authorization, state);
 			});
 
+			this.stopSnapshotRetry = stopSnapshotRetry;
 			(this as { retryConnection: () => void }).retryConnection = startSnapshotRetry;
 			startSnapshotRetry();
+		},
+
+		destroy() {
+			this.stopSnapshotRetry?.();
+			this.stopSnapshotRetry = null;
+			this.unsubscribeNuiMessages?.();
+			this.unsubscribeNuiMessages = null;
+			this.unsubscribePlayerState?.();
+			this.unsubscribePlayerState = null;
 		},
 
 		async startByNickname() {

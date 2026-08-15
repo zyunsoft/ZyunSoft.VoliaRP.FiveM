@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 
 using Microsoft.AspNetCore.Authentication;
@@ -45,7 +47,10 @@ internal sealed class ServiceApiAuthenticationHandler(
 		}
 
 		var expectedAccessToken = serviceApiAuthenticationOptions.Value.AccessToken;
-		if (!string.Equals(parsedHeader.Parameter, expectedAccessToken, StringComparison.Ordinal))
+		if (string.IsNullOrWhiteSpace(parsedHeader.Parameter)
+			|| !CryptographicOperations.FixedTimeEquals(
+				Encoding.UTF8.GetBytes(parsedHeader.Parameter),
+				Encoding.UTF8.GetBytes(expectedAccessToken)))
 		{
 			return Task.FromResult(AuthenticateResult.Fail("Некоректний токен доступу."));
 		}

@@ -22,6 +22,7 @@ public sealed record AuthorizationCompletionStateChangedPayload(
 	CorrelationId CorrelationId,
 	AuthorizationCompletionStatus Status,
 	IdentityUserId? IdentityUserId,
+	UserId? UserId,
 	AuthorizationCompletionSession? Session,
 	string? ErrorCode) : IServiceEventPayload;
 

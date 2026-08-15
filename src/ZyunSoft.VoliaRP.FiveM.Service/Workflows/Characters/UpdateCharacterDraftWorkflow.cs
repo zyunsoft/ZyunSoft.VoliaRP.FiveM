@@ -39,6 +39,17 @@ public sealed class UpdateCharacterDraftWorkflow(ICharacterDraftRepository draft
 		{
 			throw new CharacterDraftNotFoundException();
 		}
+		if (data.OwnerId != draft.OwnerId
+			|| data.Status != draft.Data.Status
+			|| data.Model != draft.Data.Model)
+		{
+			throw new CharacterDraftProtectedDataChangedException();
+		}
+
+		if (draft.CharacterId is null)
+		{
+			CharacterCreationPolicy.Validate(data);
+		}
 
 		return await draftRepository.SaveAsync(draft.Update(data), cancellationToken);
 	}

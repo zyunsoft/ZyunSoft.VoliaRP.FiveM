@@ -5,7 +5,7 @@ VoliaServicePoller = {}
 local pollIntervalMilliseconds = 1000
 local errorRetryIntervalMilliseconds = 5000
 local take = 50
-local leaseSeconds = 30
+local leaseSeconds = 45
 local isRunning = false
 local isRequestInFlight = false
 
