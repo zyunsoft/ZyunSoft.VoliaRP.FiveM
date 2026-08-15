@@ -1,4 +1,3 @@
--- Авторизаційні та системні екрани управляються тим самим state-effect механізмом.
 
 VoliaPlayerGuardPolicy.register(
     "authorization_pending",

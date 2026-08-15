@@ -1,5 +1,3 @@
--- Синхронізує canonical server state з клієнтами та контролює застосовану revision.
-
 VoliaStateSynchronizer = {}
 
 local resourceAcknowledgements = {}

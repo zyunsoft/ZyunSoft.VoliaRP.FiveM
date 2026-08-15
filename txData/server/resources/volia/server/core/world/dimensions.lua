@@ -1,5 +1,4 @@
--- Єдиний менеджер routing dimensions сервера.
--- Dimension є логічною сутністю, а bucket — її технічним представленням у FiveM.
+-- Dimension є логічною сутністю, bucket — її FiveM-представленням.
 
 VoliaDimensionManager = {}
 

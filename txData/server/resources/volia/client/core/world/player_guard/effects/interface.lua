@@ -1,6 +1,3 @@
--- Effect, який застосовує спосіб взаємодії з NUI.
--- Значення визначає policy від canonical player state.
-
 VoliaPlayerEffectRegistry.register(
     "interface.focus",
     "passive",

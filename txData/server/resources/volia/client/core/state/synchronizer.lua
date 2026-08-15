@@ -1,5 +1,3 @@
--- Приймає server state і передає оновлення до client state та NUI.
-
 VoliaClientStateSynchronizer = {}
 
 local previewRecoveryGeneration = 0
@@ -51,8 +49,7 @@ RegisterNetEvent("volia:player-state:snapshot", function(snapshot)
 		end
 	end
 
-	-- ACK надсилається і для повторного snapshot тієї самої ревізії. Якщо
-	-- попередній ACK загубився, сервер припинить повторне надсилання стану.
+	-- Повторний ACK зупиняє resend, якщо попередній ACK загубився.
 	if isCurrentSnapshot then
 		TriggerServerEvent("volia:player-state:applied", appliedState.revision)
 	end

@@ -1,6 +1,6 @@
--- Єдина точка підключення native client events ресурсу.
-
 local snapshotRetryGeneration = 0
+local characterPreview = VoliaCharacterPreview
+local playerGuard = VoliaPlayerGuard
 
 local function requestSnapshotWithRetry()
     snapshotRetryGeneration = snapshotRetryGeneration + 1
@@ -29,8 +29,8 @@ end)
 
 AddEventHandler("onClientResourceStop", function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end
-    VoliaCharacterPreview.stop()
-    VoliaPlayerGuard.reset()
+    characterPreview.stop(true)
+    playerGuard.reset()
     snapshotRetryGeneration = snapshotRetryGeneration + 1
     SetNuiFocus(false, false)
     SetNuiFocusKeepInput(false)

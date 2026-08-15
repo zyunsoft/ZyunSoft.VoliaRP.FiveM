@@ -1,6 +1,6 @@
--- Єдина точка зміни server-side resource state.
-
 VoliaStateDispatcher = {}
+
+local logger = VoliaLogger
 
 local function canTransition(stateKey, currentValue, nextValue)
     local stateDefinition = VoliaStateDefinitions[stateKey]
@@ -31,7 +31,7 @@ function VoliaStateDispatcher.transition(stateKey, nextValue, reason)
     local snapshot = VoliaServerState.getSnapshot()
     TriggerClientEvent("volia:state:snapshot", -1, snapshot)
 
-    print(("[Volia] Стан '%s' змінено: '%s' → '%s'%s")
+    logger.info(("Стан '%s' змінено: '%s' → '%s'%s")
         :format(stateKey, currentValue, nextValue, reason and ("; причина: " .. reason) or ""))
 
     return true, snapshot

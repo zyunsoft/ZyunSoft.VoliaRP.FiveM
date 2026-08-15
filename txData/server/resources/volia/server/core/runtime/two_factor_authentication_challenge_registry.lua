@@ -1,5 +1,4 @@
--- Мінімальна runtime-прив'язка 2FA challenge до актуального підключення.
--- Джерелом істини та TTL залишається Service/Redis.
+-- Service/Redis володіє challenge і TTL; тут зберігається runtime-прив'язка.
 
 VoliaTwoFactorAuthenticationChallengeRegistry = {}
 

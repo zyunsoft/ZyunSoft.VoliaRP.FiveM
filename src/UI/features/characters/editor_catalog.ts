@@ -212,18 +212,24 @@ export const faceFeatureGroups = [
 	{ id: 'neck', label: 'Шия', fields: ['neckThickness'] },
 ] as const;
 
-export const eyeColorOptions = [
-	{ value: 0, label: 'Зелений' },
-	{ value: 1, label: 'Смарагдовий' },
-	{ value: 2, label: 'Блакитний' },
-	{ value: 3, label: 'Синій' },
-	{ value: 4, label: 'Коричневий' },
-	{ value: 14, label: 'Світло-коричневий' },
-	{ value: 5, label: 'Темно-коричневий' },
-	{ value: 6, label: 'Горіховий' },
-	{ value: 7, label: 'Сірий' },
-	{ value: 8, label: 'Світло-сірий' },
-	{ value: 12, label: 'Чорний' },
-] as const;
+export const eyeColorOptions = Array.from({ length: 32 }, (_, value) => ({ value, label: `ID ${value}` }));
 
 export const hairColorOptions = Array.from({ length: 64 }, (_, value) => ({ value, label: `Колір ${value}` }));
+
+export type AppearanceStyleOption = {
+	value: number;
+	previewUrl?: string;
+};
+
+const createStyleOptions = (count: number): readonly AppearanceStyleOption[] =>
+	Array.from({ length: count }, (_, value) => ({ value }));
+
+export const hairStyleOptions = createStyleOptions(81);
+export const eyebrowStyleOptions: readonly AppearanceStyleOption[] = [
+	{ value: -1 },
+	...createStyleOptions(34),
+];
+export const beardStyleOptions: readonly AppearanceStyleOption[] = [
+	{ value: -1 },
+	...createStyleOptions(29),
+];

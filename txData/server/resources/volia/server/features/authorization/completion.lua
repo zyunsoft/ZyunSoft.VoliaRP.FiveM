@@ -1,5 +1,3 @@
--- Застосовує завершений authorization flow лише до актуального гравця.
-
 VoliaAuthorizationFlowCompletion = {}
 
 local function transitionToAuthorized(playerSource)

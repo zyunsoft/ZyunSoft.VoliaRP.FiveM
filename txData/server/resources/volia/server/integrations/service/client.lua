@@ -1,8 +1,9 @@
--- Єдина точка доступу server-side ресурсу до Volia Service.
--- Інші модулі не повинні самостійно виконувати PerformHttpRequest.
+-- Єдиний дозволений HTTP gateway до Service.
 
 ServiceClient = {}
 
+local resourceRuntime = VoliaResourceRuntime
+local logger = VoliaLogger
 local baseAddress = GetConvar("Service__BaseAddress", "")
 local accessToken = GetConvar("Service__AccessToken", "")
 local requestTimeoutMilliseconds = math.max(1000, GetConvarInt("Service__RequestTimeoutMilliseconds", 30000))
@@ -37,11 +38,9 @@ local function buildError(statusCode, errorData, responseBody)
         end
     end
 
-    -- Stack trace та Developer Exception Page ніколи не передаються далі в UI.
-    -- Технічна відповідь залишається в логах Service, клієнт бачить лише
-    -- безпечне повідомлення.
+    -- UI отримує лише безпечне повідомлення без stack trace.
     if statusCode >= 500 then
-        print(("[Volia] Service HTTP %s: %s"):format(tostring(statusCode), tostring(errorData or responseBody or "без деталей")))
+        logger.error(("Service HTTP %s: %s"):format(tostring(statusCode), tostring(errorData or responseBody or "без деталей")))
         return {
             status = statusCode,
             message = "Сервіс тимчасово недоступний"
@@ -65,6 +64,8 @@ function ServiceClient.request(method, path, body, callback)
     if type(callback) ~= "function" then
         error("Для ServiceClient потрібно передати callback")
     end
+
+    if not resourceRuntime.isActive() then return end
 
     if baseAddress == "" then
         callback(nil, { message = "Не налаштовано Service__BaseAddress" })
@@ -94,10 +95,12 @@ function ServiceClient.request(method, path, body, callback)
         ["Accept"] = "application/json"
     }
 
+    local requestGeneration = resourceRuntime.captureGeneration()
     local completed = false
     local function complete(...)
         if completed then return end
         completed = true
+        if not resourceRuntime.isCurrent(requestGeneration) then return end
         callback(...)
     end
 
@@ -108,6 +111,10 @@ function ServiceClient.request(method, path, body, callback)
     end)
 
     local started, startError = pcall(PerformHttpRequest, url, function(statusCode, responseBody, _, errorData)
+        if not resourceRuntime.isCurrent(requestGeneration) then
+            completed = true
+            return
+        end
         if type(statusCode) ~= "number" then
             complete(nil, { message = "Service не повернув коректний HTTP-статус" })
             return
@@ -117,8 +124,7 @@ function ServiceClient.request(method, path, body, callback)
             return
         end
 
-        -- 204 означає, що Service не має нових даних для poll.
-        -- Це не помилка доставки й не повинно переводити ресурс у degraded.
+        -- 204 для poll означає відсутність нових даних.
         if statusCode == 204 and (responseBody == nil or responseBody == "") then
             complete({}, nil, statusCode)
             return

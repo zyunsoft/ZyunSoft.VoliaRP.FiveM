@@ -1,5 +1,4 @@
--- Лише короткоживуча runtime-прив'язка Service AuthFlow до активного FiveM-підключення.
--- AuthFlow, його статус і результат належать Service та тут не кешуються.
+-- Service володіє AuthFlow; тут зберігається лише runtime-прив'язка.
 
 VoliaAuthorizationAttemptRegistry = {}
 

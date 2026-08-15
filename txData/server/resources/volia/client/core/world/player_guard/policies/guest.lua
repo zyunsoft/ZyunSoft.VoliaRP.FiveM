@@ -1,4 +1,3 @@
--- Політика початкового guest/not_spawned стану.
 
 VoliaPlayerGuardPolicy.register(
     "guest_not_spawned",

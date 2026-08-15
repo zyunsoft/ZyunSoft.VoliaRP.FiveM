@@ -32,8 +32,7 @@ export const registerCharactersFeature = (): void => {
 					characterStatus,
 					state.character.draftId ?? '',
 				].join(':');
-				// Дані selection повертає команда, а state лише ініціює bootstrap.
-				// Повторні GET на кожен ready/gender revision створювали гонки відповідей.
+				// Selection завантажується один раз після canonical bootstrap.
 				const selectionBootstrapRequired = characterStatus === 'none';
 				if (
 					state.lifecycle === 'authorized' &&

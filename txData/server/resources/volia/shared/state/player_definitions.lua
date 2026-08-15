@@ -1,5 +1,3 @@
--- Спільний контракт стану гравця.
-
 ---@class VoliaPlayerDimension
 ---@field id integer
 ---@field type string

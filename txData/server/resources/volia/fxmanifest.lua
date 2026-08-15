@@ -38,9 +38,10 @@ client_scripts {
     'client/ui/authorization_bridge.lua',
     'client/core/state/synchronizer.lua',
     'client/core/lifecycle/native_events.lua',
-    'client/bootstrap.lua'
 }
 server_scripts {
+	'server/core/runtime/resource_lifecycle.lua',
+	'server/core/observability/logger.lua',
     'server/core/state/resource_store.lua',
     'server/core/state/resource_dispatcher.lua',
     'server/core/runtime/session_registry.lua',
@@ -51,7 +52,6 @@ server_scripts {
     'server/core/world/player_world.lua',
     'server/core/security/player_state_guard.lua',
     'server/core/lifecycle/readiness.lua',
-    'server/core/lifecycle/native_events.lua',
     'server/features/players/state_store.lua',
     'server/features/players/state_dispatcher.lua',
     'server/features/players/identifiers.lua',
@@ -67,6 +67,7 @@ server_scripts {
     'server/integrations/service/client.lua',
     'server/integrations/service/monitor.lua',
     'server/integrations/service/poller.lua',
+    'server/core/lifecycle/native_events.lua',
     'server/bootstrap.lua'
 }
 

@@ -1,4 +1,3 @@
-/** Базова форма повідомлення між FiveM-клієнтом і NUI. */
 export type NuiMessage = {
 	action?: string;
 	state?: unknown;
@@ -29,10 +28,6 @@ const updateWindowSubscription = (): void => {
 	}
 };
 
-/**
- * Єдина керована підписка на NUI-повідомлення. Повернений cleanup потрібно
- * викликати з Alpine `destroy`, щоб повторний mount не накопичував listeners.
- */
 export const subscribeNuiMessages = <TMessage extends NuiMessage>(listener: (message: TMessage) => void): (() => void) => {
 	const untypedListener = listener as NuiMessageListener;
 	listeners.add(untypedListener);
@@ -47,13 +42,11 @@ export const subscribeNuiMessages = <TMessage extends NuiMessage>(listener: (mes
 	};
 };
 
-/** Доставляє локальну transport-помилку тим самим шляхом, що й FiveM. */
 export const dispatchNuiMessage = (message: NuiMessage): void => {
 	for (const listener of [...listeners]) {
 		try {
 			listener(message);
 		} catch (error) {
-			// Один feature не повинен блокувати доставку state/event іншим.
 			window.setTimeout(() => {
 				throw error;
 			}, 0);

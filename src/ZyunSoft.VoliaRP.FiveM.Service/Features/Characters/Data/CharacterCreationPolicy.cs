@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Eyes;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Hair;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Model;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
@@ -11,11 +10,6 @@ public static class CharacterCreationPolicy
 	public static void Validate(CharacterData data)
 	{
 		ArgumentNullException.ThrowIfNull(data);
-
-		if (!CharacterEyeColor.IsNaturalValue(data.Appearance.Face.EyeColor.Value))
-		{
-			throw new CharacterEyeColorInvalidException();
-		}
 
 		if (data.Model.Gender == CharacterModelGender.Female && data.Appearance.Hair?.BeardStyle >= 0)
 		{

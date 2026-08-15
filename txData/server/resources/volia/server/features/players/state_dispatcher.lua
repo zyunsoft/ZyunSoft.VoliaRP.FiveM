@@ -1,6 +1,6 @@
--- Єдина точка атомарної зміни player state.
-
 VoliaPlayerStateDispatcher = {}
+
+local logger = VoliaLogger
 
 local writableKeys = {
     lifecycle = true,
@@ -81,17 +81,13 @@ function VoliaPlayerStateDispatcher.apply(playerSource, changes, reason)
     VoliaPlayerStateStore.set(playerSource, nextState)
     VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
 
-    print(('[Volia] Стан гравця %s змінено%s')
+    logger.debug(('Стан гравця %s змінено%s')
         :format(tostring(playerSource), reason and (": " .. reason) or ""))
 
     return true, nextState
 end
 
----Оновлює лише опис поточного світу гравця.
----
----Routing bucket змінюється окремим world workflow, а цей метод оновлює
----canonical player state після успішного переміщення. Так телепортація не
----залежить від довільного client state і не ховається всередині переходу UI.
+---Оновлює projection світу після успішної зміни routing bucket.
 ---@param playerSource integer
 ---@param world table
 ---@param reason string|nil
@@ -139,14 +135,13 @@ function VoliaPlayerStateDispatcher.setWorld(playerSource, world, reason)
     VoliaPlayerStateStore.set(playerSource, nextState)
     VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
 
-    print(('[Volia] Світ гравця %s змінено%s')
+    logger.debug(('Світ гравця %s змінено%s')
         :format(tostring(playerSource), reason and (": " .. reason) or ""))
 
     return true, nextState
 end
 
----Атомарно замінює всю projection персонажа, включно з очищенням nullable-полів.
----Це не дозволяє UI побачити проміжні комбінації status/draft/version/gender.
+---Атомарно замінює projection персонажа.
 ---@param playerSource integer
 ---@param character table
 ---@param reason string|nil
@@ -198,7 +193,7 @@ function VoliaPlayerStateDispatcher.setCharacter(playerSource, character, reason
     VoliaPlayerStateStore.set(playerSource, currentState)
     VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
 
-    print(('[Volia] Стан персонажа гравця %s змінено%s')
+    logger.debug(('Стан персонажа гравця %s змінено%s')
         :format(tostring(playerSource), reason and (": " .. reason) or ""))
     return true, currentState
 end
@@ -229,7 +224,7 @@ function VoliaPlayerStateDispatcher.setRuntimeModelOverride(playerSource, modelO
     VoliaPlayerStateStore.set(playerSource, nextState)
     VoliaStateSynchronizer.sendPlayerSnapshot(playerSource)
 
-    print(('[Volia] Тимчасова модель гравця %s %s%s')
+    logger.debug(('Тимчасова модель гравця %s %s%s')
         :format(
             tostring(playerSource),
             modelOverride == nil and "скинута" or ("встановлена: " .. modelOverride),

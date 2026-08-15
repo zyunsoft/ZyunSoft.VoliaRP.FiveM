@@ -1,4 +1,4 @@
--- Застосовує service events авторизації до canonical player state.
+local logger = VoliaLogger
 
 local function isCompleted(status)
     return status == 0 or status == "Completed" or status == "completed"
@@ -69,7 +69,7 @@ VoliaServiceEventDispatcher.register("identity.session-terminated", function(eve
 
     local playerSource = VoliaRuntimeSessionRegistry.clearBySessionId(payload.sessionId)
     if playerSource ~= nil then
-		print(("[Volia] Identity завершив активну сесію %s гравця %s")
+		logger.info(("Identity завершив активну сесію %s гравця %s")
 			:format(payload.sessionId, tostring(playerSource)))
         VoliaPlayerSession.resetToGuest(
             playerSource,
@@ -77,7 +77,7 @@ VoliaServiceEventDispatcher.register("identity.session-terminated", function(eve
             "session_terminated",
             "session_terminated")
 	else
-		print(("[Volia] Identity завершив сесію %s, яка не належить активному гравцю")
+		logger.debug(("Identity завершив сесію %s, яка не належить активному гравцю")
 			:format(payload.sessionId))
     end
 

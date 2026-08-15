@@ -1,5 +1,4 @@
--- Лише runtime-прив'язка service session до активного FiveM-гравця.
--- Джерело істини для сесій знаходиться в Service.
+-- Service є джерелом істини; тут зберігається лише runtime-прив'язка.
 
 VoliaRuntimeSessionRegistry = {}
 

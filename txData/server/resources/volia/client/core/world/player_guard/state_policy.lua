@@ -1,5 +1,3 @@
--- Реєстр політик доступу до світу на основі стану гравця.
-
 VoliaPlayerGuardPolicy = {}
 local policies = {}
 

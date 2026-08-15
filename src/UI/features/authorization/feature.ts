@@ -20,7 +20,6 @@ type NuiMessage = {
 	result?: Record<string, unknown>;
 };
 
-/** Реєструє Alpine-стан і дії feature авторизації. */
 export const registerAuthorizationFeature = (): void => {
 	Alpine.data('authorizationFeature', () => ({
 		authorization: createAuthorizationUiState(),
@@ -102,7 +101,6 @@ export const registerAuthorizationFeature = (): void => {
 		},
 
 		retryConnection() {
-			// Перевизначається в init, щоб таймер залишався приватним для цього UI.
 		},
 
 		async verifyTwoFactorAuthentication() {

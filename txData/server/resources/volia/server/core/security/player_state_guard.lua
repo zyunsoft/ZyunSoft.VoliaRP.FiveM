@@ -1,5 +1,4 @@
--- Server-side middleware для перевірки доступу до player events.
--- Клієнт не може надати власний source або власний player state.
+-- Source і player state завжди визначає сервер.
 
 VoliaPlayerStateGuard = {}
 

@@ -1,5 +1,3 @@
--- Server-side сховище станів гравців.
-
 VoliaPlayerStateStore = {}
 
 local states = {}

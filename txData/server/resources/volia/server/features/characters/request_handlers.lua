@@ -1,5 +1,6 @@
--- Запити сторінки вибору та редактора персонажа.
--- UserId ніколи не береться з payload: джерелом є перевірена runtime-сесія.
+-- UserId береться лише з перевіреної runtime-сесії.
+
+local logger = VoliaLogger
 
 local function getSession(playerSource, respond)
     local session = VoliaRuntimeSessionRegistry.getByPlayer(playerSource)
@@ -92,9 +93,7 @@ local function requestSelection(
 
             local character = createCharacterProjection(playerSource, selection, openEditor)
 
-            -- Preview запускається лише для активного драфта. Дані приходять із
-            -- Service, а не з клієнта, тому клієнт не може підмінити модель чи
-            -- параметри обличчя через NUI.
+            -- Server preview використовує лише дані Service.
             local editorActive = character.status == "editing" or character.status == "naming"
             if editorActive and selection.status == "draft" and selection.draft ~= nil
                 and type(selection.draft.data) == "table" then
@@ -105,9 +104,7 @@ local function requestSelection(
                     return
                 end
                 previewStopSent[playerSource] = false
-                -- Під час autosave клієнт уже показує найновіший локальний стан.
-                -- Повторне надсилання підтвердженого, але потенційно старішого
-                -- snapshot спричиняло короткий відкат волосся та overlays.
+                -- Autosave не повинен відкочувати локальний preview.
                 if refreshPreview ~= false then
                     TriggerClientEvent("volia:character:preview", playerSource, selection.draft.data)
                 end
@@ -127,7 +124,7 @@ local function requestSelection(
                     return
                 end
                 if previewStopSent[playerSource] ~= true then
-                    print(("[Volia] Зупиняємо character preview гравця %s: status=%s")
+                    logger.debug(("Зупиняємо character preview гравця %s: status=%s")
                         :format(tostring(playerSource), tostring(selection.status)))
                     TriggerClientEvent("volia:character:previewStop", playerSource)
                     previewStopSent[playerSource] = true

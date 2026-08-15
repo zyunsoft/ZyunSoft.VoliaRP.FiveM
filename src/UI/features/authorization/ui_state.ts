@@ -269,8 +269,7 @@ const handleRequestResult = (state: AuthorizationUiState, result?: RequestResult
 			return;
 		}
 
-		// Bootstrap автоматично запускає новий flow. Не показуємо форму
-		// між перевіркою збереженої сесії та новою авторизацією.
+		// Bootstrap сам запускає новий flow після невдалого resume.
 		state.view = 'checking';
 		state.loading = true;
 		state.message = 'Збережений вхід недійсний. Готуємо нову авторизацію…';

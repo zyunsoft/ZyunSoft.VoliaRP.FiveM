@@ -1,5 +1,3 @@
--- Реєстр універсальних клієнтських ефектів стану.
-
 VoliaPlayerEffectRegistry = {}
 
 local handlers = {}

@@ -1,5 +1,3 @@
--- Єдиний транспорт запитів між клієнтом, NUI і сервером.
-
 VoliaRequestBus = {}
 
 local nextRequestId = 0

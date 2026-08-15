@@ -1,5 +1,3 @@
--- Єдине server-side сховище canonical resource state.
-
 VoliaServerState = {}
 
 local state = VoliaCreateInitialState()

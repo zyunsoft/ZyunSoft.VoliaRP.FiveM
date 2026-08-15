@@ -1,6 +1,4 @@
--- Перевіряє server session через Service не частіше ніж раз на п'ять хвилин.
--- Для критичних handler використовується:
--- authorization = { authorized = true, freshSession = true }
+-- freshSession примусово обходить п'ятихвилинний кеш перевірки.
 
 local function requiresAuthorizedSession(requirements)
     if type(requirements) ~= "table" then return false end

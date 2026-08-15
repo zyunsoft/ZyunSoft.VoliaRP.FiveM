@@ -1,5 +1,3 @@
--- Клієнтське сховище projection resource state.
-
 VoliaClientState = {}
 
 local state = nil
@@ -43,8 +41,7 @@ function VoliaClientPlayerState.replace(nextState)
         return false
     end
 
-    -- Guest є початком нового підключення. Його не можна відкидати
-    -- через revision, що залишився від попередньої сесії гравця.
+    -- Guest починає нову sessionGeneration, тому стара revision не враховується.
     if playerState ~= nil
         and nextState.lifecycle == "guest"
         and playerState.lifecycle ~= "guest" then

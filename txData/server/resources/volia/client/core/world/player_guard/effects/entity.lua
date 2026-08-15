@@ -1,4 +1,3 @@
--- Effect handlers для локального ped.
 
 VoliaPlayerEffectRegistry.register(
     "entity.freeze",

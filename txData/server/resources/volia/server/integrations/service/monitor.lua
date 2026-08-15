@@ -1,15 +1,17 @@
--- Періодично перевіряє доступність і авторизацію Volia Service.
-
 VoliaServiceMonitor = {}
 
+local resourceRuntime = VoliaResourceRuntime
+local logger = VoliaLogger
 local pingIntervalMilliseconds = 10000
 local isRunning = false
 local isRequestInFlight = false
 
 local function transition(stateKey, value, reason)
+    if not resourceRuntime.isActive() then return false end
     if VoliaServerState.getValue(stateKey) ~= value then
-        VoliaStateDispatcher.transition(stateKey, value, reason)
+        return VoliaStateDispatcher.transition(stateKey, value, reason)
     end
+    return false
 end
 
 local function markConnecting()
@@ -62,7 +64,7 @@ local function markUnavailable(error)
     VoliaResourceReadiness.markUnavailable(
         "Сервер втратив доступ до Service. Підключення буде закрито.")
 
-    print(("[Volia] Перевірка Service не пройдена: %s")
+    logger.warn(("Перевірка Service не пройдена: %s")
         :format(error.message or "невідома помилка"))
 end
 
@@ -71,13 +73,13 @@ function VoliaServiceMonitor.reportError(error)
 end
 
 local function ping()
-    if isRequestInFlight then return end
+    if not resourceRuntime.isActive() or isRequestInFlight then return end
     isRequestInFlight = true
     markConnecting()
 
     ServiceClient.get("/api/server/ping", function(_, error)
         isRequestInFlight = false
-        if not isRunning then return end
+        if not isRunning or not resourceRuntime.isActive() then return end
         if error ~= nil then
             markUnavailable(error)
             return
@@ -95,7 +97,7 @@ function VoliaServiceMonitor.start()
     isRunning = true
 
     Citizen.CreateThread(function()
-        while isRunning do
+        while isRunning and resourceRuntime.isActive() do
             ping()
             Citizen.Wait(pingIntervalMilliseconds)
         end

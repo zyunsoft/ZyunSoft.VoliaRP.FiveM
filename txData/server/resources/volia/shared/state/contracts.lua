@@ -1,5 +1,4 @@
--- Runtime-контракти для даних, що перетинають client/server/HTTP межі.
--- Lua залишається динамічним, тому ці перевірки є реальною гарантією форми DTO.
+-- Runtime-перевірки DTO на client/server/HTTP межах.
 
 VoliaContracts = {}
 
@@ -9,9 +8,6 @@ function VoliaContracts.isNonEmptyString(value, maximumLength)
 end
 
 local function isBoundedClientPayload(value, depth, budget)
-    -- Character draft містить глибоко вкладений типізований DTO:
-    -- appearance -> face -> features/headBlend. Межі залишаються строгими,
-    -- але валідатор не відкидає коректний payload ще до відправлення на Service.
     if depth > 8 then return false end
 
     for key, item in pairs(value) do

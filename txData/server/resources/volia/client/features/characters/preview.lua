@@ -23,6 +23,7 @@ VoliaCharacterPreviewConfig = {
     frozen = true
 }
 
+local previewConfig = VoliaCharacterPreviewConfig
 local previewModelLoadTimeoutMilliseconds = 15000
 local previewCollisionTimeoutMilliseconds = 5000
 
@@ -203,8 +204,7 @@ local headBlendSnapshotFields = {
 }
 
 local hairStyleSnapshotFields = { "style", "color", "highlight" }
--- `color` входить у snapshot overlays, бо використовується як fallback, якщо
--- окремий колір брів або бороди відсутній у старих даних персонажа.
+-- Старі дані використовують `color` як fallback для overlays.
 local eyebrowSnapshotFields = { "color", "eyebrowStyle", "eyebrowColor" }
 local beardSnapshotFields = { "color", "beardStyle", "beardColor", "beardOpacity" }
 
@@ -239,8 +239,6 @@ local function captureAppearanceSnapshot(appearance)
     }
 end
 
--- Єдина точка застосування зовнішності персонажа до ped.
--- Нові категорії (шкіра, волосся, одяг тощо) підключаються сюди.
 local function applyCharacterAppearance(ped, appearance, force)
     if not DoesEntityExist(ped) or type(appearance) ~= "table" then return false end
     appearanceApplyRevision = appearanceApplyRevision + 1
@@ -254,9 +252,7 @@ local function applyCharacterAppearance(ped, appearance, force)
 
     if headBlendChanged then
         applyHeadBlend(ped, face)
-        -- Head blend застосовується рушієм не миттєво та може скинути волосся й
-        -- overlays. Чекаємо кадр і відновлюємо всі залежні частини лише для
-        -- найновішого preview-запиту.
+        -- Head blend асинхронно скидає волосся й overlays на наступному кадрі.
         Wait(0)
         if revision ~= appearanceApplyRevision or not DoesEntityExist(ped) then return false end
         applyFaceFeatures(ped, face and face.features)
@@ -308,9 +304,14 @@ local function waitForPreviewCollision(ped, location)
     return DoesEntityExist(ped) and HasCollisionLoadedAroundEntity(ped)
 end
 
-local function stopCamera()
+local function stopCamera(immediate)
     if camera == nil then return end
-    RenderScriptCams(false, true, VoliaCharacterPreviewConfig.camera.transitionMilliseconds, true, true)
+    RenderScriptCams(
+        false,
+        immediate ~= true,
+        immediate == true and 0 or previewConfig.camera.transitionMilliseconds,
+        true,
+        true)
     DestroyCam(camera, false)
     camera = nil
 end
@@ -324,7 +325,7 @@ local function setPreviewPhysics(ped, frozen)
 end
 
 local function getCameraOrbit(ped)
-    local settings = VoliaCharacterPreviewConfig.camera
+    local settings = previewConfig.camera
     local offset = settings.offset
     local head = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
     local pedPosition = GetEntityCoords(ped)
@@ -349,7 +350,7 @@ end
 
 local function startCamera(ped)
     stopCamera()
-    local settings = VoliaCharacterPreviewConfig.camera
+    local settings = previewConfig.camera
     camera = CreateCam("DEFAULT_SCRIPTED_CAMERA", true)
     if camera == nil or not DoesCamExist(camera) then
         camera = nil
@@ -366,7 +367,7 @@ end
 
 local function updateCameraTransform(ped)
     if camera == nil or not DoesCamExist(camera) or not DoesEntityExist(ped) then return end
-    local settings = VoliaCharacterPreviewConfig.camera
+    local settings = previewConfig.camera
     local position, target = getCameraOrbit(ped)
     SetCamCoord(camera, position.x, position.y, position.z)
     SetCamFov(camera, readNumber(settings.fov, 42.0, 20.0, 80.0))
@@ -374,17 +375,17 @@ local function updateCameraTransform(ped)
 end
 
 function VoliaCharacterPreview.setFrozen(value)
-    VoliaCharacterPreviewConfig.frozen = value == true
+    previewConfig.frozen = value == true
     local ped = PlayerPedId()
     if DoesEntityExist(ped) then
-        setPreviewPhysics(ped, VoliaCharacterPreviewConfig.frozen)
-        SetPedCanPlayAmbientAnims(ped, not VoliaCharacterPreviewConfig.frozen)
-        SetPedCanPlayAmbientBaseAnims(ped, not VoliaCharacterPreviewConfig.frozen)
-        SetPedCanPlayGestureAnims(ped, not VoliaCharacterPreviewConfig.frozen)
-        SetPedCanPlayVisemeAnims(ped, not VoliaCharacterPreviewConfig.frozen, true)
-        SetPedCanRagdoll(ped, not VoliaCharacterPreviewConfig.frozen)
+        setPreviewPhysics(ped, previewConfig.frozen)
+        SetPedCanPlayAmbientAnims(ped, not previewConfig.frozen)
+        SetPedCanPlayAmbientBaseAnims(ped, not previewConfig.frozen)
+        SetPedCanPlayGestureAnims(ped, not previewConfig.frozen)
+        SetPedCanPlayVisemeAnims(ped, not previewConfig.frozen, true)
+        SetPedCanRagdoll(ped, not previewConfig.frozen)
 
-        if VoliaCharacterPreviewConfig.frozen then
+        if previewConfig.frozen then
             ClearPedTasksImmediately(ped)
             TaskStandStill(ped, -1)
         end
@@ -393,7 +394,7 @@ end
 
 function VoliaCharacterPreview.setCamera(settings)
     if type(settings) ~= "table" then return false end
-    local current = VoliaCharacterPreviewConfig.camera
+    local current = previewConfig.camera
     if type(settings.fov) == "number" then current.fov = readNumber(settings.fov, current.fov, 20.0, 80.0) end
     if type(settings.yaw) == "number" then current.yaw = readNumber(settings.yaw, current.yaw, -90.0, 90.0) end
     if type(settings.pitch) == "number" then current.pitch = readNumber(settings.pitch, current.pitch, -30.0, 30.0) end
@@ -413,7 +414,7 @@ function VoliaCharacterPreview.setCamera(settings)
 end
 
 function VoliaCharacterPreview.adjustCamera(yawDelta, distanceDelta, pitchDelta)
-    local current = VoliaCharacterPreviewConfig.camera
+    local current = previewConfig.camera
     current.yaw = readNumber(current.yaw + readNumber(yawDelta, 0.0, -30.0, 30.0), current.yaw, -90.0, 90.0)
     current.distance = readNumber(current.distance + readNumber(distanceDelta, 0.0, -1.0, 1.0), current.distance, 1.2, 5.0)
     current.pitch = readNumber(current.pitch + readNumber(pitchDelta, 0.0, -8.0, 8.0), current.pitch, -30.0, 30.0)
@@ -451,7 +452,7 @@ function VoliaCharacterPreview.start(data)
     activeModel = modelName
     local ped = PlayerPedId()
     setPreviewPhysics(ped, true)
-    local location = VoliaCharacterPreviewConfig.location
+    local location = previewConfig.location
     loadPreviewScene(location)
     local spawnZ = resolveGroundZ(location)
     SetEntityCoordsNoOffset(ped, location.x, location.y, spawnZ, false, false, false)
@@ -466,8 +467,7 @@ function VoliaCharacterPreview.start(data)
     if not collisionLoaded then
         print("[Volia] Preview: collision не встиг завантажитися, продовжуємо запуск")
     end
-    -- Повторне встановлення координат після streaming прибирає випадки,
-    -- коли ped залишається на попередньому місці в повільного клієнта.
+    -- Streaming може повернути ped на попередні координати.
     SetEntityCoordsNoOffset(ped, location.x, location.y, spawnZ, false, false, false)
     SetPedDefaultComponentVariation(ped)
     Wait(0)
@@ -497,7 +497,7 @@ function VoliaCharacterPreview.start(data)
     previewRetryCount = 0
     sendPreviewStatus("characterPreviewReady", "Модель персонажа готова")
     print(("[Volia] Character preview активовано: модель=%s, камера=%.1f, FOV=%.1f")
-        :format(tostring(modelName), VoliaCharacterPreviewConfig.camera.offset.z, VoliaCharacterPreviewConfig.camera.fov))
+        :format(tostring(modelName), previewConfig.camera.offset.z, previewConfig.camera.fov))
     return true
 end
 
@@ -546,8 +546,7 @@ function VoliaCharacterPreview.update(data, localRevision)
         if localRevision <= lastLocalPreviewRevision then return false end
         lastLocalPreviewRevision = localRevision
     elseif active and lastLocalPreviewRevision >= 0 then
-        -- Після початку локального редагування unversioned server snapshot не
-        -- повинен візуально відкочувати модель. Збереження все одно перевіряє Service.
+        -- Unversioned server snapshot не відкочує локальний preview.
         return false
     end
     if not active or activeModel ~= data.model.id then
@@ -560,13 +559,15 @@ function VoliaCharacterPreview.update(data, localRevision)
     return applyCharacterAppearance(PlayerPedId(), data.appearance, false)
 end
 
-function VoliaCharacterPreview.stop()
+function VoliaCharacterPreview.stop(immediate)
     local wasActive = active or starting or previewRetryPending or activeModel ~= nil
         or (camera ~= nil and DoesCamExist(camera))
     previewRetryGeneration = previewRetryGeneration + 1
     previewRetryPending = false
     previewRetryCount = 0
     modelRequestId = modelRequestId + 1
+    stopCamera(immediate)
+    ClearFocus()
     if not wasActive then
         return false
     end
@@ -579,7 +580,6 @@ function VoliaCharacterPreview.stop()
     pendingPreviewData = nil
     pendingPreviewRevision = nil
     lastLocalPreviewRevision = -1
-    stopCamera()
     local ped = PlayerPedId()
     if DoesEntityExist(ped) then
         setPreviewPhysics(ped, false)
@@ -615,10 +615,10 @@ end)
 
 CreateThread(function()
     while true do
-        if active and VoliaCharacterPreviewConfig.clock.freeze then
+        if active and previewConfig.clock.freeze then
             NetworkOverrideClockTime(
-                VoliaCharacterPreviewConfig.clock.hour,
-                VoliaCharacterPreviewConfig.clock.minute,
+                previewConfig.clock.hour,
+                previewConfig.clock.minute,
                 0)
             Wait(1000)
         else
@@ -632,13 +632,13 @@ CreateThread(function()
         if active then
             local ped = PlayerPedId()
             if DoesEntityExist(ped) then
-                setPreviewPhysics(ped, VoliaCharacterPreviewConfig.frozen)
-                SetPedCanPlayAmbientAnims(ped, not VoliaCharacterPreviewConfig.frozen)
-                SetPedCanPlayAmbientBaseAnims(ped, not VoliaCharacterPreviewConfig.frozen)
-                SetPedCanPlayGestureAnims(ped, not VoliaCharacterPreviewConfig.frozen)
-                SetPedCanPlayVisemeAnims(ped, not VoliaCharacterPreviewConfig.frozen, true)
-                SetPedCanRagdoll(ped, not VoliaCharacterPreviewConfig.frozen)
-                if VoliaCharacterPreviewConfig.frozen then
+                setPreviewPhysics(ped, previewConfig.frozen)
+                SetPedCanPlayAmbientAnims(ped, not previewConfig.frozen)
+                SetPedCanPlayAmbientBaseAnims(ped, not previewConfig.frozen)
+                SetPedCanPlayGestureAnims(ped, not previewConfig.frozen)
+                SetPedCanPlayVisemeAnims(ped, not previewConfig.frozen, true)
+                SetPedCanRagdoll(ped, not previewConfig.frozen)
+                if previewConfig.frozen then
                     TaskStandStill(ped, -1)
                 end
             end

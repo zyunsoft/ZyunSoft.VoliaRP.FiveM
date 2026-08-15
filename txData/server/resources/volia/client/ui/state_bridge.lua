@@ -1,5 +1,3 @@
--- Міст між client state і NUI.
-
 VoliaUiStateBridge = {}
 
 function VoliaUiStateBridge.publishState(state)

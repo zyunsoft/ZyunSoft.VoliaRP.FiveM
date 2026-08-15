@@ -1,7 +1,6 @@
--- Єдина server-side точка входу для всіх запитів клієнта.
-
 VoliaRequestDispatcher = {}
 
+local logger = VoliaLogger
 local handlers = {}
 local middlewares = {}
 local limitsByPlayer = {}
@@ -154,7 +153,7 @@ RegisterNetEvent("volia:request", function(request)
 			respond)
 
 		if not ok then
-			print(("[Volia] Помилка handler '%s' гравця %s: %s")
+			logger.error(("Помилка handler '%s' гравця %s: %s")
 				:format(tostring(action), tostring(playerSource), tostring(success)))
 			respond(false, "Внутрішня помилка обробки запиту")
 			return
@@ -167,7 +166,7 @@ RegisterNetEvent("volia:request", function(request)
 
 	local ok, errorMessage = pcall(execute, 1)
 	if not ok then
-		print(("[Volia] Помилка pipeline '%s' гравця %s: %s")
+		logger.error(("Помилка pipeline '%s' гравця %s: %s")
 			:format(tostring(action), tostring(playerSource), tostring(errorMessage)))
 		respond(false, "Внутрішня помилка обробки запиту")
 	end
@@ -206,8 +205,6 @@ VoliaRequestDispatcher.register(
 		return true, "Стан синхронізовано"
 	end)
 
--- Базова state middleware. Інші middleware (session, rate limit, permissions)
--- додаються через VoliaRequestDispatcher.use().
 VoliaRequestDispatcher.use(function(context, next, respond)
 	local allowed, reason, playerState = VoliaPlayerStateGuard.require(
 		context.playerSource,

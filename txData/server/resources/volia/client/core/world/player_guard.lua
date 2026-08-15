@@ -1,7 +1,7 @@
--- Координує застосування політик доступу до світу.
-
 VoliaPlayerGuard = {}
 
+local policyResolver = VoliaPlayerGuardPolicy
+local effectReconciler = VoliaPlayerEffectReconciler
 local previousEffects = {}
 local controlsBlocked = false
 
@@ -17,11 +17,11 @@ local function resolveEffects(policy)
 end
 
 local function applyState(playerState)
-    local policy = VoliaPlayerGuardPolicy.resolve(playerState)
+    local policy = policyResolver.resolve(playerState)
     local effects = resolveEffects(policy)
 
     if effects ~= nil then
-        previousEffects = VoliaPlayerEffectReconciler.reconcile(effects, previousEffects)
+        previousEffects = effectReconciler.reconcile(effects, previousEffects)
         controlsBlocked = effects["player.controls"] == false
     else
         controlsBlocked = false
@@ -33,7 +33,7 @@ function VoliaPlayerGuard.onStateChanged(state)
 end
 
 function VoliaPlayerGuard.reset()
-    previousEffects = VoliaPlayerEffectReconciler.reconcile({}, previousEffects)
+    previousEffects = effectReconciler.reconcile({}, previousEffects)
     controlsBlocked = false
 end
 

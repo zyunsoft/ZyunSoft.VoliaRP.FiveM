@@ -1,6 +1,4 @@
--- Явні операції переміщення гравця між ізольованим preview-світом
--- та звичайним ігровим світом. Player state описує результат операції,
--- але не запускає routing bucket самостійно.
+-- Routing bucket змінюється до оновлення canonical player state.
 
 VoliaPlayerWorld = {}
 

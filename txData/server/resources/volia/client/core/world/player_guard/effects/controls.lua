@@ -1,4 +1,3 @@
--- Effect handler для керування локальним гравцем.
 
 VoliaPlayerEffectRegistry.register(
     "player.controls",

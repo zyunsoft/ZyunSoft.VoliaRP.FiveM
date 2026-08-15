@@ -1,5 +1,4 @@
--- Серіалізує асинхронні authorization-операції окремо для кожного підключення.
--- Об'єкт operation також захищає від повторного використання FiveM player source.
+-- Generation захищає від повторного використання FiveM player source.
 
 VoliaAuthorizationOperationRegistry = {}
 

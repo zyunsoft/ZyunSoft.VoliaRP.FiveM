@@ -63,7 +63,6 @@ const stop = (): void => {
 	unsubscribeNuiMessages = null;
 };
 
-/** Підписка лише на нові revision canonical player state. */
 export const subscribePlayerState = (listener: PlayerStateListener): (() => void) => {
 	listeners.add(listener);
 	start();

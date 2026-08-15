@@ -1,4 +1,3 @@
-/** DTO-контракти feature персонажів. Тут немає UI-стану чи side effects. */
 export type NumericCharacterValue = number | { value?: number } | null | undefined;
 
 export type CharacterHairData = {

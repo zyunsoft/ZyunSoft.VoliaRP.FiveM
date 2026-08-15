@@ -1,5 +1,3 @@
--- Централізований gate готовності ресурсу для підключення гравців.
-
 VoliaResourceReadiness = {}
 
 local waitTimeoutMilliseconds = 30000

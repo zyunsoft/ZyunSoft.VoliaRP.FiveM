@@ -1,5 +1,3 @@
--- Реєстр і dispatcher універсальних service events.
-
 VoliaServiceEventDispatcher = {}
 
 local handlers = {}

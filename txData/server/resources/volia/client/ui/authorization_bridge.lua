@@ -1,5 +1,3 @@
--- Передає NUI стан flow і команди керування локальними session credentials.
-
 local function publish(action, data)
     SendNUIMessage({
         action = action,

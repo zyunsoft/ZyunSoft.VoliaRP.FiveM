@@ -1,5 +1,3 @@
--- Поки player state не підтвердив повний spawn, персонаж не може рухатися.
--- Це правило діє незалежно від authorization або character feature.
 
 VoliaPlayerGuardPolicy.register(
     "spawn_not_ready",

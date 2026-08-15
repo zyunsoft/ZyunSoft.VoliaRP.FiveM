@@ -1,4 +1,3 @@
--- Локальне сховище credentials авторизаційної сесії FiveM-клієнта.
 -- Дані не вважаються довіреними: сервер у будь-якому випадку перевіряє їх через Service.
 
 VoliaClientAuthorizationSessionStore = {}

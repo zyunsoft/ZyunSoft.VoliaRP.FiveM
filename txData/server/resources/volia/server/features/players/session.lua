@@ -1,7 +1,6 @@
--- Централізоване керування життєвим циклом player session.
-
 VoliaPlayerSession = {}
 
+local logger = VoliaLogger
 local sessionGenerations = {}
 local playerStateRevisions = {}
 local lastSessionGeneration = 0
@@ -68,7 +67,7 @@ function VoliaPlayerSession.resetToGuest(playerSource, reason, authorization, au
     VoliaPlayerStateStore.set(playerSource, playerState)
     publish(playerSource)
 
-    print(("[Volia] Сесія гравця %s скинута до авторизації: %s")
+    logger.debug(("Сесія гравця %s скинута до авторизації: %s")
         :format(tostring(playerSource), playerState.lastResetReason))
 
     return true
@@ -78,7 +77,6 @@ function VoliaPlayerSession.getGeneration(playerSource)
     return sessionGenerations[playerSource]
 end
 
--- Єдиний генератор revision для всіх змін canonical player state.
 function VoliaPlayerSession.nextStateRevision(playerSource)
     return nextPlayerStateRevision(playerSource)
 end

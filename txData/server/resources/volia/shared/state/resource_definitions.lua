@@ -1,5 +1,3 @@
--- Спільний контракт стану, доступний server- і client-side ресурсу.
-
 ---@class VoliaResourceState
 ---@field revision integer
 ---@field resourceLifecycle string

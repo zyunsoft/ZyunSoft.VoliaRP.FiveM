@@ -1,4 +1,4 @@
--- Дії авторизації, доступні лише через VoliaRequestDispatcher.
+local logger = VoliaLogger
 
 local function createCorrelationId(playerSource)
     return ("authorization:%s:%s:%s")
@@ -30,8 +30,7 @@ local function getAuthorizationErrorCode(serviceError)
         return serviceError.code
     end
 
-    -- Сумісність із старим ServiceClient, який міг передати ProblemDetails
-    -- як сирий JSON у message.
+    -- Сумісність зі старим ServiceClient, що повертав сирий ProblemDetails.
     if type(serviceError.message) == "string" then
         if serviceError.message:find('"authorization_user_not_found"', 1, true) ~= nil then
             return "authorization_user_not_found"
@@ -71,7 +70,7 @@ local function completeRestoredAuthorization(operation, respond)
     end
 
     VoliaTwoFactorAuthenticationChallengeRegistry.clearPlayer(operation.playerSource)
-    print(("[Volia] Сесію гравця %s відновлено через Service")
+    logger.debug(("Сесію гравця %s відновлено через Service")
         :format(tostring(operation.playerSource)))
     respond(true, "Авторизацію відновлено", { status = "authorized" })
 end
@@ -112,7 +111,7 @@ local function requestTwoFactorAuthentication(operation, correlationId, respond)
 
             if error ~= nil or not VoliaContracts.isTwoFactorAuthenticationRequirement(requirement) then
                 VoliaAuthorizationOperationRegistry.finish(operation)
-                print(("[Volia] Не вдалося перевірити 2FA гравця %s: %s")
+                logger.warn(("Не вдалося перевірити 2FA гравця %s: %s")
                     :format(tostring(operation.playerSource),
                         describeServiceError(error, "Service повернув некоректну відповідь")))
                 respond(false, "Не вдалося перевірити двоетапну автентифікацію")
@@ -197,7 +196,7 @@ VoliaRequestDispatcher.register(
                 end
 
 				if error ~= nil or not VoliaContracts.isSessionValidation(validation) then
-                    print(("[Volia] Не вдалося відновити сесію гравця %s: %s")
+                    logger.warn(("Не вдалося відновити сесію гравця %s: %s")
                         :format(tostring(playerSource),
                             describeServiceError(error, "Service повернув некоректну відповідь")))
 					VoliaAuthorizationOperationRegistry.finish(operation)
@@ -234,7 +233,7 @@ VoliaRequestDispatcher.register(
                 if not started and startError ~= "Стан гравця вже актуальний" then
                     VoliaRuntimeSessionRegistry.clearPlayer(playerSource)
                     VoliaAuthorizationOperationRegistry.finish(operation)
-                    print(("[Volia] Не вдалося розпочати відновлення сесії гравця %s: %s")
+                    logger.warn(("Не вдалося розпочати відновлення сесії гравця %s: %s")
                         :format(tostring(playerSource), tostring(startError)))
                     respond(false, "Не вдалося відновити стан авторизації")
                     return
@@ -369,7 +368,7 @@ local function startFlow(playerSource, path, body, respond)
 					authorizationFailure = "none"
 				}, "Користувача не знайдено за доступними ідентифікаторами")
 				if not changed and stateError ~= "Стан гравця вже актуальний" then
-					print(("[Volia] Не вдалося показати альтернативні способи авторизації гравця %s: %s")
+					logger.warn(("Не вдалося показати альтернативні способи авторизації гравця %s: %s")
 						:format(tostring(playerSource), tostring(stateError)))
 				end
 				local message = errorCode == "authorization_identifiers_not_linked"
@@ -381,7 +380,7 @@ local function startFlow(playerSource, path, body, respond)
 				return
 			end
 
-			print(("[Volia] Не вдалося створити authorization flow для гравця %s: %s")
+			logger.warn(("Не вдалося створити authorization flow для гравця %s: %s")
                 :format(tostring(playerSource), tostring(details)))
             VoliaAuthorizationOperationRegistry.finish(operation)
             VoliaPlayerSession.resetToGuest(

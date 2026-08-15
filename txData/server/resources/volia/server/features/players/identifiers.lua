@@ -1,5 +1,3 @@
--- Єдине server-side джерело зовнішніх ідентифікаторів активного FiveM-гравця.
-
 VoliaPlayerIdentifiers = {}
 
 local function removePrefix(value, prefix)

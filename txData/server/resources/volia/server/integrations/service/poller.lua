@@ -1,7 +1,7 @@
--- Отримує service events, передає їх dispatcher-у та підтверджує після обробки.
-
 VoliaServicePoller = {}
 
+local resourceRuntime = VoliaResourceRuntime
+local logger = VoliaLogger
 local pollIntervalMilliseconds = 1000
 local errorRetryIntervalMilliseconds = 5000
 local take = 50
@@ -10,7 +10,8 @@ local isRunning = false
 local isRequestInFlight = false
 
 local function isServiceReady()
-    return VoliaServerState.getValue("service") == "connected"
+    return resourceRuntime.isActive()
+        and VoliaServerState.getValue("service") == "connected"
         and VoliaServerState.getValue("authorization") == "authorized"
 end
 
@@ -36,7 +37,7 @@ local function processEvents(events, index, callback)
 
     local event = events[index]
 
-    print(("[Volia] Отримано service event '%s' (%s), спроба %s")
+    logger.debug(("Отримано service event '%s' (%s), спроба %s")
         :format(tostring(event.type), tostring(event.id), tostring(event.attemptCount)))
     VoliaServiceEventDispatcher.dispatch(event, function(success, errorMessage)
         if not success then
@@ -50,7 +51,7 @@ local function processEvents(events, index, callback)
                 return
             end
 
-            print(("[Volia] Підтверджено service event '%s' (%s)")
+            logger.debug(("Підтверджено service event '%s' (%s)")
                 :format(tostring(event.type), tostring(event.id)))
 
             processEvents(events, index + 1, callback)
@@ -71,6 +72,7 @@ local function poll(callback)
             leaseSeconds = leaseSeconds
         },
         function(response, error, statusCode)
+            if not resourceRuntime.isActive() then return end
             if error ~= nil then
                 VoliaServiceMonitor.reportError(error)
                 callback(false, error.message or "Не вдалося отримати service events")
@@ -111,7 +113,7 @@ function VoliaServicePoller.start()
     isRunning = true
 
     Citizen.CreateThread(function()
-        while isRunning do
+        while isRunning and resourceRuntime.isActive() do
             if isRequestInFlight then
                 Citizen.Wait(errorRetryIntervalMilliseconds)
             else
@@ -119,11 +121,12 @@ function VoliaServicePoller.start()
                 local pollFailed = false
 
                 poll(function(success, errorMessage)
+                    if not resourceRuntime.isActive() then return end
                     isRequestInFlight = false
                     pollFailed = not success
 
                     if not success and errorMessage ~= nil then
-                        print(("[Volia] Poll service events не виконано: %s")
+                        logger.warn(("Poll service events не виконано: %s")
                             :format(errorMessage))
                     end
                 end)

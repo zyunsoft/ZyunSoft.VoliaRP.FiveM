@@ -1,6 +1,3 @@
--- Запускає первинний authorization flow після отримання guest-state.
--- Спочатку пробує відновити сесію з локального FiveM KVP.
-
 VoliaClientAuthorizationBootstrap = {}
 
 local automaticAuthorizationRequested = false

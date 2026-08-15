@@ -6,7 +6,6 @@ import { registerCharactersFeature } from '../features/characters/feature';
 import { registerCharacterEditorFeature } from '../features/characters/editor_feature';
 import { subscribePlayerState } from '../shared/state/player_state';
 
-/** Глобальний оркестратор frontend-стану та сторінок. */
 export const registerApplication = (): void => {
 	registerAuthorizationFeature();
 	registerCharactersFeature();

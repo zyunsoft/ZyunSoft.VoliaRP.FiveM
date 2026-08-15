@@ -1,5 +1,3 @@
--- Застосовує desired effects і повертає попередньо контрольовані ефекти до default.
-
 VoliaPlayerEffectReconciler = {}
 
 function VoliaPlayerEffectReconciler.reconcile(desiredEffects, previousEffects)
