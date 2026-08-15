@@ -33,10 +33,33 @@ input {
 }
 
 body {
-	@apply select-none;
+	@apply select-none bg-transparent;
 }
 
 input,
 textarea {
 	@apply select-text;
+}
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: rgb(71 85 105 / 0.7) transparent;
+}
+
+*::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+	border-radius: 9999px;
+	background: rgb(71 85 105 / 0.7);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+	background: rgb(94 234 212 / 0.75);
 }

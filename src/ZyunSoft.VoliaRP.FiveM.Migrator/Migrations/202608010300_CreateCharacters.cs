@@ -45,9 +45,10 @@ public sealed class CreateCharacters : Migration
 				ADD CONSTRAINT ck_characters_model_gender CHECK (model_gender IN (1, 2));
 			""");
 
-		_ = Create.Index("ix_characters_user_id")
+		_ = Create.Index("ux_characters_user_id")
 			.OnTable(DatabaseTableNames.Characters)
-			.OnColumn("user_id").Ascending();
+			.OnColumn("user_id").Ascending()
+			.WithOptions().Unique();
 
 		_ = Create.Index("ix_characters_user_status")
 			.OnTable(DatabaseTableNames.Characters)

@@ -36,6 +36,23 @@ RegisterNUICallback("volia:request", function(request, callback)
 	    })
 end)
 
+RegisterNUICallback("volia:character:camera", function(data, callback)
+	if type(data) == "table" then
+		VoliaCharacterPreview.adjustCamera(
+			data.yawDelta,
+			data.distanceDelta,
+			data.pitchDelta)
+	end
+	callback({ accepted = true })
+end)
+
+RegisterNUICallback("volia:character:preview", function(data, callback)
+	if VoliaCharacterPreview.isActive() and type(data) == "table" then
+		VoliaCharacterPreview.update(data)
+	end
+	callback({ accepted = true })
+end)
+
 RegisterNetEvent("volia:request:response", function(result)
 	SendNUIMessage({
 		action = "requestResult",

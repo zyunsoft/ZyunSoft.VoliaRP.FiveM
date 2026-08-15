@@ -1,9 +1,59 @@
 {% from 'shared/components/screen.njk' import render as screen %}
+{% from 'shared/components/loading_indicator.njk' import render as loadingIndicator %}
 
 {% call screen("page === 'characterSelection'") %}
-	<div class="text-center">
+	<div x-data="characterSelectionFeature" class="w-full max-w-xl text-center">
 		{% include 'shared/components/brand.njk' %}
-		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Оберіть персонажа</h1>
-		<p class="mx-auto mt-5 max-w-md text-sm leading-6 text-slate-300">Вхід виконано, тут з’явиться список ваших персонажів</p>
+		<h1 class="mt-4 font-display text-4xl uppercase tracking-tight sm:text-5xl">Створення персонажа</h1>
+		<p x-show="characters.message && !characters.loading" class="mx-auto mt-5 max-w-md text-sm leading-6 text-slate-300" x-text="characters.message"></p>
+
+		<div x-show="characters.loading" class="mt-8">{{ loadingIndicator() }}</div>
+
+		<template x-if="!characters.loading && characters.status === 'empty'">
+			<div class="mx-auto mt-8 max-w-md rounded-2xl border border-emerald-400/30 bg-slate-900/80 p-6 shadow-2xl shadow-emerald-950/20">
+				<p class="text-base font-semibold text-white">Оберіть стать</p>
+				<p class="mt-2 text-sm text-slate-400">Це визначить початкову модель персонажа.</p>
+				<div class="mt-6 grid gap-3 sm:grid-cols-2">
+					<label class="cursor-pointer rounded-xl border p-4 text-center text-sm transition hover:border-emerald-300/70" :class="characters.gender === 1 ? 'border-emerald-200 bg-emerald-400 text-slate-950 ring-2 ring-emerald-300/60 ring-offset-2 ring-offset-slate-950 shadow-lg shadow-emerald-400/30' : 'border-white/10 bg-white/[.03] text-slate-200'" :aria-pressed="characters.gender === 1">
+						<input class="sr-only" type="radio" name="character-gender" value="1" x-model.number="characters.gender">
+						<span class="block text-2xl">♂</span>
+						<span class="mt-2 block font-semibold">Чоловіча</span>
+					</label>
+					<label class="cursor-pointer rounded-xl border p-4 text-center text-sm transition hover:border-emerald-300/70" :class="characters.gender === 2 ? 'border-emerald-200 bg-emerald-400 text-slate-950 ring-2 ring-emerald-300/60 ring-offset-2 ring-offset-slate-950 shadow-lg shadow-emerald-400/30' : 'border-white/10 bg-white/[.03] text-slate-200'" :aria-pressed="characters.gender === 2">
+						<input class="sr-only" type="radio" name="character-gender" value="2" x-model.number="characters.gender">
+						<span class="block text-2xl">♀</span>
+						<span class="mt-2 block font-semibold">Жіноча</span>
+					</label>
+				</div>
+				<button type="button" class="mt-5 w-full rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!characters.gender || characters.loading" @click="startDraft(characters.gender)">Створити нового</button>
+			</div>
+		</template>
+
+		<template x-if="!characters.loading && (characters.status === 'draft' || characters.status === 'ready')">
+			<div class="mx-auto mt-8 max-w-md rounded-2xl border border-emerald-400/30 bg-slate-900/80 p-6 text-left shadow-2xl shadow-emerald-950/20">
+				<template x-if="characters.character">
+					<div>
+						<p class="text-sm uppercase tracking-[0.25em] text-emerald-300">Персонаж</p>
+						<h2 class="mt-2 text-2xl font-semibold" x-text="`${characters.character.data.name?.firstName ?? ''} ${characters.character.data.name?.currentSurname ?? ''}`"></h2>
+						<p class="mt-2 text-sm text-slate-400" x-text="characters.character.data.model?.gender === 1 ? 'Чоловіча стать' : 'Жіноча стать'"></p>
+					</div>
+				</template>
+
+				<template x-if="characters.draft">
+					<div class="rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
+						<p>Ви можете продовжити налаштування з місця, де зупинилися.</p>
+						<p class="mt-2 font-semibold" x-text="characters.draft.data.model?.gender === 1 ? 'Обрана стать: чоловіча' : 'Обрана стать: жіноча'"></p>
+					</div>
+				</template>
+
+				<div class="mt-6 grid gap-3">
+					<button type="button" class="w-full rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300" @click="characters.draft ? startDraft(characters.draft.data.model?.gender) : selectCharacter()" x-text="characters.draft ? 'Продовжити' : 'Увійти в гру'"></button>
+					<button x-show="characters.draft && !characters.draft.characterId" type="button" class="w-full rounded-xl border border-white/15 px-5 py-3 text-sm text-slate-200 transition hover:border-emerald-300 hover:text-emerald-200" @click="restartDraft()">Почати спочатку</button>
+					<button x-show="!characters.draft" type="button" class="w-full rounded-xl border border-slate-600 px-5 py-3 text-slate-200 transition hover:border-emerald-300 hover:text-emerald-200" @click="startDraft(characters.character?.data.model?.gender)">Змінити зовнішність</button>
+				</div>
+			</div>
+		</template>
+
+		<p x-show="characters.error" x-text="characters.message" class="mt-6 text-sm text-red-300"></p>
 	</div>
 {% endcall %}

@@ -10,6 +10,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.Fe
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Face.HeadBlend;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Model;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Drafts;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.TwoFactorAuthentication;
 
@@ -22,6 +23,7 @@ internal sealed class StrongIdentifierJsonConverterFactory : JsonConverterFactor
 	{
 		return typeToConvert == typeof(UserId) ||
 			typeToConvert == typeof(CharacterId) ||
+			typeToConvert == typeof(CharacterDraftId) ||
 			typeToConvert == typeof(CharacterModelId) ||
 			typeToConvert == typeof(CharacterFirstName) ||
 			typeToConvert == typeof(CharacterSurname) ||
@@ -54,6 +56,11 @@ internal sealed class StrongIdentifierJsonConverterFactory : JsonConverterFactor
 		if (typeToConvert == typeof(CharacterId))
 		{
 			return new StrongIdentifierJsonConverter<CharacterId, long>(value => new CharacterId(value), id => id.Value);
+		}
+
+		if (typeToConvert == typeof(CharacterDraftId))
+		{
+			return new StrongIdentifierJsonConverter<CharacterDraftId, long>(value => new CharacterDraftId(value), id => id.Value);
 		}
 
 		if (typeToConvert == typeof(CharacterModelId))

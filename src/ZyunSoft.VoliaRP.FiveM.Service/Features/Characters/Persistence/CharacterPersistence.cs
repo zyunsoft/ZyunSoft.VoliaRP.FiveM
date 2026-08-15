@@ -4,6 +4,7 @@ using Dapper;
 
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Model;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;

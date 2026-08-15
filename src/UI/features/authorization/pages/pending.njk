@@ -1,15 +1,13 @@
 {% from 'shared/components/panel.njk' import render as panel %}
 {% from 'features/authorization/components/authorization_browser_button.njk' import render as authorizationBrowserButton %}
+{% from 'shared/components/loading_indicator.njk' import render as loadingIndicator %}
 
 <div x-show="authorization.view === 'pending'" x-transition class="absolute inset-x-0 top-20">
 	{% call panel() %}
 		{% include 'shared/components/brand.njk' %}
 		<h1 class="mt-4 font-display text-5xl uppercase tracking-tight">Підтвердіть вхід</h1>
 		<p class="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-400">Відкрийте сторінку авторизації та підтвердіть вхід</p>
-		<div x-show="!authorization.authorizationUrl" x-transition class="mt-7 flex items-center justify-center gap-3 text-sm text-slate-400" aria-live="polite">
-			<iconify-icon icon="solar:refresh-circle-linear" class="text-xl text-emerald-400 animate-spin" aria-hidden="true"></iconify-icon>
-			<span>Отримуємо посилання для авторизації</span>
-		</div>
+		<div x-show="!authorization.authorizationUrl" x-transition class="mt-7" aria-live="polite">{{ loadingIndicator() }}</div>
 		<div x-show="authorization.authorizationUrl" x-transition>
 			{{ authorizationBrowserButton('mx-auto mt-7 w-fit min-w-64') }}
 		</div>

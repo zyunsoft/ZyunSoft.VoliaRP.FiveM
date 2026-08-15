@@ -3,7 +3,7 @@
 ---@class VoliaPlayerDimension
 ---@field id integer
 ---@field type string
----@field owner integer
+---@field owner integer|nil
 
 ---@class VoliaPlayerWorldState
 ---@field area string
@@ -14,12 +14,19 @@
 ---@class VoliaPlayerRuntimeAppearance
 ---@field modelOverride string|nil
 
+---@class VoliaPlayerCharacterState
+---@field status string
+---@field draftId number|nil
+---@field draftVersion number|nil
+---@field gender number|nil
+
 ---@class VoliaPlayerState
 ---@field source integer
 ---@field revision integer
 ---@field lifecycle string
 ---@field authorization string
 ---@field authorizationFailure string
+---@field character VoliaPlayerCharacterState
 ---@field runtimeAppearance VoliaPlayerRuntimeAppearance
 ---@field spawn { status: string }
 ---@field world VoliaPlayerWorldState
@@ -105,6 +112,41 @@ VoliaPlayerStateDefinitions = {
         spawned = {
             not_spawned = true
         }
+    },
+    character = {
+        none = {
+            gender_selection = true,
+            editing = true,
+            ready = true,
+            selected = true
+        },
+        gender_selection = {
+            editing = true,
+            ready = true,
+            none = true
+        },
+        editing = {
+            naming = true,
+            ready = true,
+            gender_selection = true,
+            none = true
+        },
+        naming = {
+            editing = true,
+            ready = true,
+            gender_selection = true
+        },
+        ready = {
+            selected = true,
+            editing = true,
+            gender_selection = true
+        },
+        selected = {
+            editing = true,
+            gender_selection = true,
+            ready = true,
+            none = true
+        }
     }
 }
 
@@ -118,7 +160,12 @@ function VoliaCreateGuestPlayerState(playerSource, sessionGeneration)
         lifecycle = "guest",
         authorization = "required",
         authorizationFailure = "none",
-        character = nil,
+        character = {
+            status = "none",
+            draftId = nil,
+            draftVersion = nil,
+            gender = nil
+        },
         runtimeAppearance = {
             modelOverride = nil
         },

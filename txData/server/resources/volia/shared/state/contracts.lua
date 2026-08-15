@@ -9,11 +9,14 @@ function VoliaContracts.isNonEmptyString(value, maximumLength)
 end
 
 local function isBoundedClientPayload(value, depth, budget)
-    if depth > 4 then return false end
+    -- Character draft містить глибоко вкладений типізований DTO:
+    -- appearance -> face -> features/headBlend. Межі залишаються строгими,
+    -- але валідатор не відкидає коректний payload ще до відправлення на Service.
+    if depth > 8 then return false end
 
     for key, item in pairs(value) do
         budget.count = budget.count + 1
-        if budget.count > 64 or not VoliaContracts.isNonEmptyString(key, 100) then
+        if budget.count > 256 or not VoliaContracts.isNonEmptyString(key, 100) then
             return false
         end
 
@@ -40,6 +43,11 @@ function VoliaContracts.isPlayerState(value)
         and VoliaPlayerStateDefinitions.lifecycle[value.lifecycle] ~= nil
         and VoliaPlayerStateDefinitions.authorization[value.authorization] ~= nil
         and VoliaPlayerStateDefinitions.authorizationFailure[value.authorizationFailure] ~= nil
+        and type(value.character) == "table"
+        and VoliaPlayerStateDefinitions.character[value.character.status] ~= nil
+        and (value.character.draftId == nil or type(value.character.draftId) == "number")
+        and (value.character.draftVersion == nil or type(value.character.draftVersion) == "number")
+        and (value.character.gender == nil or value.character.gender == 1 or value.character.gender == 2)
         and type(value.runtimeAppearance) == "table"
         and (value.runtimeAppearance.modelOverride == nil
             or VoliaContracts.isNonEmptyString(value.runtimeAppearance.modelOverride, 256))
@@ -91,6 +99,18 @@ function VoliaContracts.isSessionValidation(value)
         and VoliaContracts.isNonEmptyString(value.sessionId, 64)
         and VoliaContracts.isNonEmptyString(value.identityUserId, 64)
         and type(value.userId) == "number"
+end
+
+---@param value unknown
+---@return boolean
+function VoliaContracts.isCharacterSelection(value)
+    if type(value) ~= "table" then return false end
+    if value.status ~= "empty" and value.status ~= "draft" and value.status ~= "ready" then
+        return false
+    end
+    if value.character ~= nil and type(value.character) ~= "table" then return false end
+    if value.draft ~= nil and type(value.draft) ~= "table" then return false end
+    return true
 end
 
 function VoliaContracts.isTwoFactorAuthenticationRequirement(value)

@@ -37,6 +37,17 @@ local function buildError(statusCode, errorData, responseBody)
         end
     end
 
+    -- Stack trace та Developer Exception Page ніколи не передаються далі в UI.
+    -- Технічна відповідь залишається в логах Service, клієнт бачить лише
+    -- безпечне повідомлення.
+    if statusCode >= 500 then
+        print(("[Volia] Service HTTP %s: %s"):format(tostring(statusCode), tostring(errorData or responseBody or "без деталей")))
+        return {
+            status = statusCode,
+            message = "Сервіс тимчасово недоступний"
+        }
+    end
+
     local message = responseData and (responseData.message or responseData.detail or responseData.title) or errorData
 
     if message == nil or message == "" then
@@ -136,4 +147,8 @@ end
 
 function ServiceClient.post(path, body, callback)
     ServiceClient.request("POST", path, body, callback)
+end
+
+function ServiceClient.put(path, body, callback)
+    ServiceClient.request("PUT", path, body, callback)
 end

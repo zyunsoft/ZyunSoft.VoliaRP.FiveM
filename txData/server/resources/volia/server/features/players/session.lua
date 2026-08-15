@@ -59,6 +59,11 @@ function VoliaPlayerSession.resetToGuest(playerSource, reason, authorization, au
     playerState.authorization = authorization or "required"
     playerState.authorizationFailure = authorizationFailure or "none"
 
+    local previousState = VoliaPlayerStateStore.get(playerSource)
+    if previousState ~= nil and previousState.world ~= nil
+        and previousState.world.dimension ~= nil then
+        VoliaDimensionManager.release(previousState.world.dimension.id)
+    end
     moveToAuthenticationWorld(playerSource, playerState)
     VoliaPlayerStateStore.set(playerSource, playerState)
     publish(playerSource)

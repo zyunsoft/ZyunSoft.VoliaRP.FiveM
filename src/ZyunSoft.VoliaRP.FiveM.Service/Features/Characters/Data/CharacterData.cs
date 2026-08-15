@@ -3,7 +3,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Model;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 
 /// <summary>Дані персонажа без локального ідентифікатора агрегата.</summary>
 public sealed record CharacterData(

@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Name;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
