@@ -1,6 +1,15 @@
 local snapshotRetryGeneration = 0
 local characterPreview = VoliaCharacterPreview
 local playerGuard = VoliaPlayerGuard
+local loadingScreenClosed = false
+
+local function closeLoadingScreen()
+	if loadingScreenClosed then return end
+	loadingScreenClosed = true
+	ShutdownLoadingScreenNui()
+	ShutdownLoadingScreen()
+	DoScreenFadeIn(500)
+end
 
 local function requestSnapshotWithRetry()
     snapshotRetryGeneration = snapshotRetryGeneration + 1
@@ -27,9 +36,12 @@ AddEventHandler("onClientResourceStart", function(resourceName)
     requestSnapshotWithRetry()
 end)
 
+AddEventHandler("volia:player-state-ready", closeLoadingScreen)
+
 AddEventHandler("onClientResourceStop", function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end
     characterPreview.stop(true)
+    VoliaPlayerSpawn.reset()
     playerGuard.reset()
     snapshotRetryGeneration = snapshotRetryGeneration + 1
     SetNuiFocus(false, false)

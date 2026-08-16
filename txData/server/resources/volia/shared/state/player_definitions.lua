@@ -168,7 +168,7 @@ function VoliaCreateGuestPlayerState(playerSource, sessionGeneration)
             modelOverride = nil
         },
         spawn = {
-            status = "not_spawned"
+            status = "spawning"
         },
         world = {
             area = "authentication",

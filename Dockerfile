@@ -65,6 +65,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         make \
+        lua5.4 \
         openssh-client \
         docker-buildx-plugin \
         docker-ce-cli \

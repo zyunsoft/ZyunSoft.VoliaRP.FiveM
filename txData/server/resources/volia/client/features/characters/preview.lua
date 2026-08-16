@@ -1,11 +1,4 @@
 VoliaCharacterPreviewConfig = {
-    location = {
-        x = -1037.50,
-        y = -2737.50,
-        z = 20.00,
-        heading = 328.90,
-        spawnHeightOffset = 0.05
-    },
     camera = {
         offset = { x = 0.0, y = 0.0, z = 0.05 },
         targetOffset = { x = 0.10, y = 0.0, z = 0.10 },
@@ -24,15 +17,13 @@ VoliaCharacterPreviewConfig = {
 }
 
 local previewConfig = VoliaCharacterPreviewConfig
-local previewModelLoadTimeoutMilliseconds = 15000
-local previewCollisionTimeoutMilliseconds = 5000
+local playerSpawn = VoliaPlayerSpawn
 
 VoliaCharacterPreview = {}
 
 local active = false
 local starting = false
 local camera = nil
-local modelRequestId = 0
 local activeModel = nil
 local previewRetryPending = false
 local previewRetryCount = 0
@@ -67,36 +58,6 @@ local function readNumber(value, fallback, minimum, maximum)
     if minimum ~= nil and value < minimum then return minimum end
     if maximum ~= nil and value > maximum then return maximum end
     return value
-end
-
-local function requestModel(modelName)
-    if type(modelName) ~= "string" or modelName == "" or #modelName > 128 then
-        return nil
-    end
-
-    local modelHash = joaat(modelName)
-    local inCdImage = IsModelInCdimage(modelHash)
-    local isValid = IsModelValid(modelHash)
-    if not inCdImage or not isValid then
-        print(("[Volia] Preview: модель %s недоступна (inCdImage=%s, valid=%s, hash=%s)")
-            :format(modelName, tostring(inCdImage), tostring(isValid), tostring(modelHash)))
-        return nil
-    end
-
-    modelRequestId = modelRequestId + 1
-    local requestId = modelRequestId
-    RequestModel(modelHash)
-    local deadline = GetGameTimer() + previewModelLoadTimeoutMilliseconds
-    while not HasModelLoaded(modelHash) do
-        if requestId ~= modelRequestId or GetGameTimer() >= deadline then
-            print(("[Volia] Preview: timeout завантаження моделі %s (hash=%s, loaded=%s)")
-                :format(modelName, tostring(modelHash), tostring(HasModelLoaded(modelHash))))
-            return nil
-        end
-        Wait(0)
-    end
-
-    return modelHash
 end
 
 local function unwrapValue(value)
@@ -283,27 +244,6 @@ local function applyCharacterAppearance(ped, appearance, force)
     return true
 end
 
-local function loadPreviewScene(location)
-    SetFocusPosAndVel(location.x, location.y, location.z, 0.0, 0.0, 0.0)
-    RequestCollisionAtCoord(location.x, location.y, location.z)
-end
-
-local function resolveGroundZ(location)
-    return location.z + (location.spawnHeightOffset or 0.0)
-end
-
-local function waitForPreviewCollision(ped, location)
-    local deadline = GetGameTimer() + previewCollisionTimeoutMilliseconds
-    RequestCollisionAtCoord(location.x, location.y, location.z)
-
-    while DoesEntityExist(ped) and not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do
-        RequestCollisionAtCoord(location.x, location.y, location.z)
-        Wait(0)
-    end
-
-    return DoesEntityExist(ped) and HasCollisionLoadedAroundEntity(ped)
-end
-
 local function stopCamera(immediate)
     if camera == nil then return end
     RenderScriptCams(
@@ -434,41 +374,21 @@ function VoliaCharacterPreview.start(data)
         return false
     end
     local modelName = data.model.id
-    local modelHash = requestModel(modelName)
-    if modelHash == nil then
+    if not playerSpawn.setModel(modelName) then
         print(("[Volia] Не вдалося завантажити модель preview: %s"):format(tostring(modelName)))
         if startGeneration == previewRetryGeneration then starting = false end
         return false
     end
     if startGeneration ~= previewRetryGeneration then
-        SetModelAsNoLongerNeeded(modelHash)
         return false
     end
 
-    SetPlayerModel(PlayerId(), modelHash)
-    SetModelAsNoLongerNeeded(modelHash)
-    Wait(0)
-    if startGeneration ~= previewRetryGeneration then return false end
     activeModel = modelName
     local ped = PlayerPedId()
     setPreviewPhysics(ped, true)
-    local location = previewConfig.location
-    loadPreviewScene(location)
-    local spawnZ = resolveGroundZ(location)
-    SetEntityCoordsNoOffset(ped, location.x, location.y, spawnZ, false, false, false)
-    SetEntityHeading(ped, location.heading)
     SetEntityVisible(ped, true, false)
     SetEntityAlpha(ped, 255, false)
     SetEntityCollision(ped, true, true)
-    RequestCollisionAtCoord(location.x, location.y, spawnZ)
-    SetEntityCoordsNoOffset(ped, location.x, location.y, spawnZ, false, false, false)
-    local collisionLoaded = waitForPreviewCollision(ped, location)
-    if startGeneration ~= previewRetryGeneration then return false end
-    if not collisionLoaded then
-        print("[Volia] Preview: collision не встиг завантажитися, продовжуємо запуск")
-    end
-    -- Streaming може повернути ped на попередні координати.
-    SetEntityCoordsNoOffset(ped, location.x, location.y, spawnZ, false, false, false)
     SetPedDefaultComponentVariation(ped)
     Wait(0)
     if startGeneration ~= previewRetryGeneration then return false end
@@ -565,7 +485,6 @@ function VoliaCharacterPreview.stop(immediate)
     previewRetryGeneration = previewRetryGeneration + 1
     previewRetryPending = false
     previewRetryCount = 0
-    modelRequestId = modelRequestId + 1
     stopCamera(immediate)
     ClearFocus()
     if not wasActive then
@@ -588,6 +507,10 @@ function VoliaCharacterPreview.stop(immediate)
         SetPedCanPlayGestureAnims(ped, true)
         SetPedCanPlayVisemeAnims(ped, true, true)
         SetPedCanRagdoll(ped, true)
+    end
+    local state = VoliaClientPlayerState.getSnapshot()
+    if state ~= nil then
+        VoliaPlayerGuard.onStateChanged(state)
     end
     if NetworkClearClockTimeOverride ~= nil then
         NetworkClearClockTimeOverride()

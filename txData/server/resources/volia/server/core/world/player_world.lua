@@ -52,23 +52,17 @@ end
 
 function VoliaPlayerWorld.enterCharacterPreview(playerSource)
     local current = currentDimension(playerSource)
-    if current ~= nil and current.type == "character_preview" then
+    if current ~= nil and current.id ~= 0 and current.owner == playerSource then
         SetPlayerRoutingBucket(playerSource, current.id)
-        return true, "Світ preview вже активний"
+        return VoliaPlayerStateDispatcher.setWorld(playerSource, {
+            area = "character_creation",
+            accessProfile = "character_editor",
+            dimension = copyDimension(current),
+            bucket = current.id
+        }, "перехід до редактора персонажа")
     end
 
-    local state = VoliaPlayerStateStore.get(playerSource)
-    if state ~= nil and state.spawn ~= nil and state.spawn.status == "spawned" then
-        local reset, resetResult = VoliaPlayerStateDispatcher.apply(
-            playerSource,
-            { spawnStatus = "not_spawned" },
-            "персонаж повертається до редактора")
-        if not reset and resetResult ~= "Стан гравця вже актуальний" then
-            return false, resetResult
-        end
-    end
-
-    local dimension = VoliaDimensionManager.allocate("character_preview", playerSource)
+    local dimension = VoliaDimensionManager.allocatePersonal(playerSource)
     local changed, result = move(
         playerSource,
         dimension,
@@ -83,7 +77,7 @@ end
 
 function VoliaPlayerWorld.enterCharacterSelection(playerSource)
     local current = currentDimension(playerSource)
-    if current ~= nil and current.type == "personal" then
+    if current ~= nil and current.id ~= 0 and current.owner == playerSource then
         SetPlayerRoutingBucket(playerSource, current.id)
         return VoliaPlayerStateDispatcher.setWorld(playerSource, {
             area = "character_selection",
@@ -107,6 +101,11 @@ function VoliaPlayerWorld.enterCharacterSelection(playerSource)
 end
 
 function VoliaPlayerWorld.enterGameplay(playerSource)
+    local state = VoliaPlayerStateStore.get(playerSource)
+    if state == nil or state.spawn == nil or state.spawn.status ~= "spawned" then
+        return false, "Появу гравця ще не завершено"
+    end
+
     local changed, result = move(
         playerSource,
         publicDimension,
@@ -117,27 +116,5 @@ function VoliaPlayerWorld.enterGameplay(playerSource)
         return false, result
     end
 
-    local state = VoliaPlayerStateStore.get(playerSource)
-    local currentSpawnStatus = state and state.spawn and state.spawn.status or nil
-    if currentSpawnStatus == "spawned" then
-        return true, "Персонаж уже знаходиться в ігровому світі"
-    end
-
-    local spawned, spawnResult = VoliaPlayerStateDispatcher.apply(
-        playerSource,
-        { spawnStatus = "spawning" },
-        "підготовка появи персонажа")
-    if not spawned and spawnResult ~= "Стан гравця вже актуальний" then
-        return false, spawnResult
-    end
-
-    local ready, readyResult = VoliaPlayerStateDispatcher.apply(
-        playerSource,
-        { spawnStatus = "spawned" },
-        "персонаж допущений до гри")
-    if not ready and readyResult ~= "Стан гравця вже актуальний" then
-        return false, readyResult
-    end
-
-    return true, readyResult
+    return true, result
 end

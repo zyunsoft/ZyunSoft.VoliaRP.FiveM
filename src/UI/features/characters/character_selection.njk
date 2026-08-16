@@ -14,12 +14,12 @@
 				<p class="text-base font-semibold text-white">Оберіть стать</p>
 				<p class="mt-2 text-sm text-slate-400">Це визначить початкову модель персонажа.</p>
 				<div class="mt-6 grid gap-3 sm:grid-cols-2">
-					<label class="cursor-pointer rounded-xl border p-4 text-center text-sm transition hover:border-emerald-300/70" :class="characters.gender === 1 ? 'border-emerald-200 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-400/20' : 'border-white/10 bg-white/[.025] text-slate-200'" :aria-pressed="characters.gender === 1">
+					<label class="cursor-pointer rounded-xl border p-4 text-center text-sm transition hover:border-emerald-300/70" :class="characters.gender === 1 ? 'border-emerald-200 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-400/20' : 'border-white/10 bg-white/2.5 text-slate-200'" :aria-pressed="characters.gender === 1">
 						<input class="sr-only" type="radio" name="character-gender" value="1" x-model.number="characters.gender">
 						<iconify-icon icon="solar:men-bold" width="30" height="30" class="mx-auto block" aria-hidden="true"></iconify-icon>
 						<span class="mt-2 block font-semibold">Чоловіча</span>
 					</label>
-					<label class="cursor-pointer rounded-xl border p-4 text-center text-sm transition hover:border-emerald-300/70" :class="characters.gender === 2 ? 'border-emerald-200 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-400/20' : 'border-white/10 bg-white/[.025] text-slate-200'" :aria-pressed="characters.gender === 2">
+					<label class="cursor-pointer rounded-xl border p-4 text-center text-sm transition hover:border-emerald-300/70" :class="characters.gender === 2 ? 'border-emerald-200 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-400/20' : 'border-white/10 bg-white/2.5 text-slate-200'" :aria-pressed="characters.gender === 2">
 						<input class="sr-only" type="radio" name="character-gender" value="2" x-model.number="characters.gender">
 						<iconify-icon icon="solar:women-bold" width="30" height="30" class="mx-auto block" aria-hidden="true"></iconify-icon>
 						<span class="mt-2 block font-semibold">Жіноча</span>
@@ -40,7 +40,7 @@
 				</template>
 
 				<template x-if="characters.draft">
-					<div class="border-l-2 border-amber-300/70 bg-amber-300/[.06] px-4 py-3 text-sm text-amber-100">
+					<div class="border-l-2 border-amber-300/70 bg-amber-300/6 px-4 py-3 text-sm text-amber-100">
 						<p>Ви можете продовжити налаштування з місця, де зупинилися.</p>
 						<p class="mt-2 font-semibold" x-text="characters.draft.data.model?.gender === 1 ? 'Обрана стать: чоловіча' : 'Обрана стать: жіноча'"></p>
 					</div>

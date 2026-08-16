@@ -38,8 +38,9 @@ VoliaPlayerGuardPolicy.register(
     function(state)
         return state.lifecycle == "authorized"
             and state.authorization == "authorized"
-            and state.spawn ~= nil
-            and state.spawn.status == "not_spawned"
+            and state.world ~= nil
+            and (state.world.accessProfile == "guest"
+                or state.world.accessProfile == "character_selection")
             and (state.character == nil
                 or (state.character.status ~= "editing" and state.character.status ~= "naming"))
     end,

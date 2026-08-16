@@ -30,6 +30,7 @@ client_scripts {
     'client/core/world/player_guard/policies/authorization.lua',
     'client/core/world/player_guard/policies/spawn.lua',
     'client/core/world/player_guard.lua',
+    'client/core/world/player_spawn.lua',
     'client/features/characters/preview.lua',
     'client/core/transport/request_bus.lua',
     'client/features/authorization/session_store.lua',
@@ -56,6 +57,7 @@ server_scripts {
     'server/features/players/state_dispatcher.lua',
     'server/features/players/identifiers.lua',
     'server/features/players/session.lua',
+    'server/features/players/spawn.lua',
     'server/features/authorization/completion.lua',
     'server/features/authorization/operation_registry.lua',
     'server/core/transport/request_dispatcher.lua',
@@ -74,7 +76,11 @@ server_scripts {
 -- ui-mode: dev
 ui_page 'https://ui-dev.voliarp.com'
 
+loadscreen 'ui/loading/index.html'
+loadscreen_manual_shutdown 'yes'
+
 files {
-    'ui/index.html',
-    'ui/assets/*'
+	'ui/index.html',
+	'ui/assets/*',
+	'ui/loading/*'
 }
