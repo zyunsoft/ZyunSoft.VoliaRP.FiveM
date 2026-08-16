@@ -221,8 +221,16 @@ export type AppearanceStyleOption = {
 	previewUrl?: string;
 };
 
-const createStyleOptions = (count: number): readonly AppearanceStyleOption[] =>
-	Array.from({ length: count }, (_, value) => ({ value }));
+const createStyleOptions = (
+	count: number,
+	previewPath?: string,
+): readonly AppearanceStyleOption[] =>
+	Array.from({ length: count }, (_, value) => ({
+		value,
+		...(previewPath && {
+			previewUrl: `${previewPath}/${value}.webp`,
+		}),
+	}));
 
 export const hairStyleOptions = createStyleOptions(81);
 export const eyebrowStyleOptions: readonly AppearanceStyleOption[] = [
@@ -230,6 +238,12 @@ export const eyebrowStyleOptions: readonly AppearanceStyleOption[] = [
 	...createStyleOptions(34),
 ];
 export const beardStyleOptions: readonly AppearanceStyleOption[] = [
-	{ value: -1 },
-	...createStyleOptions(29),
+	{
+		value: -1,
+		previewUrl: '/images/characters/beards/male/-1.webp',
+	},
+	...Array.from({ length: 29 }, (_, value) => ({
+		value,
+		previewUrl: `/images/characters/beards/male/${value + 1}.webp`,
+	})),
 ];

@@ -64,17 +64,17 @@ VoliaRegisterPreviewScenario({
     end,
 	catalog = function(ped)
 		local items = {
-			{
-				id = 'none',
-				metadata = {
-					category = 'beard',
-					gender = 'male',
-					overlay = 255
-				}
-			}
+			-- {
+			-- 	id = 'none',
+			-- 	metadata = {
+			-- 		category = 'beard',
+			-- 		gender = 'male',
+			-- 		overlay = 255
+			-- 	}
+			-- }
 		}
 
-		for value = 0, GetNumHeadOverlayValues(1) - 1 do
+		for value = 0, GetNumHeadOverlayValues(1) do
 			items[#items + 1] = {
 				id = value,
 				metadata = {

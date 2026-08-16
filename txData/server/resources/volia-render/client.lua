@@ -4,6 +4,7 @@ end
 
 CreateThread(function()
     while true do
+		SetWeatherTypeNowPersist('EXTRASUNNY')
         NetworkOverrideClockTime(12, 0, 0)
         Wait(0)
     end
