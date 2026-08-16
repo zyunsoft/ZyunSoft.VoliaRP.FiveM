@@ -8,12 +8,12 @@ import {
 	allHeritageOptions,
 	beardStyleOptions,
 	eyeColorOptions,
-	eyebrowStyleOptions,
+	eyebrowStyleOptionsByGender,
 	faceFeatureGroups,
 	faceFeatureNames,
 	hairColorHex,
 	hairColorOptions,
-	hairStyleOptions,
+	hairStyleOptionsByGender,
 	heritageFathers,
 	heritageMothers,
 	type AppearanceStyleOption,
@@ -238,9 +238,7 @@ const applySelection = (state: CharacterEditorUiState, payload?: CharacterSelect
 			if (shape === 'shapeThird' && !state.useThirdHeritage) return false;
 			const shapeSlot = state.heritageSlots.find((slot) => slot.id === shape);
 			const skinSlot = state.heritageSlots.find((slot) => slot.id === skin);
-			return shapeSlot !== undefined
-				&& skinSlot !== undefined
-				&& state.headBlend[shapeSlot.key] !== state.headBlend[skinSlot.key];
+			return shapeSlot !== undefined && skinSlot !== undefined && state.headBlend[shapeSlot.key] !== state.headBlend[skinSlot.key];
 		});
 		for (const [name] of faceFeatureNames) state.features[name] = valueOf(face?.features?.[name]);
 		state.eyeColor = valueOf(face?.eyeColor);
@@ -461,9 +459,14 @@ export const registerCharacterEditorFeature = (): void => {
 	Alpine.data('characterEditorFeature', () => ({
 		editor: createEditorState(),
 		unsubscribeNuiMessages: null as (() => void) | null,
+		escapeKeyListener: null as ((event: KeyboardEvent) => void) | null,
 		init() {
 			this.unsubscribeNuiMessages?.();
 			this.unsubscribeNuiMessages = subscribeNuiMessages<CharacterMessage>((message) => applyMessage(this.editor, message));
+			this.escapeKeyListener = (event: KeyboardEvent) => {
+				if (event.key === 'Escape') this.closeActiveDialog();
+			};
+			window.addEventListener('keydown', this.escapeKeyListener);
 			this.$watch('editor.features', () => markEdited(this.editor));
 			this.$watch('editor.headBlend', () => markEdited(this.editor));
 			this.$watch('editor.eyeColor', () => markEdited(this.editor));
@@ -480,6 +483,15 @@ export const registerCharacterEditorFeature = (): void => {
 			this.editor.syncTimer = null;
 			this.unsubscribeNuiMessages?.();
 			this.unsubscribeNuiMessages = null;
+			if (this.escapeKeyListener) window.removeEventListener('keydown', this.escapeKeyListener);
+			this.escapeKeyListener = null;
+		},
+		closeActiveDialog() {
+			if (this.editor.eyeColorPickerOpen) return this.closeEyeColorPicker();
+			if (this.editor.stylePickerOpen) return this.closeStylePicker();
+			if (this.editor.hairColorPickerOpen) return this.closeHairColorPicker();
+			if (this.editor.heritagePickerOpen) return this.closeHeritagePicker();
+			if (this.editor.cancelConfirmOpen) this.closeCancelConfirmation();
 		},
 		selectSection(sectionId: string) {
 			const section = this.editor.sections.find((item) => item.id === sectionId);
@@ -530,9 +542,12 @@ export const registerCharacterEditorFeature = (): void => {
 			this.editor.stylePickerOpen = false;
 		},
 		stylePickerOptions(): readonly AppearanceStyleOption[] {
-			if (this.editor.activeStyleTarget === 'eyebrowStyle') return eyebrowStyleOptions;
-			if (this.editor.activeStyleTarget === 'beardStyle') return beardStyleOptions;
-			return hairStyleOptions;
+			return this.styleOptions(this.editor.activeStyleTarget);
+		},
+		styleOptions(target: AppearanceStyleTarget): readonly AppearanceStyleOption[] {
+			if (target === 'beardStyle') return beardStyleOptions;
+			const gender = this.editor.draft?.data?.model?.gender === 1 ? 'male' : 'female';
+			return target === 'eyebrowStyle' ? eyebrowStyleOptionsByGender[gender] : hairStyleOptionsByGender[gender];
 		},
 		stylePickerTitle() {
 			if (this.editor.activeStyleTarget === 'eyebrowStyle') return 'Форма брів';
@@ -540,19 +555,13 @@ export const registerCharacterEditorFeature = (): void => {
 			return 'Зачіска';
 		},
 		stylePickerIcon() {
-			return this.editor.activeStyleTarget === 'style'
-				? 'solar:scissors-square-bold-duotone'
-				: 'solar:face-scan-circle-linear';
+			return this.editor.activeStyleTarget === 'style' ? 'solar:scissors-square-bold-duotone' : 'solar:face-scan-circle-linear';
 		},
 		activeStyleValue() {
 			return this.editor.hair[this.editor.activeStyleTarget];
 		},
 		stylePreviewUrl(target: AppearanceStyleTarget) {
-			const options = target === 'eyebrowStyle'
-				? eyebrowStyleOptions
-				: target === 'beardStyle'
-					? beardStyleOptions
-					: hairStyleOptions;
+			const options = this.styleOptions(target);
 			return options.find((option) => option.value === this.editor.hair[target])?.previewUrl ?? '';
 		},
 		selectStyle(value: number) {
@@ -599,9 +608,7 @@ export const registerCharacterEditorFeature = (): void => {
 		},
 		openHeritagePicker(slot: HeritageSlot) {
 			if (isSkinHeritageSlot(slot) && !this.editor.skinHeritageOverridden) return;
-			const selectedOption = allHeritageOptions.find(
-				(option) => option.key === this.editor.heritageSelections[slot],
-			);
+			const selectedOption = allHeritageOptions.find((option) => option.key === this.editor.heritageSelections[slot]);
 			if (selectedOption) this.editor.activeHeritageGender = selectedOption.type === 'mother' ? 'female' : 'male';
 			this.editor.activeHeritageSlot = slot;
 			this.editor.heritagePickerOpen = true;

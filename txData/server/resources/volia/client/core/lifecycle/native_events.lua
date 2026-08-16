@@ -33,10 +33,12 @@ AddEventHandler("onClientResourceStart", function(resourceName)
         return
     end
 
-    requestSnapshotWithRetry()
+	SetNuiFocus(true, true)
+	SetNuiFocusKeepInput(false)
+	requestSnapshotWithRetry()
 end)
 
-AddEventHandler("volia:player-state-ready", closeLoadingScreen)
+AddEventHandler("volia:ui:ready", closeLoadingScreen)
 
 AddEventHandler("onClientResourceStop", function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end

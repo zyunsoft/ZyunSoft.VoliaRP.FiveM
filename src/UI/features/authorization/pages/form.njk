@@ -1,13 +1,43 @@
 {% from 'shared/components/panel.njk' import render as panel %}
 {% from 'features/authorization/components/authorization_status_message.njk' import render as authorizationStatusMessage %}
 
-<div x-show="authorization.view === 'form'" x-transition class="absolute inset-x-0 top-20">
+<div class='absolute inset-x-0 top-20' x-show="authorization.view === 'form'" x-transition>
 	{% call panel() %}
 		{% include 'shared/components/brand.njk' %}
-		<div class="mt-5 flex items-center justify-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300"><iconify-icon icon="solar:login-3-linear" width="26" height="26" aria-hidden="true"></iconify-icon></span><h1 class="font-display text-5xl uppercase tracking-tight">Авторизація</h1></div>
+		<div class='mt-5 flex items-center justify-center gap-3'>
+			<span class='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300'>
+				<iconify-icon icon='solar:login-3-linear' width='26' height='26' aria-hidden='true'></iconify-icon>
+			</span>
+			<h1 class='font-display text-5xl uppercase tracking-tight'>Авторизація</h1>
+		</div>
 		{{ authorizationStatusMessage() }}
-		<button x-show="authorization.retryAvailable" x-transition class="mx-auto mt-4 flex w-fit min-w-64 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" @click="retryAuthorization" :disabled="authorization.loading">
-			<iconify-icon icon="solar:restart-linear" aria-hidden="true"></iconify-icon>
+		<button
+			class='
+				mx-auto
+				mt-4
+				flex
+				w-fit
+				min-w-64
+				items-center
+				justify-center
+				gap-2
+				rounded-xl
+				bg-emerald-400
+				px-6
+				py-3
+				font-semibold
+				text-slate-950
+				transition
+				hover:bg-emerald-300
+				disabled:cursor-not-allowed
+				disabled:opacity-50
+			'
+			x-show='authorization.retryAvailable'
+			x-transition
+			x-on:click='retryAuthorization'
+			:disabled='authorization.loading'
+		>
+			<iconify-icon icon='solar:restart-linear' aria-hidden='true'></iconify-icon>
 			<span>Почати авторизацію знову</span>
 		</button>
 	{% endcall %}

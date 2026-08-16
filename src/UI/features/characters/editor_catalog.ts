@@ -1,3 +1,5 @@
+import { appearanceStyleCollections, type AppearanceStyleGender } from './appearance_collections';
+
 export type HeritageType = 'mother' | 'father';
 export type HeritageOption = {
 	id: number;
@@ -221,29 +223,30 @@ export type AppearanceStyleOption = {
 	previewUrl?: string;
 };
 
-const createStyleOptions = (
-	count: number,
-	previewPath?: string,
-): readonly AppearanceStyleOption[] =>
-	Array.from({ length: count }, (_, value) => ({
+const characterPreviewAssets = import.meta.glob('../../images/characters/**/*.webp', {
+	eager: true,
+	import: 'default',
+	query: '?url',
+}) as Record<string, string>;
+
+const characterPreviewUrl = (path: string): string | undefined => characterPreviewAssets[`../../images/characters/${path}.webp`];
+
+const createStyleOptions = (values: readonly number[], previewPath: string): readonly AppearanceStyleOption[] =>
+	values.map((value) => ({
 		value,
-		...(previewPath && {
-			previewUrl: `${previewPath}/${value}.webp`,
-		}),
+		previewUrl: characterPreviewUrl(`${previewPath}/${value === -1 ? -1 : value + 1}`),
 	}));
 
-export const hairStyleOptions = createStyleOptions(81);
-export const eyebrowStyleOptions: readonly AppearanceStyleOption[] = [
-	{ value: -1 },
-	...createStyleOptions(34),
-];
+export const hairStyleOptionsByGender: Record<AppearanceStyleGender, readonly AppearanceStyleOption[]> = {
+	male: createStyleOptions(appearanceStyleCollections.hair.male, 'hair/male'),
+	female: createStyleOptions(appearanceStyleCollections.hair.female, 'hair/female'),
+};
+
+export const eyebrowStyleOptionsByGender: Record<AppearanceStyleGender, readonly AppearanceStyleOption[]> = {
+	male: createStyleOptions(appearanceStyleCollections.eyebrows.male, 'eyebrows/male'),
+	female: createStyleOptions(appearanceStyleCollections.eyebrows.female, 'eyebrows/female'),
+};
+
 export const beardStyleOptions: readonly AppearanceStyleOption[] = [
-	{
-		value: -1,
-		previewUrl: '/images/characters/beards/male/-1.webp',
-	},
-	...Array.from({ length: 29 }, (_, value) => ({
-		value,
-		previewUrl: `/images/characters/beards/male/${value + 1}.webp`,
-	})),
+	...createStyleOptions(appearanceStyleCollections.beard, 'beards/male'),
 ];

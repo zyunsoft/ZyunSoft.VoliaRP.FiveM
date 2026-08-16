@@ -38,37 +38,79 @@ function VoliaPreviewActor.applyHeadBlend(ped, blend)
     return HasPedHeadBlendFinished(ped)
 end
 
-function VoliaPreviewActor.applyConstraints(ped, settings, continuous)
+function VoliaPreviewActor.stabilize(ped)
+    if not DoesEntityExist(ped) then error('Пед сценарію не існує') end
+    ClearPedTasksImmediately(ped)
+    ClearFacialIdleAnimOverride(ped)
+    FreezeEntityPosition(ped, true)
+    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+    SetEntityInvincible(ped, true)
+    SetEntityVisible(ped, true, false)
+    SetEntityAlpha(ped, 255, false)
+    SetEntityCollision(ped, false, false)
+    SetEntityCompletelyDisableCollision(ped, true, false)
+    SetEntityDynamic(ped, false)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetPedCanRagdoll(ped, false)
+    SetPedCanPlayAmbientAnims(ped, false)
+    SetPedCanPlayAmbientBaseAnims(ped, false)
+    SetPedCanPlayGestureAnims(ped, false)
+    SetPedCanPlayVisemeAnims(ped, false, false)
+    SetPedCanHeadIk(ped, false)
+    SetPedCanArmIk(ped, false)
+    SetPedCanTorsoIk(ped, false)
+    SetPedCanTorsoReactIk(ped, false)
+    SetPedCanUseAutoConversationLookat(ped, false)
+    SetPedMoveRateOverride(ped, 0.0)
+    VoliaPreviewActor.clearAppearance(ped)
+    return {
+        position = GetEntityCoords(ped),
+        heading = GetEntityHeading(ped)
+    }
+end
+
+function VoliaPreviewActor.clearAppearance(ped)
     if not DoesEntityExist(ped) then return end
-    if settings.freeze then FreezeEntityPosition(ped, true) end
-    if settings.zeroVelocity then SetEntityVelocity(ped, 0.0, 0.0, 0.0) end
-    if settings.invincible then SetEntityInvincible(ped, true) end
-    if settings.visible then SetEntityVisible(ped, true, false) end
-    if settings.alpha ~= nil then SetEntityAlpha(ped, settings.alpha, false) end
-    if settings.collision ~= nil then SetEntityCollision(ped, settings.collision, false) end
-    if settings.collision == false then
-        SetEntityCompletelyDisableCollision(ped, true, false)
-        SetEntityDynamic(ped, false)
+    ClearPedBloodDamage(ped)
+    ResetPedVisibleDamage(ped)
+    ClearPedLastWeaponDamage(ped)
+    ClearPedEnvDirt(ped)
+    ClearPedWetness(ped)
+    SetPedSweat(ped, 0.0)
+    for zone = 0, 5 do
+        ClearPedDamageDecalByZone(ped, zone, 'ALL')
     end
-    if settings.clearTasks and (not continuous or settings.enforceStaticPose) then ClearPedTasksImmediately(ped) end
-    if settings.blockEvents then SetBlockingOfNonTemporaryEvents(ped, true) end
-    if settings.ragdoll == false then SetPedCanRagdoll(ped, false) end
-    if settings.ambientAnimations == false then SetPedCanPlayAmbientAnims(ped, false) end
-    if settings.ambientBaseAnimations == false then SetPedCanPlayAmbientBaseAnims(ped, false) end
-    if settings.gestureAnimations == false then SetPedCanPlayGestureAnims(ped, false) end
-    if settings.visemeAnimations == false then SetPedCanPlayVisemeAnims(ped, false, false) end
-    if settings.facial ~= nil then
-        SetFacialIdleAnimOverride(ped, settings.facial.animation, settings.facial.dictionary)
-        PlayFacialAnim(ped, settings.facial.animation, settings.facial.dictionary)
+end
+
+local function lockFacialAnimation(ped, dictionary, animation, eyeOpening)
+    if not DoesEntityExist(ped) then return end
+    SetFacialIdleAnimOverride(ped, animation, dictionary)
+    PlayFacialAnim(ped, animation, dictionary)
+    SetEntityAnimCurrentTime(ped, dictionary, animation, 0.0)
+    SetEntityAnimSpeed(ped, dictionary, animation, 0.0)
+    SetPedCanPlayAmbientAnims(ped, false)
+    SetPedCanPlayAmbientBaseAnims(ped, false)
+    SetPedCanPlayGestureAnims(ped, false)
+    SetPedCanPlayVisemeAnims(ped, false, false)
+    SetPedFaceFeature(ped, 11, eyeOpening)
+end
+
+function VoliaPreviewActor.lockMaleNeutralFace(ped)
+    lockFacialAnimation(ped, 'facials@gen_male@base', 'mood_normal_1', -1.0)
+end
+
+function VoliaPreviewActor.lockFemaleNeutralFace(ped)
+    lockFacialAnimation(ped, 'facials@gen_female@base', 'mood_normal_1', -1.0)
+end
+
+function VoliaPreviewActor.enforce(ped, anchor)
+    if not DoesEntityExist(ped) then return end
+    if anchor ~= nil then
+        SetEntityCoordsNoOffset(ped, anchor.position.x, anchor.position.y, anchor.position.z, false, false, false)
+        SetEntityHeading(ped, anchor.heading)
     end
-    if settings.enforceStaticPose then
-        SetPedCanHeadIk(ped, false)
-        SetPedCanArmIk(ped, false)
-        SetPedCanTorsoIk(ped, false)
-        SetPedCanTorsoReactIk(ped, false)
-        SetPedCanUseAutoConversationLookat(ped, false)
-        SetPedMoveRateOverride(ped, 0.0)
-    end
+    FreezeEntityPosition(ped, true)
+    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
 end
 
 function VoliaPreviewActor.restore(ped)
@@ -91,5 +133,6 @@ function VoliaPreviewActor.restore(ped)
     SetPedCanTorsoIk(ped, true)
     SetPedCanTorsoReactIk(ped, true)
     SetPedCanUseAutoConversationLookat(ped, true)
+    SetPedMoveRateOverride(ped, 1.0)
     ResetEntityAlpha(ped)
 end

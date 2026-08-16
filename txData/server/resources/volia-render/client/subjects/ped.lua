@@ -1,48 +1,52 @@
-local function create(scenario)
-    local settings = scenario.subject
-    local position = scenario.stage.position
-    if not VoliaPreviewActor.requestModel(settings.model) then return nil end
+VoliaPreviewPed = VoliaPreviewPed or {}
 
-    SetPlayerModel(PlayerId(), joaat(settings.model))
-    SetModelAsNoLongerNeeded(joaat(settings.model))
-    Wait(0)
-
-    if settings.teleport then
-        VoliaPreviewWorld.load(scenario.stage)
-        ---@diagnostic disable-next-line: param-type-mismatch
-        NetworkResurrectLocalPlayer(position.x, position.y, position.z, position.heading, true, false)
-        Wait(0)
+local function waitForPlayerModel(modelHash)
+    local deadline = GetGameTimer() + 10000
+    while GetGameTimer() < deadline do
         local ped = PlayerPedId()
-        SetEntityCoordsNoOffset(ped, position.x, position.y, position.z, false, false, false)
-        SetEntityHeading(ped, position.heading)
-        VoliaPreviewWorld.load(scenario.stage, ped)
+        if DoesEntityExist(ped) and GetEntityModel(ped) == modelHash then return ped end
+        Wait(0)
+    end
+    return nil
+end
+
+function VoliaPreviewPed.create(model, position, streaming)
+    if not VoliaPreviewActor.requestModel(model) then return nil end
+    local modelHash = joaat(model)
+
+    SetPlayerModel(PlayerId(), modelHash)
+    local ped = waitForPlayerModel(modelHash)
+    SetModelAsNoLongerNeeded(modelHash)
+    if ped == nil then return nil, 'Модель персонажа не завантажилася' end
+
+    VoliaPreviewWorld.loadAt(position, streaming)
+    NetworkResurrectLocalPlayer(position.x, position.y, position.z, position.heading, true, false)
+    Wait(0)
+    ped = waitForPlayerModel(modelHash)
+    if ped == nil then return nil, 'Пед персонажа недоступний після spawn' end
+
+    FreezeEntityPosition(ped, true)
+    SetEntityCoordsNoOffset(ped, position.x, position.y, position.z, false, false, false)
+    SetEntityHeading(ped, position.heading)
+    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+    local loaded = VoliaPreviewWorld.loadAt(position, streaming, ped)
+    if not loaded then
+        Wait(1000)
+        loaded = VoliaPreviewWorld.loadAt(position, streaming, ped)
+    end
+    if not loaded then
+        FreezeEntityPosition(ped, false)
+        return nil, 'Не вдалося завантажити сцену'
     end
 
-    local ped = PlayerPedId()
-    VoliaPreviewActor.applyConstraints(ped, settings, false)
-    if not VoliaPreviewActor.applyHeadBlend(ped, settings.headBlend) then return nil end
+    SetEntityCoordsNoOffset(ped, position.x, position.y, position.z, false, false, false)
+    SetEntityHeading(ped, position.heading)
+    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+    Wait(0)
     return { entity = ped }
 end
 
-local function enforce(context, scenario)
-    VoliaPreviewActor.applyConstraints(context.entity, scenario.subject, true)
+function VoliaPreviewPed.cameraTarget(ped, bone, heading)
+    local target = GetPedBoneCoords(ped, bone, 0.0, 0.0, 0.0)
+    return target, heading or GetEntityHeading(ped)
 end
-
-local function cameraTarget(context, scenario)
-    local ped = context.entity
-    local camera = scenario.stage.camera
-    local target = GetPedBoneCoords(ped, scenario.subject.cameraBone, 0.0, 0.0, 0.0)
-    local position = GetOffsetFromEntityInWorldCoords(ped, camera.offsetX or 0.0, -camera.distance, 0.0)
-    return target, position
-end
-
-local function cleanup(context)
-    VoliaPreviewActor.restore(context.entity)
-end
-
-VoliaRegisterPreviewSubject('ped', {
-    create = create,
-    enforce = enforce,
-    cameraTarget = cameraTarget,
-    cleanup = cleanup
-})

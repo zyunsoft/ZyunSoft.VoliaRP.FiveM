@@ -1,32 +1,65 @@
 VoliaPreviewWorld = {}
 
-function VoliaPreviewWorld.load(stage, ped)
-    local location = stage.position
-    local streaming = stage.streaming or {}
+function VoliaPreviewWorld.setEnvironment(environment)
+    if type(environment) ~= 'table' then return end
+    if type(environment.weather) == 'string' then
+        SetWeatherTypeNowPersist(environment.weather)
+        SetWeatherTypePersist(environment.weather)
+        SetOverrideWeather(environment.weather)
+    end
+    if type(environment.hour) == 'number' then
+        NetworkOverrideClockTime(environment.hour, environment.minute or 0, environment.second or 0)
+    end
+end
+
+function VoliaPreviewWorld.useSunnyNoon()
+    VoliaPreviewWorld.setEnvironment({ weather = 'EXTRASUNNY', hour = 12 })
+end
+
+function VoliaPreviewWorld.useStillClearNoon()
+    VoliaPreviewWorld.setEnvironment({ weather = 'CLEAR', hour = 12 })
+    SetWindSpeed(0.0)
+    SetWindDirection(0.0)
+    ClearCloudHat()
+    SetCloudHatOpacity(0.0)
+end
+
+function VoliaPreviewWorld.resetEnvironment()
+    ClearOverrideWeather()
+    ClearWeatherTypePersist()
+    ClearCloudHat()
+    NetworkClearClockTimeOverride()
+end
+
+function VoliaPreviewWorld.loadAt(location, streaming, ped)
+    streaming = streaming or {}
     SetFocusPosAndVel(location.x, location.y, location.z, 0.0, 0.0, 0.0)
     RequestCollisionAtCoord(location.x, location.y, location.z)
+    RequestAdditionalCollisionAtCoord(location.x, location.y, location.z)
 
     if ped == nil then
         Wait(streaming.warmupMs or 1000)
-        return
+        return true
     end
 
     local deadline = GetGameTimer() + (streaming.timeoutMs or 15000)
+    local loaded = false
     while GetGameTimer() < deadline do
         RequestCollisionAtCoord(location.x, location.y, location.z)
-        if DoesEntityExist(ped) and HasCollisionLoadedAroundEntity(ped) then break end
+        RequestAdditionalCollisionAtCoord(location.x, location.y, location.z)
+        if DoesEntityExist(ped) and HasCollisionLoadedAroundEntity(ped) then
+            loaded = true
+            break
+        end
         Wait(0)
     end
     Wait(streaming.settleMs or 250)
+    return loaded
 end
 
-function VoliaPreviewWorld.enter(stage)
+function VoliaPreviewWorld.enter()
     DisplayHud(false)
     DisplayRadar(false)
-end
-
-function VoliaPreviewWorld.enforce(stage)
-    if stage.timeScale ~= nil then SetTimeScale(stage.timeScale) end
 end
 
 function VoliaPreviewWorld.leave()

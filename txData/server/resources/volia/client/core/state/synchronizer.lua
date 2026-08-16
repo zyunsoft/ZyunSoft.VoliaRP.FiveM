@@ -29,7 +29,6 @@ RegisterNetEvent("volia:player-state:snapshot", function(snapshot)
 	end
 
 	if accepted then
-		TriggerEvent("volia:player-state-ready")
 		VoliaPlayerGuard.onStateChanged(appliedState)
 		VoliaPlayerSpawn.onStateChanged(appliedState)
 		VoliaClientAuthorizationBootstrap.onPlayerStateChanged(appliedState)

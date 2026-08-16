@@ -1,0 +1,40 @@
+{% macro style(label, target) %}
+	<div class='flex w-full items-center overflow-hidden rounded-xl border border-white/10 bg-white/3'>
+		<button
+			class='group flex min-w-0 flex-1 items-center justify-between gap-3 p-3 text-left text-sm transition hover:bg-emerald-300/5'
+			type='button'
+			x-on:click="openStylePicker('{{ target }}')"
+		>
+			<span class='font-medium text-slate-300 transition group-hover:text-white'>{{ label }}</span>
+			<span class='flex items-center gap-2'>
+				<span class='h-11 w-11 overflow-hidden rounded-lg border border-white/15 bg-slate-900'>
+					<template x-if="stylePreviewUrl('{{ target }}')">
+						<img class='h-full w-full object-cover' :src="stylePreviewUrl('{{ target }}')" alt='' />
+					</template>
+				</span>
+				<iconify-icon
+					class='text-slate-500 transition group-hover:text-emerald-300'
+					icon='solar:pen-2-linear'
+					width='18'
+					height='18'
+					aria-hidden='true'
+				></iconify-icon>
+			</span>
+		</button>
+		{% if caller %}
+			{{ caller() }}
+		{% endif %}
+	</div>
+{% endmacro %}
+
+{% macro color(target, property, label) %}
+	<button
+		class='rounded-lg p-1.5 transition hover:bg-white/10'
+		type='button'
+		x-on:click="openHairColorPicker('{{ target }}')"
+		title='{{ label }}'
+		aria-label='{{ label }}'
+	>
+		<span class='block h-8 w-8 rounded-md border border-white/20' :style='hairColorStyle(editor.hair.{{ property }})'></span>
+	</button>
+{% endmacro %}

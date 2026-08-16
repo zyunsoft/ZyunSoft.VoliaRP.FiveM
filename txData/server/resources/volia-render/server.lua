@@ -31,39 +31,6 @@ local function touch(job, phase)
     job.deadline = os.time() + jobTimeoutSeconds
 end
 
-local base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-local base64Values = {}
-for index = 1, #base64Alphabet do
-    base64Values[base64Alphabet:sub(index, index)] = index - 1
-end
-
-local function decodeBase64(data)
-    local payload = data:match('^data:[^;]+;base64,(.+)$') or data
-    payload = payload:gsub('[^' .. base64Alphabet .. '=]', '')
-    local decoded = {}
-
-    for chunk in payload:gmatch('....') do
-        local first = base64Values[chunk:sub(1, 1)] or 0
-        local second = base64Values[chunk:sub(2, 2)] or 0
-        local third = base64Values[chunk:sub(3, 3)] or 0
-        local fourth = base64Values[chunk:sub(4, 4)] or 0
-        local bytes = first * 262144 + second * 4096 + third * 64 + fourth
-        decoded[#decoded + 1] = string.char(
-            math.floor(bytes / 65536) % 256,
-            math.floor(bytes / 256) % 256,
-            bytes % 256)
-    end
-
-    local padding = payload:match('(=+)$')
-    if padding ~= nil then
-        local removeCount = #padding
-        local tail = decoded[#decoded]
-        decoded[#decoded] = tail:sub(1, #tail - removeCount)
-    end
-
-    return table.concat(decoded)
-end
-
 local function isValidItem(item)
     if type(item) ~= 'table' then return false end
     local id = item.id ~= nil and item.id or item.value
@@ -73,7 +40,7 @@ end
 
 local function relativeImagePath(item, scenario)
     local id = item.id ~= nil and item.id or item.value
-    return ('%s/%s.webp'):format(scenario.capture.output, tostring(id))
+    return ('scenarios/%s/images/%s.webp'):format(scenario.id, tostring(id))
 end
 
 local function scenarioAllowsItem(scenario, item)
@@ -271,7 +238,7 @@ RegisterNetEvent('volia:preview-generator:ready', function(jobId, item)
         or not scenarioAllowsItem(scenario, item)
         or not sameItem(expected, item) then return end
     touch(job, 'capturing')
-    TriggerClientEvent('volia:preview-generator:take-capture', playerSource, job.id, expected, scenario.capture)
+    TriggerClientEvent('volia:preview-generator:take-capture', playerSource, job.id, expected)
 end)
 
 RegisterNetEvent('volia:preview-generator:image', function(jobId, item, data)
@@ -290,15 +257,13 @@ RegisterNetEvent('volia:preview-generator:image', function(jobId, item, data)
         or not scenarioAllowsItem(scenario, item)
         or not sameItem(expected, item) then return end
 
-    local image = decodeBase64(data)
-    if #image < 1024 then
-        finish(playerSource, job, ('Не вдалося декодувати кадр %s')
-            :format(tostring(item.id ~= nil and item.id or item.value)))
-        return
-    end
-    local path = relativeImagePath(item, scenario)
-    if not SaveResourceFile(resourceName, path, image, #image) then
-        finish(playerSource, job, ('Помилка: не вдалося записати %s'):format(path))
+    local itemId = item.id ~= nil and item.id or item.value
+    local written, writeError = pcall(function()
+        return exports[resourceName]:writeScenarioImage(scenario.id, tostring(itemId), data)
+    end)
+    if not written or writeError ~= true then
+        finish(playerSource, job, ('Помилка: не вдалося записати кадр %s: %s')
+            :format(tostring(itemId), tostring(writeError)))
         return
     end
     captureNext(playerSource, job)

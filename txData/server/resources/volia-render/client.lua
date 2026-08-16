@@ -2,14 +2,6 @@ local function openMenu()
     VoliaPreviewInterface.open(not VoliaPreviewRunner.isRunning(), VoliaPreviewRunner.scenarioList())
 end
 
-CreateThread(function()
-    while true do
-		SetWeatherTypeNowPersist('EXTRASUNNY')
-        NetworkOverrideClockTime(12, 0, 0)
-        Wait(0)
-    end
-end)
-
 RegisterCommand('volia_preview_menu', openMenu, false)
 RegisterKeyMapping('volia_preview_menu', 'Відкрити генератор прев’ю Volia', 'keyboard', 'F7')
 

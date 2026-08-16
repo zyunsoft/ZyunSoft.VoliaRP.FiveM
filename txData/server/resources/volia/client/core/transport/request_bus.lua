@@ -34,6 +34,11 @@ RegisterNUICallback("volia:request", function(request, callback)
 	    })
 end)
 
+RegisterNUICallback("volia:uiReady", function(_, callback)
+	callback({ accepted = true })
+	TriggerEvent("volia:ui:ready")
+end)
+
 RegisterNUICallback("volia:character:camera", function(data, callback)
 	if type(data) == "table" then
 		VoliaCharacterPreview.adjustCamera(

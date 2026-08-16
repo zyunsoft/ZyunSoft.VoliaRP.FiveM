@@ -1,5 +1,5 @@
 {% macro render(className = '') %}
-<div class="mx-auto w-full max-w-xl px-1 text-center {{ className }}">
-	{{ caller() }}
-</div>
+	<div class='mx-auto w-full max-w-xl px-1 text-center {{ className }}'>
+		{{ caller() }}
+	</div>
 {% endmacro %}

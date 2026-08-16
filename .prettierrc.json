@@ -1,5 +1,5 @@
 {
-	"plugins": ["prettier-plugin-tailwindcss"],
+	"plugins": ["prettier-plugin-nunjucks", "prettier-plugin-tailwindcss"],
 	"singleQuote": true,
 	"trailingComma": "all"
 }

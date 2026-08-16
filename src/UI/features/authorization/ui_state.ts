@@ -37,9 +37,9 @@ type RequestResult = {
 const isMissingAuthorizationSession = (result?: RequestResult): boolean => {
 	const code = typeof result?.data?.code === 'string' ? result.data.code : '';
 
-	return code === 'authorization_session_not_found'
-		|| code === 'authorization_session_invalid'
-		|| code === 'authorization_session_terminated';
+	return (
+		code === 'authorization_session_not_found' || code === 'authorization_session_invalid' || code === 'authorization_session_terminated'
+	);
 };
 
 const showSessionTerminated = (state: AuthorizationUiState): void => {
@@ -279,8 +279,8 @@ const handleRequestResult = (state: AuthorizationUiState, result?: RequestResult
 
 	if (result?.success === true) return;
 	state.loading = false;
-	const accountNotFound = result?.data?.code === 'authorization_user_not_found'
-		|| result?.data?.code === 'authorization_identifiers_not_linked';
+	const accountNotFound =
+		result?.data?.code === 'authorization_user_not_found' || result?.data?.code === 'authorization_identifiers_not_linked';
 	state.view = accountNotFound ? 'accountNotFound' : 'form';
 	state.accountNotFound = accountNotFound;
 	state.authorizationUrl = '';

@@ -1,3 +1,5 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Inventory.Appearance;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance.Hair;
 
 /// <summary>Налаштування волосся та волосся на обличчі персонажа.</summary>
@@ -13,12 +15,12 @@ public sealed record CharacterHair
 		int beardColor = 0,
 		float beardOpacity = 1f)
 	{
-		if (style is < 0 or > 80
+		if (!HairStyleCollection.ContainsRuntimeValue(style)
 			|| color is < 0 or > 63
 			|| highlight is < 0 or > 63
-			|| eyebrowStyle is < -1 or > 33
+			|| !EyebrowStyleCollection.ContainsRuntimeValue(eyebrowStyle)
 			|| eyebrowColor is < 0 or > 63
-			|| beardStyle is < -1 or > 28
+			|| !BeardStyleCollection.ContainsRuntimeValue(beardStyle)
 			|| beardColor is < 0 or > 63
 			|| !float.IsFinite(beardOpacity)
 			|| beardOpacity is < 0f or > 1f)

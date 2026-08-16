@@ -33,7 +33,7 @@ input {
 }
 
 body {
-	@apply select-none bg-transparent;
+	@apply bg-transparent select-none;
 }
 
 button,
@@ -56,15 +56,51 @@ iconify-icon {
 	vertical-align: middle;
 }
 
-iconify-icon[width='18'], iconify-icon[height='18'] { inline-size: 18px; block-size: 18px; }
-iconify-icon[width='19'], iconify-icon[height='19'] { inline-size: 19px; block-size: 19px; }
-iconify-icon[width='20'], iconify-icon[height='20'] { inline-size: 20px; block-size: 20px; }
-iconify-icon[width='23'], iconify-icon[height='23'] { inline-size: 23px; block-size: 23px; }
-iconify-icon[width='24'], iconify-icon[height='24'] { inline-size: 24px; block-size: 24px; }
-iconify-icon[width='25'], iconify-icon[height='25'] { inline-size: 25px; block-size: 25px; }
-iconify-icon[width='26'], iconify-icon[height='26'] { inline-size: 26px; block-size: 26px; }
-iconify-icon[width='28'], iconify-icon[height='28'] { inline-size: 28px; block-size: 28px; }
-iconify-icon[width='30'], iconify-icon[height='30'] { inline-size: 30px; block-size: 30px; }
+iconify-icon[width='18'],
+iconify-icon[height='18'] {
+	inline-size: 18px;
+	block-size: 18px;
+}
+iconify-icon[width='19'],
+iconify-icon[height='19'] {
+	inline-size: 19px;
+	block-size: 19px;
+}
+iconify-icon[width='20'],
+iconify-icon[height='20'] {
+	inline-size: 20px;
+	block-size: 20px;
+}
+iconify-icon[width='23'],
+iconify-icon[height='23'] {
+	inline-size: 23px;
+	block-size: 23px;
+}
+iconify-icon[width='24'],
+iconify-icon[height='24'] {
+	inline-size: 24px;
+	block-size: 24px;
+}
+iconify-icon[width='25'],
+iconify-icon[height='25'] {
+	inline-size: 25px;
+	block-size: 25px;
+}
+iconify-icon[width='26'],
+iconify-icon[height='26'] {
+	inline-size: 26px;
+	block-size: 26px;
+}
+iconify-icon[width='28'],
+iconify-icon[height='28'] {
+	inline-size: 28px;
+	block-size: 28px;
+}
+iconify-icon[width='30'],
+iconify-icon[height='30'] {
+	inline-size: 30px;
+	block-size: 30px;
+}
 
 :where(button, input, textarea, select, [role='button'], [role='tab']):focus-visible {
 	outline: 2px solid rgb(110 231 183 / 0.9);
@@ -84,7 +120,9 @@ input[type='range']::-webkit-slider-thumb {
 	border-radius: 9999px;
 	background: #10b981;
 	box-shadow: 0 0 0 0 rgb(16 185 129 / 0.25);
-	transition: transform 150ms ease, box-shadow 150ms ease;
+	transition:
+		transform 150ms ease,
+		box-shadow 150ms ease;
 	-webkit-appearance: none;
 }
 
@@ -95,7 +133,9 @@ input[type='range']::-moz-range-thumb {
 	border-radius: 9999px;
 	background: #10b981;
 	box-shadow: 0 0 0 0 rgb(16 185 129 / 0.25);
-	transition: transform 150ms ease, box-shadow 150ms ease;
+	transition:
+		transform 150ms ease,
+		box-shadow 150ms ease;
 }
 
 input[type='range']:focus-visible::-webkit-slider-thumb {

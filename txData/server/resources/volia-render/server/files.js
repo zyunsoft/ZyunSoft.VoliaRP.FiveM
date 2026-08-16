@@ -30,3 +30,24 @@ global.exports('clearScenarioOutput', (scenarioId) => {
     if (fs.existsSync(manifestPath)) fs.unlinkSync(manifestPath);
     return removed;
 });
+
+global.exports('writeScenarioImage', (scenarioId, itemId, data) => {
+    const directory = scenarioDirectory(scenarioId);
+    const safeItemId = String(itemId);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(safeItemId)) throw new Error('Invalid item id');
+    if (typeof data !== 'string') throw new Error('Invalid image payload');
+
+    const match = data.match(/^data:image\/webp;base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) throw new Error('Invalid WebP payload');
+
+    const image = Buffer.from(match[1], 'base64');
+    if (image.length < 1024) throw new Error('Image is too small');
+    if (image.subarray(0, 4).toString('ascii') !== 'RIFF'
+        || image.subarray(8, 12).toString('ascii') !== 'WEBP') {
+        throw new Error('Decoded payload is not WebP');
+    }
+
+    fs.mkdirSync(path.join(directory, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(directory, 'images', `${safeItemId}.webp`), image);
+    return true;
+});

@@ -100,8 +100,7 @@ export const registerAuthorizationFeature = (): void => {
 			await retryAuthorization(this.authorization);
 		},
 
-		retryConnection() {
-		},
+		retryConnection() {},
 
 		async verifyTwoFactorAuthentication() {
 			await verifyTwoFactorAuthentication(this.authorization);

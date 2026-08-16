@@ -1,6 +1,29 @@
 {% macro render(className) %}
-	<button class="{{ className }} flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40" @click="openAuthorizationUrl" :disabled="!authorization.authorizationUrl" :title="authorization.authorizationUrl ? '' : 'Посилання ще готується'">
-		<iconify-icon icon="solar:login-3-linear" aria-hidden="true"></iconify-icon>
+	<button
+		class='
+			{{
+			className
+			}}
+			flex
+			items-center
+			justify-center
+			gap-2
+			rounded-xl
+			bg-emerald-400
+			px-4
+			py-3
+			font-semibold
+			text-slate-950
+			transition
+			hover:bg-emerald-300
+			disabled:cursor-not-allowed
+			disabled:opacity-40
+		'
+		x-on:click='openAuthorizationUrl'
+		:disabled='!authorization.authorizationUrl'
+		:title="authorization.authorizationUrl ? '' : 'Посилання ще готується'"
+	>
+		<iconify-icon icon='solar:login-3-linear' aria-hidden='true'></iconify-icon>
 		<span>Відкрити сторінку авторизації</span>
 	</button>
 {% endmacro %}

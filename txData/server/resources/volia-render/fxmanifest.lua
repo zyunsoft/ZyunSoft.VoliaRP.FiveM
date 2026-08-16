@@ -24,7 +24,6 @@ client_scripts {
     'client/interface.lua',
     'client/world.lua',
     'client/actor.lua',
-    'client/subjects/registry.lua',
     'client/subjects/ped.lua',
     'client/camera.lua',
     'client/capture.lua',

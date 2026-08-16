@@ -2,11 +2,16 @@ VoliaPreviewCamera = {}
 
 local handle = nil
 
-function VoliaPreviewCamera.start(target, position, settings)
+function VoliaPreviewCamera.start(target, heading, settings)
     VoliaPreviewCamera.stop()
+    if type(target) ~= 'vector3' or type(heading) ~= 'number' or type(settings) ~= 'table'
+        or type(settings.distance) ~= 'number' or type(settings.height) ~= 'number' or type(settings.fov) ~= 'number' then
+        return false, 'Некоректні параметри камери'
+    end
 
     handle = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
-	local angle = math.rad(settings.angle or 0.0)
+	if handle == nil or not DoesCamExist(handle) then return false, 'Не вдалося створити камеру' end
+	local angle = math.rad((heading or 0.0) + 180.0 + (settings.angle or 0.0))
     local pitch = math.rad(settings.pitch or 0.0)
     local distance = settings.distance
 
@@ -27,11 +32,14 @@ function VoliaPreviewCamera.start(target, position, settings)
     SetCamActive(handle, true)
     RenderScriptCams(true, false, 0, true, true)
     Wait(settings.settleMs or 250)
+    return true
 end
 
 function VoliaPreviewCamera.stop()
-    if handle == nil or not DoesCamExist(handle) then return end
-    RenderScriptCams(false, false, 0, true, true)
-    DestroyCam(handle, false)
+    if handle == nil then return end
+    if DoesCamExist(handle) then
+        RenderScriptCams(false, false, 0, true, true)
+        DestroyCam(handle, false)
+    end
     handle = nil
 end

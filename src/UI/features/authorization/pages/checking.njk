@@ -2,18 +2,26 @@
 {% from 'features/authorization/components/authorization_status_message.njk' import render as authorizationStatusMessage %}
 {% from 'shared/components/loading_indicator.njk' import render as loadingIndicator %}
 
-<div x-show="authorization.view === 'checking'" x-transition class="absolute inset-x-0 top-20">
+<div class='absolute inset-x-0 top-20' x-show="authorization.view === 'checking'" x-transition>
 	{% call panel() %}
 		{% include 'shared/components/brand.njk' %}
-		<div class="mt-5 flex items-center justify-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300"><iconify-icon icon="solar:refresh-circle-linear" width="26" height="26" aria-hidden="true"></iconify-icon></span><h1 class="font-display text-5xl uppercase tracking-tight">Підключення</h1></div>
+		<div class='mt-5 flex items-center justify-center gap-3'>
+			<span class='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300'>
+				<iconify-icon icon='solar:refresh-circle-linear' width='26' height='26' aria-hidden='true'></iconify-icon>
+			</span>
+			<h1 class='font-display text-5xl uppercase tracking-tight'>Підключення</h1>
+		</div>
 		{{ authorizationStatusMessage() }}
-		<div x-show="!authorization.retryAvailable" class="mt-8">{{ loadingIndicator() }}</div>
+		<div class='mt-8' x-show='!authorization.retryAvailable'>
+			{{ loadingIndicator() }}
+		</div>
 		<button
-			x-show="authorization.retryAvailable"
-			type="button"
-			class="mt-6 w-full rounded-xl bg-emerald-400 px-5 py-3 text-base font-semibold text-slate-950 transition hover:bg-emerald-300"
-			@click="retryConnection()">
-			<iconify-icon icon="solar:restart-linear" width="20" height="20" aria-hidden="true"></iconify-icon>
+			class='mt-6 w-full rounded-xl bg-emerald-400 px-5 py-3 text-base font-semibold text-slate-950 transition hover:bg-emerald-300'
+			x-show='authorization.retryAvailable'
+			type='button'
+			x-on:click='retryConnection()'
+		>
+			<iconify-icon icon='solar:restart-linear' width='20' height='20' aria-hidden='true'></iconify-icon>
 			<span>Спробувати ще раз</span>
 		</button>
 	{% endcall %}

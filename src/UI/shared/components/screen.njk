@@ -1,5 +1,10 @@
 {% macro render(visibleWhen) %}
-<section x-show="{{ visibleWhen }}" x-cloak class="min-h-screen w-full overflow-y-auto bg-slate-950 text-white grid place-items-center px-5 py-12 sm:px-8" style="background: radial-gradient(circle at 50% 18%, rgb(16 185 129 / 0.08), transparent 28rem), linear-gradient(145deg, #020617 0%, #020617 55%, #06151a 100%);">
-	{{ caller() }}
-</section>
+	<section
+		class='min-h-screen w-full overflow-y-auto bg-slate-950 text-white grid place-items-center px-5 py-12 sm:px-8'
+		x-show='{{ visibleWhen }}'
+		x-cloak
+		style='background: radial-gradient(circle at 50% 18%, rgb(16 185 129 / 0.08), transparent 28rem), linear-gradient(145deg, #020617 0%, #020617 55%, #06151a 100%);'
+	>
+		{{ caller() }}
+	</section>
 {% endmacro %}

@@ -1,8 +1,8 @@
 {% macro render() %}
-<p
-	class="mx-auto mt-5 max-w-md text-sm leading-6"
-	:class="authorization.error ? 'text-red-400' : 'text-slate-300'"
-	x-text="authorization.message"
-	aria-live="polite"
-></p>
+	<p
+		class='mx-auto mt-5 max-w-md text-sm leading-6'
+		:class="authorization.error ? 'text-red-400' : 'text-slate-300'"
+		x-text='authorization.message'
+		aria-live='polite'
+	></p>
 {% endmacro %}

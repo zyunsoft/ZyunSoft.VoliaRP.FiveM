@@ -84,6 +84,10 @@ public sealed class ServerCharacterDraftsController(
 		{
 			return BadRequest(new ProblemDetails { Title = "Для нового персонажа доступні лише природні кольори очей." });
 		}
+		catch (CharacterHairInvalidException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Обраний варіант волосся, брів або бороди більше недоступний." });
+		}
 		catch (CharacterFemaleBeardNotAllowedException)
 		{
 			return BadRequest(new ProblemDetails { Title = "Борода доступна лише чоловічому персонажу." });
@@ -120,6 +124,10 @@ public sealed class ServerCharacterDraftsController(
 		catch (CharacterEyeColorInvalidException)
 		{
 			return BadRequest(new ProblemDetails { Title = "Для нового персонажа доступні лише природні кольори очей." });
+		}
+		catch (CharacterHairInvalidException)
+		{
+			return BadRequest(new ProblemDetails { Title = "Обраний варіант волосся, брів або бороди більше недоступний." });
 		}
 		catch (CharacterFemaleBeardNotAllowedException)
 		{

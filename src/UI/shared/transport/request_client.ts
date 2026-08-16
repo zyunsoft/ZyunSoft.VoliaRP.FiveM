@@ -40,6 +40,14 @@ export const sendServerRequest = async (action: string, payload?: unknown): Prom
 	}
 };
 
+export const notifyNuiReady = async (): Promise<void> => {
+	try {
+		await postNui('volia:uiReady', {});
+	} catch {
+		// Якщо NUI працює поза FiveM, callback навмисно недоступний.
+	}
+};
+
 export const sendClientCamera = async (yawDelta: number, distanceDelta: number, pitchDelta = 0): Promise<void> => {
 	await postNui('volia:character:camera', { yawDelta, distanceDelta, pitchDelta });
 };
