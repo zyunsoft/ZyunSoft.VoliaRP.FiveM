@@ -12,8 +12,14 @@ function VoliaPlayerEffectReconciler.reconcile(desiredEffects, previousEffects)
         end
 
         if desiredValue ~= nil then
-            handler.apply(desiredValue)
-            nextEffects[effectName] = desiredEffects[effectName]
+            local applied, errorMessage = pcall(handler.apply, desiredValue)
+            if applied then
+                nextEffects[effectName] = desiredEffects[effectName]
+            else
+                nextEffects[effectName] = previousEffects[effectName]
+                print(("[Volia] Не вдалося застосувати player effect '%s': %s")
+                    :format(effectName, tostring(errorMessage)))
+            end
         end
     end
 

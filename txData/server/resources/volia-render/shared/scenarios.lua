@@ -16,17 +16,25 @@
 ---@class VoliaPreviewSubjectContext
 ---@field entity integer
 ---@field anchor? VoliaPreviewAnchor
+---@field type string
+---@field owned boolean
 
 ---@class VoliaPreviewAnchor
 ---@field position vector3
 ---@field heading number
 
 ---@class VoliaPreviewPedApi
----@field create fun(model: string, position: VoliaPreviewPosition, streaming: table): VoliaPreviewSubjectContext?, string?
 ---@field cameraTarget fun(ped: number, bone: number, heading?: number): vector3, number
 
 ---@type VoliaPreviewPedApi
 VoliaPreviewPed = VoliaPreviewPed or {}
+
+---@class VoliaPreviewSubjectAdapter
+---@field create fun(settings: table): VoliaPreviewSubjectContext?, string?
+---@field cleanup fun(subject: VoliaPreviewSubjectContext)
+
+---@type table<string, VoliaPreviewSubjectAdapter>
+VoliaPreviewSubjects = VoliaPreviewSubjects or {}
 
 ---@class VoliaPreviewWorldApi
 ---@field useSunnyNoon fun()
@@ -56,7 +64,7 @@ VoliaPreviewActor = VoliaPreviewActor or {}
 ---@class VoliaPreviewScenario
 ---@field id string
 ---@field label string
----@field create fun(): VoliaPreviewSubjectContext?
+---@field subject table
 ---@field camera fun(subject: VoliaPreviewSubjectContext): vector3, number, VoliaPreviewCamera
 ---@field capture fun(entity: number, item?: table, subject?: VoliaPreviewSubjectContext): table
 ---@field prepare fun(entity: number, subject: VoliaPreviewSubjectContext): VoliaPreviewAnchor
@@ -76,7 +84,9 @@ function VoliaRegisterPreviewScenario(scenario)
     assert(type(scenario.id) == 'string' and scenario.id ~= '', 'Preview scenario id is required')
     assert(scenario.id:match('^[%w_-]+$') ~= nil, 'Preview scenario id contains unsafe characters')
     assert(VoliaPreviewScenarios[scenario.id] == nil, ('Duplicate preview scenario: %s'):format(scenario.id))
-    assert(type(scenario.create) == 'function', 'Scenario create is required')
+    assert(type(scenario.subject) == 'table', 'Scenario subject is required')
+    assert(type(scenario.subject.type) == 'string' and scenario.subject.type:match('^[%w_-]+$') ~= nil,
+        'Scenario subject.type is required')
     assert(type(scenario.camera) == 'function', 'Scenario camera is required')
     assert(type(scenario.capture) == 'function', 'Scenario capture is required')
     assert(type(scenario.prepare) == 'function', 'Scenario prepare is required')

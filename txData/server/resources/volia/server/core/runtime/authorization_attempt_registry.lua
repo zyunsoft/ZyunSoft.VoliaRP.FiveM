@@ -104,7 +104,7 @@ function VoliaAuthorizationAttemptRegistry.clearExpired()
 end
 
 CreateThread(function()
-    while true do
+    while VoliaResourceRuntime.isActive() do
         Wait(60000)
         VoliaAuthorizationAttemptRegistry.clearExpired()
     end

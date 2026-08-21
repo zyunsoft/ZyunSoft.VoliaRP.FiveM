@@ -9,12 +9,15 @@ local spawnLocation = {
 
 local collisionTimeoutMilliseconds = 5000
 local modelLoadTimeoutMilliseconds = 15000
+local maximumBootstrapAttempts = 5
 local activeSessionGeneration = nil
 local bootstrapRunning = false
 local bootstrapComplete = false
+local bootstrapAttemptCount = 0
 local bootstrapRequestId = 0
 local readyRequestId = 0
 local modelRequestId = 0
+local stabilizedPed = nil
 
 local function stabilizeSpawnPed(ped)
     FreezeEntityPosition(ped, true)
@@ -30,7 +33,16 @@ local function stabilizeSpawnPed(ped)
     SetPedHairColor(ped, 0, 0)
 end
 
-local function requestModel(modelName)
+local function releaseSpawnPed(ped)
+    if ped == nil or not DoesEntityExist(ped) then return end
+    SetBlockingOfNonTemporaryEvents(ped, false)
+    SetPedCanRagdoll(ped, true)
+    SetPedCanPlayAmbientAnims(ped, true)
+    SetPedCanPlayAmbientBaseAnims(ped, true)
+    SetPedCanPlayGestureAnims(ped, true)
+end
+
+local function requestModel(modelName, validator)
     if type(modelName) ~= "string" or modelName == "" or #modelName > 128 then
         return nil
     end
@@ -42,31 +54,52 @@ local function requestModel(modelName)
 
     modelRequestId = modelRequestId + 1
     local requestId = modelRequestId
+    local runtimeGeneration = VoliaClientRuntime.captureGeneration()
+    local function canContinue()
+        if requestId ~= modelRequestId or not VoliaClientRuntime.isCurrent(runtimeGeneration) then
+            return false
+        end
+        if validator == nil then return true end
+        local checked, valid = pcall(validator)
+        return checked and valid == true
+    end
+
     RequestModel(modelHash)
     local deadline = GetGameTimer() + modelLoadTimeoutMilliseconds
     while not HasModelLoaded(modelHash) do
-        if requestId ~= modelRequestId or GetGameTimer() >= deadline then
+        if not canContinue() or GetGameTimer() >= deadline then
+            SetModelAsNoLongerNeeded(modelHash)
             return nil
         end
         Wait(0)
     end
 
+    if not canContinue() then
+        SetModelAsNoLongerNeeded(modelHash)
+        return nil
+    end
+
     return modelHash
 end
 
-local function waitForCollision(ped)
+local function waitForCollision(ped, requestId, runtimeGeneration)
     local location = spawnLocation
     local deadline = GetGameTimer() + collisionTimeoutMilliseconds
     RequestCollisionAtCoord(location.x, location.y, location.z)
 
     while DoesEntityExist(ped)
         and not HasCollisionLoadedAroundEntity(ped)
+        and requestId == bootstrapRequestId
+        and VoliaClientRuntime.isCurrent(runtimeGeneration)
         and GetGameTimer() < deadline do
         RequestCollisionAtCoord(location.x, location.y, location.z)
         Wait(0)
     end
 
     return DoesEntityExist(ped)
+        and requestId == bootstrapRequestId
+        and VoliaClientRuntime.isCurrent(runtimeGeneration)
+        and HasCollisionLoadedAroundEntity(ped)
 end
 
 local function acknowledgeReady(sessionGeneration)
@@ -89,20 +122,29 @@ local function acknowledgeReady(sessionGeneration)
 end
 
 local function bootstrap(sessionGeneration)
-    if bootstrapRunning or bootstrapComplete then return end
+    if bootstrapRunning or bootstrapComplete or bootstrapAttemptCount >= maximumBootstrapAttempts
+        or not VoliaClientRuntime.isActive() then return end
     bootstrapRunning = true
+    bootstrapAttemptCount = bootstrapAttemptCount + 1
+    local attempt = bootstrapAttemptCount
     bootstrapRequestId = bootstrapRequestId + 1
     local requestId = bootstrapRequestId
+    local runtimeGeneration = VoliaClientRuntime.captureGeneration()
 
     CreateThread(function()
         local function abort()
             if requestId ~= bootstrapRequestId then return end
-            ClearFocus()
+            if VoliaClientRuntime.isCurrent(runtimeGeneration) then ClearFocus() end
             bootstrapRunning = false
-            if sessionGeneration == activeSessionGeneration and not bootstrapComplete then
-                Citizen.SetTimeout(250, function()
-                    bootstrap(sessionGeneration)
+            if VoliaClientRuntime.isCurrent(runtimeGeneration)
+                and sessionGeneration == activeSessionGeneration and not bootstrapComplete
+                and attempt < maximumBootstrapAttempts then
+                local retryDelay = math.min(4000, 250 * (2 ^ (attempt - 1)))
+                Citizen.SetTimeout(retryDelay, function()
+                    if VoliaClientRuntime.isCurrent(runtimeGeneration) then bootstrap(sessionGeneration) end
                 end)
+            elseif attempt >= maximumBootstrapAttempts then
+                print(("[Volia] Spawn зупинено після %d невдалих спроб"):format(attempt))
             end
         end
 
@@ -129,7 +171,10 @@ local function bootstrap(sessionGeneration)
 
         SetEntityCoordsNoOffset(ped, location.x, location.y, location.z, false, false, false)
         SetEntityHeading(ped, location.heading)
-        waitForCollision(ped)
+        if not waitForCollision(ped, requestId, runtimeGeneration) then
+            abort()
+            return
+        end
         ped = PlayerPedId()
 
         if requestId ~= bootstrapRequestId
@@ -142,6 +187,7 @@ local function bootstrap(sessionGeneration)
         SetEntityCoordsNoOffset(ped, location.x, location.y, location.z, false, false, false)
         SetEntityHeading(ped, location.heading)
         stabilizeSpawnPed(ped)
+        stabilizedPed = ped
         local state = VoliaClientPlayerState.getSnapshot()
         if state ~= nil then
             VoliaPlayerGuard.onStateChanged(state)
@@ -149,6 +195,7 @@ local function bootstrap(sessionGeneration)
         ClearFocus()
         bootstrapRunning = false
         bootstrapComplete = true
+        bootstrapAttemptCount = 0
         acknowledgeReady(sessionGeneration)
     end)
 end
@@ -162,10 +209,15 @@ function VoliaPlayerSpawn.onStateChanged(state)
         readyRequestId = readyRequestId + 1
         bootstrapRunning = false
         bootstrapComplete = false
+        bootstrapAttemptCount = 0
         modelRequestId = modelRequestId + 1
     end
 
     local spawnStatus = state.spawn and state.spawn.status or nil
+    if spawnStatus == "spawned" and stabilizedPed ~= nil then
+        releaseSpawnPed(stabilizedPed)
+        stabilizedPed = nil
+    end
     local dimension = state.world and state.world.dimension or nil
     local privateWorld = type(dimension) == "table"
         and dimension.id ~= 0
@@ -176,16 +228,32 @@ function VoliaPlayerSpawn.onStateChanged(state)
     end
 end
 
-function VoliaPlayerSpawn.setModel(modelName)
-    local modelHash = requestModel(modelName)
+function VoliaPlayerSpawn.setModel(modelName, validator)
+    local modelHash = requestModel(modelName, validator)
     if modelHash == nil then return false end
 
     local previousPed = PlayerPedId()
+    if not DoesEntityExist(previousPed) then
+        SetModelAsNoLongerNeeded(modelHash)
+        return false
+    end
     local position = GetEntityCoords(previousPed)
     local heading = GetEntityHeading(previousPed)
+    if validator ~= nil then
+        local checked, valid = pcall(validator)
+        if not checked or valid ~= true then
+            SetModelAsNoLongerNeeded(modelHash)
+            return false
+        end
+    end
     SetPlayerModel(PlayerId(), modelHash)
     SetModelAsNoLongerNeeded(modelHash)
     Wait(0)
+
+    if validator ~= nil then
+        local checked, valid = pcall(validator)
+        if not checked or valid ~= true then return false end
+    end
 
     local ped = PlayerPedId()
     if not DoesEntityExist(ped) then return false end
@@ -199,12 +267,28 @@ function VoliaPlayerSpawn.setModel(modelName)
     return true
 end
 
+function VoliaPlayerSpawn.cancelModelRequest()
+    modelRequestId = modelRequestId + 1
+end
+
 function VoliaPlayerSpawn.reset()
     activeSessionGeneration = nil
     bootstrapRequestId = bootstrapRequestId + 1
     readyRequestId = readyRequestId + 1
     bootstrapRunning = false
     bootstrapComplete = false
+    bootstrapAttemptCount = 0
     modelRequestId = modelRequestId + 1
     ClearFocus()
+end
+
+function VoliaPlayerSpawn.onResourceStop()
+    activeSessionGeneration = nil
+    bootstrapRequestId = bootstrapRequestId + 1
+    readyRequestId = readyRequestId + 1
+    modelRequestId = modelRequestId + 1
+    bootstrapRunning = false
+    bootstrapComplete = false
+    bootstrapAttemptCount = 0
+    stabilizedPed = nil
 end

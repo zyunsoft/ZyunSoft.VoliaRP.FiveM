@@ -31,6 +31,26 @@ local function isBoundedClientPayload(value, depth, budget)
     return true
 end
 
+local function isBoundedServicePayload(value, depth, budget)
+    if depth > 12 then return false end
+    for key, item in pairs(value) do
+        budget.count = budget.count + 1
+        if budget.count > 2048 then return false end
+        if type(key) ~= "string" and type(key) ~= "number" then return false end
+        if type(key) == "string" and #key > 256 then return false end
+
+        local itemType = type(item)
+        if itemType == "string" then
+            if #item > 65536 then return false end
+        elseif itemType == "table" then
+            if not isBoundedServicePayload(item, depth + 1, budget) then return false end
+        elseif itemType ~= "number" and itemType ~= "boolean" then
+            return false
+        end
+    end
+    return true
+end
+
 ---@param value unknown
 ---@return boolean
 local function isPlayerCharacterState(value)
@@ -98,6 +118,7 @@ function VoliaContracts.isServiceEvent(value)
         and VoliaContracts.isNonEmptyString(value.id, 64)
         and VoliaContracts.isNonEmptyString(value.type, 128)
         and type(value.payload) == "table"
+        and isBoundedServicePayload(value.payload, 1, { count = 0 })
 end
 
 function VoliaContracts.isAuthorizationFlow(value)

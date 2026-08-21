@@ -5,9 +5,8 @@ author 'ZyunSoft'
 description 'Volia RP'
 version '0.1.0'
 
-this_is_a_map 'yes'
-
 dependencies {
+	'volia-assets',
 	'bob74_ipl',
 	'cayo-perico-ultimate'
 }
@@ -19,7 +18,9 @@ shared_scripts {
 }
 
 client_scripts {
+    'client/core/runtime/resource_lifecycle.lua',
     'client/core/state/store.lua',
+    'client/core/interface/focus.lua',
     'client/core/world/player_guard/effect_registry.lua',
     'client/core/world/player_guard/effect_reconciler.lua',
     'client/core/world/player_guard/effects/entity.lua',

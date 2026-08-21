@@ -29,6 +29,7 @@ RegisterNetEvent("volia:player-state:snapshot", function(snapshot)
 	end
 
 	if accepted then
+		VoliaInterfaceFocus.release("bootstrap")
 		VoliaPlayerGuard.onStateChanged(appliedState)
 		VoliaPlayerSpawn.onStateChanged(appliedState)
 		VoliaClientAuthorizationBootstrap.onPlayerStateChanged(appliedState)

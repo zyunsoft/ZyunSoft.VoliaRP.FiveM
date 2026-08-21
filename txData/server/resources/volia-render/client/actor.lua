@@ -1,6 +1,72 @@
 VoliaPreviewActor = {}
 
 local modelRequestId = 0
+local bodyPoseRequestId = 0
+local bodyPosePed = nil
+local bodyPoseLoaded = false
+
+local bodyPoseDictionary = 'amb@world_human_stand_impatient@male@no_sign@base'
+local bodyPoseAnimation = 'base'
+
+local function releaseBodyPose()
+    bodyPosePed = nil
+    bodyPoseLoaded = false
+    RemoveAnimDict(bodyPoseDictionary)
+end
+
+local function requestBodyPose()
+    bodyPoseRequestId = bodyPoseRequestId + 1
+    local requestId = bodyPoseRequestId
+    RequestAnimDict(bodyPoseDictionary)
+
+    local deadline = GetGameTimer() + 5000
+    while not HasAnimDictLoaded(bodyPoseDictionary) do
+        if requestId ~= bodyPoseRequestId or GetGameTimer() >= deadline then
+            return false
+        end
+        Wait(0)
+    end
+
+    bodyPoseLoaded = true
+    return true
+end
+
+local function applyBodyPose(ped)
+    if not DoesEntityExist(ped) or not bodyPoseLoaded then return false end
+
+    if bodyPosePed ~= ped or not IsEntityPlayingAnim(ped, bodyPoseDictionary, bodyPoseAnimation, 3) then
+        TaskPlayAnim(
+            ped,
+            bodyPoseDictionary,
+            bodyPoseAnimation,
+            8.0,
+            -8.0,
+            -1,
+            1 + 8,
+            0.0,
+            true,
+            true,
+            true)
+        bodyPosePed = ped
+    end
+
+    -- Утримуємо один і той самий кадр анімації: це прибирає дихання та idle-рухи.
+    SetEntityAnimCurrentTime(ped, bodyPoseDictionary, bodyPoseAnimation, 0.0)
+    SetEntityAnimSpeed(ped, bodyPoseDictionary, bodyPoseAnimation, 0.0)
+    return true
+end
+
+local function keepStill(ped)
+    if not DoesEntityExist(ped) then return end
+    SetPedCanPlayAmbientIdles(ped, false, false)
+    SetPedCanPlayAmbientAnims(ped, false)
+    SetPedCanPlayAmbientBaseAnims(ped, false)
+    SetPedCanPlayGestureAnims(ped, false)
+    SetPedCanPlayVisemeAnims(ped, false, false)
+    applyBodyPose(ped)
+    FreezeEntityPosition(ped, true)
+    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+end
 
 function VoliaPreviewActor.requestModel(modelName)
     if type(modelName) ~= 'string' or modelName == '' then return false end
@@ -12,10 +78,22 @@ function VoliaPreviewActor.requestModel(modelName)
 
     local deadline = GetGameTimer() + 15000
     while not HasModelLoaded(hash) do
-        if requestId ~= modelRequestId or GetGameTimer() >= deadline then return false end
+        if requestId ~= modelRequestId or GetGameTimer() >= deadline then
+            SetModelAsNoLongerNeeded(hash)
+            return false
+        end
         Wait(0)
     end
+    if requestId ~= modelRequestId then
+        SetModelAsNoLongerNeeded(hash)
+        return false
+    end
     return true
+end
+
+function VoliaPreviewActor.cancelModelRequest()
+    modelRequestId = modelRequestId + 1
+    bodyPoseRequestId = bodyPoseRequestId + 1
 end
 
 function VoliaPreviewActor.applyHeadBlend(ped, blend)
@@ -34,16 +112,16 @@ function VoliaPreviewActor.applyHeadBlend(ped, blend)
         false)
 
     local deadline = GetGameTimer() + 5000
-    while not HasPedHeadBlendFinished(ped) and GetGameTimer() < deadline do Wait(0) end
-    return HasPedHeadBlendFinished(ped)
+    while DoesEntityExist(ped) and not HasPedHeadBlendFinished(ped) and GetGameTimer() < deadline do Wait(0) end
+    return DoesEntityExist(ped) and HasPedHeadBlendFinished(ped)
 end
 
 function VoliaPreviewActor.stabilize(ped)
     if not DoesEntityExist(ped) then error('Пед сценарію не існує') end
     ClearPedTasksImmediately(ped)
+    releaseBodyPose()
+    if not requestBodyPose() then error('Не вдалося завантажити статичну позу ped') end
     ClearFacialIdleAnimOverride(ped)
-    FreezeEntityPosition(ped, true)
-    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
     SetEntityInvincible(ped, true)
     SetEntityVisible(ped, true, false)
     SetEntityAlpha(ped, 255, false)
@@ -62,6 +140,7 @@ function VoliaPreviewActor.stabilize(ped)
     SetPedCanTorsoReactIk(ped, false)
     SetPedCanUseAutoConversationLookat(ped, false)
     SetPedMoveRateOverride(ped, 0.0)
+    keepStill(ped)
     VoliaPreviewActor.clearAppearance(ped)
     return {
         position = GetEntityCoords(ped),
@@ -105,15 +184,15 @@ end
 
 function VoliaPreviewActor.enforce(ped, anchor)
     if not DoesEntityExist(ped) then return end
+    keepStill(ped)
     if anchor ~= nil then
         SetEntityCoordsNoOffset(ped, anchor.position.x, anchor.position.y, anchor.position.z, false, false, false)
         SetEntityHeading(ped, anchor.heading)
     end
-    FreezeEntityPosition(ped, true)
-    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
 end
 
 function VoliaPreviewActor.restore(ped)
+    releaseBodyPose()
     if not DoesEntityExist(ped) then return end
     ClearPedTasksImmediately(ped)
     FreezeEntityPosition(ped, false)
@@ -125,6 +204,7 @@ function VoliaPreviewActor.restore(ped)
     SetPedCanRagdoll(ped, true)
     SetPedCanPlayAmbientAnims(ped, true)
     SetPedCanPlayAmbientBaseAnims(ped, true)
+    SetPedCanPlayAmbientIdles(ped, true, true)
     SetPedCanPlayGestureAnims(ped, true)
     SetPedCanPlayVisemeAnims(ped, true, false)
     ClearFacialIdleAnimOverride(ped)

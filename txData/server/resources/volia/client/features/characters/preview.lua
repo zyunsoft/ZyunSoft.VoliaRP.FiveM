@@ -314,6 +314,31 @@ local function updateCameraTransform(ped)
     PointCamAtCoord(camera, target.x, target.y, target.z)
 end
 
+local function restorePreviewPed(ped)
+    if not DoesEntityExist(ped) then return end
+    setPreviewPhysics(ped, false)
+    SetPedCanPlayAmbientAnims(ped, true)
+    SetPedCanPlayAmbientBaseAnims(ped, true)
+    SetPedCanPlayGestureAnims(ped, true)
+    SetPedCanPlayVisemeAnims(ped, true, true)
+    SetPedCanRagdoll(ped, true)
+end
+
+local function rollbackStart()
+    stopCamera(true)
+    ClearFocus()
+    active = false
+    starting = false
+    activeModel = nil
+    appearanceApplyRevision = appearanceApplyRevision + 1
+    lastAppearanceSnapshot = nil
+    pendingPreviewData = nil
+    pendingPreviewRevision = nil
+    restorePreviewPed(PlayerPedId())
+    local state = VoliaClientPlayerState.getSnapshot()
+    if state ~= nil then VoliaPlayerGuard.onStateChanged(state) end
+end
+
 function VoliaCharacterPreview.setFrozen(value)
     previewConfig.frozen = value == true
     local ped = PlayerPedId()
@@ -363,6 +388,7 @@ end
 
 function VoliaCharacterPreview.start(data)
     if starting then return true end
+    if not VoliaClientRuntime.isActive() then return false end
     starting = true
     sendPreviewStatus("characterPreviewLoading", "Готуємо модель персонажа та камеру…")
     local startGeneration = previewRetryGeneration
@@ -374,7 +400,12 @@ function VoliaCharacterPreview.start(data)
         return false
     end
     local modelName = data.model.id
-    if not playerSpawn.setModel(modelName) then
+    local function canContinue()
+        return VoliaClientRuntime.isActive()
+            and starting
+            and startGeneration == previewRetryGeneration
+    end
+    if not playerSpawn.setModel(modelName, canContinue) then
         print(("[Volia] Не вдалося завантажити модель preview: %s"):format(tostring(modelName)))
         if startGeneration == previewRetryGeneration then starting = false end
         return false
@@ -392,15 +423,17 @@ function VoliaCharacterPreview.start(data)
     SetPedDefaultComponentVariation(ped)
     Wait(0)
     if startGeneration ~= previewRetryGeneration then return false end
-    applyCharacterAppearance(ped, data.appearance, true)
+    if not applyCharacterAppearance(ped, data.appearance, true) then
+        if startGeneration == previewRetryGeneration then rollbackStart() end
+        return false
+    end
     if startGeneration ~= previewRetryGeneration then return false end
     active = true
     starting = false
     VoliaCharacterPreview.setFrozen(true)
     if not startCamera(ped) then
-        active = false
-        starting = false
         print("[Volia] Preview: не вдалося створити scripted camera")
+        rollbackStart()
         return false
     end
     Wait(0)
@@ -483,6 +516,7 @@ function VoliaCharacterPreview.stop(immediate)
     local wasActive = active or starting or previewRetryPending or activeModel ~= nil
         or (camera ~= nil and DoesCamExist(camera))
     previewRetryGeneration = previewRetryGeneration + 1
+    playerSpawn.cancelModelRequest()
     previewRetryPending = false
     previewRetryCount = 0
     stopCamera(immediate)
@@ -500,14 +534,7 @@ function VoliaCharacterPreview.stop(immediate)
     pendingPreviewRevision = nil
     lastLocalPreviewRevision = -1
     local ped = PlayerPedId()
-    if DoesEntityExist(ped) then
-        setPreviewPhysics(ped, false)
-        SetPedCanPlayAmbientAnims(ped, true)
-        SetPedCanPlayAmbientBaseAnims(ped, true)
-        SetPedCanPlayGestureAnims(ped, true)
-        SetPedCanPlayVisemeAnims(ped, true, true)
-        SetPedCanRagdoll(ped, true)
-    end
+    restorePreviewPed(ped)
     local state = VoliaClientPlayerState.getSnapshot()
     if state ~= nil then
         VoliaPlayerGuard.onStateChanged(state)
@@ -517,6 +544,22 @@ function VoliaCharacterPreview.stop(immediate)
     end
     print("[Volia] Character preview вимкнено")
     return true
+end
+
+function VoliaCharacterPreview.onResourceStop()
+    previewRetryGeneration = previewRetryGeneration + 1
+    appearanceApplyRevision = appearanceApplyRevision + 1
+    playerSpawn.cancelModelRequest()
+    active = false
+    starting = false
+    camera = nil
+    activeModel = nil
+    previewRetryPending = false
+    previewRetryCount = 0
+    lastAppearanceSnapshot = nil
+    pendingPreviewData = nil
+    pendingPreviewRevision = nil
+    lastLocalPreviewRevision = -1
 end
 
 RegisterNetEvent("volia:character:preview", function(data)
@@ -537,7 +580,7 @@ RegisterNetEvent("volia:character:previewFreeze", function(value)
 end)
 
 CreateThread(function()
-    while true do
+    while VoliaClientRuntime.isActive() do
         if active and previewConfig.clock.freeze then
             NetworkOverrideClockTime(
                 previewConfig.clock.hour,
@@ -551,7 +594,7 @@ CreateThread(function()
 end)
 
 CreateThread(function()
-    while true do
+    while VoliaClientRuntime.isActive() do
         if active then
             local ped = PlayerPedId()
             if DoesEntityExist(ped) then

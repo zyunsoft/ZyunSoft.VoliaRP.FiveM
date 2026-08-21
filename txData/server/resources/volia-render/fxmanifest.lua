@@ -6,7 +6,10 @@ description 'Рендер сценарії Volia RP у WebP'
 version '0.2.0'
 node_version '22'
 
-dependency 'screencapture'
+dependencies {
+    'volia-assets',
+    'screencapture'
+}
 
 shared_scripts {
     'shared/scenarios.lua',
@@ -17,14 +20,18 @@ ui_page 'ui/index.html'
 
 files {
     'ui/index.html',
-    'ui/style.css'
+    'ui/assets/*'
 }
 
 client_scripts {
     'client/interface.lua',
     'client/world.lua',
     'client/actor.lua',
+    'client/subjects/registry.lua',
+    'client/subjects/entity.lua',
     'client/subjects/ped.lua',
+    'client/subjects/vehicle.lua',
+    'client/subjects/prop.lua',
     'client/camera.lua',
     'client/capture.lua',
     'client/runner.lua',

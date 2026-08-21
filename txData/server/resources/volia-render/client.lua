@@ -6,7 +6,7 @@ RegisterCommand('volia_preview_menu', openMenu, false)
 RegisterKeyMapping('volia_preview_menu', 'Відкрити генератор прев’ю Volia', 'keyboard', 'F7')
 
 RegisterNUICallback('start', function(data, callback)
-    if type(data.scenarioIds) ~= 'table' or #data.scenarioIds == 0 then
+    if type(data) ~= 'table' or type(data.scenarioIds) ~= 'table' or #data.scenarioIds == 0 then
         callback({ ok = false, error = 'Не обрано сценарії' })
         return
     end
@@ -26,12 +26,12 @@ end)
 
 AddEventHandler('onClientResourceStart', function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end
-    CreateThread(function()
-        Wait(250)
-        openMenu()
-    end)
+    -- open() запам'ятає намір і покаже меню відразу після NUI ready.
+    openMenu()
 end)
 
 AddEventHandler('onClientResourceStop', function(resourceName)
-    if resourceName == GetCurrentResourceName() then VoliaPreviewRunner.stop() end
+    if resourceName ~= GetCurrentResourceName() then return end
+    VoliaPreviewInterface.onResourceStop()
+    VoliaPreviewRunner.onResourceStop()
 end)

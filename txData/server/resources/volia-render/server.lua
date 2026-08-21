@@ -16,6 +16,8 @@ local nextJobId = 0
 ---@type integer?
 local activePlayerSource = nil
 local jobTimeoutSeconds = 120
+local maximumMetadataBytes = 16384
+local maximumImagePayloadBytes = 2 * 1024 * 1024
 
 ---@return integer?
 local function eventPlayerSource()
@@ -44,7 +46,27 @@ local function relativeImagePath(item, scenario)
 end
 
 local function scenarioAllowsItem(scenario, item)
-    return scenario ~= nil and (type(scenario.validate) ~= 'function' or scenario.validate(item))
+    if scenario == nil then return false end
+    if type(scenario.validate) ~= 'function' then return true end
+    local validated, allowed = pcall(scenario.validate, item)
+    return validated and allowed == true
+end
+
+local function validMetadata(metadata)
+    if metadata == nil then return true end
+    local encoded, value = pcall(json.encode, metadata)
+    return encoded and type(value) == 'string' and #value <= maximumMetadataBytes
+end
+
+local function canonicalItem(item)
+    local metadata = item.metadata
+    return {
+        id = item.id,
+        value = item.value,
+        category = item.category or (type(metadata) == 'table' and metadata.category or nil),
+        gender = item.gender or (type(metadata) == 'table' and metadata.gender or nil),
+        metadata = metadata
+    }
 end
 
 local function sameItem(left, right)
@@ -78,7 +100,9 @@ local function writeManifest(job)
             image = relativeImagePath(item, scenario)
         }
     end
-    return SaveResourceFile(resourceName, scenarioManifestPath(scenario), json.encode(manifest), -1)
+    local encoded, payload = pcall(json.encode, manifest)
+    if not encoded then return false end
+    return SaveResourceFile(resourceName, scenarioManifestPath(scenario), payload, -1)
 end
 
 ---@param playerSource integer
@@ -201,9 +225,9 @@ RegisterNetEvent('volia:preview-generator:catalog', function(jobId, scenarioId, 
     if job == nil or job.id ~= jobId or job.phase ~= 'discovering' or job.scenarioId ~= scenarioId
         or type(catalog) ~= 'table' or #catalog == 0 or #catalog > 1000 then return end
     local scenario = VoliaPreviewScenarios[job.scenarioId]
-    local seen = {}
+    local seen, normalizedCatalog = {}, {}
     for _, item in ipairs(catalog) do
-        if not isValidItem(item) or not scenarioAllowsItem(scenario, item) then
+        if not isValidItem(item) or not validMetadata(item.metadata) or not scenarioAllowsItem(scenario, item) then
             finish(playerSource, job, 'Помилка: сценарій повернув некоректний каталог')
             return
         end
@@ -213,12 +237,13 @@ RegisterNetEvent('volia:preview-generator:catalog', function(jobId, scenarioId, 
             return
         end
         seen[itemId] = true
+        normalizedCatalog[#normalizedCatalog + 1] = canonicalItem(item)
     end
 
-    job.catalog = catalog
-    local cleared, clearError = pcall(clearScenarioImages, scenario)
-    if not cleared then
-        finish(playerSource, job, 'Помилка очистки сценарію: ' .. tostring(clearError))
+    job.catalog = normalizedCatalog
+    local invoked, cleared, clearError = pcall(clearScenarioImages, scenario)
+    if not invoked or type(cleared) ~= 'number' then
+        finish(playerSource, job, 'Помилка очистки сценарію: ' .. tostring(clearError or cleared))
         return
     end
     job.index = 1
@@ -246,7 +271,7 @@ RegisterNetEvent('volia:preview-generator:image', function(jobId, item, data)
     if playerSource == nil then return end
     local job = jobs[playerSource]
     if job == nil or job.id ~= jobId or job.phase ~= 'capturing' or type(job.catalog) ~= 'table' then return end
-    if not isValidItem(item) or type(data) ~= 'string' or #data > 8388608
+    if not isValidItem(item) or type(data) ~= 'string' or #data > maximumImagePayloadBytes
         or data:match('^data:image/webp;base64,') == nil then
         finish(playerSource, job, 'Помилка: отримано некоректний WebP-кадр')
         return
@@ -276,6 +301,21 @@ RegisterNetEvent('volia:preview-generator:error', function(jobId, message)
     if job ~= nil and job.id == jobId then
         finish(playerSource, job, 'Помилка: ' .. tostring(message):sub(1, 300))
     end
+end)
+
+RegisterNetEvent('volia:preview-generator:cancel', function(jobId)
+    local playerSource = eventPlayerSource()
+    if playerSource == nil then return end
+    local job = jobs[playerSource]
+    if job ~= nil and job.id == jobId then
+        finish(playerSource, job, 'Генератор скасовано')
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resourceName)
+    if resourceName ~= GetCurrentResourceName() then return end
+    jobs = {}
+    activePlayerSource = nil
 end)
 
 AddEventHandler('playerDropped', function()

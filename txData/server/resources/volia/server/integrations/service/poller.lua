@@ -84,7 +84,7 @@ local function poll(callback)
                 return
             end
 
-            if type(response) ~= "table" or type(response.events) ~= "table" then
+            if type(response) ~= "table" or type(response.events) ~= "table" or #response.events > take then
                 local responseType = type(response)
                 local responseKeys = ""
 

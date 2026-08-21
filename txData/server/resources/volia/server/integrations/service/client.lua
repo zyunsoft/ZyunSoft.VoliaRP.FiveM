@@ -7,6 +7,27 @@ local logger = VoliaLogger
 local baseAddress = GetConvar("Service__BaseAddress", "")
 local accessToken = GetConvar("Service__AccessToken", "")
 local requestTimeoutMilliseconds = math.max(1000, GetConvarInt("Service__RequestTimeoutMilliseconds", 30000))
+local maximumResponseBytes = math.max(65536, GetConvarInt("Service__MaximumResponseBytes", 2 * 1024 * 1024))
+local maximumRequestBytes = math.max(65536, GetConvarInt("Service__MaximumRequestBytes", 512 * 1024))
+local maximumLoggedErrorLength = 1000
+local repeatedErrorLogIntervalSeconds = 60
+local lastLoggedErrorSignature = nil
+local lastLoggedErrorAt = 0
+
+local function truncate(value, maximumLength)
+    local text = tostring(value or "")
+    if #text <= maximumLength then return text end
+    return text:sub(1, maximumLength) .. "…"
+end
+
+local function invokeCallback(callback, ...)
+    local arguments = table.pack(...)
+    local invoked, callbackError = pcall(callback, table.unpack(arguments, 1, arguments.n))
+    if not invoked then
+        logger.error(("Помилка callback ServiceClient: %s")
+            :format(truncate(callbackError, maximumLoggedErrorLength)))
+    end
+end
 
 local function normalizePath(path)
     if type(path) ~= "string" or path == "" then
@@ -17,8 +38,11 @@ local function normalizePath(path)
 end
 
 local function decodeResponse(responseBody)
-    if responseBody == nil or responseBody == "" then
+    if type(responseBody) ~= "string" or responseBody == "" then
         return nil, "Service повернув порожню відповідь"
+    end
+    if #responseBody > maximumResponseBytes then
+        return nil, "Service повернув завелику відповідь"
     end
 
     local ok, decoded = pcall(json.decode, responseBody)
@@ -40,7 +64,14 @@ local function buildError(statusCode, errorData, responseBody)
 
     -- UI отримує лише безпечне повідомлення без stack trace.
     if statusCode >= 500 then
-        logger.error(("Service HTTP %s: %s"):format(tostring(statusCode), tostring(errorData or responseBody or "без деталей")))
+        local details = truncate(errorData or responseBody or "без деталей", maximumLoggedErrorLength)
+        local signature = tostring(statusCode) .. ":" .. details
+        local now = os.time()
+        if signature ~= lastLoggedErrorSignature or now - lastLoggedErrorAt >= repeatedErrorLogIntervalSeconds then
+            lastLoggedErrorSignature = signature
+            lastLoggedErrorAt = now
+            logger.error(("Service HTTP %s: %s"):format(tostring(statusCode), details))
+        end
         return {
             status = statusCode,
             message = "Сервіс тимчасово недоступний"
@@ -68,12 +99,12 @@ function ServiceClient.request(method, path, body, callback)
     if not resourceRuntime.isActive() then return end
 
     if baseAddress == "" then
-        callback(nil, { message = "Не налаштовано Service__BaseAddress" })
+        invokeCallback(callback, nil, { message = "Не налаштовано Service__BaseAddress" })
         return
     end
 
     if accessToken == "" then
-        callback(nil, { message = "Не налаштовано Service__AccessToken" })
+        invokeCallback(callback, nil, { message = "Не налаштовано Service__AccessToken" })
         return
     end
 
@@ -81,11 +112,15 @@ function ServiceClient.request(method, path, body, callback)
     if body ~= nil then
         local ok, encoded = pcall(json.encode, body)
         if not ok then
-            callback(nil, { message = "Не вдалося закодувати тіло запиту до Service" })
+            invokeCallback(callback, nil, { message = "Не вдалося закодувати тіло запиту до Service" })
             return
         end
 
         requestBody = encoded
+        if #requestBody > maximumRequestBytes then
+            invokeCallback(callback, nil, { message = "Тіло запиту до Service перевищує дозволений розмір" })
+            return
+        end
     end
 
     local url = baseAddress:gsub("/+$", "") .. normalizePath(path)
@@ -101,7 +136,7 @@ function ServiceClient.request(method, path, body, callback)
         if completed then return end
         completed = true
         if not resourceRuntime.isCurrent(requestGeneration) then return end
-        callback(...)
+        invokeCallback(callback, ...)
     end
 
     Citizen.SetTimeout(requestTimeoutMilliseconds, function()
@@ -117,6 +152,13 @@ function ServiceClient.request(method, path, body, callback)
         end
         if type(statusCode) ~= "number" then
             complete(nil, { message = "Service не повернув коректний HTTP-статус" })
+            return
+        end
+        if type(responseBody) == "string" and #responseBody > maximumResponseBytes then
+            complete(nil, {
+                status = statusCode,
+                message = "Service повернув завелику відповідь"
+            })
             return
         end
         if statusCode < 200 or statusCode >= 300 then

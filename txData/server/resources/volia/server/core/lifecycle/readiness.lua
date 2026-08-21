@@ -2,6 +2,7 @@ VoliaResourceReadiness = {}
 
 local waitTimeoutMilliseconds = 30000
 local disconnectGracePeriodMilliseconds = 30000
+local disconnectPlayersWhenUnavailable = GetConvarInt("Service__DisconnectPlayersWhenUnavailable", 0) == 1
 local failureGeneration = 0
 local disconnectScheduled = false
 
@@ -34,8 +35,9 @@ function VoliaResourceReadiness.markReady()
 end
 
 function VoliaResourceReadiness.markUnavailable(reason)
+    if not disconnectPlayersWhenUnavailable then return false end
     if disconnectScheduled then
-        return
+        return false
     end
 
     failureGeneration = failureGeneration + 1
@@ -54,4 +56,5 @@ function VoliaResourceReadiness.markUnavailable(reason)
             DropPlayer(playerSource, message)
         end
     end)
+    return true
 end

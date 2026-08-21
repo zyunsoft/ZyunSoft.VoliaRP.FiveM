@@ -87,7 +87,7 @@ function VoliaPlayerWorld.enterCharacterSelection(playerSource)
         }, "перехід до вибору персонажа")
     end
 
-    local dimension = VoliaDimensionManager.allocate("personal", playerSource)
+    local dimension = VoliaDimensionManager.allocatePersonal(playerSource)
     local changed, result = move(
         playerSource,
         dimension,

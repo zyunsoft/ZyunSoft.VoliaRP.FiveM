@@ -5,6 +5,8 @@ local handlers = {}
 local middlewares = {}
 local limitsByPlayer = {}
 local authorizationLimitsByPlayer = {}
+local pendingRequests = {}
+local nextPendingRequestId = 0
 local rateLimitWindowMilliseconds = 10000
 local maxRequestsPerWindow = 30
 local authorizationWindowMilliseconds = 30000
@@ -105,6 +107,8 @@ RegisterNetEvent("volia:request", function(request)
 	local registered = handlers[action]
 	local responded = false
 	local sessionGeneration = VoliaPlayerSession.getGeneration(playerSource)
+	nextPendingRequestId = nextPendingRequestId + 1
+	local pendingRequestId = nextPendingRequestId
 
 	local function respond(success, message, data)
 		if responded then
@@ -112,16 +116,17 @@ RegisterNetEvent("volia:request", function(request)
 		end
 
 		responded = true
+		pendingRequests[pendingRequestId] = nil
 		if sessionGeneration ~= nil and VoliaPlayerSession.isCurrent(playerSource, sessionGeneration) then
 			sendResponse(playerSource, request, success, message, data)
 		end
 	end
 
-	Citizen.SetTimeout(handlerTimeoutMilliseconds, function()
-		respond(false, "Перевищено час виконання запиту", {
-			code = "request_timeout"
-		})
-	end)
+	pendingRequests[pendingRequestId] = {
+		playerSource = playerSource,
+		deadline = os.time() + math.ceil(handlerTimeoutMilliseconds / 1000),
+		respond = respond
+	}
 
 	if registered == nil then
 		respond(false, "Невідомий або некоректний запит")
@@ -175,7 +180,26 @@ end)
 function VoliaRequestDispatcher.removePlayer(playerSource)
 	limitsByPlayer[playerSource] = nil
 	authorizationLimitsByPlayer[playerSource] = nil
+	for requestId, pending in pairs(pendingRequests) do
+		if pending.playerSource == playerSource then pendingRequests[requestId] = nil end
+	end
 end
+
+CreateThread(function()
+	while VoliaResourceRuntime.isActive() do
+		local now = os.time()
+		local expired = {}
+		for _, pending in pairs(pendingRequests) do
+			if now >= pending.deadline then expired[#expired + 1] = pending end
+		end
+		for _, pending in ipairs(expired) do
+			pending.respond(false, "Перевищено час виконання запиту", {
+				code = "request_timeout"
+			})
+		end
+		Wait(1000)
+	end
+end)
 
 VoliaRequestDispatcher.register(
 	"state.requestSnapshot",

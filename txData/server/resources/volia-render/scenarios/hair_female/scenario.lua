@@ -8,24 +8,22 @@ end
 VoliaRegisterPreviewScenario({
     id = 'hair_female',
     label = 'Волосся — жіночий персонаж',
-    create = function()
-        return VoliaPreviewPed.create('mp_f_freemode_01',
-            { x = -1037.50, y = -2737.50, z = 20.05, heading = 148.90 },
-            { warmupMs = 2000, timeoutMs = 15000, settleMs = 500 })
-    end,
+    subject = {
+        type = 'ped', model = 'mp_f_freemode_01',
+        position = { x = -1037.50, y = -2737.50, z = 1120.05, heading = 0.0 },
+        streaming = { warmupMs = 2000, timeoutMs = 15000, settleMs = 500 }
+    },
     camera = function(subject)
-        local target, heading = VoliaPreviewPed.cameraTarget(subject.entity, 31086, 148.90)
-        return target, heading, {
-            distance = 1.20, angle = 10.0, pitch = 5.0,
-            height = 0.04, targetHeight = 0.02, fov = 25.0
-        }
+        local head, heading = VoliaPreviewPed.cameraTarget(subject.entity, 31086, 180.0)
+        local target = vector3(head.x, head.y, head.z + 0.15)
+        return target, heading, { distance = 0.85, angle = -15.0, pitch = -5.0, height = 0.20, fov = 27.0 }
     end,
     capture = function()
         return {
-            source = { encoding = 'png', maxWidth = 1920, maxHeight = 1080, quality = 1.0 },
+            source = { encoding = 'jpg', maxWidth = 1280, maxHeight = 720, quality = 0.9 },
             initialSettleTime = 1500,
             settleTime = 300,
-            crop = { width = 1024, height = 1024, centerX = 0.5, centerY = 0.45, zoom = 1.12, quality = 1.0 }
+            crop = { width = 512, height = 512, centerX = 0.50, centerY = 0.48, zoom = 1.20, quality = 0.9 }
         }
     end,
     prepare = function(ped)
@@ -45,24 +43,28 @@ VoliaRegisterPreviewScenario({
     enforce = function(ped, subject)
         VoliaPreviewActor.enforce(ped, subject.anchor)
 		VoliaPreviewActor.lockFemaleNeutralFace(ped)
-        DisableAllControlActions(0)
     end,
     beforeCapture = function(ped)
 		VoliaPreviewActor.lockFemaleNeutralFace(ped)
     end,
     cleanup = function(ped)
-        VoliaPreviewActor.restore(ped)
         VoliaPreviewWorld.resetEnvironment()
     end,
     catalog = function(ped)
         local items = {}
-        for drawable = 0, GetNumberOfPedDrawableVariations(ped, 2) - 1 do
-            items[#items + 1] = {
-                id = drawable,
-                metadata = { category = 'hair', gender = 'female', drawable = drawable }
-            }
-        end
-        return items
+
+		for drawable = 1, GetNumberOfPedDrawableVariations(ped, 2) + 2 do
+			items[#items + 1] = {
+				id = drawable,
+				metadata = {
+					category = 'hair',
+					gender = 'female',
+					drawable = drawable
+				}
+			}
+		end
+
+		return items
     end,
     apply = function(ped, item)
         local drawable = item.metadata.drawable

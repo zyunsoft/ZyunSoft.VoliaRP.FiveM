@@ -8,11 +8,11 @@ end
 VoliaRegisterPreviewScenario({
     id = 'hair_male',
     label = 'Волосся — чоловічий персонаж',
-    create = function()
-        return VoliaPreviewPed.create('mp_m_freemode_01',
-            { x = -2037.50, y = -3737.50, z = 100.05, heading = 180.0 },
-            { warmupMs = 2000, timeoutMs = 15000, settleMs = 500 })
-    end,
+    subject = {
+        type = 'ped', model = 'mp_m_freemode_01',
+        position = { x = -2037.50, y = -3737.50, z = 100.05, heading = 180.0 },
+        streaming = { warmupMs = 2000, timeoutMs = 15000, settleMs = 500 }
+    },
     camera = function(subject)
         local target, heading = VoliaPreviewPed.cameraTarget(subject.entity, 31086, 180.0)
         return target, heading, { distance = 1.20, angle = -15.0, pitch = 10.0, height = 0.04, targetHeight = 0.02, fov = 25.0 }
@@ -42,19 +42,17 @@ VoliaRegisterPreviewScenario({
 	enforce = function(ped, subject)
         VoliaPreviewActor.enforce(ped, subject.anchor)
 		VoliaPreviewActor.lockMaleNeutralFace(ped)
-        DisableAllControlActions(0)
     end,
 	beforeCapture = function(ped)
 		VoliaPreviewActor.lockMaleNeutralFace(ped)
 	end,
 	cleanup = function(ped)
-		VoliaPreviewActor.restore(ped)
-		VoliaPreviewWorld.resetEnvironment()
+        VoliaPreviewWorld.resetEnvironment()
 	end,
 	catalog = function(ped)
 		local items = {}
 
-		for drawable = 1, GetNumberOfPedDrawableVariations(ped, 2) do
+        for drawable = 0, GetNumberOfPedDrawableVariations(ped, 2) - 1 do
 			items[#items + 1] = {
 				id = drawable,
 				metadata = {

@@ -66,7 +66,7 @@ function VoliaStateSynchronizer.removePlayer(playerSource)
 end
 
 CreateThread(function()
-    while true do
+    while VoliaResourceRuntime.isActive() do
         local resourceState = VoliaServerState.getSnapshot()
 
         for _, rawPlayerSource in ipairs(GetPlayers()) do

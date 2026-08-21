@@ -3,6 +3,8 @@ const path = require('node:path');
 
 const resourceRoot = path.resolve(GetResourcePath(GetCurrentResourceName()));
 const scenariosRoot = path.join(resourceRoot, 'scenarios');
+const maximumImageBytes = 1536 * 1024;
+let temporaryFileSequence = 0;
 
 function scenarioDirectory(scenarioId) {
     if (typeof scenarioId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(scenarioId)) {
@@ -42,12 +44,22 @@ global.exports('writeScenarioImage', (scenarioId, itemId, data) => {
 
     const image = Buffer.from(match[1], 'base64');
     if (image.length < 1024) throw new Error('Image is too small');
+    if (image.length > maximumImageBytes) throw new Error('Image is too large');
     if (image.subarray(0, 4).toString('ascii') !== 'RIFF'
         || image.subarray(8, 12).toString('ascii') !== 'WEBP') {
         throw new Error('Decoded payload is not WebP');
     }
 
-    fs.mkdirSync(path.join(directory, 'images'), { recursive: true });
-    fs.writeFileSync(path.join(directory, 'images', `${safeItemId}.webp`), image);
+    const imagesDirectory = path.join(directory, 'images');
+    fs.mkdirSync(imagesDirectory, { recursive: true });
+    const targetPath = path.join(imagesDirectory, `${safeItemId}.webp`);
+    temporaryFileSequence += 1;
+    const temporaryPath = `${targetPath}.${process.pid}.${temporaryFileSequence}.tmp`;
+    try {
+        fs.writeFileSync(temporaryPath, image, { flag: 'wx' });
+        fs.renameSync(temporaryPath, targetPath);
+    } finally {
+        if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);
+    }
     return true;
 });

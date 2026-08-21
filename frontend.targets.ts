@@ -13,6 +13,15 @@ export const frontendTargets = {
 			loading: 'loading/index.html',
 		},
 	},
+	render: {
+		base: './',
+		manifest: false,
+		root: resolve(projectRoot, 'src/RenderUI'),
+		outDir: resolve(projectRoot, 'txData/server/resources/volia-render/ui'),
+		inputs: {
+			index: 'index.html',
+		},
+	},
 	service: {
 		base: '/',
 		manifest: 'manifest.json',

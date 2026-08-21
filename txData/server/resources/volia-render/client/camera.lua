@@ -2,10 +2,19 @@ VoliaPreviewCamera = {}
 
 local handle = nil
 
+local function isFiniteNumber(value, minimum, maximum)
+    return type(value) == 'number' and value == value and value >= minimum and value <= maximum
+end
+
 function VoliaPreviewCamera.start(target, heading, settings)
     VoliaPreviewCamera.stop()
-    if type(target) ~= 'vector3' or type(heading) ~= 'number' or type(settings) ~= 'table'
-        or type(settings.distance) ~= 'number' or type(settings.height) ~= 'number' or type(settings.fov) ~= 'number' then
+    if type(target) ~= 'vector3' or not isFiniteNumber(heading, -3600, 3600) or type(settings) ~= 'table'
+        or not isFiniteNumber(settings.distance, 0.05, 100.0)
+        or not isFiniteNumber(settings.height, -100.0, 100.0)
+        or not isFiniteNumber(settings.fov, 1.0, 130.0)
+        or (settings.angle ~= nil and not isFiniteNumber(settings.angle, -3600, 3600))
+        or (settings.pitch ~= nil and not isFiniteNumber(settings.pitch, -89.0, 89.0))
+        or (settings.targetHeight ~= nil and not isFiniteNumber(settings.targetHeight, -100.0, 100.0)) then
         return false, 'Некоректні параметри камери'
     end
 

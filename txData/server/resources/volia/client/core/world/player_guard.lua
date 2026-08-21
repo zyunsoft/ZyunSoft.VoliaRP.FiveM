@@ -37,8 +37,13 @@ function VoliaPlayerGuard.reset()
     controlsBlocked = false
 end
 
+function VoliaPlayerGuard.onResourceStop()
+    previousEffects = {}
+    controlsBlocked = false
+end
+
 CreateThread(function()
-    while true do
+    while VoliaClientRuntime.isActive() do
         if controlsBlocked then
             DisableAllControlActions(0)
             Wait(0)

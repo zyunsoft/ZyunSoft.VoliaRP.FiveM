@@ -2,21 +2,22 @@
 VoliaRegisterPreviewScenario({
     id = 'beard_male',
     label = 'Борода — чоловічий персонаж',
-    create = function()
-        return VoliaPreviewPed.create('mp_m_freemode_01',
-            { x = -1037.50, y = -2737.50, z = 1120.05, heading = 0.0 },
-            { warmupMs = 2000, timeoutMs = 15000, settleMs = 500 })
-    end,
+    subject = {
+        type = 'ped', model = 'mp_m_freemode_01',
+        position = { x = -1037.50, y = -2737.50, z = 1120.05, heading = 0.0 },
+        streaming = { warmupMs = 2000, timeoutMs = 15000, settleMs = 500 }
+    },
     camera = function(subject)
-        local target, heading = VoliaPreviewPed.cameraTarget(subject.entity, 31086, 0.0)
-        return target, heading, { distance = 0.75, angle = 0.0, pitch = -15.0, height = 0.04, targetHeight = 0.02, fov = 25.0 }
+        local head, heading = VoliaPreviewPed.cameraTarget(subject.entity, 31086, 180.0)
+        local target = vector3(head.x, head.y, head.z)
+        return target, heading, { distance = 0.5, angle = -15.0, pitch = -5.0, height = 0.0, fov = 27.0 }
     end,
     capture = function()
         return {
             source = { encoding = 'jpg', maxWidth = 1280, maxHeight = 720, quality = 0.9 },
             initialSettleTime = 1500,
             settleTime = 300,
-            crop = { width = 512, height = 512, centerX = 0.46, centerY = 0.40, zoom = 1.45, quality = 0.9 }
+            crop = { width = 512, height = 512, centerX = 0.50, centerY = 0.48, zoom = 1.20, quality = 0.9 }
         }
     end,
     prepare = function(ped)
@@ -33,22 +34,20 @@ VoliaRegisterPreviewScenario({
 		VoliaPreviewActor.lockMaleNeutralFace(ped)
         return anchor
     end,
-	 enforce = function(ped, subject)
+	enforce = function(ped, subject)
         VoliaPreviewActor.enforce(ped, subject.anchor)
 		VoliaPreviewActor.lockMaleNeutralFace(ped)
-        DisableAllControlActions(0)
     end,
 	beforeCapture = function(ped)
 		VoliaPreviewActor.lockMaleNeutralFace(ped)
 	end,
 	cleanup = function(ped)
-		VoliaPreviewActor.restore(ped)
-		VoliaPreviewWorld.resetEnvironment()
+        VoliaPreviewWorld.resetEnvironment()
 	end,
 	catalog = function(ped)
 		local items = {}
 
-		for value = 0, GetNumHeadOverlayValues(1) - 1 do
+		for value = 0, GetNumHeadOverlayValues(1) do
 			items[#items + 1] = {
 				id = value,
 				metadata = {

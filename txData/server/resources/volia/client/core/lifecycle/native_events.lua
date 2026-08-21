@@ -2,8 +2,10 @@ local snapshotRetryGeneration = 0
 local characterPreview = VoliaCharacterPreview
 local playerGuard = VoliaPlayerGuard
 local loadingScreenClosed = false
+local uiReadyTimeoutMilliseconds = 15000
 
 local function closeLoadingScreen()
+	VoliaInterfaceFocus.setAvailable(true)
 	if loadingScreenClosed then return end
 	loadingScreenClosed = true
 	ShutdownLoadingScreenNui()
@@ -29,25 +31,35 @@ local function requestSnapshotWithRetry()
 end
 
 AddEventHandler("onClientResourceStart", function(resourceName)
-    if resourceName ~= GetCurrentResourceName() then
-        return
-    end
+	if resourceName ~= GetCurrentResourceName() then
+		return
+	end
 
-	SetNuiFocus(true, true)
-	SetNuiFocusKeepInput(false)
+	VoliaInterfaceFocus.set("bootstrap", "exclusive")
 	requestSnapshotWithRetry()
+	local runtimeGeneration = VoliaClientRuntime.captureGeneration()
+	Citizen.SetTimeout(uiReadyTimeoutMilliseconds, function()
+		if loadingScreenClosed or not VoliaClientRuntime.isCurrent(runtimeGeneration) then return end
+		loadingScreenClosed = true
+		VoliaInterfaceFocus.setAvailable(false)
+		VoliaInterfaceFocus.release("bootstrap")
+		ShutdownLoadingScreenNui()
+		ShutdownLoadingScreen()
+		DoScreenFadeIn(500)
+		print("[Volia] UI не підтвердив готовність за 15 секунд; focus безпечно вимкнено")
+	end)
 end)
 
 AddEventHandler("volia:ui:ready", closeLoadingScreen)
 
 AddEventHandler("onClientResourceStop", function(resourceName)
-    if resourceName ~= GetCurrentResourceName() then return end
-    characterPreview.stop(true)
-    VoliaPlayerSpawn.reset()
-    playerGuard.reset()
-    snapshotRetryGeneration = snapshotRetryGeneration + 1
-    SetNuiFocus(false, false)
-    SetNuiFocusKeepInput(false)
+	if resourceName ~= GetCurrentResourceName() then return end
+	VoliaClientRuntime.stop()
+	snapshotRetryGeneration = snapshotRetryGeneration + 1
+	characterPreview.onResourceStop()
+	VoliaPlayerSpawn.onResourceStop()
+	playerGuard.onResourceStop()
+	VoliaInterfaceFocus.shutdown()
 end)
 
 AddEventHandler("playerSpawned", function()

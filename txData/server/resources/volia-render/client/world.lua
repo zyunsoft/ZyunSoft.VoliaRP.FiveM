@@ -1,5 +1,7 @@
 VoliaPreviewWorld = {}
 
+local session = { active = false, hudWasHidden = false, radarWasHidden = false }
+
 function VoliaPreviewWorld.setEnvironment(environment)
     if type(environment) ~= 'table' then return end
     if type(environment.weather) == 'string' then
@@ -58,6 +60,10 @@ function VoliaPreviewWorld.loadAt(location, streaming, ped)
 end
 
 function VoliaPreviewWorld.enter()
+    if session.active then return end
+    session.active = true
+    session.hudWasHidden = IsHudHidden()
+    session.radarWasHidden = IsRadarHidden()
     DisplayHud(false)
     DisplayRadar(false)
 end
@@ -65,8 +71,11 @@ end
 function VoliaPreviewWorld.leave()
     SetTimeScale(1.0)
     ClearFocus()
-    DisplayHud(true)
-    DisplayRadar(true)
+    if session.active then
+        DisplayHud(not session.hudWasHidden)
+        DisplayRadar(not session.radarWasHidden)
+    end
+    session.active = false
 end
 
 function VoliaPreviewWorld.transition()
