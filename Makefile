@@ -45,7 +45,7 @@ build:
 
 .PHONY: up
 up:
-	bash scripts/set-ui-mode.sh dev
+	bash tools/set-ui-mode.sh dev
 	$(COMPOSE) up -d --remove-orphans
 
 .PHONY: down
@@ -71,7 +71,7 @@ pull:
 .PHONY: rebuild
 rebuild:
 	$(COMPOSE) build --no-cache
-	bash scripts/set-ui-mode.sh dev
+	bash tools/set-ui-mode.sh dev
 	$(COMPOSE) up -d --force-recreate --remove-orphans
 
 .PHONY: shell
@@ -108,13 +108,13 @@ endif
 
 .PHONY: ui-dev
 ui-dev:
-	bash scripts/set-ui-mode.sh dev
+	bash tools/set-ui-mode.sh dev
 	$(COMPOSE) up -d ui
 	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page dev-режиму."
 
 .PHONY: ui-prod
 ui-prod:
-	bash scripts/set-ui-mode.sh prod
+	bash tools/set-ui-mode.sh prod
 	$(COMPOSE) stop ui
 	@echo "Перезапусти сервер FiveM, щоб застосувати ui_page production-режиму."
 

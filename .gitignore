@@ -1,11 +1,11 @@
-bin
-obj
+bin/
+obj/
+
 node_modules/
-.pnp.*
 .yarn/
 
+.pnp.*
 NuGet.config
 .env.local
 
 fivem/
-txData/server/environment.cfg

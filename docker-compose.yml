@@ -56,8 +56,10 @@ services:
       dockerfile: Dockerfile
       target: build-base
 
-    command: sh -c 'yarn install --immutable && yarn ui:client:dev'
+    command: sh -c 'yarn install --immutable && exec yarn ui:client:dev'
     working_dir: /workspace
+
+    init: true
 
     restart: unless-stopped
 

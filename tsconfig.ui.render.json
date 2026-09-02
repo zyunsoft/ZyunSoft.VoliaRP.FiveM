@@ -1,4 +1,0 @@
-{
-	"extends": "./tsconfig.json",
-	"include": ["src/RenderUI/**/*.ts", "src/RenderUI/**/*.d.ts", "frontend.targets.ts", "vite.config.ts"]
-}

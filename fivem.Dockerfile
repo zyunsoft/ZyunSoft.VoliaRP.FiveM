@@ -15,7 +15,7 @@ RUN apt-get update \
 
 WORKDIR /opt/fivem
 
-COPY --chmod=755 scripts/generate-fivem-environment-config.sh /usr/local/bin/generate-fivem-environment-config
+COPY --chmod=755 tools/generate-fivem-environment-config.sh /usr/local/bin/generate-fivem-environment-config
 
 RUN cat > /usr/local/bin/fivem-entrypoint <<'ENTRYPOINT'
 #!/bin/bash

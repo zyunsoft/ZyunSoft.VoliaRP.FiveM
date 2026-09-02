@@ -87,7 +87,8 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
 
 FROM service-restore AS service-publish
 
-COPY .yarnrc.yml package.json yarn.lock frontend.targets.ts vite.config.ts tsconfig.json tsconfig.ui.service.json ./
+COPY .yarnrc.yml package.json yarn.lock frontend.targets.ts vite.config.ts tsconfig.json ./
+COPY .config/tsconfig.ui.service.json .config/
 
 RUN --mount=type=cache,target=/usr/local/share/.cache/yarn,sharing=locked \
     yarn install --immutable

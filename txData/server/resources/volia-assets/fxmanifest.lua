@@ -11,7 +11,4 @@ files {
 
 data_file 'DLC_ITYP_REQUEST' 'stream/**/*.ytyp'
 
--- Цей ресурс запускається разом із сервером і не перезапускається разом
--- із gameplay/UI логікою. Так активні YMAP, моделі й texture replacement
--- не вивантажуються під час hot-restart volia або volia-render.
 this_is_a_map 'yes'

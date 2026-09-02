@@ -53,7 +53,7 @@ VoliaRegisterPreviewScenario({
     catalog = function(ped)
         local items = {}
 
-		for drawable = 1, GetNumberOfPedDrawableVariations(ped, 2) + 2 do
+		for drawable = 1, GetNumberOfPedDrawableVariations(ped, 2) do
 			items[#items + 1] = {
 				id = drawable,
 				metadata = {
