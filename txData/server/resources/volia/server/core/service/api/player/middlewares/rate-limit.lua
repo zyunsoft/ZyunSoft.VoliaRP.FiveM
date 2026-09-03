@@ -1,0 +1,53 @@
+local ServiceClient = Volia.ServiceClient
+local PlayerMiddleware = ServiceClient.Core.Middleware.Player or {}
+local buckets = {}
+
+local function allow(source)
+	local config = ServiceClient.Core.Config
+	local now = GetGameTimer()
+	local key = tostring(source)
+	local bucket = buckets[key]
+
+	if bucket == nil
+		or now < bucket.startedAt
+		or now - bucket.startedAt >= config.playerRateLimitWindowMilliseconds then
+		bucket = {
+			startedAt = now,
+			count = 0,
+		}
+		buckets[key] = bucket
+	end
+
+	if bucket.count >= config.playerRateLimitMaxRequests then
+		local retryAfter = config.playerRateLimitWindowMilliseconds - (now - bucket.startedAt)
+
+		return false, ServiceClient.Core.Errors.create(
+			'rate_limited',
+			'Забагато запитів від гравця.',
+			429,
+			{
+				retryAfterMilliseconds = math.max(0, retryAfter),
+			})
+	end
+
+	bucket.count = bucket.count + 1
+	return true, nil
+end
+
+---@param context table
+---@param next fun(error: ServiceError|nil)
+function PlayerMiddleware.rateLimit(context, next)
+	local allowed, error = allow(context.source)
+
+	if not allowed then
+		return next(error)
+	end
+
+	next(nil)
+end
+
+AddEventHandler('playerDropped', function()
+	buckets[tostring(source)] = nil
+end)
+
+ServiceClient.Core.Middleware.Player = PlayerMiddleware

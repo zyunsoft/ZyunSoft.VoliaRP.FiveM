@@ -21,7 +21,32 @@ client_scripts {
 }
 
 server_scripts {
-	'server/**/*.lua',
+	-- Порядок важливий: спочатку core, потім методи подій і runner.
+	'server/core/logger.lua',
+	'server/core/player-identifiers.lua',
+	'server/core/service/init.lua',
+	'server/core/service/config.lua',
+	'server/core/service/errors.lua',
+	'server/core/service/response.lua',
+	'server/core/service/pipeline.lua',
+	'server/core/service/api/common/middlewares/service-auth.lua',
+	'server/core/service/api/player/middlewares/identity.lua',
+	'server/core/service/api/player/middlewares/rate-limit.lua',
+	'server/core/service/api/server/middlewares/chain.lua',
+	'server/core/service/api/player/middlewares/chain.lua',
+	'server/core/service/client.lua',
+	'server/core/service/events/health.lua',
+	'server/core/service/events/registry.lua',
+	'server/core/service/events/api/poll.lua',
+	'server/core/service/events/api/acknowledge.lua',
+	'server/features/player-connection/player-connecting.lua',
+	'server/core/service/events/runner.lua',
+}
+
+files {
+	'ui/index.html',
+	'ui/assets/*',
+	'ui/loading/*'
 }
 
 -- ui-mode: dev
@@ -29,9 +54,3 @@ ui_page 'https://ui-dev.voliarp.com'
 
 loadscreen 'ui/loading/index.html'
 -- loadscreen_manual_shutdown 'yes'
-
-files {
-	'ui/index.html',
-	'ui/assets/*',
-	'ui/loading/*'
-}

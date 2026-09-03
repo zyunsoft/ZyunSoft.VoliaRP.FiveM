@@ -1,0 +1,93 @@
+local Client = {}
+local ServiceClient = Volia.ServiceClient
+
+local function joinUrl(baseAddress, path)
+	if path:sub(1, 1) == '/' then
+		return baseAddress .. path
+	end
+
+	return baseAddress .. '/' .. path
+end
+
+local function complete(callback, data, error)
+	if callback ~= nil then
+		callback(data, error)
+	end
+end
+
+---@class ServiceOperation
+---@field scope 'server'|'player'
+---@field source number|nil
+---@field operation string
+---@field path string
+---@field method string
+---@field body table|nil
+
+---@param operation ServiceOperation
+---@param callback fun(data: any|nil, error: ServiceError|nil)|nil
+function Client.execute(operation, callback)
+	local config = ServiceClient.Core.Config
+
+	if config.baseAddress == '' then
+		return complete(callback, nil, ServiceClient.Core.Errors.create(
+			'configuration_error',
+			'Не налаштовано Service__BaseAddress.',
+			nil,
+			nil))
+	end
+
+	local context = {
+		scope = operation.scope,
+		source = operation.source,
+		operation = operation.operation,
+		url = joinUrl(config.baseAddress, operation.path),
+		method = operation.method,
+		body = operation.body,
+		headers = {
+			['Accept'] = 'application/json',
+		},
+	}
+
+	ServiceClient.Core.Middleware.run(context, function(middlewareError)
+		if middlewareError ~= nil then
+			return complete(callback, nil, middlewareError)
+		end
+
+		local payload = ''
+
+		if context.body ~= nil then
+			local ok, encoded = pcall(json.encode, context.body)
+
+			if not ok then
+				return complete(callback, nil, ServiceClient.Core.Errors.create(
+					'serialization_error',
+					'Не вдалося серіалізувати тіло запиту.',
+					nil,
+					nil))
+			end
+
+			payload = encoded
+			context.headers['Content-Type'] = 'application/json'
+		end
+
+		PerformHttpRequest(
+			context.url,
+			function(status, body, _, transportError)
+				local data, responseError = ServiceClient.Core.Response.parse(
+					status,
+					body,
+					transportError)
+
+				complete(callback, data, responseError)
+			end,
+			context.method,
+			payload,
+			context.headers,
+			{
+				timeout = config.requestTimeoutMilliseconds,
+				followLocation = true,
+			})
+	end)
+end
+
+ServiceClient.Core.Client = Client
