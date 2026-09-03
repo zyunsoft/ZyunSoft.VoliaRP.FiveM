@@ -6,9 +6,9 @@ description 'Статичні стрімінгові асети Volia RP'
 version '0.1.0'
 
 files {
-    'stream/**/*.ytyp'
+    'stream_enhanced/**/*.ytyp'
 }
 
-data_file 'DLC_ITYP_REQUEST' 'stream/**/*.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream_enhanced/**/*.ytyp'
 
 this_is_a_map 'yes'
