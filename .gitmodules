@@ -10,3 +10,4 @@
 [submodule "txData/server/resources/[deps]/screencapture"]
 	path = txData/server/resources/[deps]/screencapture
 	url = https://github.com/ziozyun/screencapture.git
+	branch = server/volia-integration
