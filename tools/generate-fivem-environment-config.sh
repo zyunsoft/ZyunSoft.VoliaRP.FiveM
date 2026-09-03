@@ -12,7 +12,7 @@ write_convar() {
 	local name="$1"
 	local value="${!name:-}"
 
-	[[ -n "${value}" ]] || return
+	[[ -n "${value}" ]] || return 0
 
 	printf 'set %s "%s"\n' "${name}" "$(escape_cfg_value "${value}")" >> "${environment_config}"
 }
@@ -26,9 +26,10 @@ write_convar Service__AccessToken
 write_convar Service__RequestTimeoutMilliseconds
 write_convar Service__PlayerRateLimitWindowMilliseconds
 write_convar Service__PlayerRateLimitMaxRequests
-write_convar Service__EventsPollIntervalMilliseconds
-write_convar Service__EventsPollRetryDelayMilliseconds
-write_convar Service__EventsPollTake
-write_convar Service__EventsPollLeaseSeconds
-write_convar Service__EventsHealthTimeoutMilliseconds
-write_convar Service__EventsFailureGraceMilliseconds
+write_convar Service__Events__PollIntervalMilliseconds
+write_convar Service__Events__PollRetryDelayMilliseconds
+write_convar Service__Events__StartupDelayMilliseconds
+write_convar Service__Events__PollTake
+write_convar Service__Events__PollLeaseSeconds
+write_convar Service__Events__HealthTimeoutMilliseconds
+write_convar Service__Events__FailureGraceMilliseconds

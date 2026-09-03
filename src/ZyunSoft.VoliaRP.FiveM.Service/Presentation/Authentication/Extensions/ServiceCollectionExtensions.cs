@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.IdentityEvents.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.ServiceApi.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
@@ -19,9 +18,7 @@ internal static class ServiceCollectionExtensions
 
 		AuthenticationBuilder authenticationBuilder = services.AddAuthentication();
 
-		_ = authenticationBuilder
-			.AddServiceApiAuthentication(configuration)
-			.AddIdentityEventsAuthentication(configuration);
+		_ = authenticationBuilder.AddServiceApiAuthentication(configuration);
 
 		_ = services.AddAuthorizationBuilder();
 

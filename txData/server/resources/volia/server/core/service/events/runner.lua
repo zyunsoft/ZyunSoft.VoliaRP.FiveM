@@ -1,6 +1,6 @@
 local ServiceClient = Volia.ServiceClient
-local ServiceEvents = ServiceClient.Server.ServiceEvents
-local Runner = ServiceEvents.Runner or {}
+local Events = ServiceClient.Server.Events
+local Runner = Events.Runner or {}
 local running = false
 local hasBeenReady = false
 local kickTriggered = false
@@ -36,10 +36,10 @@ local function kickPlayers()
 	end
 
 	Volia.Logger.error(
-		('Сервісні події недоступні, відключаємо гравців: %d.'):format(#players))
+		('Сервісні події недоступні, відключаємо гравців: %d'):format(#players))
 
 	for _, playerSource in ipairs(players) do
-		DropPlayer(playerSource, 'Сервер тимчасово недоступний. Спробуйте підключитися пізніше.')
+		DropPlayer(playerSource, 'Сервер тимчасово недоступний. Спробуйте підключитися пізніше')
 	end
 end
 
@@ -55,7 +55,7 @@ end
 local function watchHealth()
 	while running do
 		local config = ServiceClient.Core.Config
-		local status = ServiceEvents.status()
+		local status = Events.status()
 		local lastSuccessfulPollAt = status.lastSuccessfulPollAt
 		local currentTime = GetGameTimer()
 
@@ -63,7 +63,7 @@ local function watchHealth()
 			and not kickTriggered
 			and lastSuccessfulPollAt ~= nil
 			and currentTime >= lastSuccessfulPollAt
-			and currentTime - lastSuccessfulPollAt >= config.serviceEventsFailureGraceMilliseconds then
+			and currentTime - lastSuccessfulPollAt >= config.eventsFailureGraceMilliseconds then
 			kickPlayersOnce()
 		end
 
@@ -72,12 +72,14 @@ local function watchHealth()
 end
 
 ---@param request function(callback: fun(response: any|nil, error: ServiceError|nil))
+---@param timeoutMilliseconds number
 ---@return any|nil response
 ---@return ServiceError|nil error
-local function await(request)
+local function await(request, timeoutMilliseconds)
 	local completed = false
 	local response = nil
 	local error = nil
+	local startedAt = GetGameTimer()
 
 	request(function(result, resultError)
 		response = result
@@ -86,23 +88,32 @@ local function await(request)
 	end)
 
 	while not completed do
+		if GetGameTimer() - startedAt >= timeoutMilliseconds then
+			return nil, ServiceClient.Core.Errors.create(
+				'request_timeout',
+				'Час очікування відповіді від сервісу вичерпано.',
+				nil,
+				nil)
+		end
+
 		Wait(0)
 	end
 
 	return response, error
 end
 
----@param event ServiceEvent
+---@param event Event
 ---@return ServiceError|nil
 local function process(event)
 	local dispatchError
+	local requestTimeoutMilliseconds = ServiceClient.Core.Config.requestTimeoutMilliseconds
 
 	local _, error = await(function(done)
-		ServiceEvents.dispatch(event, function(resultError)
+		Events.dispatch(event, function(resultError)
 			dispatchError = resultError
 			done(nil, resultError)
 		end)
-	end)
+	end, requestTimeoutMilliseconds)
 
 	if error ~= nil then
 		return error
@@ -113,10 +124,10 @@ local function process(event)
 	end
 
 	local _, acknowledgeError = await(function(done)
-		ServiceEvents.acknowledge(event.id, function(result, resultError)
+		Events.acknowledge(event.id, function(result, resultError)
 			done(result, resultError)
 		end)
-	end)
+	end, requestTimeoutMilliseconds)
 
 	return acknowledgeError
 end
@@ -127,35 +138,38 @@ local function run()
 	end
 
 	running = true
-	ServiceEvents.Health.markStarted()
-	Volia.Logger.info('Запущено обробник сервісних подій.')
+	Events.Health.markStarted()
+	Volia.Logger.info('Запущено обробник сервісних подій')
 	CreateThread(watchHealth)
 
 	CreateThread(function()
+		local config = ServiceClient.Core.Config
+		Wait(config.eventsStartupDelayMilliseconds)
+
 		while running do
-			local config = ServiceClient.Core.Config
+			config = ServiceClient.Core.Config
 			local response, error = await(function(done)
-				ServiceEvents.poll({
-					take = config.serviceEventsPollTake,
-					leaseSeconds = config.serviceEventsPollLeaseSeconds,
+				Events.poll({
+					take = config.eventsPollTake,
+					leaseSeconds = config.eventsPollLeaseSeconds,
 				}, function(result, resultError)
 					done(result, resultError)
 				end)
-			end)
+			end, config.requestTimeoutMilliseconds)
 
 			if error ~= nil then
-				ServiceEvents.Health.markPollFailure(error)
+				Events.Health.markPollFailure(error)
 				logPollFailure(error)
-				Wait(config.serviceEventsPollRetryDelayMilliseconds)
+				Wait(config.eventsPollRetryDelayMilliseconds)
 			else
 				if not hasBeenReady then
-					Volia.Logger.info('Сервісні події доступні.')
+					Volia.Logger.info('Сервісні події доступні')
 				elseif lastPollFailureKey ~= nil then
-					Volia.Logger.info("З'єднання із сервісом подій відновлено.")
+					Volia.Logger.info("З'єднання із сервісом подій відновлено")
 				end
 
 				lastPollFailureKey = nil
-				ServiceEvents.Health.markPollSuccess()
+				Events.Health.markPollSuccess()
 				hasBeenReady = true
 				kickTriggered = false
 
@@ -163,11 +177,11 @@ local function run()
 					local eventError = process(event)
 
 					if eventError ~= nil then
-						ServiceEvents.Health.markProcessingFailure(eventError)
+						Events.Health.markProcessingFailure(eventError)
 					end
 				end
 
-				Wait(config.serviceEventsPollIntervalMilliseconds)
+				Wait(config.eventsPollIntervalMilliseconds)
 			end
 		end
 	end)
@@ -181,5 +195,31 @@ function Runner.start()
 	run()
 end
 
-ServiceEvents.Runner = Runner
-ServiceEvents.Runner.start()
+function Runner.stop()
+	if not running then
+		return
+	end
+
+	running = false
+	Events.Health.markStopped()
+end
+
+Events.Runner = Runner
+
+local currentResourceName = GetCurrentResourceName()
+
+AddEventHandler('onResourceStart', function(resourceName)
+	if resourceName ~= currentResourceName then
+		return
+	end
+
+	Runner.start()
+end)
+
+AddEventHandler('onResourceStop', function(resourceName)
+	if resourceName ~= currentResourceName then
+		return
+	end
+
+	Runner.stop()
+end)

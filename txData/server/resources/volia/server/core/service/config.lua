@@ -20,18 +20,21 @@ ServiceClient.Core.Config = {
 		'Service__PlayerRateLimitWindowMilliseconds',
 		1000),
 	playerRateLimitMaxRequests = readNumber('Service__PlayerRateLimitMaxRequests', 20),
-	serviceEventsPollIntervalMilliseconds = readNumber(
-		'Service__EventsPollIntervalMilliseconds',
-		1000),
-	serviceEventsPollRetryDelayMilliseconds = readNumber(
-		'Service__EventsPollRetryDelayMilliseconds',
+	eventsPollIntervalMilliseconds = readNumber(
+		'Service__Events__PollIntervalMilliseconds',
+		100),
+	eventsPollRetryDelayMilliseconds = readNumber(
+		'Service__Events__PollRetryDelayMilliseconds',
 		5000),
-	serviceEventsPollTake = readNumber('Service__EventsPollTake', 50),
-	serviceEventsPollLeaseSeconds = readNumber('Service__EventsPollLeaseSeconds', 30),
-	serviceEventsHealthTimeoutMilliseconds = readNumber(
-		'Service__EventsHealthTimeoutMilliseconds',
+	eventsStartupDelayMilliseconds = readNumber(
+		'Service__Events__StartupDelayMilliseconds',
+		1000),
+	eventsPollTake = readNumber('Service__Events__PollTake', 50),
+	eventsPollLeaseSeconds = readNumber('Service__Events__PollLeaseSeconds', 30),
+	eventsHealthTimeoutMilliseconds = readNumber(
+		'Service__Events__HealthTimeoutMilliseconds',
 		10000),
-	serviceEventsFailureGraceMilliseconds = readNumber(
-		'Service__EventsFailureGraceMilliseconds',
+	eventsFailureGraceMilliseconds = readNumber(
+		'Service__Events__FailureGraceMilliseconds',
 		30000),
 }

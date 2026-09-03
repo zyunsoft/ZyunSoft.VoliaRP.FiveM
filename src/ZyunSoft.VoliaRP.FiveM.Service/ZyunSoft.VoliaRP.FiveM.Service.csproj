@@ -5,16 +5,13 @@
     <WebRootPath>Presentation\Razor\wwwroot</WebRootPath>
   </PropertyGroup>
 
-  <ItemGroup>
+	<ItemGroup>
 	<PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
-	<PackageReference Include="AspNetCore.HealthChecks.Rabbitmq" />
 	<PackageReference Include="AspNetCore.HealthChecks.Redis" />
 	<PackageReference Include="Dapper" />
 	<PackageReference Include="Npgsql" />
-	<PackageReference Include="RabbitMQ.Client" />
 	<PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Vite.AspNetCore" />
-    <PackageReference Include="ZyunSoft.Identity.ApiClient" />
   </ItemGroup>
 
   <Target Name="BuildFrontend" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">

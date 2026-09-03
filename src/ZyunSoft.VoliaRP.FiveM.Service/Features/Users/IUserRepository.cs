@@ -1,38 +1,63 @@
-
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
+
 /// <summary>
-/// Надає доступ до локальних користувачів Service.
+/// Репозиторій агрегатів користувачів.
 /// </summary>
 public interface IUserRepository
 {
+	/// <summary>
+	/// Знаходить користувача за внутрішнім ідентифікатором.
+	/// </summary>
+	/// <param name="id">Внутрішній ідентифікатор користувача.</param>
+	/// <param name="cancellationToken">Токен скасування операції.</param>
+	/// <returns>Користувач або <see langword="null"/>.</returns>
 	Task<User?> FindByIdAsync(
 		UserId id,
 		CancellationToken cancellationToken = default);
 
-	Task<User?> FindByIdentityUserIdAsync(
-		IdentityUserId identityUserId,
+	/// <summary>
+	/// Знаходить користувача за повною комбінацією зовнішніх ідентифікаторів.
+	/// </summary>
+	/// <param name="identifiers">Зовнішні ідентифікатори користувача.</param>
+	/// <param name="cancellationToken">Токен скасування операції.</param>
+	/// <returns>Користувач або <see langword="null"/>.</returns>
+	Task<User?> FindByIdentifiersAsync(
+		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default);
 
-	Task<User?> FindBySocialClubIdAsync(
-		SocialClubId socialClubId,
+	/// <summary>
+	/// Знаходить користувача, якому належить хоча б один ідентифікатор.
+	/// </summary>
+	/// <param name="identifiers">Зовнішні ідентифікатори користувача.</param>
+	/// <param name="cancellationToken">Токен скасування операції.</param>
+	/// <returns>Користувач або <see langword="null"/>.</returns>
+	Task<User?> FindByAnyIdentifierAsync(
+		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default);
 
-	Task<User?> FindByDiscordIdAsync(
-		DiscordId discordId,
-		CancellationToken cancellationToken = default);
-
-	Task<User> SaveAsync(
+	/// <summary>
+	/// Зберігає дані користувача.
+	/// </summary>
+	/// <param name="data">Дані користувача.</param>
+	/// <param name="id">Ідентифікатор існуючого користувача або <see langword="null"/> для нового.</param>
+	/// <param name="cancellationToken">Токен скасування операції.</param>
+	/// <returns>Ідентифікатор збереженого користувача.</returns>
+	Task<UserId> SaveAsync(
 		UserData data,
+		UserId? id = null,
 		CancellationToken cancellationToken = default);
 
-	Task<User> SaveAsync(
+	/// <summary>
+	/// Видаляє користувача.
+	/// </summary>
+	/// <param name="id">Ідентифікатор користувача.</param>
+	/// <param name="cancellationToken">Токен скасування операції.</param>
+	Task DeleteAsync(
 		UserId id,
-		UserData data,
-		CancellationToken cancellationToken = default);
-
-	Task<User> SaveAsync(
-		User user,
 		CancellationToken cancellationToken = default);
 }

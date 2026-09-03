@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -55,11 +56,33 @@ internal sealed class ServiceApiAuthenticationHandler(
 			return Task.FromResult(AuthenticateResult.Fail("Некоректний токен доступу."));
 		}
 
-		Claim[] claims =
+		List<Claim> claims =
 		[
 			new(ClaimTypes.NameIdentifier, "fivem-server"),
 			new(ClaimTypes.Name, "FiveM Server")
 		];
+
+		if (Request.Headers.TryGetValue(
+			ServiceApiAuthenticationDefaults.UserIdHeaderName,
+			out StringValues userIdHeaderValues))
+		{
+			string? userIdHeader = userIdHeaderValues.FirstOrDefault();
+			if (!long.TryParse(
+				userIdHeader,
+				NumberStyles.None,
+				CultureInfo.InvariantCulture,
+				out long userId)
+				|| userId <= 0)
+			{
+				return Task.FromResult(AuthenticateResult.Fail(
+					"Некоректний ідентифікатор користувача."));
+			}
+
+			claims.Add(new(
+				ServiceApiAuthenticationDefaults.UserIdClaimType,
+				userId.ToString(CultureInfo.InvariantCulture)));
+		}
+
 		ClaimsIdentity identity = new(claims, ServiceApiAuthenticationDefaults.SchemeName);
 		ClaimsPrincipal principal = new(identity);
 		AuthenticationTicket ticket = new(principal, ServiceApiAuthenticationDefaults.SchemeName);

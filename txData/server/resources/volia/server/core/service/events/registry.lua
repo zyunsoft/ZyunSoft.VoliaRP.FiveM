@@ -1,28 +1,28 @@
 local ServiceClient = Volia.ServiceClient
-local ServiceEvents = ServiceClient.Server.ServiceEvents
+local Events = ServiceClient.Server.Events
 local handlers = {}
 
----@alias ServiceEventHandler fun(event: ServiceEvent, done: fun(error: ServiceError|nil))
+---@alias EventHandler fun(event: Event, done: fun(error: ServiceError|nil))
 
 ---@param eventType string
----@param handler ServiceEventHandler
-function ServiceEvents.register(eventType, handler)
+---@param handler EventHandler
+function Events.register(eventType, handler)
 	handlers[eventType] = handler
 end
 
 ---@param eventType string
-function ServiceEvents.unregister(eventType)
+function Events.unregister(eventType)
 	handlers[eventType] = nil
 end
 
----@param event ServiceEvent
+---@param event Event
 ---@param callback fun(error: ServiceError|nil)
-function ServiceEvents.dispatch(event, callback)
+function Events.dispatch(event, callback)
 	local handler = handlers[event.type]
 
 	if handler == nil then
 		return callback(ServiceClient.Core.Errors.create(
-			'unknown_service_event',
+			'unknown_event',
 			'Не зареєстровано обробник події сервісу.',
 			nil,
 			{
@@ -41,7 +41,7 @@ function ServiceEvents.dispatch(event, callback)
 
 		if error ~= nil and type(error) ~= 'table' then
 			error = ServiceClient.Core.Errors.create(
-				'service_event_handler_error',
+				'event_handler_error',
 				tostring(error),
 				nil,
 				nil)
@@ -56,7 +56,7 @@ function ServiceEvents.dispatch(event, callback)
 
 	if not ok then
 		done(ServiceClient.Core.Errors.create(
-			'service_event_handler_error',
+			'event_handler_error',
 			'Обробник події сервісу завершився з помилкою.',
 			nil,
 			{

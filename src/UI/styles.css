@@ -153,27 +153,6 @@ textarea {
 	@apply select-text;
 }
 
-/* Chromium/CEF often renders the native select menu with a light background.
-   Keep its palette aligned with the dark character editor. */
-.eye-color-select {
-	color-scheme: dark;
-}
-
-.eye-color-select option {
-	background: #0f172a;
-	color: #e2e8f0;
-}
-
-.eye-color-select option:checked {
-	background: #10b981;
-	color: #022c22;
-}
-
-/* Keep the editor layout stable when a custom scrollbar appears. */
-.editor-scroll {
-	scrollbar-gutter: stable;
-}
-
 * {
 	scrollbar-width: thin;
 	scrollbar-color: rgb(71 85 105 / 0.7) transparent;

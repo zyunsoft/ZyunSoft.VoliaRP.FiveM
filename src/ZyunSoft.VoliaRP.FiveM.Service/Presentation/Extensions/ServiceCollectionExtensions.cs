@@ -2,7 +2,7 @@ using Vite.AspNetCore;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Localization.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares;
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Extensions;
 
@@ -23,11 +23,11 @@ internal static class ServiceCollectionExtensions
 			.AddRazorPagesOptions(options => options.RootDirectory = "/Presentation/Razor/Pages");
 		_ = services.AddControllers();
 		_ = services.AddProblemDetails();
-		_ = services.AddExceptionHandler<ServiceExceptionHandler>();
 		_ = services.AddViteServices(options => options.Manifest = "manifest.json");
 
 		return services
 			.AddAuthenticationDependencies(configuration)
-			.AddLocalizationDependencies();
+			.AddLocalizationDependencies()
+			.AddMiddlewareDependencies();
 	}
 }

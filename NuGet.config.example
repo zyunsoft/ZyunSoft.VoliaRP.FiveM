@@ -2,21 +2,11 @@
 <configuration>
   <packageSources>
     <clear />
-    <add key="github" value="https://nuget.pkg.github.com/zyunsoft/index.json" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
     <packageSource key="nuget.org">
       <package pattern="*" />
     </packageSource>
-    <packageSource key="github">
-      <package pattern="ZyunSoft.Identity.ApiClient" />
-    </packageSource>
   </packageSourceMapping>
-  <packageSourceCredentials>
-    <github>
-      <add key="Username" value="user" />
-      <add key="ClearTextPassword" value="ghp_..." />
-    </github>
-  </packageSourceCredentials>
 </configuration>

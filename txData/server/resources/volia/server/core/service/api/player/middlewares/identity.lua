@@ -1,27 +1,22 @@
 local ServiceClient = Volia.ServiceClient
 local PlayerMiddleware = ServiceClient.Core.Middleware.Player or {}
+local State = ServiceClient.Server.State
 
 ---@param context table
 ---@param next fun(error: ServiceError|nil)
 function PlayerMiddleware.identity(context, next)
-	local identifiers = Volia.PlayerIdentifiers.get(context.source)
+	local userId = State.getPlayerUserId(context.source)
 
-	context.playerIdentifiers = identifiers
-
-	if identifiers.fivem ~= nil then
-		context.headers['X-FiveM-Identifier'] = identifiers.fivem
+	if userId == nil then
+		return next(ServiceClient.Core.Errors.create(
+			'user_not_bound',
+			'Користувача ще не підготовлено до роботи.',
+			nil,
+			nil))
 	end
 
-	local licenseIdentifier = Volia.PlayerIdentifiers.getLicense(identifiers)
-
-	if licenseIdentifier ~= nil then
-		context.headers['X-License-Identifier'] = licenseIdentifier
-	end
-
-	if identifiers.discord ~= nil then
-		context.headers['X-Discord-Identifier'] = identifiers.discord
-	end
-
+	context.userId = userId
+	context.headers['X-User-Id'] = userId
 	next(nil)
 end
 

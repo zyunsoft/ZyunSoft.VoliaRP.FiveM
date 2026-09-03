@@ -47,11 +47,3 @@ export const notifyNuiReady = async (): Promise<void> => {
 		// Якщо NUI працює поза FiveM, callback навмисно недоступний.
 	}
 };
-
-export const sendClientCamera = async (yawDelta: number, distanceDelta: number, pitchDelta = 0): Promise<void> => {
-	await postNui('volia:character:camera', { yawDelta, distanceDelta, pitchDelta });
-};
-
-export const sendClientCharacterPreview = async (data: unknown, revision: number): Promise<void> => {
-	await postNui('volia:character:preview', { data, revision });
-};

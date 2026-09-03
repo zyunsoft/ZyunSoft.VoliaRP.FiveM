@@ -5,99 +5,131 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 
 /// <summary>
-/// Redis-кеш локальних користувачів Service.
+/// Redis-кеш користувачів. Дані зберігаються за UserId, а alias-и містять лише UserId.
 /// </summary>
 internal sealed class UserCache(
 	IConnectionMultiplexer connectionMultiplexer,
 	JsonSerializerOptions jsonSerializerOptions,
 	IOptions<CacheOptions> cacheOptions)
-	: RedisCache<UserCacheEntry>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
+	: RedisCache<UserModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
-	private const string ModelKeyPrefix = "users:id:";
-
-	public Task<UserCacheEntry?> FindByIdentityUserIdAsync(
-		IdentityUserId identityUserId,
-		CancellationToken cancellationToken = default)
-	{
-		return GetByAliasAsync(ComposeIdentityUserIdKey(identityUserId), cancellationToken);
-	}
-
-	public Task<UserCacheEntry?> FindByIdAsync(
-		UserId id,
-		CancellationToken cancellationToken = default)
+	internal Task<UserModel?> FindByIdAsync(long id, CancellationToken cancellationToken = default)
 	{
 		return GetAsync(ComposeIdKey(id), cancellationToken);
 	}
 
-	public Task<UserCacheEntry?> FindBySocialClubIdAsync(
-		SocialClubId socialClubId,
+	internal Task<UserModel?> FindByIdentifiersAsync(
+		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default)
 	{
-		return GetByAliasAsync(ComposeSocialClubIdKey(socialClubId), cancellationToken);
+		ArgumentNullException.ThrowIfNull(identifiers);
+
+		return GetByAliasAsync(ComposeIdentifiersKey(identifiers), IdKeyPrefix, cancellationToken);
 	}
 
-	public Task<UserCacheEntry?> FindByDiscordIdAsync(
-		DiscordId discordId,
+	internal Task<UserModel?> FindByAnyIdentifierAsync(
+		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default)
 	{
-		return GetByAliasAsync(ComposeDiscordIdKey(discordId), cancellationToken);
+		ArgumentNullException.ThrowIfNull(identifiers);
+
+		return GetByAnyAliasAsync(
+			[
+				ComposeFiveMKey(identifiers.FiveM),
+				ComposeLicenseKey(identifiers.License),
+				ComposeDiscordKey(identifiers.Discord)
+			],
+			IdKeyPrefix,
+			cancellationToken);
 	}
 
-	public Task StoreAsync(User user, CancellationToken cancellationToken = default)
+	internal Task StoreAsync(UserModel model, CancellationToken cancellationToken = default)
 	{
-		if (user is null)
-		{
-			throw new UserRequiredException();
-		}
-		List<string> aliases = [ComposeIdentityUserIdKey(user.Data.IdentityUserId)];
-		if (user.Data.SocialClubId is not null)
-		{
-			aliases.Add(ComposeSocialClubIdKey(user.Data.SocialClubId.Value));
-		}
+		ArgumentNullException.ThrowIfNull(model);
 
-		aliases.Add(ComposeDiscordIdKey(user.Data.DiscordId));
-
-		return StoreAsync(
-			ComposeIdKey(user.Id),
-			new UserCacheEntry(user.Id, user.Data),
-			[.. aliases],
-			cancellationToken: cancellationToken);
+		return StoreModelAsync(model, cancellationToken: cancellationToken);
 	}
 
-	private string ComposeIdKey(UserId id)
+	internal Task<bool> RemoveByIdAsync(long id, CancellationToken cancellationToken = default)
 	{
-		return ComposeKey(ModelKeyPrefix) + id.Value.ToString(CultureInfo.InvariantCulture);
+		return RemoveModelAsync(ComposeIdKey(id), cancellationToken);
 	}
 
-	private string ComposeIdentityUserIdKey(IdentityUserId identityUserId)
+	private const string IdKeyPrefix = "users:id:";
+
+	private string ComposeIdKey(long id)
 	{
-		return ComposeKey($"users:identity-user-id:{identityUserId.Value:D}".ToLowerInvariant());
+		return ComposeKey(IdKeyPrefix) + id.ToString(CultureInfo.InvariantCulture);
 	}
 
-	private string ComposeSocialClubIdKey(SocialClubId socialClubId)
+	protected override string GetModelKey(UserModel model)
 	{
-		return ComposeKey($"users:social-club-id:{socialClubId.Value}");
+		return ComposeIdKey(model.Id);
 	}
 
-	private string ComposeDiscordIdKey(DiscordId discordId)
+	protected override string GetModelKeyPrefix()
 	{
-		return ComposeKey($"users:discord-id:{discordId.Value}");
+		return IdKeyPrefix;
 	}
-}
 
-internal sealed record UserCacheEntry(
-	UserId Id,
-	UserData Data)
-{
-	public User ToAggregate()
+	protected override string? GetAliasValue(UserModel model)
 	{
-		return User.Restore(Id, Data);
+		return model.Id.ToString(CultureInfo.InvariantCulture);
 	}
+
+	protected override IEnumerable<string> GetAliases(UserModel model)
+	{
+		return
+		[
+			ComposeFiveMKey(model.FiveM),
+			ComposeLicenseKey(model.License),
+			ComposeDiscordKey(model.Discord),
+			ComposeIdentifiersKey(model)
+		];
+	}
+
+	private string ComposeIdentifiersKey(UserIdentifiers identifiers)
+	{
+		return ComposeIdentifiersKey(identifiers.FiveM, identifiers.License, identifiers.Discord);
+	}
+
+	private string ComposeIdentifiersKey(UserModel model)
+	{
+		return ComposeIdentifiersKey(model.FiveM, model.License, model.Discord);
+	}
+
+	private string ComposeIdentifiersKey(string fivem, string license, string discord)
+	{
+		return ComposeKey($"users:identifiers:{Escape(fivem)}:{Escape(license)}:{Escape(discord)}");
+	}
+
+	private string ComposeFiveMKey(string value)
+	{
+		return ComposeKey($"users:fivem:{Escape(value)}");
+	}
+
+	private string ComposeLicenseKey(string value)
+	{
+		return ComposeKey($"users:license:{Escape(value)}");
+	}
+
+	private string ComposeDiscordKey(string value)
+	{
+		return ComposeKey($"users:discord:{Escape(value)}");
+	}
+
+	private static string Escape(string value)
+	{
+		return Uri.EscapeDataString(value);
+	}
+
 }

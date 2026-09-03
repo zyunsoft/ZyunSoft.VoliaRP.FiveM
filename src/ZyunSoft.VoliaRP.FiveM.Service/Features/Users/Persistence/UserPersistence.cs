@@ -2,472 +2,275 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Shared.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 
 /// <summary>
-/// PostgreSQL persistence локальних користувачів Service.
+/// PostgreSQL persistence для користувачів.
 /// </summary>
 internal sealed class UserPersistence(
 	NpgsqlDataSource dataSource,
-	PostgreSqlTransaction transaction,
-	UserCache cache) : IUserRepository
+	UserCache userCache,
+	PostgreSqlTransaction postgreSqlTransaction) : IUserRepository
 {
+	private const string SelectFields = """
+		id AS Id,
+		fivem AS FiveM,
+		license AS License,
+		discord AS Discord,
+		state::text AS StateJson,
+		state_revision AS StateRevision,
+		created_at AS CreatedAt,
+		updated_at AS UpdatedAt
+		""";
+
+	private const string SelectByIdSql = $"""
+		SELECT {SelectFields}
+		FROM users
+		WHERE id = @Id;
+		""";
+
+	private const string SelectByIdentifiersSql = $"""
+		SELECT {SelectFields}
+		FROM users
+		WHERE fivem = @FiveM
+			AND license = @License
+			AND discord = @Discord;
+		""";
+
+	private const string SelectByAnyIdentifierSql = $"""
+		SELECT {SelectFields}
+		FROM users
+		WHERE fivem = @FiveM
+			OR license = @License
+			OR discord = @Discord
+		LIMIT 1;
+		""";
+
+	private const string InsertSql = """
+		INSERT INTO users (
+			fivem,
+			license,
+			discord,
+			state,
+			state_revision,
+			created_at,
+			updated_at
+		)
+		VALUES (
+			@FiveM,
+			@License,
+			@Discord,
+			CAST(@StateJson AS jsonb),
+			@StateRevision,
+			@CreatedAt,
+			@UpdatedAt
+		)
+		ON CONFLICT (fivem, license, discord) DO UPDATE SET
+			state = EXCLUDED.state,
+			state_revision = EXCLUDED.state_revision,
+			updated_at = EXCLUDED.updated_at
+		RETURNING id;
+		""";
+
+	private const string UpdateSql = """
+		UPDATE users
+		SET
+			fivem = @FiveM,
+			license = @License,
+			discord = @Discord,
+			state = CAST(@StateJson AS jsonb),
+			state_revision = @StateRevision,
+			updated_at = @UpdatedAt
+		WHERE id = @Id
+		RETURNING id;
+		""";
+
+	private const string DeleteSql = """
+		DELETE FROM users
+		WHERE id = @Id;
+		""";
+
 	public async Task<User?> FindByIdAsync(
 		UserId id,
 		CancellationToken cancellationToken = default)
 	{
-		if (id.Value <= 0)
-		{
-			throw new UserIdRequiredException();
-		}
+		ArgumentNullException.ThrowIfNull(id);
 
-		if (transaction.Connection is null)
-		{
-			UserCacheEntry? cached = await cache.FindByIdAsync(id, cancellationToken);
-			if (cached is not null)
-			{
-				return cached.ToAggregate();
-			}
-		}
-
-		const string sql = """
-			SELECT
-				id AS Id,
-				identity_user_id AS IdentityUserId,
-				social_club_id AS SocialClubId,
-				discord_id AS DiscordId,
-				created_at AS CreatedAt,
-				updated_at AS UpdatedAt
-			FROM users
-			WHERE id = @Id;
-			""";
-
-		CommandDefinition command = new(
-			sql,
-			new { Id = id.Value },
-			transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			UserRow? row = await transaction.Connection.QuerySingleOrDefaultAsync<UserRow>(command);
-			return row?.ToAggregate();
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		UserRow? persistedRow = await connection.QuerySingleOrDefaultAsync<UserRow>(command);
-		User? user = persistedRow?.ToAggregate();
-		if (user is not null)
-		{
-			await cache.StoreAsync(user, cancellationToken);
-		}
-
-		return user;
+		UserModel? cachedModel = await userCache.FindByIdAsync(id.Value, cancellationToken);
+		return cachedModel is not null
+			? UserMapper.ToDomain(cachedModel)
+			: await FindBySqlAsync(SelectByIdSql, new { Id = id.Value }, cancellationToken);
 	}
 
-	public async Task<User?> FindByIdentityUserIdAsync(
-		IdentityUserId identityUserId,
+	public async Task<User?> FindByIdentifiersAsync(
+		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default)
 	{
-		if (transaction.Connection is null)
-		{
-			UserCacheEntry? cached = await cache.FindByIdentityUserIdAsync(identityUserId, cancellationToken);
-			if (cached is not null)
-			{
-				return cached.ToAggregate();
-			}
-		}
+		ArgumentNullException.ThrowIfNull(identifiers);
 
-		const string sql = """
-			SELECT
-				id AS Id,
-				identity_user_id AS IdentityUserId,
-				social_club_id AS SocialClubId,
-				discord_id AS DiscordId,
-				created_at AS CreatedAt,
-				updated_at AS UpdatedAt
-			FROM users
-			WHERE identity_user_id = @IdentityUserId;
-			""";
-
-		CommandDefinition command = new(
-			sql,
-			new { IdentityUserId = identityUserId.Value },
-			transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			UserRow? row = await transaction.Connection.QuerySingleOrDefaultAsync<UserRow>(command);
-			return row?.ToAggregate();
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		UserRow? persistedRow = await connection.QuerySingleOrDefaultAsync<UserRow>(command);
-		User? user = persistedRow?.ToAggregate();
-		if (user is not null)
-		{
-			await cache.StoreAsync(user, cancellationToken);
-		}
-
-		return user;
-	}
-
-	public async Task<User?> FindBySocialClubIdAsync(
-		SocialClubId socialClubId,
-		CancellationToken cancellationToken = default)
-	{
-		if (transaction.Connection is null)
-		{
-			UserCacheEntry? cached = await cache.FindBySocialClubIdAsync(socialClubId, cancellationToken);
-			if (cached is not null)
-			{
-				return cached.ToAggregate();
-			}
-		}
-
-		const string sql = """
-			SELECT
-				id AS Id,
-				identity_user_id AS IdentityUserId,
-				social_club_id AS SocialClubId,
-				discord_id AS DiscordId,
-				created_at AS CreatedAt,
-				updated_at AS UpdatedAt
-			FROM users
-			WHERE social_club_id = @SocialClubId;
-			""";
-
-		CommandDefinition command = new(
-			sql,
-			new { SocialClubId = socialClubId.Value },
-			transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			UserRow? row = await transaction.Connection.QuerySingleOrDefaultAsync<UserRow>(command);
-			return row?.ToAggregate();
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		UserRow? persistedRow = await connection.QuerySingleOrDefaultAsync<UserRow>(command);
-		User? user = persistedRow?.ToAggregate();
-		if (user is not null)
-		{
-			await cache.StoreAsync(user, cancellationToken);
-		}
-
-		return user;
-	}
-
-	public async Task<User?> FindByDiscordIdAsync(
-		DiscordId discordId,
-		CancellationToken cancellationToken = default)
-	{
-		if (transaction.Connection is null)
-		{
-			UserCacheEntry? cached = await cache.FindByDiscordIdAsync(discordId, cancellationToken);
-			if (cached is not null)
-			{
-				return cached.ToAggregate();
-			}
-		}
-
-		const string sql = """
-			SELECT
-				id AS Id,
-				identity_user_id AS IdentityUserId,
-				social_club_id AS SocialClubId,
-				discord_id AS DiscordId,
-				created_at AS CreatedAt,
-				updated_at AS UpdatedAt
-			FROM users
-			WHERE discord_id = @DiscordId;
-			""";
-
-		CommandDefinition command = new(
-			sql,
-			new { DiscordId = discordId.Value },
-			transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			UserRow? row = await transaction.Connection.QuerySingleOrDefaultAsync<UserRow>(command);
-			return row?.ToAggregate();
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		UserRow? persistedRow = await connection.QuerySingleOrDefaultAsync<UserRow>(command);
-		User? user = persistedRow?.ToAggregate();
-		if (user is not null)
-		{
-			await cache.StoreAsync(user, cancellationToken);
-		}
-
-		return user;
-	}
-
-	public Task<User> SaveAsync(
-		UserData data,
-		CancellationToken cancellationToken = default)
-	{
-		if (data is null)
-		{
-			throw new UserDataRequiredException();
-		}
-
-		return SaveAsync(new UserId(0), data, cancellationToken);
-	}
-
-	public async Task<User> SaveAsync(
-		UserId id,
-		UserData data,
-		CancellationToken cancellationToken = default)
-	{
-		if (data is null)
-		{
-			throw new UserDataRequiredException();
-		}
-
-		User user = User.Restore(
-			id,
-			data);
-
-		return await SaveAsync(user, cancellationToken);
-	}
-
-	public async Task<User> SaveAsync(
-		User user,
-		CancellationToken cancellationToken = default)
-	{
-		if (user is null)
-		{
-			throw new UserRequiredException();
-		}
-
-		return await transaction.ExecuteAsync(
-			operation: async token =>
-			{
-				User savedUser = await SaveCoreAsync(user, token);
-				transaction.RegisterPostCommit(() => cache.StoreAsync(savedUser));
-				return savedUser;
-			},
-			cancellationToken);
-	}
-
-	private async Task<User> SaveCoreAsync(
-		User user,
-		CancellationToken cancellationToken)
-	{
-		NpgsqlConnection connection = transaction.Connection
-			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
-
-		// Серіалізуємо Save для одного identity_user_id між паралельними запитами.
-		const string lockSql = """
-			SELECT pg_advisory_xact_lock(
-				hashtextextended(CAST(@IdentityUserId AS text), 0));
-			""";
-
-		_ = await connection.ExecuteAsync(new CommandDefinition(
-			lockSql,
-			new { IdentityUserId = user.Data.IdentityUserId.Value },
-			transaction.Transaction,
-			cancellationToken: cancellationToken));
-
-		await EnsureIdentifierAvailableAsync(
-			connection,
-			"social_club_id",
-			user.Data.SocialClubId?.Value,
-			user.Data.IdentityUserId,
-			cancellationToken);
-		await EnsureIdentifierAvailableAsync(
-			connection,
-			"discord_id",
-			user.Data.DiscordId.Value,
-			user.Data.IdentityUserId,
-			cancellationToken);
-
-		var selectExistingSql = user.Id.Value > 0
-			? """
-				SELECT
-					id AS Id,
-					identity_user_id AS IdentityUserId,
-					social_club_id AS SocialClubId,
-					discord_id AS DiscordId,
-					created_at AS CreatedAt,
-					updated_at AS UpdatedAt
-				FROM users
-				WHERE id = @Id AND identity_user_id = @IdentityUserId;
-				"""
-			: """
-				SELECT
-					id AS Id,
-					identity_user_id AS IdentityUserId,
-					social_club_id AS SocialClubId,
-					discord_id AS DiscordId,
-					created_at AS CreatedAt,
-					updated_at AS UpdatedAt
-				FROM users
-				WHERE identity_user_id = @IdentityUserId;
-				""";
-
-		UserRow? existingRow = await connection.QuerySingleOrDefaultAsync<UserRow>(new CommandDefinition(
-			selectExistingSql,
-			new
-			{
-				Id = user.Id.Value,
-				IdentityUserId = user.Data.IdentityUserId.Value
-			},
-			transaction.Transaction,
-			cancellationToken: cancellationToken));
-
-		if (existingRow is not null)
-		{
-			User existingUser = existingRow.ToAggregate();
-			User mergedUser = existingUser.MergeData(user.Data);
-			if (mergedUser.HasSameData(existingUser.Data))
-			{
-				return existingUser;
-			}
-
-			const string updateSql = """
-				UPDATE users
-				SET social_club_id = @SocialClubId,
-					discord_id = @DiscordId,
-					updated_at = CURRENT_TIMESTAMP
-				WHERE id = @Id
-				RETURNING
-					id AS Id,
-					identity_user_id AS IdentityUserId,
-					social_club_id AS SocialClubId,
-					discord_id AS DiscordId,
-					created_at AS CreatedAt,
-					updated_at AS UpdatedAt;
-				""";
-
-			UserRow updatedRow = await connection.QuerySingleAsync<UserRow>(new CommandDefinition(
-				updateSql,
+		UserModel? cachedModel = await userCache.FindByIdentifiersAsync(identifiers, cancellationToken);
+		return cachedModel is not null
+			? UserMapper.ToDomain(cachedModel)
+			: await FindBySqlAsync(
+				SelectByIdentifiersSql,
 				new
 				{
-					Id = mergedUser.Id.Value,
-					SocialClubId = mergedUser.Data.SocialClubId?.Value,
-					DiscordId = mergedUser.Data.DiscordId.Value
+					identifiers.FiveM,
+					identifiers.License,
+					identifiers.Discord
 				},
-				transaction.Transaction,
-				cancellationToken: cancellationToken));
-
-			return updatedRow.ToAggregate();
-		}
-
-		if (user.Id.Value > 0)
-		{
-			throw new UserForSaveNotFoundException();
-		}
-
-		const string insertSql = """
-			INSERT INTO users (
-				identity_user_id,
-				social_club_id,
-				discord_id
-			)
-			VALUES (
-				@IdentityUserId,
-				@SocialClubId,
-				@DiscordId
-			)
-			RETURNING
-				id AS Id,
-				identity_user_id AS IdentityUserId,
-				social_club_id AS SocialClubId,
-				discord_id AS DiscordId,
-				created_at AS CreatedAt,
-				updated_at AS UpdatedAt;
-			""";
-
-		UserRow insertedRow = await connection.QuerySingleAsync<UserRow>(new CommandDefinition(
-			insertSql,
-			new
-			{
-				IdentityUserId = user.Data.IdentityUserId.Value,
-				SocialClubId = user.Data.SocialClubId?.Value,
-				DiscordId = user.Data.DiscordId.Value
-			},
-			transaction.Transaction,
-			cancellationToken: cancellationToken));
-
-		return insertedRow.ToAggregate();
+				cancellationToken);
 	}
 
-	private async Task EnsureIdentifierAvailableAsync(
-		NpgsqlConnection connection,
-		string columnName,
-		string? identifier,
-		IdentityUserId identityUserId,
+	public async Task<User?> FindByAnyIdentifierAsync(
+		UserIdentifiers identifiers,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(identifiers);
+
+		UserModel? cachedModel = await userCache.FindByAnyIdentifierAsync(identifiers, cancellationToken);
+		return cachedModel is not null
+			? UserMapper.ToDomain(cachedModel)
+			: await FindBySqlAsync(
+				SelectByAnyIdentifierSql,
+				new
+				{
+					identifiers.FiveM,
+					identifiers.License,
+					identifiers.Discord
+				},
+				cancellationToken);
+	}
+
+	public async Task<UserId> SaveAsync(
+		UserData data,
+		UserId? id = null,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+
+		return await postgreSqlTransaction.ExecuteAsync(
+			transactionCancellationToken => SaveInTransactionAsync(data, id, transactionCancellationToken),
+			cancellationToken);
+	}
+
+	public async Task DeleteAsync(
+		UserId id,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(id);
+
+		_ = await postgreSqlTransaction.ExecuteAsync(async transactionCancellationToken =>
+		{
+			NpgsqlConnection connection = postgreSqlTransaction.Connection
+				?? throw new InvalidOperationException("Видалення користувача має виконуватися в PostgreSQL-транзакції.");
+
+			_ = await connection.ExecuteAsync(new CommandDefinition(
+				DeleteSql,
+				new { Id = id.Value },
+				postgreSqlTransaction.Transaction,
+				cancellationToken: transactionCancellationToken));
+
+			postgreSqlTransaction.RegisterPostCommit(() => userCache.RemoveByIdAsync(id.Value, CancellationToken.None));
+			return true;
+		}, cancellationToken);
+	}
+
+	private async Task<UserId> SaveInTransactionAsync(
+		UserData data,
+		UserId? id,
 		CancellationToken cancellationToken)
 	{
-		if (string.IsNullOrWhiteSpace(identifier))
+		UserDataModel model = UserMapper.ToDataModel(data);
+		NpgsqlConnection connection = postgreSqlTransaction.Connection
+			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
+		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
+			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
+
+		var parameters = new
 		{
-			return;
-		}
-
-		const string lockSql = """
-			SELECT pg_advisory_xact_lock(
-				hashtextextended(CONCAT(@ColumnName, ':', @Identifier), 0));
-			""";
-
-		_ = await connection.ExecuteAsync(new CommandDefinition(
-			lockSql,
-			new { ColumnName = columnName, Identifier = identifier.Trim() },
-			transaction.Transaction,
-			cancellationToken: cancellationToken));
-
-		var ownerSql = columnName switch
-		{
-			"social_club_id" => "SELECT identity_user_id FROM users WHERE social_club_id = @Identifier;",
-			"discord_id" => "SELECT identity_user_id FROM users WHERE discord_id = @Identifier;",
-			_ => throw new InvalidOperationException("Непідтримуваний ідентифікатор користувача.")
+			model.FiveM,
+			model.License,
+			model.Discord,
+			model.StateJson,
+			model.StateRevision,
+			model.CreatedAt,
+			model.UpdatedAt
 		};
 
-		Guid? ownerIdentityUserId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
-			ownerSql,
-			new { Identifier = identifier.Trim() },
-			transaction.Transaction,
-			cancellationToken: cancellationToken));
-		if (ownerIdentityUserId is null || ownerIdentityUserId == identityUserId.Value)
+		long savedId;
+		try
 		{
-			return;
+			savedId = id is null
+				? await connection.QuerySingleAsync<long>(new CommandDefinition(
+					InsertSql,
+					parameters,
+					transaction,
+					cancellationToken: cancellationToken))
+				: await connection.QuerySingleAsync<long>(new CommandDefinition(
+					UpdateSql,
+					new
+					{
+						Id = id.Value,
+						parameters.FiveM,
+						parameters.License,
+						parameters.Discord,
+						parameters.StateJson,
+						parameters.StateRevision,
+						parameters.UpdatedAt
+					},
+					transaction,
+					cancellationToken: cancellationToken));
+		}
+		catch (PostgresException exception) when (
+			exception.SqlState == PostgresErrorCodes.UniqueViolation
+			&& exception.ConstraintName is "ux_users_fivem" or "ux_users_license" or "ux_users_discord")
+		{
+			throw new UserIdentifierAlreadyAssignedException();
 		}
 
-		if (columnName == "social_club_id")
-		{
-			throw new UserSocialClubIdAlreadyAssignedException();
-		}
-
-		throw new UserDiscordIdAlreadyAssignedException();
+		UserModel savedModel = UserMapper.ToModel(model, savedId);
+		postgreSqlTransaction.RegisterPostCommit(() => userCache.StoreAsync(savedModel, CancellationToken.None));
+		return new UserId(savedId);
 	}
 
-	private sealed class UserRow
+	private async Task<User?> FindBySqlAsync(
+		string sql,
+		object parameters,
+		CancellationToken cancellationToken)
 	{
-		public required long Id { get; init; }
-		public required Guid IdentityUserId { get; init; }
-		public string? SocialClubId { get; init; }
-		public required string DiscordId { get; init; }
-		public required DateTimeOffset CreatedAt { get; init; }
-		public required DateTimeOffset UpdatedAt { get; init; }
-
-		public User ToAggregate()
+		UserModel? model;
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			return User.Restore(
-				new UserId(Id),
-				new UserData(
-					new IdentityUserId(IdentityUserId),
-					SocialClubId is null ? null : new SocialClubId(SocialClubId),
-					new DiscordId(DiscordId)));
+			model = await transactionConnection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
+				sql,
+				parameters,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken));
 		}
+		else
+		{
+			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+			model = await connection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
+				sql,
+				parameters,
+				cancellationToken: cancellationToken));
+		}
+
+		if (model is null)
+		{
+			return null;
+		}
+
+		await userCache.StoreAsync(model, cancellationToken);
+		return UserMapper.ToDomain(model);
 	}
 }

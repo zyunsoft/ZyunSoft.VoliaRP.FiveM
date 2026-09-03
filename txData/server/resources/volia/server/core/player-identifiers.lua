@@ -11,10 +11,12 @@ local function read(source)
 	local identifiers = {}
 
 	for _, identifier in ipairs(GetPlayerIdentifiers(source)) do
-		local identifierType = identifier:match('^([^:]+):')
+		local identifierType, identifierValue = identifier:match('^([^:]+):(.+)$')
 
-		if identifierType ~= nil and identifiers[identifierType] == nil then
-			identifiers[identifierType] = identifier
+		if identifierType ~= nil
+			and identifierValue ~= nil
+			and identifiers[identifierType] == nil then
+			identifiers[identifierType] = identifierValue
 		end
 	end
 

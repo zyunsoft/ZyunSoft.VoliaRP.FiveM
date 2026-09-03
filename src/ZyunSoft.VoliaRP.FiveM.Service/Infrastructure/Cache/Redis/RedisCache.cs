@@ -22,13 +22,24 @@ internal abstract class RedisCache<TModel>(
 			return nil
 		end
 
-		return redis.call('GET', modelId)
+		return redis.call('GET', ARGV[1] .. modelId)
+		""";
+
+	private const string GetModelByAnyAliasScript = """
+		for index = 1, #KEYS do
+			local modelId = redis.call('GET', KEYS[index])
+			if modelId then
+				return redis.call('GET', ARGV[1] .. modelId)
+			end
+		end
+
+		return nil
 		""";
 
 	private const string StoreModelScript = """
 		local previousAliases = redis.call('SMEMBERS', KEYS[2])
 		for _, aliasKey in ipairs(previousAliases) do
-			if redis.call('GET', aliasKey) == KEYS[1] then
+			if redis.call('GET', aliasKey) == ARGV[3] then
 				redis.call('DEL', aliasKey)
 			end
 		end
@@ -37,12 +48,12 @@ internal abstract class RedisCache<TModel>(
 		redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
 
 		for index = 3, #KEYS do
-			local previousModelKey = redis.call('GET', KEYS[index])
-			if previousModelKey and previousModelKey ~= KEYS[1] then
-				redis.call('SREM', previousModelKey .. ARGV[3], KEYS[index])
+			local previousModelId = redis.call('GET', KEYS[index])
+			if previousModelId and (ARGV[4] .. previousModelId) ~= KEYS[1] then
+				redis.call('SREM', ARGV[4] .. previousModelId .. ARGV[5], KEYS[index])
 			end
 
-			redis.call('SET', KEYS[index], KEYS[1], 'PX', ARGV[2])
+			redis.call('SET', KEYS[index], ARGV[3], 'PX', ARGV[2])
 			redis.call('SADD', KEYS[2], KEYS[index])
 		end
 
@@ -56,7 +67,8 @@ internal abstract class RedisCache<TModel>(
 	private const string RemoveModelScript = """
 		local aliases = redis.call('SMEMBERS', KEYS[2])
 		for _, aliasKey in ipairs(aliases) do
-			if redis.call('GET', aliasKey) == KEYS[1] then
+			local aliasValue = redis.call('GET', aliasKey)
+			if aliasValue and (ARGV[1] .. aliasValue) == KEYS[1] then
 				redis.call('DEL', aliasKey)
 			end
 		end
@@ -95,9 +107,11 @@ internal abstract class RedisCache<TModel>(
 
 	protected async Task<TModel?> GetByAliasAsync(
 		string aliasKey,
+		string modelKeyPrefix,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(aliasKey);
+		ArgumentException.ThrowIfNullOrWhiteSpace(modelKeyPrefix);
 		cancellationToken.ThrowIfCancellationRequested();
 
 		try
@@ -105,7 +119,7 @@ internal abstract class RedisCache<TModel>(
 			RedisResult result = await database.ScriptEvaluateAsync(
 				GetModelByAliasScript,
 				[aliasKey],
-				[]);
+				[ComposeKey(modelKeyPrefix)]);
 
 			return result.IsNull
 				? default
@@ -117,20 +131,60 @@ internal abstract class RedisCache<TModel>(
 		}
 	}
 
-	protected async Task StoreAsync(
-		string key,
+	protected async Task<TModel?> GetByAnyAliasAsync(
+		IEnumerable<string> aliasKeys,
+		string modelKeyPrefix,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(aliasKeys);
+		ArgumentException.ThrowIfNullOrWhiteSpace(modelKeyPrefix);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		RedisKey[] keys = [.. aliasKeys
+			.Where(static key => !string.IsNullOrWhiteSpace(key))
+			.Select(key => (RedisKey)key.Trim())
+			.Distinct()];
+
+		if (keys.Length == 0)
+		{
+			return default;
+		}
+
+		try
+		{
+			RedisResult result = await database.ScriptEvaluateAsync(
+				GetModelByAnyAliasScript,
+				keys,
+				[ComposeKey(modelKeyPrefix)]);
+
+			return result.IsNull
+				? default
+				: JsonSerializer.Deserialize<TModel>(result.ToString(), jsonSerializerOptions);
+		}
+		catch (Exception exception) when (SuppressFailures && exception is RedisException or JsonException)
+		{
+			return default;
+		}
+	}
+
+	protected async Task StoreModelAsync(
 		TModel model,
-		IReadOnlyCollection<string> aliases,
 		TimeSpan? timeToLive = null,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(key);
 		ArgumentNullException.ThrowIfNull(model);
-		ArgumentNullException.ThrowIfNull(aliases);
 		cancellationToken.ThrowIfCancellationRequested();
 
 		try
 		{
+			string key = GetModelKey(model);
+			string? aliasValue = GetAliasValue(model);
+			string[] aliases = [.. GetAliases(model)
+				.Where(static value => !string.IsNullOrWhiteSpace(value))
+				.Select(static value => value.Trim())
+				.Where(value => !string.Equals(value, key, StringComparison.Ordinal))
+				.Distinct(StringComparer.Ordinal)];
+
 			TimeSpan ttl = timeToLive ?? options.TimeToLive;
 			var ttlMilliseconds = checked((long)Math.Ceiling(ttl.TotalMilliseconds));
 			if (ttlMilliseconds <= 0)
@@ -138,13 +192,14 @@ internal abstract class RedisCache<TModel>(
 				throw new ArgumentOutOfRangeException(nameof(timeToLive), "TTL має бути більшим за нуль.");
 			}
 
-			string[] normalizedAliases = [.. aliases
-				.Where(static value => !string.IsNullOrWhiteSpace(value))
-				.Select(static value => value.Trim())
-				.Where(value => !string.Equals(value, key, StringComparison.Ordinal))
-				.Distinct(StringComparer.Ordinal)];
-			RedisKey[] keys = [key, ComposeAliasesKey(key), .. normalizedAliases];
-			RedisValue[] values = [JsonSerializer.Serialize(model, jsonSerializerOptions), ttlMilliseconds, AliasesSuffix];
+			RedisKey[] keys = [key, ComposeAliasesKey(key), .. aliases];
+			RedisValue[] values = [
+				JsonSerializer.Serialize(model, jsonSerializerOptions),
+				ttlMilliseconds,
+				aliasValue ?? string.Empty,
+				ComposeKey(GetModelKeyPrefix()),
+				AliasesSuffix
+			];
 
 			_ = await database.ScriptEvaluateAsync(StoreModelScript, keys, values);
 		}
@@ -166,7 +221,7 @@ internal abstract class RedisCache<TModel>(
 			RedisResult result = await database.ScriptEvaluateAsync(
 				RemoveModelScript,
 				[key, ComposeAliasesKey(key)],
-				[]);
+				[ComposeKey(GetModelKeyPrefix())]);
 			return (long)result > 0;
 		}
 		catch (Exception exception) when (SuppressFailures && exception is RedisException)
@@ -183,5 +238,40 @@ internal abstract class RedisCache<TModel>(
 	protected static string ComposeAliasesKey(string modelKey)
 	{
 		return $"{modelKey.Trim()}{AliasesSuffix}";
+	}
+
+	/// <summary>
+	/// Формує ключ моделі в кеші.
+	/// </summary>
+	/// <param name="model">Модель.</param>
+	/// <returns>Повний ключ моделі.</returns>
+	protected abstract string GetModelKey(TModel model);
+
+	/// <summary>
+	/// Повертає префікс ключа моделі без ідентифікатора.
+	/// </summary>
+	/// <returns>Локальний префікс ключа.</returns>
+	protected abstract string GetModelKeyPrefix();
+
+	/// <summary>
+	/// Повертає значення, на яке повинні вказувати alias-и.
+	/// </summary>
+	/// <param name="model">Модель.</param>
+	/// <returns>Значення alias-ів.</returns>
+	protected virtual string? GetAliasValue(TModel model)
+	{
+		ArgumentNullException.ThrowIfNull(model);
+		return null;
+	}
+
+	/// <summary>
+	/// Повертає alias-и моделі.
+	/// </summary>
+	/// <param name="model">Модель.</param>
+	/// <returns>Alias-и.</returns>
+	protected virtual IEnumerable<string> GetAliases(TModel model)
+	{
+		ArgumentNullException.ThrowIfNull(model);
+		return [];
 	}
 }

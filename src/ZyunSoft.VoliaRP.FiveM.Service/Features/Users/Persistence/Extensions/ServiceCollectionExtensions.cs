@@ -1,7 +1,9 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence.Extensions;
 
 /// <summary>
-/// Реєструє persistence локальних користувачів Service.
+/// Реєструє persistence-залежності користувачів.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
@@ -9,7 +11,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<UserCache>();
+		_ = services.AddSingleton<UserCache>();
 		_ = services.AddScoped<IUserRepository, UserPersistence>();
 
 		return services;

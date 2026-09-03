@@ -5,14 +5,6 @@ export type PlayerState = {
 	readonly revision: number;
 	readonly sessionGeneration: number;
 	readonly lifecycle: string;
-	readonly authorization: string;
-	readonly authorizationFailure?: string;
-	readonly character: {
-		readonly status: string;
-		readonly draftId?: number | null;
-		readonly draftVersion?: number | null;
-		readonly gender?: number | null;
-	};
 };
 
 type PlayerStateListener = (state: PlayerState) => void;
@@ -28,11 +20,7 @@ const isPlayerState = (value: unknown): value is PlayerState => {
 		typeof state.source === 'number' &&
 		typeof state.revision === 'number' &&
 		typeof state.sessionGeneration === 'number' &&
-		typeof state.lifecycle === 'string' &&
-		typeof state.authorization === 'string' &&
-		typeof state.character === 'object' &&
-		state.character !== null &&
-		typeof state.character.status === 'string'
+		typeof state.lifecycle === 'string'
 	);
 };
 
@@ -43,7 +31,6 @@ const acceptSnapshot = (state: PlayerState): boolean => {
 	}
 	currentState = Object.freeze({
 		...state,
-		character: Object.freeze({ ...state.character }),
 	});
 	return true;
 };

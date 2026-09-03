@@ -1,6 +1,6 @@
 local ServiceClient = Volia.ServiceClient
-local ServiceEvents = ServiceClient.Server.ServiceEvents
-local Health = ServiceEvents.Health or {}
+local Events = ServiceClient.Server.Events
+local Health = Events.Health or {}
 
 local state = {
 	started = false,
@@ -9,7 +9,7 @@ local state = {
 	lastProcessingError = nil,
 }
 
----@class ServiceEventsHealthStatus
+---@class EventsHealthStatus
 ---@field state 'stopped'|'starting'|'ready'|'degraded'
 ---@field healthy boolean
 ---@field lastSuccessfulPollAt number|nil
@@ -17,7 +17,7 @@ local state = {
 ---@field lastPollError ServiceError|nil
 ---@field lastProcessingError ServiceError|nil
 
----@return ServiceEventsHealthStatus
+---@return EventsHealthStatus
 local function snapshot()
 	local config = ServiceClient.Core.Config
 	local currentTime = GetGameTimer()
@@ -30,7 +30,7 @@ local function snapshot()
 		if state.lastSuccessfulPollAt ~= nil then
 			local elapsed = currentTime - state.lastSuccessfulPollAt
 			healthy = currentTime >= state.lastSuccessfulPollAt
-				and elapsed <= config.serviceEventsHealthTimeoutMilliseconds
+				and elapsed <= config.eventsHealthTimeoutMilliseconds
 				and state.lastPollError == nil
 			healthState = healthy and 'ready' or 'degraded'
 		end
@@ -46,13 +46,13 @@ local function snapshot()
 	}
 end
 
----@return ServiceEventsHealthStatus
-function ServiceEvents.status()
+---@return EventsHealthStatus
+function Events.status()
 	return snapshot()
 end
 
----@param callback fun(response: ServiceEventsHealthStatus|nil, error: ServiceError|nil)|nil
-function ServiceEvents.check(callback)
+---@param callback fun(response: EventsHealthStatus|nil, error: ServiceError|nil)|nil
+function Events.check(callback)
 	local status = snapshot()
 
 	if status.healthy then
@@ -64,7 +64,7 @@ function ServiceEvents.check(callback)
 	end
 
 	local error = ServiceClient.Core.Errors.create(
-		'service_events_unavailable',
+		'events_unavailable',
 		'Механізм обробки подій сервісу недоступний.',
 		nil,
 		{
@@ -80,6 +80,13 @@ end
 
 function Health.markStarted()
 	state.started = true
+end
+
+function Health.markStopped()
+	state.started = false
+	state.lastSuccessfulPollAt = nil
+	state.lastPollError = nil
+	state.lastProcessingError = nil
 end
 
 ---@param error ServiceError
@@ -98,4 +105,4 @@ function Health.markPollSuccess()
 	state.lastProcessingError = nil
 end
 
-ServiceEvents.Health = Health
+Events.Health = Health

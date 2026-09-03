@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="EventTypeRequired" xml:space="preserve"><value>Тип події є обов'язковим.</value></data>
+  <data name="EventTypeTooLong" xml:space="preserve"><value>Тип події має некоректну довжину.</value></data>
+  <data name="EventSequenceMustBeNonNegative" xml:space="preserve"><value>Послідовність події не може бути від'ємною.</value></data>
+  <data name="EventAttemptCountMustBeNonNegative" xml:space="preserve"><value>Кількість спроб не може бути від'ємною.</value></data>
+  <data name="EventSequenceMustBeGreaterThanZero" xml:space="preserve"><value>Послідовність події має бути більшою за нуль.</value></data>
+  <data name="EventSequenceAlreadyAssigned" xml:space="preserve"><value>Послідовність події вже призначена.</value></data>
+  <data name="EventLeaseDurationMustBeGreaterThanZero" xml:space="preserve"><value>Тривалість оренди події має бути більшою за нуль.</value></data>
+  <data name="EventAlreadyAcknowledged" xml:space="preserve"><value>Подія вже підтверджена.</value></data>
+  <data name="EventAlreadyLeased" xml:space="preserve"><value>Подія вже отримана в обробку.</value></data>
+</root>

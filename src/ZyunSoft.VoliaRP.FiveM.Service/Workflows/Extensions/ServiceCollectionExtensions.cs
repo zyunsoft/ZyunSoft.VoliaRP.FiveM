@@ -1,7 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Authorization.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Characters.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.IdentityEvents.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.TwoFactorAuthentication.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
@@ -10,14 +7,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
+	/// <summary>
+	/// Додає всі залежності workflow-рівня до контейнера.
+	/// </summary>
 	internal static IServiceCollection AddWorkflowDependencies(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services
-			.AddAuthorizationWorkflowDependencies()
-			.AddCharacterWorkflowDependencies()
-			.AddIdentityEventWorkflowDependencies()
-			.AddTwoFactorAuthenticationWorkflowDependencies();
+		return services.AddPlayerConnectionWorkflowDependencies();
 	}
 }

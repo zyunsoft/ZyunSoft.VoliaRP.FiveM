@@ -1,46 +1,7 @@
 {
   "diagnostics": {
     "globals": [
-      "VoliaAuthorizationAttemptRegistry",
-      "VoliaAuthorizationFlowCompletion",
-      "VoliaAuthorizationOperationRegistry",
-      "VoliaClientAuthorizationBootstrap",
-      "VoliaClientAuthorizationSessionStore",
-      "VoliaClientRuntime",
-      "VoliaClientPlayerState",
-      "VoliaClientState",
-      "VoliaClientStateSynchronizer",
-      "VoliaCreateGuestPlayerState",
-      "VoliaContracts",
-      "VoliaDimensionManager",
-      "VoliaInterfaceFocus",
-      "VoliaPlayerEffectReconciler",
-      "VoliaPlayerEffectRegistry",
-      "VoliaPlayerGuard",
-      "VoliaPlayerGuardPolicy",
-      "VoliaPlayerSpawn",
-      "VoliaPlayerIdentifiers",
-      "VoliaPlayerSession",
-      "VoliaPlayerStateDefinitions",
-      "VoliaPlayerStateDispatcher",
-      "VoliaPlayerStateGuard",
-      "VoliaPlayerStateStore",
-      "VoliaRequestBus",
-      "VoliaRequestDispatcher",
-      "VoliaResourceRuntime",
-      "VoliaResourceReadiness",
-      "VoliaRuntimeSessionRegistry",
-      "VoliaServerState",
-      "VoliaServiceEventDispatcher",
-      "VoliaServiceMonitor",
-      "VoliaServicePoller",
-      "VoliaStateDefinitions",
-      "VoliaStateDispatcher",
-      "VoliaStateSynchronizer",
-      "VoliaTwoFactorAuthenticationChallengeRegistry",
-      "VoliaUiStateBridge",
-      "VoliaCharacterPreview",
-      "ServiceClient"
+      "Volia"
     ]
   }
 }

@@ -1,11 +1,11 @@
 local ServiceClient = Volia.ServiceClient
-local ServiceEvents = ServiceClient.Server.ServiceEvents
+local Events = ServiceClient.Server.Events
 
----@class PollServiceEventsRequest
+---@class PollEventsRequest
 ---@field take integer|nil
 ---@field leaseSeconds integer|nil
 
----@class ServiceEvent
+---@class Event
 ---@field id string
 ---@field sequence integer
 ---@field type string
@@ -15,16 +15,16 @@ local ServiceEvents = ServiceClient.Server.ServiceEvents
 ---@field leaseUntil string|nil
 ---@field attemptCount integer
 
----@class PollServiceEventsResponse
----@field events ServiceEvent[]
+---@class PollEventsResponse
+---@field events Event[]
 
----@param request PollServiceEventsRequest
----@param callback fun(response: PollServiceEventsResponse|nil, error: ServiceError|nil)|nil
-function ServiceEvents.poll(request, callback)
+---@param request PollEventsRequest
+---@param callback fun(response: PollEventsResponse|nil, error: ServiceError|nil)|nil
+function Events.poll(request, callback)
 	return ServiceClient.Core.Client.execute({
 		scope = 'server',
-		operation = 'server.serviceEvents.poll',
-		path = '/api/server/service-events/poll',
+		operation = 'server.events.poll',
+		path = '/api/fivem/server/events/poll',
 		method = 'POST',
 		body = request,
 	}, callback)

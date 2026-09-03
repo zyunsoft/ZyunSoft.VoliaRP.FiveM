@@ -1,7 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Identity.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Messaging.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Security.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Serialization.Extensions;
 
@@ -17,8 +15,6 @@ internal static class ServiceCollectionExtensions
 		return services
 			.AddCacheDependencies(configuration)
 			.AddDatabaseDependencies(configuration)
-			.AddIdentityDependencies(configuration)
-			.AddMessagingDependencies(configuration)
 			.AddSecurityDependencies()
 			.AddSerializationDependencies();
 	}

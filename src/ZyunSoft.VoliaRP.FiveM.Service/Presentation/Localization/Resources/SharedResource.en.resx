@@ -7,14 +7,4 @@
   <data name="HomeTitle" xml:space="preserve"><value>VoliaRP</value></data>
   <data name="WelcomeTitle" xml:space="preserve"><value>Welcome to VoliaRP</value></data>
   <data name="WelcomeDescription" xml:space="preserve"><value>The web service is ready.</value></data>
-  <data name="AuthResultTitle" xml:space="preserve"><value>Authorization</value></data>
-  <data name="AuthResultSucceededTitle" xml:space="preserve"><value>Authorization confirmed</value></data>
-  <data name="AuthResultSucceededDescription" xml:space="preserve"><value>Return to the game — access will update automatically.</value></data>
-  <data name="AuthResultAlreadyCompletedTitle" xml:space="preserve"><value>Request already processed</value></data>
-  <data name="AuthResultAlreadyCompletedDescription" xml:space="preserve"><value>The authorization was already confirmed. Return to the game.</value></data>
-  <data name="AuthResultCancelledTitle" xml:space="preserve"><value>Authorization cancelled</value></data>
-  <data name="AuthResultCancelledDescription" xml:space="preserve"><value>Return to the game and create a new request when you are ready.</value></data>
-  <data name="AuthResultFailedTitle" xml:space="preserve"><value>Authorization could not be completed</value></data>
-  <data name="AuthResultFailedDescription" xml:space="preserve"><value>Return to the game and create a new authorization request.</value></data>
-  <data name="AuthResultReturnToGame" xml:space="preserve"><value>You can close this tab.</value></data>
 </root>
