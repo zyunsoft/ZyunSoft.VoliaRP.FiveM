@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim AS fivem-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -14,8 +14,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/fivem
-
-COPY --chmod=755 tools/generate-fivem-environment-config.sh /usr/local/bin/generate-fivem-environment-config
 
 RUN cat > /usr/local/bin/fivem-entrypoint <<'ENTRYPOINT'
 #!/bin/bash
@@ -43,7 +41,6 @@ start_current() {
 }
 
 mkdir -p "${INSTALL_ROOT}"
-/usr/local/bin/generate-fivem-environment-config
 
 HTML_FILE="$(mktemp)"
 INFO_FILE="$(mktemp)"
@@ -180,8 +177,18 @@ ENTRYPOINT
 
 RUN chmod +x /usr/local/bin/fivem-entrypoint
 
+FROM fivem-base AS volia-fivem
+
+# ==================================================
+# Volia integration
+# ==================================================
+
+COPY --chmod=755 tools/generate-fivem-environment-config.sh /usr/local/bin/generate-fivem-environment-config
+COPY --chmod=755 tools/volia-fivem-entrypoint.sh /usr/local/bin/volia-fivem-entrypoint
+
 EXPOSE 30120/tcp
 EXPOSE 30120/udp
 EXPOSE 40120/tcp
 
-ENTRYPOINT ["/usr/local/bin/fivem-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/volia-fivem-entrypoint"]
+CMD ["/usr/local/bin/fivem-entrypoint"]
