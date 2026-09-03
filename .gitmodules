@@ -9,4 +9,4 @@
 	url = https://github.com/overextended/fivem-lls-addon.git
 [submodule "txData/server/resources/[deps]/screencapture"]
 	path = txData/server/resources/[deps]/screencapture
-	url = https://github.com/itschip/screencapture.git
+	url = https://github.com/ziozyun/screencapture.git
