@@ -11,3 +11,6 @@
 	path = txData/server/resources/[deps]/screencapture
 	url = https://github.com/ziozyun/screencapture.git
 	branch = server/volia-integration
+[submodule "txData/server/vendor/cfx-server-data"]
+	path = txData/server/vendor/cfx-server-data
+	url = https://github.com/citizenfx/cfx-server-data.git
