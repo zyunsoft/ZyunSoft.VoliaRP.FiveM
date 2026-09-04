@@ -1,5 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection.Extensions;
 
 /// <summary>

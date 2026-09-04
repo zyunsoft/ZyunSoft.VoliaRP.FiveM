@@ -1,5 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Events;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Presentation.Controllers.Api.FiveM.Server.Polling;
 
 /// <summary>

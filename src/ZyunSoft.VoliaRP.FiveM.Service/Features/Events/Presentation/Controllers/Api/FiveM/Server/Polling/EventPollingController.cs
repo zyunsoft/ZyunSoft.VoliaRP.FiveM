@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Events;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Presentation.Controllers.Api.FiveM.Server.Polling;

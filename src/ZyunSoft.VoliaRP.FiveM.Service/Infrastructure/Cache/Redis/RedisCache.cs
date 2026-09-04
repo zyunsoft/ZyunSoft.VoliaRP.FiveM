@@ -177,8 +177,8 @@ internal abstract class RedisCache<TModel>(
 
 		try
 		{
-			string key = GetModelKey(model);
-			string? aliasValue = GetAliasValue(model);
+			var key = GetModelKey(model);
+			var aliasValue = GetAliasValue(model);
 			string[] aliases = [.. GetAliases(model)
 				.Where(static value => !string.IsNullOrWhiteSpace(value))
 				.Select(static value => value.Trim())

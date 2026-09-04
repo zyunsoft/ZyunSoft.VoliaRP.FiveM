@@ -1,9 +1,11 @@
+using System.Text.Json;
+
 using Microsoft.AspNetCore.Mvc;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.State;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection.Presentation.Controllers.Api.FiveM.Server;
 
@@ -11,7 +13,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection.Presentation
 /// Підключає користувача до FiveM сервера.
 /// </summary>
 [Route("api/fivem/server/player-connection")]
-public sealed class PlayerConnectionController(PlayerConnectionWorkflow workflow) : FiveMControllerBase
+public sealed class PlayerConnectionController(
+	PlayerConnectionWorkflow workflow,
+	JsonSerializerOptions serializerOptions) : FiveMControllerBase
 {
 	[HttpPost]
 	public async Task<ActionResult<PlayerConnectionResponse>> ConnectAsync(
@@ -29,7 +33,12 @@ public sealed class PlayerConnectionController(PlayerConnectionWorkflow workflow
 
 		return Ok(new PlayerConnectionResponse
 		{
-			UserId = user.Id
+			UserId = user.Id,
+			State = UserStateSnapshotFactory.Create(
+				user.Id,
+				user.Data.State,
+				user.Data.UpdatedAt,
+				serializerOptions)
 		});
 	}
 }

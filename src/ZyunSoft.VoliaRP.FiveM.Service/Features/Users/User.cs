@@ -1,7 +1,6 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.State;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
@@ -30,18 +29,38 @@ public sealed class User
 	}
 
 	/// <summary>
-	/// Створює нового користувача.
+	/// Переводить користувача до вибору персонажа під час підключення.
 	/// </summary>
-	/// <param name="identifiers">Зовнішні ідентифікатори користувача.</param>
-	/// <param name="state">Початковий стан користувача.</param>
-	/// <returns>Новий агрегат користувача.</returns>
-	public static User Create(UserIdentifiers identifiers, UserState? state = null)
+	public void BeginCharacterSelection()
 	{
-		ArgumentNullException.ThrowIfNull(identifiers);
+		ChangeLifecycle(UserStateLifecycle.CharacterSelection);
+	}
 
-		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return new User(
-			new UserId(0),
-			new UserData(identifiers, state ?? UserState.Empty, now, now));
+	/// <summary>
+	/// Переводить користувача до створення персонажа.
+	/// </summary>
+	public void BeginCharacterCreation()
+	{
+		ChangeLifecycle(UserStateLifecycle.CharacterCreation);
+	}
+
+	/// <summary>
+	/// Переводить користувача до гри.
+	/// </summary>
+	public void EnterGame()
+	{
+		ChangeLifecycle(UserStateLifecycle.InGame);
+	}
+
+	private void ChangeLifecycle(UserStateLifecycle lifecycle)
+	{
+		UserState nextState = Data.State.WithLifecycle(lifecycle);
+		if (ReferenceEquals(nextState, Data.State))
+		{
+			return;
+		}
+
+		Data.State = nextState;
+		Data.UpdatedAt = DateTimeOffset.UtcNow;
 	}
 }

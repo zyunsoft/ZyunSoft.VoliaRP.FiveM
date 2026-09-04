@@ -5,17 +5,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Exceptions;
 /// <summary>
 /// Базовий виняток доменної моделі події.
 /// </summary>
-public abstract class EventException : DomainException
+public abstract class EventException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400,
+	Type? resourceType = null) : DomainException(code, messageKey, defaultMessage, statusCode, resourceType ?? typeof(EventException))
 {
-	protected EventException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400,
-		Type? resourceType = null)
-		: base(code, messageKey, defaultMessage, statusCode, resourceType ?? typeof(EventException))
-	{
-	}
 }
 
 public sealed class EventTypeRequiredException : EventException

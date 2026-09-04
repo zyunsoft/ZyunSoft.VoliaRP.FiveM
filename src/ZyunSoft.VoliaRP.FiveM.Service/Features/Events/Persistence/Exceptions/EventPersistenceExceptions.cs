@@ -5,16 +5,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Persistence.Exceptions;
 /// <summary>
 /// Базовий виняток persistence-рівня подій.
 /// </summary>
-public abstract class EventPersistenceException : EventException
+public abstract class EventPersistenceException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : EventException(code, messageKey, defaultMessage, statusCode, typeof(EventPersistenceException))
 {
-	protected EventPersistenceException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(EventPersistenceException))
-	{
-	}
 }
 
 public sealed class EventPollTakeMustBeGreaterThanZeroException : EventPersistenceException

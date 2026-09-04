@@ -3,7 +3,6 @@ set -Eeuo pipefail
 
 readonly mode="${1:-}"
 readonly manifest_path="txData/server/resources/volia/fxmanifest.lua"
-readonly loadscreen_path="ui/loading/index.html"
 
 case "${mode}" in
   prod)
@@ -35,7 +34,6 @@ trap cleanup EXIT
 sed -E \
   -e "s@^-- ui-mode: (dev|prod)\$@-- ui-mode: ${mode}@" \
   -e "s@^ui_page '.*'\$@ui_page '${ui_page}'@" \
-  -e "s@^loadscreen '.*'\$@loadscreen '${loadscreen_path}'@" \
   "${manifest_path}" > "${temporary_path}"
 
 grep -qx -- "-- ui-mode: ${mode}" "${temporary_path}" || {
@@ -45,11 +43,6 @@ grep -qx -- "-- ui-mode: ${mode}" "${temporary_path}" || {
 
 grep -qx -- "ui_page '${ui_page}'" "${temporary_path}" || {
 	echo "Не вдалося встановити ui_page: ${ui_page}" >&2
-	exit 1
-}
-
-grep -qx -- "loadscreen '${loadscreen_path}'" "${temporary_path}" || {
-	echo "Не вдалося встановити loadscreen: ${loadscreen_path}" >&2
 	exit 1
 }
 

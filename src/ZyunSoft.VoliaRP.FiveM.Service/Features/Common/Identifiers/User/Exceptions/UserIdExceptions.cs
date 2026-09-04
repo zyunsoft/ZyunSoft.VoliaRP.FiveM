@@ -5,28 +5,24 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User.Except
 /// <summary>
 /// Базовий виняток ідентифікатора користувача.
 /// </summary>
-public abstract class UserIdException : DomainException
+public abstract class UserIdException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : DomainException(code, messageKey, defaultMessage, statusCode, typeof(UserIdException))
 {
-	protected UserIdException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(UserIdException))
-	{
-	}
 }
 
 /// <summary>
-/// Виникає, коли ідентифікатор користувача має від'ємне значення.
+/// Виникає, коли ідентифікатор користувача не є додатним.
 /// </summary>
-public sealed class UserIdNegativeException : UserIdException
+public sealed class UserIdInvalidException : UserIdException
 {
-	public UserIdNegativeException()
+	public UserIdInvalidException()
 		: base(
-			"user_id_negative",
-			"UserIdNegative",
-			"Ідентифікатор користувача не може бути від'ємним.")
+			"user_id_invalid",
+			"UserIdInvalid",
+			"Ідентифікатор користувача має бути більшим за нуль.")
 	{
 	}
 }

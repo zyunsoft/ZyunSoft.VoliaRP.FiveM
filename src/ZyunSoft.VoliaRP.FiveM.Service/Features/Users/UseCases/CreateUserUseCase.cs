@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases;
@@ -6,7 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases;
 /// <summary>
 /// Створює користувача та зберігає його дані.
 /// </summary>
-public sealed class CreateUserUseCase(IUserRepository userRepository)
+public sealed class CreateUserUseCase(UserRepository userRepository)
 {
 	public async Task<User> ExecuteAsync(
 		UserIdentifiers identifiers,
@@ -14,12 +15,12 @@ public sealed class CreateUserUseCase(IUserRepository userRepository)
 	{
 		ArgumentNullException.ThrowIfNull(identifiers);
 
-		User pendingUser = User.Create(identifiers);
+		UserData data = UserData.Create(identifiers);
 
 		UserId id = await userRepository.SaveAsync(
-			pendingUser.Data,
+			data,
 			cancellationToken: cancellationToken);
 
-		return new User(id, pendingUser.Data);
+		return new User(id, data);
 	}
 }

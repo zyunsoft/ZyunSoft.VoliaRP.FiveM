@@ -19,8 +19,6 @@ internal static class ServiceCollectionExtensions
 		{
 			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 		};
-		serializerOptions.Converters.Add(new StrongIdentifierJsonConverterFactory());
-
 		_ = services.AddSingleton(serializerOptions);
 		_ = services.Configure<HttpJsonOptions>(options => Copy(serializerOptions, options.SerializerOptions));
 		_ = services.Configure<MvcJsonOptions>(options => Copy(serializerOptions, options.JsonSerializerOptions));

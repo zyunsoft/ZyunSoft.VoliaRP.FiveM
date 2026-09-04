@@ -1,6 +1,8 @@
 local State = Volia.ServiceClient.Server.State
+local Cache = State.Cache
 local PlayerIdentifiers = Volia.PlayerIdentifiers
 local playerLicenses = {}
+local pendingPlayerSessions = {}
 local playerSessions = {}
 
 local function getLicense(source)
@@ -42,6 +44,33 @@ function State.bindPlayer(source, userId, characterId)
 		userId = tostring(userId),
 		characterId = characterId and tostring(characterId) or nil,
 	}
+end
+
+---@param source number
+---@param userId string|number
+---@param characterId string|number|nil
+function State.preparePlayer(source, userId, characterId)
+	pendingPlayerSessions[tostring(source)] = {
+		userId = tostring(userId),
+		characterId = characterId and tostring(characterId) or nil,
+	}
+end
+
+---@param source number
+---@param oldSource string|number|nil
+---@return boolean
+function State.promotePlayer(source, oldSource)
+	local pendingKey = tostring(oldSource or source)
+	local pendingSession = pendingPlayerSessions[pendingKey]
+
+	if pendingSession == nil then
+		return false
+	end
+
+	playerSessions[tostring(source)] = pendingSession
+	pendingPlayerSessions[pendingKey] = nil
+
+	return true
 end
 
 ---@param source number
@@ -105,7 +134,18 @@ end
 ---@param source number
 function State.clearPlayer(source)
 	local key = tostring(source)
+	local session = playerSessions[key] or pendingPlayerSessions[key]
+
+	if session ~= nil then
+		Cache.remove('user', session.userId)
+
+		if session.characterId ~= nil then
+			Cache.remove('character', session.characterId)
+		end
+	end
+
 	playerSessions[key] = nil
+	pendingPlayerSessions[key] = nil
 	playerLicenses[key] = nil
 end
 

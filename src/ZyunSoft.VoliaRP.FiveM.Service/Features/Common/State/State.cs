@@ -30,8 +30,8 @@ public abstract class State
 			throw new StateRevisionInvalidException();
 		}
 
-		var copy = new Dictionary<string, IStateExtension>(StringComparer.Ordinal);
-		foreach ((string key, IStateExtension extension) in extensions)
+		Dictionary<string, IStateExtension> copy = new(StringComparer.Ordinal);
+		foreach ((var key, IStateExtension extension) in extensions)
 		{
 			ArgumentNullException.ThrowIfNull(extension);
 			copy.Add(key, extension);
@@ -50,4 +50,10 @@ public abstract class State
 	/// Версія стану.
 	/// </summary>
 	public long Revision { get; }
+
+	/// <summary>
+	/// Типізовані властивості стану, які мають потрапити до його JSON-представлення.
+	/// </summary>
+	internal virtual IReadOnlyDictionary<string, object?> SerializationProperties =>
+		new Dictionary<string, object?>(StringComparer.Ordinal);
 }

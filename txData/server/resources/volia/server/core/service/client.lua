@@ -15,6 +15,19 @@ local function complete(callback, data, error)
 	end
 end
 
+---@param serviceError ServiceError|nil
+---@param fallbackMessage string
+---@return string
+function Client.getErrorMessage(serviceError, fallbackMessage)
+	if serviceError ~= nil
+		and serviceError.message ~= nil
+		and serviceError.message ~= '' then
+		return serviceError.message
+	end
+
+	return fallbackMessage
+end
+
 ---@class ServiceOperation
 ---@field scope 'server'|'player'
 ---@field source number|nil

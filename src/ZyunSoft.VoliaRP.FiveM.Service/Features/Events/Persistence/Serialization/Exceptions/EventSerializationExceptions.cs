@@ -5,16 +5,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Persistence.Serializati
 /// <summary>
 /// Базовий виняток серіалізації подій.
 /// </summary>
-public abstract class EventSerializationException : EventException
+public abstract class EventSerializationException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : EventException(code, messageKey, defaultMessage, statusCode, typeof(EventSerializationException))
 {
-	protected EventSerializationException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(EventSerializationException))
-	{
-	}
 }
 
 public sealed class EventPayloadRequiredException : EventSerializationException

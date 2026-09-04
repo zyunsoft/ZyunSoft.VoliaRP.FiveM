@@ -1,5 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence.Extensions;
 
 /// <summary>
@@ -12,7 +10,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		_ = services.AddSingleton<UserCache>();
-		_ = services.AddScoped<IUserRepository, UserPersistence>();
+		_ = services.AddScoped<UserRepository, UserPersistence>();
 
 		return services;
 	}

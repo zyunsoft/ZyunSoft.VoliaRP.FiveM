@@ -25,7 +25,7 @@ internal sealed class ServiceExceptionHandler(
 			return false;
 		}
 
-		var domainError = exception as DomainException;
+		DomainException? domainError = exception as DomainException;
 		var statusCode = domainError?.StatusCode ?? StatusCodes.Status500InternalServerError;
 		var errorCode = domainError?.Code ?? "internal_error";
 		var message = domainError is not null
@@ -41,7 +41,7 @@ internal sealed class ServiceExceptionHandler(
 		}
 
 		httpContext.Response.StatusCode = statusCode;
-		var problemDetails = new ProblemDetails
+		ProblemDetails problemDetails = new()
 		{
 			Status = statusCode,
 			Title = message

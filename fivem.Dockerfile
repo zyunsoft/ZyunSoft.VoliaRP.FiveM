@@ -184,7 +184,17 @@ FROM fivem-base AS volia-fivem
 # ==================================================
 
 COPY --chmod=755 tools/generate-fivem-environment-config.sh /usr/local/bin/generate-fivem-environment-config
-COPY --chmod=755 tools/volia-fivem-entrypoint.sh /usr/local/bin/volia-fivem-entrypoint
+
+RUN cat > /usr/local/bin/volia-fivem-entrypoint <<'ENTRYPOINT'
+#!/bin/bash
+set -Eeuo pipefail
+
+/usr/local/bin/generate-fivem-environment-config
+
+exec "$@"
+ENTRYPOINT
+
+RUN chmod +x /usr/local/bin/volia-fivem-entrypoint
 
 EXPOSE 30120/tcp
 EXPOSE 30120/udp

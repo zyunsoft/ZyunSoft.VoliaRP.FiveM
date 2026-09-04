@@ -1,5 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
 

@@ -1,6 +1,7 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.State;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection;
@@ -9,7 +10,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection;
 /// Готує користувача до підключення до сервера.
 /// </summary>
 public sealed class PlayerConnectionWorkflow(
-	IUserRepository userRepository,
+	UserRepository userRepository,
 	CreateUserUseCase createUser)
 {
 	public async Task<User> ExecuteAsync(
@@ -28,6 +29,12 @@ public sealed class PlayerConnectionWorkflow(
 			}
 
 			user = await createUser.ExecuteAsync(identifiers, cancellationToken);
+		}
+
+		if (user.Data.State.Lifecycle != UserStateLifecycle.CharacterSelection)
+		{
+			user.BeginCharacterSelection();
+			_ = await userRepository.SaveAsync(user, cancellationToken);
 		}
 
 		// TODO: перевірити, чи має користувач активне покарання.

@@ -3,7 +3,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Exceptions;
 /// <summary>
 /// Базовий виняток для доменних помилок.
 /// </summary>
-public abstract class DomainException : Exception
+public abstract class DomainException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400,
+	Type? resourceType = null) : Exception(defaultMessage)
 {
 	protected DomainException()
 		: this(
@@ -13,28 +18,13 @@ public abstract class DomainException : Exception
 	{
 	}
 
-	protected DomainException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400,
-		Type? resourceType = null)
-		: base(defaultMessage)
-	{
-		Code = code;
-		MessageKey = messageKey;
-		DefaultMessage = defaultMessage;
-		StatusCode = statusCode;
-		ResourceType = resourceType ?? typeof(DomainException);
-	}
+	public string Code { get; } = code;
 
-	public string Code { get; }
+	public string MessageKey { get; } = messageKey;
 
-	public string MessageKey { get; }
+	public string DefaultMessage { get; } = defaultMessage;
 
-	public string DefaultMessage { get; }
+	public int StatusCode { get; } = statusCode;
 
-	public int StatusCode { get; }
-
-	public Type ResourceType { get; }
+	public Type ResourceType { get; } = resourceType ?? typeof(DomainException);
 }

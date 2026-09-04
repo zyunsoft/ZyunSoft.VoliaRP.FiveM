@@ -1,13 +1,7 @@
 local ServiceClient = Volia.ServiceClient
 local PlayerConnection = ServiceClient.Server.PlayerConnection or {}
 
----@class PlayerConnectionRequest
----@field fivem string
----@field license string|nil
----@field discord string
-
 ---@class PlayerConnectionResponse
----@field userId integer
 
 ---@param identifiers VoliaPlayerIdentifierMap
 ---@param callback fun(response: PlayerConnectionResponse|nil, error: ServiceError|nil)|nil

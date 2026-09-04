@@ -10,7 +10,6 @@ export const frontendTargets = {
 		outDir: resolve(projectRoot, 'txData/server/resources/volia/ui'),
 		inputs: {
 			index: 'index.html',
-			loading: 'loading/index.html',
 		},
 	},
 	render: {

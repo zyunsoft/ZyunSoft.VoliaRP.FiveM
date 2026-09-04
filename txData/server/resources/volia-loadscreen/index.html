@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Volia RP</title>
+		<link rel="stylesheet" href="loading.css" />
+	</head>
+	<body>
+		<main aria-label="Завантаження Volia RP">
+			<section class="loading-card">
+				<h1><span>VOLIA</span> <em>RP</em></h1>
+
+				<div class="progress-info">
+					<span id="loading-stage">ПІДГОТОВКА</span>
+					<strong id="loading-progress-value">—</strong>
+				</div>
+
+				<div
+					id="loading-progress"
+					class="progress-track"
+					role="progressbar"
+					aria-label="Прогрес завантаження"
+					aria-valuemin="0"
+					aria-valuemax="100"
+				>
+					<div id="loading-progress-bar" class="progress-bar"></div>
+				</div>
+
+				<p id="loading-message">Підключення до сервера</p>
+			</section>
+		</main>
+
+		<script src="loading.js"></script>
+	</body>
+</html>

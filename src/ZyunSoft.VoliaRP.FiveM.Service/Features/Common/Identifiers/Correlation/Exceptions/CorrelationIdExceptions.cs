@@ -5,16 +5,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.Correlation
 /// <summary>
 /// Базовий виняток ідентифікатора кореляції.
 /// </summary>
-public abstract class CorrelationIdException : DomainException
+public abstract class CorrelationIdException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : DomainException(code, messageKey, defaultMessage, statusCode, typeof(CorrelationIdException))
 {
-	protected CorrelationIdException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(CorrelationIdException))
-	{
-	}
 }
 
 /// <summary>

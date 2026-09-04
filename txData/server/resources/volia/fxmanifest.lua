@@ -7,9 +7,11 @@ version '0.1.0'
 
 dependencies {
 	'volia-assets',
+	'volia-loadscreen',
 	'bob74_ipl',
 	'cayo-perico-ultimate',
-	'screencapture'
+	'screencapture',
+	'spawnmanager',
 }
 
 shared_scripts {
@@ -17,13 +19,15 @@ shared_scripts {
 }
 
 client_scripts {
-	'client/**/*.lua',
+	'client/features/atlas-map.lua',
+	'client/features/spawn.lua',
 }
 
 server_scripts {
 	-- Порядок core важливий: залежності створюються зверху вниз.
 	'server/core/logger.lua',
 	'server/core/player-identifiers.lua',
+	'server/core/dimensions.lua',
 	'server/core/service/init.lua',
 	'server/core/service/config.lua',
 	'server/core/service/errors.lua',
@@ -46,8 +50,10 @@ server_scripts {
 	-- API-методи подій не залежать один від одного.
 	'server/core/service/events/api/*.lua',
 
-	-- Фічі завантажуються до runner, але між собою порядку не потребують.
-	'server/features/**/*.lua',
+	-- Фічі підключення завантажуються явно: порядок важливий для життєвого циклу гравця.
+	'server/features/player/api/resolve.lua',
+	'server/features/player/connecting.lua',
+	'server/features/player/joining.lua',
 
 	-- Runner має бути останнім: він запускає обробку після реєстрації всіх методів.
 	'server/core/service/events/runner.lua',
@@ -56,11 +62,7 @@ server_scripts {
 files {
 	'ui/index.html',
 	'ui/assets/*',
-	'ui/loading/*'
 }
 
 -- ui-mode: dev
 ui_page 'https://ui-dev.voliarp.com'
-
-loadscreen 'ui/loading/index.html'
--- loadscreen_manual_shutdown 'yes'

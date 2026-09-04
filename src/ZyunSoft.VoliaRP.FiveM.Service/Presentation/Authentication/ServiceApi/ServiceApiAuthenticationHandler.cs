@@ -1,5 +1,5 @@
-using System.Net.Http.Headers;
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -66,12 +66,12 @@ internal sealed class ServiceApiAuthenticationHandler(
 			ServiceApiAuthenticationDefaults.UserIdHeaderName,
 			out StringValues userIdHeaderValues))
 		{
-			string? userIdHeader = userIdHeaderValues.FirstOrDefault();
+			var userIdHeader = userIdHeaderValues.FirstOrDefault();
 			if (!long.TryParse(
 				userIdHeader,
 				NumberStyles.None,
 				CultureInfo.InvariantCulture,
-				out long userId)
+				out var userId)
 				|| userId <= 0)
 			{
 				return Task.FromResult(AuthenticateResult.Fail(

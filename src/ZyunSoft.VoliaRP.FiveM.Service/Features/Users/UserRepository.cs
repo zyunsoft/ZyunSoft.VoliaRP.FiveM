@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
@@ -6,39 +5,48 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 /// <summary>
-/// Репозиторій агрегатів користувачів.
+/// Базовий репозиторій агрегатів користувачів.
 /// </summary>
-public interface IUserRepository
+public abstract class UserRepository
 {
 	/// <summary>
 	/// Знаходить користувача за внутрішнім ідентифікатором.
 	/// </summary>
-	/// <param name="id">Внутрішній ідентифікатор користувача.</param>
-	/// <param name="cancellationToken">Токен скасування операції.</param>
-	/// <returns>Користувач або <see langword="null"/>.</returns>
-	Task<User?> FindByIdAsync(
+	public abstract Task<User?> FindByIdAsync(
 		UserId id,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Знаходить користувача за повною комбінацією зовнішніх ідентифікаторів.
 	/// </summary>
-	/// <param name="identifiers">Зовнішні ідентифікатори користувача.</param>
-	/// <param name="cancellationToken">Токен скасування операції.</param>
-	/// <returns>Користувач або <see langword="null"/>.</returns>
-	Task<User?> FindByIdentifiersAsync(
+	public abstract Task<User?> FindByIdentifiersAsync(
 		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Знаходить користувача, якому належить хоча б один ідентифікатор.
 	/// </summary>
-	/// <param name="identifiers">Зовнішні ідентифікатори користувача.</param>
-	/// <param name="cancellationToken">Токен скасування операції.</param>
-	/// <returns>Користувач або <see langword="null"/>.</returns>
-	Task<User?> FindByAnyIdentifierAsync(
+	public abstract Task<User?> FindByAnyIdentifierAsync(
 		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Зберігає агрегат користувача.
+	/// </summary>
+	/// <param name="user">Агрегат користувача.</param>
+	/// <param name="cancellationToken">Токен скасування операції.</param>
+	/// <returns>Ідентифікатор збереженого користувача.</returns>
+	public Task<UserId> SaveAsync(
+		User user,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(user);
+
+		return SaveAsync(
+			user.Data,
+			user.Id,
+			cancellationToken);
+	}
 
 	/// <summary>
 	/// Зберігає дані користувача.
@@ -47,7 +55,7 @@ public interface IUserRepository
 	/// <param name="id">Ідентифікатор існуючого користувача або <see langword="null"/> для нового.</param>
 	/// <param name="cancellationToken">Токен скасування операції.</param>
 	/// <returns>Ідентифікатор збереженого користувача.</returns>
-	Task<UserId> SaveAsync(
+	public abstract Task<UserId> SaveAsync(
 		UserData data,
 		UserId? id = null,
 		CancellationToken cancellationToken = default);
@@ -55,9 +63,7 @@ public interface IUserRepository
 	/// <summary>
 	/// Видаляє користувача.
 	/// </summary>
-	/// <param name="id">Ідентифікатор користувача.</param>
-	/// <param name="cancellationToken">Токен скасування операції.</param>
-	Task DeleteAsync(
+	public abstract Task DeleteAsync(
 		UserId id,
 		CancellationToken cancellationToken = default);
 }

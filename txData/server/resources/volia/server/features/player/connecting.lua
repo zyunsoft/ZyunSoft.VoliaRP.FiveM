@@ -5,16 +5,6 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 	local unavailableMessage =
 		'Сервер тимчасово недоступний. Спробуйте підключитися пізніше'
 
-	local function getConnectionErrorMessage(serviceError)
-		if serviceError.status ~= nil
-			and serviceError.message ~= nil
-			and serviceError.message ~= '' then
-			return serviceError.message
-		end
-
-		return unavailableMessage
-	end
-
 	deferrals.defer()
 	Wait(0)
 
@@ -42,7 +32,7 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 
 		if identifiers.discord == nil then
 			return deferrals.done(
-				'Прив’яжіть Discord до свого облікового запису Cfx.re та повторіть спробу')
+				'Прив’яжіть Discord до свого облікового запису https://portal.cfx.re/account/linked-accounts та повторіть спробу')
 		end
 
 		PlayerConnection.resolve(identifiers, function(response, connectionError)
@@ -52,17 +42,31 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 						tostring(connectionError.code),
 						tostring(connectionError.message)))
 
-				return deferrals.done(getConnectionErrorMessage(connectionError))
+				Wait(0)
+				return deferrals.done(
+					Volia.ServiceClient.Core.Client.getErrorMessage(
+						connectionError,
+						unavailableMessage))
 			end
 
-			if response == nil or response.userId == nil then
+			if response == nil or response.userId == nil or response.state == nil then
 				Volia.Logger.error('Сервіс не повернув ідентифікатор користувача')
 				return deferrals.done(unavailableMessage)
 			end
 
-			State.bindPlayer(playerSource, response.userId)
+			State.apply(response.state, nil, function(stateError)
+				if stateError ~= nil then
+					Volia.Logger.error(
+						('Не вдалося застосувати початковий стан користувача [%s]: %s'):format(
+							tostring(stateError.code),
+							tostring(stateError.message)))
 
-			deferrals.done()
+					return deferrals.done(unavailableMessage)
+				end
+
+				State.preparePlayer(playerSource, response.userId)
+				deferrals.done()
+			end)
 		end)
 	end)
 end)

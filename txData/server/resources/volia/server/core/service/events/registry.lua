@@ -2,10 +2,10 @@ local ServiceClient = Volia.ServiceClient
 local Events = ServiceClient.Server.Events
 local handlers = {}
 
----@alias EventHandler fun(event: Event, done: fun(error: ServiceError|nil))
+---@alias ServiceEventHandler fun(event: Event, done: fun(error: ServiceError|nil))
 
 ---@param eventType string
----@param handler EventHandler
+---@param handler ServiceEventHandler
 function Events.register(eventType, handler)
 	handlers[eventType] = handler
 end

@@ -5,16 +5,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.PayloadRegistration.Exc
 /// <summary>
 /// Базовий виняток реєстрації payload-типів подій.
 /// </summary>
-public abstract class EventPayloadRegistrationException : EventException
+public abstract class EventPayloadRegistrationException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : EventException(code, messageKey, defaultMessage, statusCode, typeof(EventPayloadRegistrationException))
 {
-	protected EventPayloadRegistrationException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(EventPayloadRegistrationException))
-	{
-	}
 }
 
 public sealed class EventPayloadTypeNotRegisteredException : EventPayloadRegistrationException

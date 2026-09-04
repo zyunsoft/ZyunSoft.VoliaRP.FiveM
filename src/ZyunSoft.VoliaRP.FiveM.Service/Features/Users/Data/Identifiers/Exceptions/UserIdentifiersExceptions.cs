@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers.Exceptions;
@@ -6,16 +5,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers.Excepti
 /// <summary>
 /// Базовий виняток набору ідентифікаторів користувача.
 /// </summary>
-public abstract class UserIdentifiersException : UserException
+public abstract class UserIdentifiersException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : UserException(code, messageKey, defaultMessage, statusCode, typeof(UserIdentifiersException))
 {
-	protected UserIdentifiersException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(UserIdentifiersException))
-	{
-	}
 }
 
 /// <summary>

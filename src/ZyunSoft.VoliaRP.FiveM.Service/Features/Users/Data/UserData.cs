@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.State;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
@@ -7,6 +8,16 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 /// </summary>
 public sealed class UserData
 {
+	internal static UserData Create(
+		UserIdentifiers identifiers,
+		UserState? state = null)
+	{
+		ArgumentNullException.ThrowIfNull(identifiers);
+
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+		return new UserData(identifiers, state ?? UserState.Initial, now, now);
+	}
+
 	/// <summary>
 	/// Зовнішні ідентифікатори користувача.
 	/// </summary>

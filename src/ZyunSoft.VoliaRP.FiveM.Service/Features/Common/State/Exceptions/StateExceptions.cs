@@ -5,16 +5,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Common.State.Exceptions;
 /// <summary>
 /// Базовий виняток некоректного стану.
 /// </summary>
-public abstract class StateException : DomainException
+public abstract class StateException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400) : DomainException(code, messageKey, defaultMessage, statusCode, typeof(StateException))
 {
-	protected StateException(
-		string code,
-		string messageKey,
-		string defaultMessage,
-		int statusCode = 400)
-		: base(code, messageKey, defaultMessage, statusCode, typeof(StateException))
-	{
-	}
 }
 
 /// <summary>

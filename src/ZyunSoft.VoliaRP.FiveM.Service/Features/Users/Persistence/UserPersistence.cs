@@ -1,8 +1,9 @@
+using System.Text.Json;
+
 using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Identifiers.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
@@ -18,7 +19,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 internal sealed class UserPersistence(
 	NpgsqlDataSource dataSource,
 	UserCache userCache,
-	PostgreSqlTransaction postgreSqlTransaction) : IUserRepository
+	PostgreSqlTransaction postgreSqlTransaction,
+	JsonSerializerOptions serializerOptions) : UserRepository
 {
 	private const string SelectFields = """
 		id AS Id,
@@ -98,7 +100,7 @@ internal sealed class UserPersistence(
 		WHERE id = @Id;
 		""";
 
-	public async Task<User?> FindByIdAsync(
+	public override async Task<User?> FindByIdAsync(
 		UserId id,
 		CancellationToken cancellationToken = default)
 	{
@@ -110,7 +112,7 @@ internal sealed class UserPersistence(
 			: await FindBySqlAsync(SelectByIdSql, new { Id = id.Value }, cancellationToken);
 	}
 
-	public async Task<User?> FindByIdentifiersAsync(
+	public override async Task<User?> FindByIdentifiersAsync(
 		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default)
 	{
@@ -130,7 +132,7 @@ internal sealed class UserPersistence(
 				cancellationToken);
 	}
 
-	public async Task<User?> FindByAnyIdentifierAsync(
+	public override async Task<User?> FindByAnyIdentifierAsync(
 		UserIdentifiers identifiers,
 		CancellationToken cancellationToken = default)
 	{
@@ -150,7 +152,7 @@ internal sealed class UserPersistence(
 				cancellationToken);
 	}
 
-	public async Task<UserId> SaveAsync(
+	public override async Task<UserId> SaveAsync(
 		UserData data,
 		UserId? id = null,
 		CancellationToken cancellationToken = default)
@@ -162,7 +164,7 @@ internal sealed class UserPersistence(
 			cancellationToken);
 	}
 
-	public async Task DeleteAsync(
+	public override async Task DeleteAsync(
 		UserId id,
 		CancellationToken cancellationToken = default)
 	{
@@ -189,7 +191,7 @@ internal sealed class UserPersistence(
 		UserId? id,
 		CancellationToken cancellationToken)
 	{
-		UserDataModel model = UserMapper.ToDataModel(data);
+		UserDataModel model = UserMapper.ToDataModel(data, serializerOptions);
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
 			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
 		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction

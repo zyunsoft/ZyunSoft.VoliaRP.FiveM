@@ -44,7 +44,7 @@ public sealed record UserIdentifiers
 			throw new UserIdentifierRequiredException();
 		}
 
-		string normalized = value.Trim();
+		var normalized = value.Trim();
 		if (normalized.Length > MaxLength)
 		{
 			throw new UserIdentifierTooLongException();
