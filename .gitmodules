@@ -1,9 +1,11 @@
 [submodule "txData/server/resources/[deps]/bob74_ipl"]
 	path = txData/server/resources/[deps]/bob74_ipl
-	url = https://github.com/Bob74/bob74_ipl
+	url = https://github.com/ziozyun/bob74_ipl.git
+	branch = server/volia-integration
 [submodule "txData/server/resources/[deps]/cayo-perico-ultimate"]
 	path = txData/server/resources/[deps]/cayo-perico-ultimate
-	url = https://github.com/alexlicuriceanu/cayo-perico-ultimate.git
+	url = https://github.com/ziozyun/cayo-perico-ultimate.git
+	branch = server/volia-integration
 [submodule "tools/lua-addons/fivem-lls-addon"]
 	path = tools/lua-addons/fivem-lls-addon
 	url = https://github.com/overextended/fivem-lls-addon.git
