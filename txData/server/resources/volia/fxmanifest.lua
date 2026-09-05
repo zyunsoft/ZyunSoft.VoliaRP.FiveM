@@ -40,6 +40,7 @@ client_scripts {
 	'client/features/world/map/aircraft-carrier-zancudo.lua',
 	'client/features/interface/branding.lua',
 	'client/features/interface/controls.lua',
+	'client/features/interface/hud.lua',
 	'client/features/player/spawn.lua',
 	'client/features/player/phase/initial.lua',
 }

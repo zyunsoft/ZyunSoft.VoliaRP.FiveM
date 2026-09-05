@@ -59,7 +59,7 @@ h1 span {
 }
 
 h1 em {
-	color: #62748e;
+	color: #ffffff;
 	font-style: normal;
 }
 
@@ -74,6 +74,7 @@ h1 em {
 	font-size: 14px;
 	font-weight: 700;
 	letter-spacing: 0.18em;
+	text-transform: uppercase;
 }
 
 .progress-info strong {
@@ -97,13 +98,6 @@ h1 em {
 	background: linear-gradient(90deg, #00b981, #46ecd5);
 	box-shadow: 0 0 18px rgba(45, 212, 191, 0.65);
 	animation: loading-progress 1.7s ease-in-out infinite;
-}
-
-p {
-	margin: 24px 0 0;
-	color: #cad5e2;
-	font-size: 14px;
-	font-weight: 700;
 }
 
 @keyframes loading-progress {
