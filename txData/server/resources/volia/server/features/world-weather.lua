@@ -14,6 +14,23 @@ local currentWeatherPath = '/api/fivem/server/weather/current'
 local profileRequestInProgress = false
 local lastProfileRequestErrorKey
 
+local halloweenEnabled = GetConvarBool('World__Halloween__Enabled', true)
+local halloweenPeriodStart = GetConvar('World__Halloween__PeriodStart', '10-30')
+local halloweenPeriodEnd = GetConvar('World__Halloween__PeriodEnd', '11-02')
+local halloweenNightStartHour = tonumber(
+	GetConvar('World__Halloween__NightStartHour', '18')) or 18
+local halloweenNightEndHour = tonumber(
+	GetConvar('World__Halloween__NightEndHour', '6')) or 6
+local halloweenNightOnly = GetConvarBool('World__Halloween__NightOnly', true)
+local christmasEnabled = GetConvarBool('World__Christmas__Enabled', true)
+local christmasPeriodStart = GetConvar('World__Christmas__PeriodStart', '12-24')
+local christmasPeriodEnd = GetConvar('World__Christmas__PeriodEnd', '01-02')
+local christmasNightStartHour = tonumber(
+	GetConvar('World__Christmas__NightStartHour', '18')) or 18
+local christmasNightEndHour = tonumber(
+	GetConvar('World__Christmas__NightEndHour', '6')) or 6
+local christmasNightOnly = GetConvarBool('World__Christmas__NightOnly', false)
+
 local profileSignatureFields = {
 	'location',
 	'condition',
@@ -53,9 +70,224 @@ local function getProfileSignature(profile)
 	return table.concat(values, '|')
 end
 
+local function cloneProfile(profile)
+	local clone = {}
+
+	for key, value in pairs(profile) do
+		clone[key] = value
+	end
+
+	return clone
+end
+
+---@param value string
+---@return integer|nil, integer|nil
+local function parseMonthDay(value)
+	local monthText, dayText = tostring(value):match('^(%d%d?)%-(%d%d?)$')
+	local month = tonumber(monthText)
+	local day = tonumber(dayText)
+
+	if month == nil or day == nil or month < 1 or month > 12 or day < 1 or day > 31 then
+		return nil, nil
+	end
+
+	return math.floor(month), math.floor(day)
+end
+
+local parsedHalloweenStartMonth, parsedHalloweenStartDay = parseMonthDay(halloweenPeriodStart)
+local halloweenStartMonth = parsedHalloweenStartMonth or 10
+local halloweenStartDay = parsedHalloweenStartDay or 30
+
+local parsedHalloweenEndMonth, parsedHalloweenEndDay = parseMonthDay(halloweenPeriodEnd)
+local halloweenEndMonth = parsedHalloweenEndMonth or 11
+local halloweenEndDay = parsedHalloweenEndDay or 2
+
+local parsedChristmasStartMonth, parsedChristmasStartDay = parseMonthDay(christmasPeriodStart)
+local christmasStartMonth = parsedChristmasStartMonth or 12
+local christmasStartDay = parsedChristmasStartDay or 24
+
+local parsedChristmasEndMonth, parsedChristmasEndDay = parseMonthDay(christmasPeriodEnd)
+local christmasEndMonth = parsedChristmasEndMonth or 1
+local christmasEndDay = parsedChristmasEndDay or 2
+
+halloweenNightStartHour = math.max(0, math.min(23, math.floor(halloweenNightStartHour)))
+halloweenNightEndHour = math.max(0, math.min(23, math.floor(halloweenNightEndHour)))
+christmasNightStartHour = math.max(0, math.min(23, math.floor(christmasNightStartHour)))
+christmasNightEndHour = math.max(0, math.min(23, math.floor(christmasNightEndHour)))
+
+---@param currentTime { year: integer, month: integer, day: integer, hour: integer }
+---@param enabled boolean
+---@param periodStartMonth integer
+---@param periodStartDay integer
+---@param periodEndMonth integer
+---@param periodEndDay integer
+---@param nightStartHour integer
+---@param nightEndHour integer
+---@param nightOnly boolean
+---@return boolean
+local function isSeasonalPeriodActive(
+	currentTime,
+	enabled,
+	periodStartMonth,
+	periodStartDay,
+	periodEndMonth,
+	periodEndDay,
+	nightStartHour,
+	nightEndHour,
+	nightOnly)
+	if not enabled or type(currentTime) ~= 'table' then
+		return false
+	end
+
+	local currentTimestamp = os.time(currentTime)
+	local function isActiveForStartYear(startYear)
+		local endYear = startYear
+		if periodEndMonth < periodStartMonth
+			or (periodEndMonth == periodStartMonth and periodEndDay <= periodStartDay) then
+			endYear = endYear + 1
+		end
+
+		local seasonStartTimestamp = os.time({
+			year = startYear,
+			month = periodStartMonth,
+			day = periodStartDay,
+			hour = nightStartHour,
+			min = 0,
+			sec = 0,
+		})
+		local seasonEndTimestamp = os.time({
+			year = endYear,
+			month = periodEndMonth,
+			day = periodEndDay,
+			hour = nightEndHour,
+			min = 0,
+			sec = 0,
+		})
+
+		if currentTimestamp < seasonStartTimestamp or currentTimestamp >= seasonEndTimestamp then
+			return false
+		end
+
+		if not nightOnly then
+			return true
+		end
+
+		local hour = tonumber(currentTime.hour) or 0
+
+		if nightStartHour > nightEndHour then
+			return hour >= nightStartHour or hour < nightEndHour
+		end
+
+		return hour >= nightStartHour and hour < nightEndHour
+	end
+
+	return isActiveForStartYear(currentTime.year)
+		or isActiveForStartYear(currentTime.year - 1)
+end
+
+---@param currentTime { year: integer, month: integer, day: integer, hour: integer }
+---@return boolean
+local function isHalloweenActive(currentTime)
+	return isSeasonalPeriodActive(
+		currentTime,
+		halloweenEnabled,
+		halloweenStartMonth,
+		halloweenStartDay,
+		halloweenEndMonth,
+		halloweenEndDay,
+		halloweenNightStartHour,
+		halloweenNightEndHour,
+		halloweenNightOnly)
+end
+
+---@param currentTime { year: integer, month: integer, day: integer, hour: integer }
+---@return boolean
+local function isChristmasActive(currentTime)
+	return isSeasonalPeriodActive(
+		currentTime,
+		christmasEnabled,
+		christmasStartMonth,
+		christmasStartDay,
+		christmasEndMonth,
+		christmasEndDay,
+		christmasNightStartHour,
+		christmasNightEndHour,
+		christmasNightOnly)
+end
+
+---@param profile table
+---@return string
+local function getHalloweenWeatherType(profile)
+	local precipitationType = tostring(profile.precipitationType or '')
+	local snowfallLevel = tonumber(profile.snowfallLevel) or 0
+	local snowLevel = tonumber(profile.snowLevel) or 0
+	local rainLevel = tonumber(profile.rainLevel) or 0
+
+	if precipitationType == 'snow'
+		or precipitationType == 'sleet'
+		or snowfallLevel > 0.01
+		or snowLevel > 0.01 then
+		return 'SNOW_HALLOWEEN'
+	end
+
+	if precipitationType == 'rain'
+		or precipitationType == 'freezing_rain'
+		or precipitationType == 'thunderstorm'
+		or rainLevel > 0.01 then
+		return 'RAIN_HALLOWEEN'
+	end
+
+	return 'HALLOWEEN'
+end
+
+---@param profile table
+---@return table
+local function createChristmasProfile(profile)
+	local effectiveProfile = cloneProfile(profile)
+	effectiveProfile.sourceWeatherType = profile.weatherType
+	effectiveProfile.sourcePrecipitationType = profile.precipitationType
+	effectiveProfile.seasonalOverride = 'christmas'
+	effectiveProfile.weatherType = 'XMAS'
+	effectiveProfile.precipitationType = 'snow'
+	effectiveProfile.rainLevel = 0
+	effectiveProfile.snowfallLevel = math.max(tonumber(profile.snowfallLevel) or 0, 0.5)
+	effectiveProfile.snowLevel = 1
+	effectiveProfile.groundSnowLevel = 1
+	effectiveProfile.groundSnowEnabled = true
+
+	return effectiveProfile
+end
+
+---@param profile table
+---@return table, string|nil
+local function createEffectiveProfile(profile)
+	local currentTime = os.date('*t')
+	if isChristmasActive(currentTime) then
+		return createChristmasProfile(profile), 'christmas'
+	end
+
+	if not isHalloweenActive(currentTime) then
+		return profile, nil
+	end
+
+	local effectiveProfile = cloneProfile(profile)
+	effectiveProfile.sourceWeatherType = profile.weatherType
+	effectiveProfile.seasonalOverride = 'halloween'
+	effectiveProfile.weatherType = getHalloweenWeatherType(profile)
+
+	return effectiveProfile, 'halloween'
+end
+
+---@param profile table
+---@return string
+local function getEffectiveProfileSignature(profile)
+	return getProfileSignature(profile)
+		.. '|seasonalOverride=' .. tostring(profile.seasonalOverride)
+end
+
 -- Початковий профіль застосовується одразу після запуску ресурсу,
 -- тому гравець не залишиться з погодою, яку встановив попередній ресурс.
-local currentProfile = {
+local realProfile = {
 	location = 'default',
 	condition = 'clear',
 	weatherType = 'EXTRASUNNY',
@@ -83,7 +315,9 @@ local currentProfile = {
 	precipitationMillimeters = 0,
 	fogLevel = 0,
 }
-local currentProfileSignature = getProfileSignature(currentProfile)
+local currentProfileSignature = getProfileSignature(realProfile)
+local effectiveProfile, isSeasonalOverrideActive = createEffectiveProfile(realProfile)
+local effectiveProfileSignature = getEffectiveProfileSignature(effectiveProfile)
 
 local supportedWeatherTypes = {
 	CLEAR = true,
@@ -98,6 +332,9 @@ local supportedWeatherTypes = {
 	SNOWLIGHT = true,
 	BLIZZARD = true,
 	XMAS = true,
+	HALLOWEEN = true,
+	RAIN_HALLOWEEN = true,
+	SNOW_HALLOWEEN = true,
 }
 
 ---@param profile table|nil
@@ -118,19 +355,48 @@ function WorldWeather.setCurrent(profile)
 	---@cast profile table
 
 	local profileSignature = getProfileSignature(profile)
-	if currentProfileSignature == profileSignature then
+	if currentProfileSignature ~= profileSignature then
+		realProfile = profile
+		currentProfileSignature = profileSignature
+	end
+
+	local nextEffectiveProfile, nextSeasonalOverrideActive = createEffectiveProfile(realProfile)
+	local nextEffectiveProfileSignature = getEffectiveProfileSignature(nextEffectiveProfile)
+	if effectiveProfileSignature == nextEffectiveProfileSignature then
 		return true
 	end
 
-	currentProfile = profile
-	currentProfileSignature = profileSignature
+	effectiveProfile = nextEffectiveProfile
+	effectiveProfileSignature = nextEffectiveProfileSignature
+
+	if isSeasonalOverrideActive ~= nextSeasonalOverrideActive then
+		isSeasonalOverrideActive = nextSeasonalOverrideActive
+		local seasonalProfileMessage = 'вимкнено'
+		if nextSeasonalOverrideActive ~= nil then
+			seasonalProfileMessage = nextSeasonalOverrideActive .. ' увімкнено'
+		end
+
+		Volia.Logger.info(
+			('Сезонний профіль %s.'):format(
+			seasonalProfileMessage))
+	end
+
 	DimensionEnvironment.syncChannelAll(weatherChannel)
 
 	return true
 end
 
 DimensionEnvironment.registerChannel(weatherChannel, function()
-	return currentProfile
+	return effectiveProfile
+end)
+
+-- Перевіряємо межі сезонного вікна окремо від API-синхронізації. Це гарантує,
+-- що режим перемкнеться навіть тоді, коли реальна погода протягом хвилини не змінилася.
+CreateThread(function()
+	while true do
+		Wait(30000)
+		WorldWeather.setCurrent(realProfile)
+	end
 end)
 
 Events.register(weatherUpdatedEvent, function(event, done)

@@ -61,6 +61,13 @@ local snowWeatherTypes = {
 	SNOWLIGHT = true,
 	BLIZZARD = true,
 	XMAS = true,
+	SNOW_HALLOWEEN = true,
+}
+
+local halloweenWeatherTypes = {
+	HALLOWEEN = true,
+	RAIN_HALLOWEEN = true,
+	SNOW_HALLOWEEN = true,
 }
 
 local function publishTemperature(profile)
@@ -144,9 +151,11 @@ local function applyProfile(profile)
 	local windSpeed = clamp(profile.windSpeed, 0, 12)
 	local windSpeedKilometersPerHour = clamp(profile.windSpeedKilometersPerHour, 0, 120)
 	local hasGroundSnow = groundSnowLevel > 0.01
-	local useSnowOverride = profile.weatherType == 'XMAS'
-		or profile.groundSnowEnabled == true
-		or hasGroundSnow
+	local isHalloweenWeather = halloweenWeatherTypes[profile.weatherType] == true
+	local useSnowOverride = not isHalloweenWeather
+		and (profile.weatherType == 'XMAS'
+			or profile.groundSnowEnabled == true
+			or hasGroundSnow)
 	-- Для покриву використовуємо саме XMAS як ефективний native-тип.
 	-- BLIZZARD/SNOW без цього інколи залишають снігопад без зимового шару.
 	local weatherType = useSnowOverride and 'XMAS' or profile.weatherType
