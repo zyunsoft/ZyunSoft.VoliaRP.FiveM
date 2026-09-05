@@ -12,6 +12,7 @@ local profiles = {}
 local profileOrder = {}
 local activeProfile
 local activeZoom = 0
+local activeRadarOrigin
 local running = true
 
 local profileCheckIntervalMilliseconds = 500
@@ -165,8 +166,22 @@ local function resolveZoom(profile, playerCoords, playerPed)
 	return math.floor(tonumber(zoom) or profile.zoom)
 end
 
-local function applyProfile(profile, zoom)
+local function resolveRadarOrigin(profile, playerCoords, playerPed, zoom)
+	if profile == nil or type(profile.getRadarOrigin) ~= 'function' then
+		return profile and profile.radarOrigin or nil
+	end
+
+	local success, radarOrigin = pcall(profile.getRadarOrigin, playerCoords, playerPed, zoom)
+	if not success or type(radarOrigin) ~= 'vector2' then
+		return profile.radarOrigin
+	end
+
+	return radarOrigin
+end
+
+local function applyProfile(profile, zoom, radarOrigin)
 	activeZoom = zoom
+	activeRadarOrigin = radarOrigin
 	if activeProfile == profile then
 		return
 	end
@@ -182,15 +197,16 @@ local function refreshProfile()
 	end
 
 	local profile = resolveProfile(playerCoords)
-	applyProfile(profile, resolveZoom(profile, playerCoords, playerPed))
+	local zoom = resolveZoom(profile, playerCoords, playerPed)
+	applyProfile(profile, zoom, resolveRadarOrigin(profile, playerCoords, playerPed, zoom))
 end
 
 local function renderRadarProfile(profile)
 	SetRadarAsExteriorThisFrame()
 	SetRadarAsInteriorThisFrame(
 		profile.interiorHash,
-		profile.radarOrigin.x,
-		profile.radarOrigin.y,
+		activeRadarOrigin.x,
+		activeRadarOrigin.y,
 		profile.heading,
 		activeZoom)
 end
