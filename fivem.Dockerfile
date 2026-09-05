@@ -8,6 +8,7 @@ RUN apt-get update \
         curl \
         python3-minimal \
         python3-bs4 \
+        tzdata \
         tar \
         xz-utils \
     && update-ca-certificates \

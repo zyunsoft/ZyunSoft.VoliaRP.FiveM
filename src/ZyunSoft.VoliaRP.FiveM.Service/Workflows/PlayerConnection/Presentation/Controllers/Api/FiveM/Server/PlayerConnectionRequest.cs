@@ -10,4 +10,6 @@ public sealed class PlayerConnectionRequest
 	public string? License { get; init; }
 
 	public string? Discord { get; init; }
+
+	public string? Ip { get; init; }
 }

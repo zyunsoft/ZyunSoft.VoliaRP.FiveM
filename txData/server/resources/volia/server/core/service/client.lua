@@ -19,8 +19,20 @@ end
 ---@param fallbackMessage string
 ---@return string
 function Client.getErrorMessage(serviceError, fallbackMessage)
-	if serviceError ~= nil
-		and serviceError.message ~= nil
+	if serviceError == nil then
+		return fallbackMessage
+	end
+
+	local details = serviceError.details
+	if type(details) == 'table'
+		and type(details.title) == 'string'
+		and details.title ~= '' then
+		return details.title
+	end
+
+	if serviceError.code ~= 'transport_error'
+		and serviceError.code ~= 'invalid_response'
+		and type(serviceError.message) == 'string'
 		and serviceError.message ~= '' then
 		return serviceError.message
 	end

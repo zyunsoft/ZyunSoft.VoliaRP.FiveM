@@ -11,10 +11,6 @@ internal record UserDataModel
 
 	public string Discord { get; init; } = string.Empty;
 
-	public string StateJson { get; init; } = "{}";
-
-	public long StateRevision { get; init; }
-
 	public DateTimeOffset CreatedAt { get; init; }
 
 	public DateTimeOffset UpdatedAt { get; init; }

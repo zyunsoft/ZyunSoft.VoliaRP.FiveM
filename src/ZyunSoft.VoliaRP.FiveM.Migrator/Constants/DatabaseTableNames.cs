@@ -8,4 +8,5 @@ internal static class DatabaseTableNames
 	internal const string DataProtectionKeys = "data_protection_keys";
 	internal const string Events = "events";
 	internal const string Users = "users";
+	internal const string BlockedCountries = "blocked_countries";
 }

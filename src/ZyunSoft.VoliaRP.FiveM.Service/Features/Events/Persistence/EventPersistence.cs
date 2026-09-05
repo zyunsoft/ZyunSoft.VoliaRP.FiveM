@@ -1,7 +1,9 @@
 using Dapper;
+using Microsoft.Extensions.Options;
 
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Cleanup;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Persistence.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Persistence.Serialization;
@@ -15,9 +17,11 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Persistence;
 internal sealed class EventPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
-	EventSerializer serializer) : IEventRepository
+	EventSerializer serializer,
+	IOptions<EventCleanupOptions> cleanupOptions) : IEventRepository
 {
 	private readonly EventSerializer eventSerializer = serializer;
+	private readonly TimeSpan notificationWindow = cleanupOptions.Value.Retention;
 
 	public async Task CreateAsync(Event @event, CancellationToken cancellationToken = default)
 	{
@@ -41,8 +45,7 @@ internal sealed class EventPersistence(
 				context,
 				created_at,
 				lease_until,
-				attempt_count,
-				acknowledged_at
+				attempt_count
 			)
 			VALUES (
 				@Id,
@@ -51,8 +54,7 @@ internal sealed class EventPersistence(
 				CAST(@Context AS jsonb),
 				@CreatedAt,
 				@LeaseUntil,
-				@AttemptCount,
-				@AcknowledgedAt
+				@AttemptCount
 			)
 			RETURNING sequence;
 			""";
@@ -67,8 +69,7 @@ internal sealed class EventPersistence(
 				Context = eventSerializer.SerializeContext(@event.Context),
 				@event.CreatedAt,
 				@event.LeaseUntil,
-				@event.AttemptCount,
-				@event.AcknowledgedAt
+				@event.AttemptCount
 			},
 			transaction: transaction.Transaction,
 			cancellationToken: cancellationToken);
@@ -105,7 +106,7 @@ internal sealed class EventPersistence(
 			WITH candidates AS (
 				SELECT id
 				FROM events
-				WHERE acknowledged_at IS NULL
+				WHERE created_at >= @MinimumCreatedAt
 					AND (lease_until IS NULL OR lease_until <= @Now)
 				ORDER BY sequence
 				LIMIT @Take
@@ -124,8 +125,7 @@ internal sealed class EventPersistence(
 				events.context::text AS Context,
 				events.created_at AS CreatedAt,
 				events.lease_until AS LeaseUntil,
-				events.attempt_count AS AttemptCount,
-				events.acknowledged_at AS AcknowledgedAt;
+				events.attempt_count AS AttemptCount;
 			""";
 
 		CommandDefinition command = new(
@@ -134,6 +134,7 @@ internal sealed class EventPersistence(
 			{
 				Take = take,
 				Now = now,
+				MinimumCreatedAt = now.Subtract(notificationWindow),
 				LeaseUntil = now.Add(leaseDuration)
 			},
 			transaction: transaction.Transaction,
@@ -152,22 +153,17 @@ internal sealed class EventPersistence(
 
 	public async Task AcknowledgeAsync(
 		Guid eventId,
-		DateTimeOffset acknowledgedAt,
 		CancellationToken cancellationToken = default)
 	{
 		const string sql = """
-			UPDATE events
-			SET acknowledged_at = @AcknowledgedAt,
-				lease_until = NULL
-			WHERE id = @EventId
-				AND acknowledged_at IS NULL;
+			DELETE FROM events
+			WHERE id = @EventId;
 			""";
 
 		CommandDefinition command = new(
 			commandText: sql,
 			parameters: new
 			{
-				AcknowledgedAt = acknowledgedAt,
 				EventId = eventId
 			},
 			transaction: transaction.Transaction,
@@ -183,21 +179,26 @@ internal sealed class EventPersistence(
 		_ = await connection.ExecuteAsync(command);
 	}
 
-	public async Task DeleteAcknowledgedOlderThanAsync(
+	public async Task DeleteOlderThanAsync(
 		DateTimeOffset threshold,
+		DateTimeOffset now,
 		CancellationToken cancellationToken = default)
 	{
 		const string sql = """
 			DELETE FROM events
-			WHERE acknowledged_at IS NOT NULL
-				AND acknowledged_at < @Threshold;
+			WHERE created_at < @Threshold
+				AND (
+					lease_until IS NULL
+					OR lease_until <= @Now
+				);
 			""";
 
 		CommandDefinition command = new(
 			commandText: sql,
 			parameters: new
 			{
-				Threshold = threshold
+				Threshold = threshold,
+				Now = now
 			},
 			transaction: transaction.Transaction,
 			cancellationToken: cancellationToken);
@@ -230,8 +231,6 @@ internal sealed class EventPersistence(
 
 		public required int AttemptCount { get; init; }
 
-		public DateTimeOffset? AcknowledgedAt { get; init; }
-
 		public Event<IEventPayload> ToDomain(EventSerializer serializer)
 		{
 			IEventPayload payload = serializer.Deserialize(Type, Payload);
@@ -245,8 +244,7 @@ internal sealed class EventPersistence(
 				context: context,
 				createdAt: CreatedAt,
 				leaseUntil: LeaseUntil,
-				attemptCount: AttemptCount,
-				acknowledgedAt: AcknowledgedAt);
+				attemptCount: AttemptCount);
 		}
 	}
 }

@@ -14,6 +14,4 @@ public sealed class EventContext
 	public string? RequestId { get; init; }
 
 	public string? Origin { get; init; }
-
-	public long? StateRevision { get; init; }
 }

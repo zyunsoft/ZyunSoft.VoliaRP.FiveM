@@ -15,10 +15,10 @@ public interface IEventRepository
 
 	Task AcknowledgeAsync(
 		Guid eventId,
-		DateTimeOffset acknowledgedAt,
 		CancellationToken cancellationToken = default);
 
-	Task DeleteAcknowledgedOlderThanAsync(
+	Task DeleteOlderThanAsync(
 		DateTimeOffset threshold,
+		DateTimeOffset now,
 		CancellationToken cancellationToken = default);
 }

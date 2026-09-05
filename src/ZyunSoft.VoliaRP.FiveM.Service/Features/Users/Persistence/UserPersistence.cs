@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using Dapper;
 
 using Npgsql;
@@ -19,16 +17,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 internal sealed class UserPersistence(
 	NpgsqlDataSource dataSource,
 	UserCache userCache,
-	PostgreSqlTransaction postgreSqlTransaction,
-	JsonSerializerOptions serializerOptions) : UserRepository
+	PostgreSqlTransaction postgreSqlTransaction) : UserRepository
 {
 	private const string SelectFields = """
 		id AS Id,
 		fivem AS FiveM,
 		license AS License,
 		discord AS Discord,
-		state::text AS StateJson,
-		state_revision AS StateRevision,
 		created_at AS CreatedAt,
 		updated_at AS UpdatedAt
 		""";
@@ -61,8 +56,6 @@ internal sealed class UserPersistence(
 			fivem,
 			license,
 			discord,
-			state,
-			state_revision,
 			created_at,
 			updated_at
 		)
@@ -70,14 +63,10 @@ internal sealed class UserPersistence(
 			@FiveM,
 			@License,
 			@Discord,
-			CAST(@StateJson AS jsonb),
-			@StateRevision,
 			@CreatedAt,
 			@UpdatedAt
 		)
 		ON CONFLICT (fivem, license, discord) DO UPDATE SET
-			state = EXCLUDED.state,
-			state_revision = EXCLUDED.state_revision,
 			updated_at = EXCLUDED.updated_at
 		RETURNING id;
 		""";
@@ -88,8 +77,6 @@ internal sealed class UserPersistence(
 			fivem = @FiveM,
 			license = @License,
 			discord = @Discord,
-			state = CAST(@StateJson AS jsonb),
-			state_revision = @StateRevision,
 			updated_at = @UpdatedAt
 		WHERE id = @Id
 		RETURNING id;
@@ -191,7 +178,7 @@ internal sealed class UserPersistence(
 		UserId? id,
 		CancellationToken cancellationToken)
 	{
-		UserDataModel model = UserMapper.ToDataModel(data, serializerOptions);
+		UserDataModel model = UserMapper.ToDataModel(data);
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
 			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
 		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
@@ -202,8 +189,6 @@ internal sealed class UserPersistence(
 			model.FiveM,
 			model.License,
 			model.Discord,
-			model.StateJson,
-			model.StateRevision,
 			model.CreatedAt,
 			model.UpdatedAt
 		};
@@ -225,8 +210,6 @@ internal sealed class UserPersistence(
 						parameters.FiveM,
 						parameters.License,
 						parameters.Discord,
-						parameters.StateJson,
-						parameters.StateRevision,
 						parameters.UpdatedAt
 					},
 					transaction,

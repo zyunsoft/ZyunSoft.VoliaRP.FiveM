@@ -17,8 +17,7 @@ public class Event
 		EventContext? context,
 		DateTimeOffset createdAt,
 		DateTimeOffset? leaseUntil,
-		int attemptCount,
-		DateTimeOffset? acknowledgedAt)
+		int attemptCount)
 	{
 		if (string.IsNullOrWhiteSpace(type))
 		{
@@ -50,7 +49,6 @@ public class Event
 		CreatedAt = createdAt;
 		LeaseUntil = leaseUntil;
 		AttemptCount = attemptCount;
-		AcknowledgedAt = acknowledgedAt;
 	}
 
 	public Guid Id { get; }
@@ -69,10 +67,6 @@ public class Event
 
 	public int AttemptCount { get; private set; }
 
-	public DateTimeOffset? AcknowledgedAt { get; private set; }
-
-	public bool IsAcknowledged => AcknowledgedAt.HasValue;
-
 	public bool IsLeased(DateTimeOffset now)
 	{
 		return LeaseUntil.HasValue && LeaseUntil.Value > now;
@@ -80,7 +74,7 @@ public class Event
 
 	public bool CanBeLeased(DateTimeOffset now)
 	{
-		return !IsAcknowledged && !IsLeased(now);
+		return !IsLeased(now);
 	}
 
 	public static Event<TPayload> Create<TPayload>(
@@ -98,8 +92,7 @@ public class Event
 			context: context,
 			createdAt: createdAt,
 			leaseUntil: null,
-			attemptCount: 0,
-			acknowledgedAt: null);
+			attemptCount: 0);
 	}
 
 	public static Event<TPayload> Restore<TPayload>(
@@ -110,8 +103,7 @@ public class Event
 		EventContext? context,
 		DateTimeOffset createdAt,
 		DateTimeOffset? leaseUntil,
-		int attemptCount,
-		DateTimeOffset? acknowledgedAt)
+		int attemptCount)
 		where TPayload : IEventPayload
 	{
 		return new Event<TPayload>(
@@ -122,8 +114,7 @@ public class Event
 			context,
 			createdAt,
 			leaseUntil,
-			attemptCount,
-			acknowledgedAt);
+			attemptCount);
 	}
 
 	public void AssignSequence(long sequence)
@@ -148,11 +139,6 @@ public class Event
 			throw new EventLeaseDurationMustBeGreaterThanZeroException();
 		}
 
-		if (IsAcknowledged)
-		{
-			throw new EventAlreadyAcknowledgedException();
-		}
-
 		if (IsLeased(now))
 		{
 			throw new EventAlreadyLeasedException();
@@ -162,24 +148,8 @@ public class Event
 		AttemptCount++;
 	}
 
-	public void Acknowledge(DateTimeOffset acknowledgedAt)
-	{
-		if (IsAcknowledged)
-		{
-			throw new EventAlreadyAcknowledgedException();
-		}
-
-		AcknowledgedAt = acknowledgedAt;
-		LeaseUntil = null;
-	}
-
 	public void ReleaseLease()
 	{
-		if (IsAcknowledged)
-		{
-			throw new EventAlreadyAcknowledgedException();
-		}
-
 		LeaseUntil = null;
 	}
 }
@@ -198,9 +168,8 @@ public sealed class Event<TPayload> : Event
 		EventContext? context,
 		DateTimeOffset createdAt,
 		DateTimeOffset? leaseUntil,
-		int attemptCount,
-		DateTimeOffset? acknowledgedAt)
-		: base(id, sequence, type, payload, context, createdAt, leaseUntil, attemptCount, acknowledgedAt)
+		int attemptCount)
+		: base(id, sequence, type, payload, context, createdAt, leaseUntil, attemptCount)
 	{
 	}
 

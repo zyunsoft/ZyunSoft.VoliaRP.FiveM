@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.HttpOverrides;
+
 using Vite.AspNetCore;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
@@ -24,6 +26,12 @@ internal static class ServiceCollectionExtensions
 		_ = services.AddControllers();
 		_ = services.AddProblemDetails();
 		_ = services.AddViteServices(options => options.Manifest = "manifest.json");
+		_ = services.Configure<ForwardedHeadersOptions>(options =>
+		{
+			options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+			options.KnownIPNetworks.Clear();
+			options.KnownProxies.Clear();
+		});
 
 		return services
 			.AddAuthenticationDependencies(configuration)

@@ -24,7 +24,6 @@ public sealed class EventAcknowledgementsController(IEventRepository eventReposi
 
 		await eventRepository.AcknowledgeAsync(
 			request.EventId.Value,
-			DateTimeOffset.UtcNow,
 			cancellationToken);
 
 		return NoContent();

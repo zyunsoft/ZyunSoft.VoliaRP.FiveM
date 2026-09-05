@@ -1,7 +1,22 @@
 local airportSpawn = vector4(-1037.71, -2737.46, 20.17, 329.0)
-local currentResourceName = GetCurrentResourceName()
+local playerResetEvent = 'volia:player:reset'
+local activeSpawnAttempt
+local nextSpawnAttempt = 0
+local spawnQueued = false
+local spawnInProgress = false
 
-local function spawnAtAirport()
+local function startAirportSpawn()
+	if spawnInProgress then
+		spawnQueued = true
+		return
+	end
+
+	nextSpawnAttempt = nextSpawnAttempt + 1
+	local currentAttempt = nextSpawnAttempt
+	activeSpawnAttempt = currentAttempt
+	spawnQueued = false
+	spawnInProgress = true
+
 	exports.spawnmanager:spawnPlayer({
 		x = airportSpawn.x,
 		y = airportSpawn.y,
@@ -9,20 +24,65 @@ local function spawnAtAirport()
 		heading = airportSpawn.w,
 		skipFade = false,
 	})
+
+	CreateThread(function()
+		local deadline = GetGameTimer() + 10000
+		while activeSpawnAttempt == currentAttempt
+			and GetGameTimer() < deadline do
+			Wait(100)
+		end
+
+		if activeSpawnAttempt ~= currentAttempt then
+			return
+		end
+
+		activeSpawnAttempt = nil
+		spawnInProgress = false
+		startAirportSpawn()
+	end)
 end
 
-AddEventHandler('onClientResourceStart', function(resourceName)
-	if resourceName ~= currentResourceName then
+local function resetPlayerPed()
+	local playerId = PlayerId()
+	local playerPed = PlayerPedId()
+
+	SetEntityHealth(playerPed, GetEntityMaxHealth(playerPed))
+	SetPedArmour(playerPed, 0)
+	ClearPedBloodDamage(playerPed)
+	ResetPedVisibleDamage(playerPed)
+	ClearPedLastWeaponDamage(playerPed)
+	ClearPlayerWantedLevel(playerId)
+	SetPlayerWantedLevel(playerId, 0, false)
+	SetPlayerWantedLevelNow(playerId, false)
+end
+
+AddEventHandler('playerSpawned', function()
+	if activeSpawnAttempt == nil then
+		ShutdownLoadingScreenNui()
 		return
 	end
 
-	exports.spawnmanager:setAutoSpawnCallback(spawnAtAirport)
-end)
-
-RegisterNetEvent('volia:player:joined', function()
-	exports.spawnmanager:forceRespawn()
-end)
-
-AddEventHandler('playerSpawned', function()
+	activeSpawnAttempt = nil
+	spawnInProgress = false
+	resetPlayerPed()
 	ShutdownLoadingScreenNui()
+
+	if spawnQueued then
+		spawnQueued = false
+		CreateThread(function()
+			Wait(0)
+			startAirportSpawn()
+		end)
+	end
+end)
+
+RegisterNetEvent(playerResetEvent)
+AddEventHandler(playerResetEvent, startAirportSpawn)
+
+AddEventHandler('onClientResourceStart', function(resourceName)
+	if resourceName ~= GetCurrentResourceName() then
+		return
+	end
+
+	exports.spawnmanager:setAutoSpawn(false)
 end)

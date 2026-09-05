@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Cleanup;
 
 /// <summary>
-/// Періодично видаляє підтверджені events, що вийшли за межі retention.
+/// Періодично видаляє events, що вийшли за межі notification-вікна.
 /// </summary>
 internal sealed class EventCleanupService(
 	IServiceScopeFactory serviceScopeFactory,
@@ -31,15 +31,16 @@ internal sealed class EventCleanupService(
 			IEventRepository eventRepository =
 				scope.ServiceProvider.GetRequiredService<IEventRepository>();
 
-			DateTimeOffset threshold = DateTimeOffset.UtcNow.Subtract(options.Retention);
-			await eventRepository.DeleteAcknowledgedOlderThanAsync(threshold, cancellationToken);
+			DateTimeOffset now = DateTimeOffset.UtcNow;
+			DateTimeOffset threshold = now.Subtract(options.Retention);
+			await eventRepository.DeleteOlderThanAsync(threshold, now, cancellationToken);
 		}
 		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 		{
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "Не вдалося очистити старі підтверджені events.");
+			logger.LogError(exception, "Не вдалося очистити старі events.");
 		}
 	}
 }

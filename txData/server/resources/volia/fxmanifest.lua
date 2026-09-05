@@ -19,41 +19,62 @@ shared_scripts {
 }
 
 client_scripts {
-	'client/features/atlas-map.lua',
+	'client/core/environment.lua',
+	'client/core/map.lua',
+	'client/features/world/time.lua',
+	'client/features/world/weather.lua',
+	'client/features/world/map/los-santos.lua',
+	'client/features/world/map/cayo-perico.lua',
+	'client/features/world/map/casino-roof.lua',
+	'client/features/world/map/prison.lua',
+	'client/features/world/map/terminal-boat.lua',
+	'client/features/world/map/cargo-ship.lua',
+	'client/features/world/map/port-cargo-ship.lua',
+	'client/features/world/map/elysian-island-port.lua',
+	'client/features/world/map/palmer-taylor-power-station.lua',
+	'client/features/world/map/heist-yacht.lua',
+	'client/features/world/map/paleto-bay-yacht.lua',
+	'client/features/world/map/kortz-center.lua',
+	'client/features/world/map/aircraft-carrier.lua',
+	'client/features/world/map/aircraft-carrier-zancudo.lua',
+	'client/features/player-ready.lua',
 	'client/features/spawn.lua',
 }
 
 server_scripts {
 	-- Порядок core важливий: залежності створюються зверху вниз.
 	'server/core/logger.lua',
-	'server/core/player-identifiers.lua',
-	'server/core/dimensions.lua',
+	'server/core/player/identifiers.lua',
+	'server/core/player/state.lua',
+	'server/core/dimensions/manager.lua',
+	'server/core/dimensions/environment.lua',
 	'server/core/service/init.lua',
 	'server/core/service/config.lua',
 	'server/core/service/errors.lua',
 	'server/core/service/response.lua',
-	'server/core/service/state/init.lua',
-	'server/core/service/state/store.lua',
-	'server/core/service/state/registry.lua',
-	'server/core/service/state/player.lua',
 	'server/core/service/pipeline.lua',
-	'server/core/service/api/common/middlewares/service-auth.lua',
-	'server/core/service/api/player/middlewares/identity.lua',
-	'server/core/service/api/player/middlewares/rate-limit.lua',
-	'server/core/service/api/player/middlewares/chain.lua',
-	'server/core/service/api/server/middlewares/chain.lua',
+	'server/core/service/middlewares/common/service-auth.lua',
+	'server/core/service/middlewares/player/identity.lua',
+	'server/core/service/middlewares/player/rate-limit.lua',
+	'server/core/service/middlewares/player/chain.lua',
+	'server/core/service/middlewares/server/chain.lua',
 	'server/core/service/client.lua',
-	'server/core/service/events/health.lua',
 	'server/core/service/events/registry.lua',
-	'server/core/service/state/receiver.lua',
 
 	-- API-методи подій не залежать один від одного.
 	'server/core/service/events/api/*.lua',
 
+	-- Конкретні типи вимірів визначаються фічами.
+	'server/features/dimensions/main.lua',
+	'server/features/dimensions/personal.lua',
+	'server/features/dimensions/shared.lua',
+	'server/features/player-ready.lua',
+	'server/features/world-time.lua',
+	'server/features/world-weather.lua',
+
 	-- Фічі підключення завантажуються явно: порядок важливий для життєвого циклу гравця.
-	'server/features/player/api/resolve.lua',
-	'server/features/player/connecting.lua',
-	'server/features/player/joining.lua',
+	'server/features/connecting.lua',
+	'server/workflows/player-initialization.lua',
 
 	-- Runner має бути останнім: він запускає обробку після реєстрації всіх методів.
 	'server/core/service/events/runner.lua',

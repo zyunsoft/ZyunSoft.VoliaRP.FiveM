@@ -3,7 +3,6 @@ local Events = ServiceClient.Server.Events
 local Runner = Events.Runner or {}
 local running = false
 local hasBeenReady = false
-local kickTriggered = false
 local lastPollFailureKey = nil
 
 local function getErrorKey(error)
@@ -26,49 +25,6 @@ local function logPollFailure(error)
 		('Не вдалося опитати сервіс подій [%s]: %s'):format(
 			tostring(error.code),
 			tostring(error.message)))
-end
-
-local function kickPlayers()
-	local players = GetPlayers()
-
-	if #players == 0 then
-		return
-	end
-
-	Volia.Logger.error(
-		('Сервісні події недоступні, відключаємо гравців: %d'):format(#players))
-
-	for _, playerSource in ipairs(players) do
-		DropPlayer(playerSource, 'Сервер тимчасово недоступний. Спробуйте підключитися пізніше')
-	end
-end
-
-local function kickPlayersOnce()
-	if kickTriggered then
-		return
-	end
-
-	kickTriggered = true
-	kickPlayers()
-end
-
-local function watchHealth()
-	while running do
-		local config = ServiceClient.Core.Config
-		local status = Events.status()
-		local lastSuccessfulPollAt = status.lastSuccessfulPollAt
-		local currentTime = GetGameTimer()
-
-		if hasBeenReady
-			and not kickTriggered
-			and lastSuccessfulPollAt ~= nil
-			and currentTime >= lastSuccessfulPollAt
-			and currentTime - lastSuccessfulPollAt >= config.eventsFailureGraceMilliseconds then
-			kickPlayersOnce()
-		end
-
-		Wait(1000)
-	end
 end
 
 ---@param request function(callback: fun(response: any|nil, error: ServiceError|nil))
@@ -138,9 +94,7 @@ local function run()
 	end
 
 	running = true
-	Events.Health.markStarted()
 	Volia.Logger.info('Запущено обробник сервісних подій')
-	CreateThread(watchHealth)
 
 	CreateThread(function()
 		local config = ServiceClient.Core.Config
@@ -158,7 +112,6 @@ local function run()
 			end, config.requestTimeoutMilliseconds)
 
 			if error ~= nil then
-				Events.Health.markPollFailure(error)
 				logPollFailure(error)
 				Wait(config.eventsPollRetryDelayMilliseconds)
 			else
@@ -169,15 +122,16 @@ local function run()
 				end
 
 				lastPollFailureKey = nil
-				Events.Health.markPollSuccess()
 				hasBeenReady = true
-				kickTriggered = false
 
 				for _, event in ipairs(response and response.events or {}) do
 					local eventError = process(event)
 
 					if eventError ~= nil then
-						Events.Health.markProcessingFailure(eventError)
+						Volia.Logger.error(
+							('Не вдалося обробити сервісну подію [%s]: %s'):format(
+								tostring(eventError.code),
+								tostring(eventError.message)))
 					end
 				end
 
@@ -192,6 +146,8 @@ function Runner.isRunning()
 end
 
 function Runner.start()
+	hasBeenReady = false
+	lastPollFailureKey = nil
 	run()
 end
 
@@ -201,7 +157,8 @@ function Runner.stop()
 	end
 
 	running = false
-	Events.Health.markStopped()
+	hasBeenReady = false
+	lastPollFailureKey = nil
 end
 
 Events.Runner = Runner

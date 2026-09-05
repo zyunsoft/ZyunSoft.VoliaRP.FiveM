@@ -1,7 +1,7 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Cleanup;
 
 /// <summary>
-/// Налаштування очищення старих acknowledged events.
+/// Налаштування очищення notification events.
 /// </summary>
 internal sealed class EventCleanupOptions
 {

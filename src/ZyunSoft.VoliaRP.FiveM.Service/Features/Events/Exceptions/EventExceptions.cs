@@ -70,14 +70,6 @@ public sealed class EventLeaseDurationMustBeGreaterThanZeroException : EventExce
 	}
 }
 
-public sealed class EventAlreadyAcknowledgedException : EventException
-{
-	public EventAlreadyAcknowledgedException()
-		: base("event_already_acknowledged", "EventAlreadyAcknowledged", "Подія вже підтверджена.")
-	{
-	}
-}
-
 public sealed class EventAlreadyLeasedException : EventException
 {
 	public EventAlreadyLeasedException()

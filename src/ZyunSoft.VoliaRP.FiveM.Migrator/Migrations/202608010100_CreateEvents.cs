@@ -30,17 +30,20 @@ public sealed class CreateEvents : Migration
 				.WithColumn("attempt_count")
 					.AsCustom("integer CHECK (attempt_count >= 0)")
 					.NotNullable()
-					.WithDefaultValue(0)
-				.WithColumn("acknowledged_at").AsDateTimeOffset().Nullable();
+					.WithDefaultValue(0);
 
 			_ = Create.Index("ix_events_sequence")
 				.OnTable(DatabaseTableNames.Events)
 				.OnColumn("sequence").Ascending()
 				.WithOptions().Unique();
 
+			_ = Create.Index("ix_events_created_at")
+				.OnTable(DatabaseTableNames.Events)
+				.OnColumn("created_at").Ascending();
+
 			_ = Create.Index("ix_events_poll")
 				.OnTable(DatabaseTableNames.Events)
-				.OnColumn("acknowledged_at").Ascending()
+				.OnColumn("created_at").Ascending()
 				.OnColumn("lease_until").Ascending()
 				.OnColumn("sequence").Ascending();
 		}

@@ -1,22 +1,39 @@
 local Response = {}
 local ServiceClient = Volia.ServiceClient
 
-local function decode(body)
+---@class ServiceProblemDetails
+---@field type string|nil
+---@field title string|nil
+---@field status number|nil
+---@field detail string|nil
+---@field instance string|nil
+---@field code string|nil
+---@field traceId string|nil
+
+---@param body string|nil
+---@return table|nil
+local function decodeObject(body)
 	if body == nil or body == '' then
-		return nil, nil
+		return nil
 	end
 
 	local ok, value = pcall(json.decode, body)
 
-	if not ok then
-		return nil, ServiceClient.Core.Errors.create(
-			'invalid_response',
-			'Сервіс повернув некоректну JSON-відповідь.',
-			nil,
-			nil)
+	if not ok or type(value) ~= 'table' then
+		return nil
 	end
 
-	return value, nil
+	return value
+end
+
+---@param value any
+---@return string|nil
+local function readString(value)
+	if type(value) ~= 'string' or value == '' then
+		return nil
+	end
+
+	return value
 end
 
 ---@param status number
@@ -27,9 +44,11 @@ function Response.parse(status, body, transportError)
 	if transportError ~= nil and transportError ~= '' then
 		return nil, ServiceClient.Core.Errors.create(
 			'transport_error',
-			transportError,
+			'Не вдалося отримати відповідь від сервісу.',
 			nil,
-			nil)
+			{
+				transportError = transportError,
+			})
 	end
 
 	if status == nil or status <= 0 then
@@ -37,33 +56,37 @@ function Response.parse(status, body, transportError)
 			'transport_error',
 			'Не вдалося отримати відповідь від сервісу.',
 			nil,
-			nil)
+			{
+				transportError = transportError,
+			})
 	end
 
 	if status >= 200 and status < 300 then
-		return decode(body)
-	end
+		if body == nil or body == '' then
+			return nil, nil
+		end
 
-	local details = nil
-	local decoded = nil
-
-	if body ~= nil and body ~= '' then
 		local ok, value = pcall(json.decode, body)
 
-		if ok and type(value) == 'table' then
-			decoded = value
-			details = value
+		if not ok then
+			return nil, ServiceClient.Core.Errors.create(
+				'invalid_response',
+				'Сервіс повернув некоректну JSON-відповідь.',
+				nil,
+				nil)
 		end
+
+		return value, nil
 	end
 
+	---@type ServiceProblemDetails|nil
+	local details = decodeObject(body)
 	local code = 'http_' .. tostring(status)
 	local message = 'Сервіс повернув помилку HTTP ' .. tostring(status) .. '.'
 
-	if decoded ~= nil then
-		code = decoded.code or code
-		message = decoded.detail or decoded.title or message
-	elseif body ~= nil and body ~= '' then
-		message = body
+	if details ~= nil then
+		code = readString(details.code) or code
+		message = readString(details.title) or readString(details.detail) or message
 	end
 
 	return nil, ServiceClient.Core.Errors.create(code, message, status, details)

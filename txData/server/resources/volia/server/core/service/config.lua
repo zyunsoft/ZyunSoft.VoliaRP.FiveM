@@ -31,10 +31,4 @@ ServiceClient.Core.Config = {
 		1000),
 	eventsPollTake = readNumber('Service__Events__PollTake', 50),
 	eventsPollLeaseSeconds = readNumber('Service__Events__PollLeaseSeconds', 30),
-	eventsHealthTimeoutMilliseconds = readNumber(
-		'Service__Events__HealthTimeoutMilliseconds',
-		10000),
-	eventsFailureGraceMilliseconds = readNumber(
-		'Service__Events__FailureGraceMilliseconds',
-		30000),
 }

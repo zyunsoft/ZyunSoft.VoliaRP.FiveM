@@ -1,0 +1,236 @@
+Volia = Volia or {}
+
+local Map = Volia.Map or {}
+Volia.Map = Map
+
+Map.Kind = {
+	ISLAND = 'island',
+	RADAR = 'radar',
+}
+
+local profiles = {}
+local profileOrder = {}
+local activeProfile
+local activeZoom = 0
+local running = true
+
+local profileCheckIntervalMilliseconds = 500
+local inactiveRadarWaitMilliseconds = 250
+
+local function normalizeRadius(value, fallback)
+	local radius = tonumber(value)
+	if radius == nil or radius <= 0 then
+		return fallback
+	end
+
+	return radius
+end
+
+local function normalizePriority(value)
+	local priority = tonumber(value)
+	if priority == nil then
+		return 0
+	end
+
+	return math.floor(priority)
+end
+
+local function prepareProfile(profile)
+	if type(profile) ~= 'table'
+		or type(profile.name) ~= 'string'
+		or profile.name == ''
+		or (profile.kind ~= Map.Kind.ISLAND and profile.kind ~= Map.Kind.RADAR)
+		or type(profile.center) ~= 'vector3' then
+		return nil
+	end
+
+	if profile.radarOrigin ~= nil and type(profile.radarOrigin) ~= 'vector2' then
+		return nil
+	end
+
+	local preparedProfile = {
+		name = profile.name,
+		kind = profile.kind,
+		center = profile.center,
+		enterRadius = normalizeRadius(profile.enterRadius, 500.0),
+		exitRadius = normalizeRadius(profile.exitRadius, nil),
+		priority = normalizePriority(profile.priority),
+		getZoom = profile.getZoom,
+		interior = profile.interior,
+		radarOrigin = profile.radarOrigin or vec2(profile.center.x, profile.center.y),
+		heading = math.floor(tonumber(profile.heading) or 0) % 360,
+		zoom = math.floor(tonumber(profile.zoom) or 0),
+	}
+
+	if preparedProfile.exitRadius == nil
+		or preparedProfile.exitRadius < preparedProfile.enterRadius then
+		preparedProfile.exitRadius = preparedProfile.enterRadius + 100.0
+	end
+
+	if preparedProfile.kind == Map.Kind.RADAR
+		and type(preparedProfile.interior) ~= 'string' then
+		return nil
+	end
+
+	if preparedProfile.getZoom ~= nil
+		and type(preparedProfile.getZoom) ~= 'function' then
+		return nil
+	end
+
+	preparedProfile.interiorHash = preparedProfile.interior ~= nil
+		and GetHashKey(preparedProfile.interior)
+		or nil
+
+	return preparedProfile
+end
+
+---@param profile table
+---@return boolean
+function Map.register(profile)
+	local preparedProfile = prepareProfile(profile)
+	if preparedProfile == nil then
+		return false
+	end
+
+	if profiles[preparedProfile.name] == nil then
+		profileOrder[#profileOrder + 1] = preparedProfile.name
+	end
+
+	profiles[preparedProfile.name] = preparedProfile
+	return true
+end
+
+---@return string|nil
+function Map.getActiveProfile()
+	return activeProfile and activeProfile.name or nil
+end
+
+local function getPlayerCoords()
+	local playerPed = PlayerPedId()
+	if not DoesEntityExist(playerPed) then
+		return nil, nil
+	end
+
+	return GetEntityCoords(playerPed), playerPed
+end
+
+local function getDistance(profile, playerCoords)
+	return #(playerCoords - profile.center)
+end
+
+local function profileHasPriority(left, right, playerCoords)
+	if right == nil then
+		return true
+	end
+
+	if left.priority ~= right.priority then
+		return left.priority > right.priority
+	end
+
+	-- За однакового пріоритету зберігаємо поточну схему до виходу з її радіуса.
+	if left == activeProfile then
+		return true
+	end
+	if right == activeProfile then
+		return false
+	end
+
+	return getDistance(left, playerCoords) < getDistance(right, playerCoords)
+end
+
+local function resolveProfile(playerCoords)
+	local resolvedProfile
+	for _, profileName in ipairs(profileOrder) do
+		local profile = profiles[profileName]
+		local radius = profile == activeProfile and profile.exitRadius or profile.enterRadius
+		if getDistance(profile, playerCoords) <= radius
+			and profileHasPriority(profile, resolvedProfile, playerCoords) then
+			resolvedProfile = profile
+		end
+	end
+
+	return resolvedProfile
+end
+
+local function resolveZoom(profile, playerCoords, playerPed)
+	if profile == nil or type(profile.getZoom) ~= 'function' then
+		return profile and profile.zoom or 0
+	end
+
+	local success, zoom = pcall(profile.getZoom, playerCoords, playerPed)
+	if not success then
+		return profile.zoom
+	end
+
+	return math.floor(tonumber(zoom) or profile.zoom)
+end
+
+local function applyProfile(profile, zoom)
+	activeZoom = zoom
+	if activeProfile == profile then
+		return
+	end
+
+	activeProfile = profile
+	SetUseIslandMap(profile ~= nil and profile.kind == Map.Kind.ISLAND)
+end
+
+local function refreshProfile()
+	local playerCoords, playerPed = getPlayerCoords()
+	if playerCoords == nil then
+		return
+	end
+
+	local profile = resolveProfile(playerCoords)
+	applyProfile(profile, resolveZoom(profile, playerCoords, playerPed))
+end
+
+local function renderRadarProfile(profile)
+	SetRadarAsExteriorThisFrame()
+	SetRadarAsInteriorThisFrame(
+		profile.interiorHash,
+		profile.radarOrigin.x,
+		profile.radarOrigin.y,
+		profile.heading,
+		activeZoom)
+end
+
+CreateThread(function()
+	while running and not NetworkIsSessionStarted() do
+		Wait(0)
+	end
+
+	if not running then
+		return
+	end
+
+	refreshProfile()
+
+	while running do
+		Wait(profileCheckIntervalMilliseconds)
+		refreshProfile()
+	end
+end)
+
+CreateThread(function()
+	while running do
+		local profile = activeProfile
+		if profile ~= nil and profile.kind == Map.Kind.RADAR then
+			renderRadarProfile(profile)
+			Wait(0)
+		else
+			Wait(inactiveRadarWaitMilliseconds)
+		end
+	end
+end)
+
+AddEventHandler('onClientResourceStop', function(resourceName)
+	if resourceName ~= GetCurrentResourceName() then
+		return
+	end
+
+	running = false
+	activeProfile = nil
+	activeZoom = 0
+	SetUseIslandMap(false)
+end)
