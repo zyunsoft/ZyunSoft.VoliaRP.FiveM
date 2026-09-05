@@ -4,9 +4,10 @@ Volia.Player = Volia.Player or {}
 local State = Volia.Player.State or {}
 Volia.Player.State = State
 local statePrefix = 'volia:'
-local userIdKey = 'userId'
+local stateKeys = Volia.Player.StateKey
 local registeredKeys = {
-	[userIdKey] = true,
+	[stateKeys.USER_ID] = true,
+	[stateKeys.PHASE] = true,
 }
 
 local function composeKey(key)
@@ -67,23 +68,35 @@ function State.registerKey(key)
 end
 
 ---@param playerSource number
-function State.resetPlayer(playerSource)
+---@param excludedKeys table<string, boolean>|nil
+---@return boolean
+function State.resetPlayer(playerSource, excludedKeys)
+	local player = Player(playerSource)
+	if player == nil then
+		return false
+	end
+
 	for key in pairs(registeredKeys) do
-		if key ~= userIdKey then
-			State.set(playerSource, key, nil, false)
+		if key ~= stateKeys.USER_ID
+			and (excludedKeys == nil or excludedKeys[key] ~= true) then
+			if not State.set(playerSource, key, nil, false) then
+				return false
+			end
 		end
 	end
+
+	return true
 end
 
 ---@param playerSource number
 ---@return string|nil
 function State.getUserId(playerSource)
-	return State.get(playerSource, userIdKey)
+	return State.get(playerSource, stateKeys.USER_ID)
 end
 
 ---@param playerSource number
 ---@param userId number|string
 ---@return boolean
 function State.setUserId(playerSource, userId)
-	return State.set(playerSource, userIdKey, tostring(userId), false)
+	return State.set(playerSource, stateKeys.USER_ID, tostring(userId), false)
 end

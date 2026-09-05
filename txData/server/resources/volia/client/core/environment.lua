@@ -5,7 +5,12 @@ Volia.DimensionEnvironment = DimensionEnvironment
 
 local environmentSyncEvent = 'volia:environment:sync'
 local channelSyncEvent = 'volia:environment:channel-sync'
+local environmentRequestEvent = 'volia:environment:request'
 local channelHandlers = {}
+
+function DimensionEnvironment.requestSync()
+	TriggerServerEvent(environmentRequestEvent)
+end
 
 local function notifyChannel(channel, payload, snapshot)
 	local handlers = channelHandlers[channel]

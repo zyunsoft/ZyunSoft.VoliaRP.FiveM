@@ -5,6 +5,7 @@ Volia.DimensionEnvironment = DimensionEnvironment
 
 local environmentSyncEvent = 'volia:environment:sync'
 local channelSyncEvent = 'volia:environment:channel-sync'
+local environmentRequestEvent = 'volia:environment:request'
 local channelProviders = {}
 local bucketConfigurations = {}
 local nextSnapshotRevision = 0
@@ -250,3 +251,8 @@ function DimensionEnvironment.syncChannelAll(channel)
 		end
 	end
 end
+
+RegisterNetEvent(environmentRequestEvent)
+AddEventHandler(environmentRequestEvent, function()
+	DimensionEnvironment.syncPlayer(source)
+end)

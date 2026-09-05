@@ -1,11 +1,45 @@
+Volia = Volia or {}
+Volia.Player = Volia.Player or {}
+
+local PlayerSpawn = Volia.Player.Spawn or {}
+Volia.Player.Spawn = PlayerSpawn
+
 local airportSpawn = vector4(-1037.71, -2737.46, 20.17, 329.0)
-local playerResetEvent = 'volia:player:reset'
+local initialPedModel = 'a_c_rabbit_01'
+local initialPedModelHash = GetHashKey(initialPedModel)
 local activeSpawnAttempt
 local nextSpawnAttempt = 0
 local spawnQueued = false
 local spawnInProgress = false
 
-local function startAirportSpawn()
+---@return boolean
+function PlayerSpawn.applyInitialModel()
+	if GetEntityModel(PlayerPedId()) == initialPedModelHash then
+		return true
+	end
+
+	if not IsModelInCdimage(initialPedModelHash)
+		or not IsModelValid(initialPedModelHash) then
+		return false
+	end
+
+	RequestModel(initialPedModelHash)
+	local deadline = GetGameTimer() + 5000
+	while not HasModelLoaded(initialPedModelHash)
+		and GetGameTimer() < deadline do
+		Wait(0)
+	end
+
+	if not HasModelLoaded(initialPedModelHash) then
+		return false
+	end
+
+	SetPlayerModel(PlayerId(), initialPedModelHash)
+	SetModelAsNoLongerNeeded(initialPedModelHash)
+	return GetEntityModel(PlayerPedId()) == initialPedModelHash
+end
+
+function PlayerSpawn.startAirport()
 	if spawnInProgress then
 		spawnQueued = true
 		return
@@ -38,7 +72,7 @@ local function startAirportSpawn()
 
 		activeSpawnAttempt = nil
 		spawnInProgress = false
-		startAirportSpawn()
+		PlayerSpawn.startAirport()
 	end)
 end
 
@@ -71,13 +105,10 @@ AddEventHandler('playerSpawned', function()
 		spawnQueued = false
 		CreateThread(function()
 			Wait(0)
-			startAirportSpawn()
+			PlayerSpawn.startAirport()
 		end)
 	end
 end)
-
-RegisterNetEvent(playerResetEvent)
-AddEventHandler(playerResetEvent, startAirportSpawn)
 
 AddEventHandler('onClientResourceStart', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then

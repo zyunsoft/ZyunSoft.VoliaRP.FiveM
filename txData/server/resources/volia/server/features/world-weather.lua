@@ -1,7 +1,6 @@
 Volia = Volia or {}
 
 local DimensionEnvironment = Volia.DimensionEnvironment
-local PlayerReady = Volia.Player.Ready
 local ServiceClient = Volia.ServiceClient
 local Events = ServiceClient.Server.Events
 
@@ -422,10 +421,6 @@ Events.register(weatherUpdatedEvent, function(event, done)
 			tostring(profile.weatherType)))
 
 	done(nil)
-end)
-
-PlayerReady.onReady(function(playerSource)
-	DimensionEnvironment.syncPlayer(playerSource)
 end)
 
 local function loadCurrentProfile()

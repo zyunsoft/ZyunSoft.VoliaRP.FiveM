@@ -2,7 +2,6 @@ Volia = Volia or {}
 
 local DimensionEnvironment = Volia.DimensionEnvironment
 local Dimensions = Volia.Dimensions
-local PlayerReady = Volia.Player.Ready
 
 local WorldTime = Volia.WorldTime or {}
 Volia.WorldTime = WorldTime
@@ -117,10 +116,6 @@ end)
 
 Dimensions.onReleased(function(dimension)
 	DimensionEnvironment.clear(dimension.bucket)
-end)
-
-PlayerReady.onReady(function(playerSource)
-	DimensionEnvironment.syncPlayer(playerSource)
 end)
 
 AddEventHandler('onServerResourceStart', function(resourceName)

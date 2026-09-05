@@ -13,57 +13,398 @@ public sealed class CreateInventories : Migration
 	/// <inheritdoc />
 	public override void Up()
 	{
-		if (!Schema.Table(DatabaseTableNames.InventoryTemplates).Exists())
-		{
-			_ = Create.Table(DatabaseTableNames.InventoryTemplates)
-				.WithColumn("owner_type").AsInt16().NotNullable().PrimaryKey()
-				.WithColumn("type").AsInt16().NotNullable().PrimaryKey()
-				.WithColumn("slot_count").AsInt32().NotNullable()
-				.WithColumn("max_weight_grams").AsInt32().Nullable()
-				.WithColumn("allow_nested").AsBoolean().NotNullable()
-					.WithDefaultValue(false)
-				.WithColumn("allow_stacking").AsBoolean().NotNullable()
-					.WithDefaultValue(true)
-				.WithColumn("is_active").AsBoolean().NotNullable()
-					.WithDefaultValue(true)
-				.WithColumn("created_at").AsDateTimeOffset().NotNullable()
-					.WithDefault(SystemMethods.CurrentUTCDateTime)
-				.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
-					.WithDefault(SystemMethods.CurrentUTCDateTime);
-		}
-
-		if (!Schema.Table(DatabaseTableNames.Inventories).Exists())
-		{
-			_ = Create.Table(DatabaseTableNames.Inventories)
-				.WithColumn("owner_type").AsInt16().NotNullable().PrimaryKey()
-				.WithColumn("owner_id").AsInt64().NotNullable().PrimaryKey()
-				.WithColumn("type").AsInt16().NotNullable().PrimaryKey()
-				.WithColumn("created_at").AsDateTimeOffset().NotNullable()
-					.WithDefault(SystemMethods.CurrentUTCDateTime)
-				.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
-					.WithDefault(SystemMethods.CurrentUTCDateTime);
-		}
-
-		if (!Schema.Table(DatabaseTableNames.Inventories)
-				.Constraint("fk_inventories_inventory_template")
-				.Exists())
-		{
-			_ = Create.ForeignKey("fk_inventories_inventory_template")
-				.FromTable(DatabaseTableNames.Inventories)
-				.ForeignColumns("owner_type", "type")
-				.ToTable(DatabaseTableNames.InventoryTemplates)
-				.PrimaryColumns("owner_type", "type");
-		}
+		CreateInventoryTemplates();
+		CreateInventoryRecords();
+		CreateInventoryTemplateForeignKey();
+		CreateItemDefinitions();
+		CreateItemInstances();
+		CreateItemOperations();
+		CreateInventoryItems();
+		CreateItemOperationItems();
+		CreateItemTransfers();
+		CreateItemForeignKeys();
 	}
 
 	/// <inheritdoc />
 	public override void Down()
 	{
+		DeleteItemTransfers();
+		DeleteItemOperationItems();
+		DeleteInventoryItems();
+		DeleteItemOperations();
+		DeleteItemInstances();
+		DeleteItemDefinitions();
+		DeleteInventories();
+		DeleteInventoryTemplates();
+	}
+
+	private void CreateInventoryTemplates()
+	{
+		if (Schema.Table(DatabaseTableNames.InventoryTemplates).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.InventoryTemplates)
+			.WithColumn("owner_type").AsInt16().NotNullable()
+			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("slot_count").AsInt32().NotNullable()
+			.WithColumn("max_weight_grams").AsInt32().Nullable()
+			.WithColumn("allow_nested").AsBoolean().NotNullable()
+				.WithDefaultValue(false)
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime)
+			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.PrimaryKey("pk_inventory_templates")
+			.OnTable(DatabaseTableNames.InventoryTemplates)
+			.Columns("owner_type", "type");
+	}
+
+	private void CreateInventoryRecords()
+	{
+		if (Schema.Table(DatabaseTableNames.Inventories).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.Inventories)
+			.WithColumn("owner_type").AsInt16().NotNullable()
+			.WithColumn("owner_id").AsInt64().NotNullable()
+			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("current_weight_grams").AsInt64().NotNullable()
+				.WithDefaultValue(0)
+			.WithColumn("revision").AsInt32().NotNullable()
+				.WithDefaultValue(0)
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime)
+			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.PrimaryKey("pk_inventories")
+			.OnTable(DatabaseTableNames.Inventories)
+			.Columns("owner_type", "owner_id", "type");
+	}
+
+	private void CreateInventoryTemplateForeignKey()
+	{
+		if (Schema.Table(DatabaseTableNames.Inventories)
+				.Constraint("fk_inventories_inventory_template")
+				.Exists())
+		{
+			return;
+		}
+
+		_ = Create.ForeignKey("fk_inventories_inventory_template")
+			.FromTable(DatabaseTableNames.Inventories)
+			.ForeignColumns("owner_type", "type")
+			.ToTable(DatabaseTableNames.InventoryTemplates)
+			.PrimaryColumns("owner_type", "type");
+	}
+
+	private void CreateItemDefinitions()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemDefinitions).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.ItemDefinitions)
+			.WithColumn("id").AsInt64().NotNullable().PrimaryKey().Identity()
+			.WithColumn("code").AsString(256).NotNullable()
+			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("weight_grams").AsInt64().NotNullable()
+				.WithDefaultValue(0)
+			.WithColumn("is_stackable").AsBoolean().NotNullable()
+				.WithDefaultValue(false)
+			.WithColumn("max_stack_quantity").AsInt32().NotNullable()
+				.WithDefaultValue(1)
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime)
+			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.Index("ux_item_definitions_code")
+			.OnTable(DatabaseTableNames.ItemDefinitions)
+			.OnColumn("code").Ascending()
+			.WithOptions().Unique();
+	}
+
+	private void CreateItemInstances()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemInstances).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.ItemInstances)
+			.WithColumn("id").AsInt64().NotNullable().PrimaryKey().Identity()
+			.WithColumn("definition_id").AsInt64().NotNullable()
+			.WithColumn("quantity").AsInt32().NotNullable()
+				.WithDefaultValue(1)
+			.WithColumn("status").AsInt16().NotNullable()
+				.WithDefaultValue(1)
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime)
+			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.Index("ix_item_instances_definition")
+			.OnTable(DatabaseTableNames.ItemInstances)
+			.OnColumn("definition_id").Ascending();
+	}
+
+	private void CreateItemOperations()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemOperations).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.ItemOperations)
+			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
+			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("source_type").AsInt16().Nullable()
+			.WithColumn("source_id").AsInt64().Nullable()
+			.WithColumn("actor_type").AsInt16().Nullable()
+			.WithColumn("actor_id").AsInt64().Nullable()
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.Index("ix_item_operations_created_at")
+			.OnTable(DatabaseTableNames.ItemOperations)
+			.OnColumn("created_at").Ascending();
+	}
+
+	private void CreateInventoryItems()
+	{
+		if (Schema.Table(DatabaseTableNames.InventoryItems).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.InventoryItems)
+			.WithColumn("owner_type").AsInt16().NotNullable()
+			.WithColumn("owner_id").AsInt64().NotNullable()
+			.WithColumn("inventory_type").AsInt16().NotNullable()
+			.WithColumn("slot_index").AsInt32().NotNullable()
+			.WithColumn("item_instance_id").AsInt64().NotNullable()
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime)
+			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.PrimaryKey("pk_inventory_items")
+			.OnTable(DatabaseTableNames.InventoryItems)
+			.Columns("owner_type", "owner_id", "inventory_type", "slot_index");
+
+		_ = Create.Index("ux_inventory_items_item_instance")
+			.OnTable(DatabaseTableNames.InventoryItems)
+			.OnColumn("item_instance_id").Ascending()
+			.WithOptions().Unique();
+	}
+
+	private void CreateItemOperationItems()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemOperationItems).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.ItemOperationItems)
+			.WithColumn("operation_id").AsGuid().NotNullable()
+			.WithColumn("item_instance_id").AsInt64().NotNullable()
+			.WithColumn("direction").AsInt16().NotNullable()
+			.WithColumn("quantity").AsInt32().NotNullable()
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.PrimaryKey("pk_item_operation_items")
+			.OnTable(DatabaseTableNames.ItemOperationItems)
+			.Columns("operation_id", "item_instance_id", "direction");
+
+		_ = Create.Index("ix_item_operation_items_item_instance")
+			.OnTable(DatabaseTableNames.ItemOperationItems)
+			.OnColumn("item_instance_id").Ascending();
+	}
+
+	private void CreateItemTransfers()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemTransfers).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(DatabaseTableNames.ItemTransfers)
+			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
+			.WithColumn("operation_id").AsGuid().NotNullable()
+			.WithColumn("item_instance_id").AsInt64().NotNullable()
+			.WithColumn("quantity").AsInt32().NotNullable()
+			.WithColumn("from_owner_type").AsInt16().NotNullable()
+			.WithColumn("from_owner_id").AsInt64().NotNullable()
+			.WithColumn("from_inventory_type").AsInt16().NotNullable()
+			.WithColumn("to_owner_type").AsInt16().NotNullable()
+			.WithColumn("to_owner_id").AsInt64().NotNullable()
+			.WithColumn("to_inventory_type").AsInt16().NotNullable()
+			.WithColumn("reason").AsInt16().NotNullable()
+			.WithColumn("actor_type").AsInt16().Nullable()
+			.WithColumn("actor_id").AsInt64().Nullable()
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.Index("ix_item_transfers_item_instance")
+			.OnTable(DatabaseTableNames.ItemTransfers)
+			.OnColumn("item_instance_id").Ascending();
+
+		_ = Create.Index("ix_item_transfers_created_at")
+			.OnTable(DatabaseTableNames.ItemTransfers)
+			.OnColumn("created_at").Ascending();
+	}
+
+	private void CreateItemForeignKeys()
+	{
+		CreateForeignKeyIfMissing(
+			"fk_item_instances_definition",
+			DatabaseTableNames.ItemInstances,
+			["definition_id"],
+			DatabaseTableNames.ItemDefinitions,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_inventory_items_inventory",
+			DatabaseTableNames.InventoryItems,
+			["owner_type", "owner_id", "inventory_type"],
+			DatabaseTableNames.Inventories,
+			["owner_type", "owner_id", "type"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_inventory_items_item_instance",
+			DatabaseTableNames.InventoryItems,
+			["item_instance_id"],
+			DatabaseTableNames.ItemInstances,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_operation_items_operation",
+			DatabaseTableNames.ItemOperationItems,
+			["operation_id"],
+			DatabaseTableNames.ItemOperations,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_operation_items_item_instance",
+			DatabaseTableNames.ItemOperationItems,
+			["item_instance_id"],
+			DatabaseTableNames.ItemInstances,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_transfers_operation",
+			DatabaseTableNames.ItemTransfers,
+			["operation_id"],
+			DatabaseTableNames.ItemOperations,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_transfers_item_instance",
+			DatabaseTableNames.ItemTransfers,
+			["item_instance_id"],
+			DatabaseTableNames.ItemInstances,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_transfers_from_inventory",
+			DatabaseTableNames.ItemTransfers,
+			["from_owner_type", "from_owner_id", "from_inventory_type"],
+			DatabaseTableNames.Inventories,
+			["owner_type", "owner_id", "type"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_transfers_to_inventory",
+			DatabaseTableNames.ItemTransfers,
+			["to_owner_type", "to_owner_id", "to_inventory_type"],
+			DatabaseTableNames.Inventories,
+			["owner_type", "owner_id", "type"]);
+	}
+
+	private void CreateForeignKeyIfMissing(
+		string name,
+		string fromTable,
+		string[] foreignColumns,
+		string toTable,
+		string[] primaryColumns)
+	{
+		if (Schema.Table(fromTable).Constraint(name).Exists())
+		{
+			return;
+		}
+
+		_ = Create.ForeignKey(name)
+			.FromTable(fromTable)
+			.ForeignColumns(foreignColumns)
+			.ToTable(toTable)
+			.PrimaryColumns(primaryColumns);
+	}
+
+	private void DeleteItemTransfers()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemTransfers).Exists())
+		{
+			_ = Delete.Table(DatabaseTableNames.ItemTransfers);
+		}
+	}
+
+	private void DeleteItemOperationItems()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemOperationItems).Exists())
+		{
+			_ = Delete.Table(DatabaseTableNames.ItemOperationItems);
+		}
+	}
+
+	private void DeleteInventoryItems()
+	{
+		if (Schema.Table(DatabaseTableNames.InventoryItems).Exists())
+		{
+			_ = Delete.Table(DatabaseTableNames.InventoryItems);
+		}
+	}
+
+	private void DeleteItemOperations()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemOperations).Exists())
+		{
+			_ = Delete.Table(DatabaseTableNames.ItemOperations);
+		}
+	}
+
+	private void DeleteItemInstances()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemInstances).Exists())
+		{
+			_ = Delete.Table(DatabaseTableNames.ItemInstances);
+		}
+	}
+
+	private void DeleteItemDefinitions()
+	{
+		if (Schema.Table(DatabaseTableNames.ItemDefinitions).Exists())
+		{
+			_ = Delete.Table(DatabaseTableNames.ItemDefinitions);
+		}
+	}
+
+	private void DeleteInventories()
+	{
 		if (Schema.Table(DatabaseTableNames.Inventories).Exists())
 		{
 			_ = Delete.Table(DatabaseTableNames.Inventories);
 		}
+	}
 
+	private void DeleteInventoryTemplates()
+	{
 		if (Schema.Table(DatabaseTableNames.InventoryTemplates).Exists())
 		{
 			_ = Delete.Table(DatabaseTableNames.InventoryTemplates);

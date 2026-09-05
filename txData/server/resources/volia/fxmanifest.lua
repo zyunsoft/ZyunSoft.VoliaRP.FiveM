@@ -19,6 +19,7 @@ shared_scripts {
 }
 
 client_scripts {
+	'client/core/player/state.lua',
 	'client/core/environment.lua',
 	'client/core/map.lua',
 	'client/features/world/time.lua',
@@ -37,8 +38,10 @@ client_scripts {
 	'client/features/world/map/kortz-center.lua',
 	'client/features/world/map/aircraft-carrier.lua',
 	'client/features/world/map/aircraft-carrier-zancudo.lua',
-	'client/features/player-ready.lua',
-	'client/features/spawn.lua',
+	'client/features/interface/branding.lua',
+	'client/features/interface/controls.lua',
+	'client/features/player/spawn.lua',
+	'client/features/player/phase/initial.lua',
 }
 
 server_scripts {
@@ -68,13 +71,15 @@ server_scripts {
 	'server/features/dimensions/main.lua',
 	'server/features/dimensions/personal.lua',
 	'server/features/dimensions/shared.lua',
-	'server/features/player-ready.lua',
 	'server/features/world-time.lua',
 	'server/features/world-weather.lua',
 
 	-- Фічі підключення завантажуються явно: порядок важливий для життєвого циклу гравця.
 	'server/features/connecting.lua',
-	'server/workflows/player-initialization.lua',
+	'server/features/player/phase/manager.lua',
+	'server/features/player/phase/initial.lua',
+	'server/features/player/phase/environment.lua',
+	'server/workflows/player/session.lua',
 
 	-- Runner має бути останнім: він запускає обробку після реєстрації всіх методів.
 	'server/core/service/events/runner.lua',
