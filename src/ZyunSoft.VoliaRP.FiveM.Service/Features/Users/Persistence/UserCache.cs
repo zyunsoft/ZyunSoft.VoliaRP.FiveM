@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identifiers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
@@ -24,31 +23,6 @@ internal sealed class UserCache(
 	internal Task<UserModel?> FindByIdAsync(long id, CancellationToken cancellationToken = default)
 	{
 		return GetAsync(ComposeIdKey(id), cancellationToken);
-	}
-
-	internal Task<UserModel?> FindByIdentifiersAsync(
-		UserIdentifiers identifiers,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(identifiers);
-
-		return GetByAliasAsync(ComposeIdentifiersKey(identifiers), IdKeyPrefix, cancellationToken);
-	}
-
-	internal Task<UserModel?> FindByAnyIdentifierAsync(
-		UserIdentifiers identifiers,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(identifiers);
-
-		return GetByAnyAliasAsync(
-			[
-				ComposeFiveMKey(identifiers.FiveM),
-				ComposeLicenseKey(identifiers.License),
-				ComposeDiscordKey(identifiers.Discord)
-			],
-			IdKeyPrefix,
-			cancellationToken);
 	}
 
 	internal Task StoreAsync(UserModel model, CancellationToken cancellationToken = default)
@@ -91,24 +65,8 @@ internal sealed class UserCache(
 		[
 			ComposeFiveMKey(model.FiveM),
 			ComposeLicenseKey(model.License),
-			ComposeDiscordKey(model.Discord),
-			ComposeIdentifiersKey(model)
+			ComposeDiscordKey(model.Discord)
 		];
-	}
-
-	private string ComposeIdentifiersKey(UserIdentifiers identifiers)
-	{
-		return ComposeIdentifiersKey(identifiers.FiveM, identifiers.License, identifiers.Discord);
-	}
-
-	private string ComposeIdentifiersKey(UserModel model)
-	{
-		return ComposeIdentifiersKey(model.FiveM, model.License, model.Discord);
-	}
-
-	private string ComposeIdentifiersKey(string fivem, string license, string discord)
-	{
-		return ComposeKey($"users:v2:identifiers:{Escape(fivem)}:{Escape(license)}:{Escape(discord)}");
 	}
 
 	private string ComposeFiveMKey(string value)

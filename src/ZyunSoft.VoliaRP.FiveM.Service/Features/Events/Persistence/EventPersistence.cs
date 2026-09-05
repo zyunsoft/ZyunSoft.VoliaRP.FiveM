@@ -1,4 +1,5 @@
 using Dapper;
+
 using Microsoft.Extensions.Options;
 
 using Npgsql;

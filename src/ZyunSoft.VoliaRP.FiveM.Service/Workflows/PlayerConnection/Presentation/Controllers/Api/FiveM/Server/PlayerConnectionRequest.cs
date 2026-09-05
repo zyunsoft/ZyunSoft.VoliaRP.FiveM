@@ -7,9 +7,9 @@ public sealed class PlayerConnectionRequest
 {
 	public string? FiveM { get; init; }
 
-	public string? License { get; init; }
+	public string License { get; init; } = string.Empty;
 
 	public string? Discord { get; init; }
 
-	public string? Ip { get; init; }
+	public string Ip { get; init; } = string.Empty;
 }

@@ -36,15 +36,12 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 	deferrals.defer()
 	Wait(0)
 	local identifiers = Identifiers.read(playerSource)
+	local license = Identifiers.getLicense(identifiers)
+	local ip = Identifiers.getIp(identifiers)
 
-	if identifiers.fivem == nil then
+	if license == nil or ip == nil then
 		return deferrals.done(
-			'Увійдіть у свій обліковий запис Cfx.re і повторіть спробу')
-	end
-
-	if identifiers.discord == nil then
-		return deferrals.done(
-			'Прив’яжіть Discord до свого облікового запису https://portal.cfx.re/account/linked-accounts та повторіть спробу')
+			'Не вдалося отримати обов’язкові ідентифікатори підключення. Перезапустіть FiveM і повторіть спробу')
 	end
 
 	PlayerConnection.resolve(identifiers, function(response, connectionError)

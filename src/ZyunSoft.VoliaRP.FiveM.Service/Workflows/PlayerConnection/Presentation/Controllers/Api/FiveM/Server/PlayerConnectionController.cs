@@ -21,11 +21,11 @@ public sealed class PlayerConnectionController(
 		ArgumentNullException.ThrowIfNull(request);
 
 		User user = await workflow.ExecuteAsync(
-			new UserIdentifiers(
-				request.FiveM ?? string.Empty,
-				request.License ?? string.Empty,
-				request.Discord ?? string.Empty),
-				request.Ip ?? string.Empty,
+			new UserConnectionIdentifiers(
+				request.FiveM,
+				request.License,
+				request.Discord),
+				request.Ip,
 			cancellationToken);
 
 		return Ok(new PlayerConnectionResponse

@@ -34,21 +34,18 @@ internal sealed class UserPersistence(
 		WHERE id = @Id;
 		""";
 
-	private const string SelectByIdentifiersSql = $"""
+	private const string SelectByLicenseSql = $"""
 		SELECT {SelectFields}
 		FROM users
-		WHERE fivem = @FiveM
-			AND license = @License
-			AND discord = @Discord;
+		WHERE license = @License;
 		""";
 
 	private const string SelectByAnyIdentifierSql = $"""
 		SELECT {SelectFields}
 		FROM users
-		WHERE fivem = @FiveM
-			OR license = @License
-			OR discord = @Discord
-		LIMIT 1;
+		WHERE (@FiveM IS NOT NULL AND fivem = @FiveM)
+			OR (@License IS NOT NULL AND license = @License)
+			OR (@Discord IS NOT NULL AND discord = @Discord);
 		""";
 
 	private const string InsertSql = """
@@ -99,44 +96,33 @@ internal sealed class UserPersistence(
 			: await FindBySqlAsync(SelectByIdSql, new { Id = id.Value }, cancellationToken);
 	}
 
-	public override async Task<User?> FindByIdentifiersAsync(
-		UserIdentifiers identifiers,
+	public override async Task<User?> FindByLicenseAsync(
+		string license,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(identifiers);
+		ArgumentException.ThrowIfNullOrWhiteSpace(license);
 
-		UserModel? cachedModel = await userCache.FindByIdentifiersAsync(identifiers, cancellationToken);
-		return cachedModel is not null
-			? UserMapper.ToDomain(cachedModel)
-			: await FindBySqlAsync(
-				SelectByIdentifiersSql,
-				new
-				{
-					identifiers.FiveM,
-					identifiers.License,
-					identifiers.Discord
-				},
-				cancellationToken);
+		return await FindBySqlAsync(
+			SelectByLicenseSql,
+			new { License = license },
+			cancellationToken);
 	}
 
-	public override async Task<User?> FindByAnyIdentifierAsync(
-		UserIdentifiers identifiers,
+	public override async Task<IReadOnlyList<User>> FindByAnyIdentifierAsync(
+		UserConnectionIdentifiers identifiers,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(identifiers);
 
-		UserModel? cachedModel = await userCache.FindByAnyIdentifierAsync(identifiers, cancellationToken);
-		return cachedModel is not null
-			? UserMapper.ToDomain(cachedModel)
-			: await FindBySqlAsync(
-				SelectByAnyIdentifierSql,
-				new
-				{
-					identifiers.FiveM,
-					identifiers.License,
-					identifiers.Discord
-				},
-				cancellationToken);
+		return await FindManyBySqlAsync(
+			SelectByAnyIdentifierSql,
+			new
+			{
+				identifiers.FiveM,
+				identifiers.License,
+				identifiers.Discord
+			},
+			cancellationToken);
 	}
 
 	public override async Task<UserId> SaveAsync(
@@ -257,5 +243,36 @@ internal sealed class UserPersistence(
 
 		await userCache.StoreAsync(model, cancellationToken);
 		return UserMapper.ToDomain(model);
+	}
+
+	private async Task<IReadOnlyList<User>> FindManyBySqlAsync(
+		string sql,
+		object parameters,
+		CancellationToken cancellationToken)
+	{
+		IReadOnlyList<UserModel> models;
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			models = [.. await transactionConnection.QueryAsync<UserModel>(new CommandDefinition(
+				sql,
+				parameters,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken))];
+		}
+		else
+		{
+			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+			models = [.. await connection.QueryAsync<UserModel>(new CommandDefinition(
+				sql,
+				parameters,
+				cancellationToken: cancellationToken))];
+		}
+
+		foreach (UserModel model in models)
+		{
+			await userCache.StoreAsync(model, cancellationToken);
+		}
+
+		return [.. models.Select(UserMapper.ToDomain)];
 	}
 }

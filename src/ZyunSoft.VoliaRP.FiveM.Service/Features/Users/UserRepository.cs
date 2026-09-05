@@ -17,17 +17,17 @@ public abstract class UserRepository
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// Знаходить користувача за повною комбінацією зовнішніх ідентифікаторів.
+	/// Знаходить користувача за основним license-ідентифікатором.
 	/// </summary>
-	public abstract Task<User?> FindByIdentifiersAsync(
-		UserIdentifiers identifiers,
+	public abstract Task<User?> FindByLicenseAsync(
+		string license,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// Знаходить користувача, якому належить хоча б один ідентифікатор.
+	/// Знаходить усіх користувачів, яким належить хоча б один доступний ідентифікатор.
 	/// </summary>
-	public abstract Task<User?> FindByAnyIdentifierAsync(
-		UserIdentifiers identifiers,
+	public abstract Task<IReadOnlyList<User>> FindByAnyIdentifierAsync(
+		UserConnectionIdentifiers identifiers,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>

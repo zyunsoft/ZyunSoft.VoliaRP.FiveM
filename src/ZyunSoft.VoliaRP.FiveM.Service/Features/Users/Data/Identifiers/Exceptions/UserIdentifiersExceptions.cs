@@ -28,6 +28,34 @@ public sealed class UserIdentifierRequiredException : UserIdentifiersException
 }
 
 /// <summary>
+/// Виникає, коли для створення користувача відсутній ідентифікатор Cfx.re/FiveM.
+/// </summary>
+public sealed class UserFiveMIdentifierRequiredException : UserIdentifiersException
+{
+	public UserFiveMIdentifierRequiredException()
+		: base(
+			"user_fivem_identifier_required",
+			"UserFiveMIdentifierRequired",
+			"Увійдіть у свій обліковий запис Cfx.re і повторіть спробу.")
+	{
+	}
+}
+
+/// <summary>
+/// Виникає, коли для створення користувача відсутній ідентифікатор Discord.
+/// </summary>
+public sealed class UserDiscordIdentifierRequiredException : UserIdentifiersException
+{
+	public UserDiscordIdentifierRequiredException()
+		: base(
+			"user_discord_identifier_required",
+			"UserDiscordIdentifierRequired",
+			"Прив’яжіть Discord до свого облікового запису Cfx.re: https://portal.cfx.re/account/linked-accounts та повторіть спробу.")
+	{
+	}
+}
+
+/// <summary>
 /// Виникає, коли значення ідентифікатора користувача перевищує допустиму довжину.
 /// </summary>
 public sealed class UserIdentifierTooLongException : UserIdentifiersException
