@@ -115,6 +115,8 @@ function WorldWeather.setCurrent(profile)
 		return false
 	end
 
+	---@cast profile table
+
 	local profileSignature = getProfileSignature(profile)
 	if currentProfileSignature == profileSignature then
 		return true
@@ -133,6 +135,7 @@ end)
 
 Events.register(weatherUpdatedEvent, function(event, done)
 	local payload = type(event) == 'table' and event.payload or nil
+	---@type table|nil
 	local profile = type(payload) == 'table' and payload.profile or nil
 
 	if not WorldWeather.setCurrent(profile) then
@@ -144,6 +147,8 @@ Events.register(weatherUpdatedEvent, function(event, done)
 			nil))
 		return
 	end
+
+	---@cast profile table
 
 	Volia.Logger.info(
 		('Отримано подію зміни погоди [%s], профіль: %s'):format(
