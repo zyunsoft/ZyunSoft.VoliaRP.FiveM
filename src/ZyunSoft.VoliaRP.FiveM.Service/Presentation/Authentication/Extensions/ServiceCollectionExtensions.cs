@@ -9,7 +9,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddAuthenticationDependencies(
+	internal static IServiceCollection AddAuthentication(
 		this IServiceCollection services,
 		IConfiguration configuration)
 	{

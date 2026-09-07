@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Extensions;
 
@@ -20,7 +20,7 @@ internal static class WebApplicationExtensions
 		IOptions<RequestLocalizationOptions> localizationOptions =
 			application.Services.GetRequiredService<IOptions<RequestLocalizationOptions>>();
 
-		_ = application.UseFeatures();
+		_ = application.UseWorkflows();
 		_ = application.UsePresentation(localizationOptions.Value);
 		_ = application.MapServiceHealthChecks(application.Environment);
 		_ = application.MapControllers();

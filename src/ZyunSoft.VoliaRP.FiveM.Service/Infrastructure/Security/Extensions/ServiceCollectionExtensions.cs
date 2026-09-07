@@ -10,10 +10,10 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає залежності Data Protection.
 	/// </summary>
-	public static IServiceCollection AddSecurityDependencies(this IServiceCollection services)
+	public static IServiceCollection AddSecurity(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services.AddDataProtectionDependencies();
+		return services.AddPostgreSqlDataProtection();
 	}
 }

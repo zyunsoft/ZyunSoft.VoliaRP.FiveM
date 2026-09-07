@@ -10,7 +10,7 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає Redis і налаштування кешу.
 	/// </summary>
-	public static IServiceCollection AddCacheDependencies(this IServiceCollection services, IConfiguration configuration)
+	public static IServiceCollection AddCache(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
@@ -18,6 +18,6 @@ internal static class ServiceCollectionExtensions
 		_ = services.AddOptions<CacheOptions>()
 			.Bind(configuration.GetSection(CacheOptions.SectionName));
 
-		return services.AddRedisDependencies(configuration);
+		return services.AddRedis(configuration);
 	}
 }

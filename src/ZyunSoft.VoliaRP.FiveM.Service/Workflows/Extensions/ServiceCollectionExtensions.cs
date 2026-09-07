@@ -1,4 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.PlayerConnection.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.CountryAccess.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Weather.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
@@ -10,10 +11,15 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає всі залежності workflow-рівня до контейнера.
 	/// </summary>
-	internal static IServiceCollection AddWorkflowDependencies(this IServiceCollection services)
+	internal static IServiceCollection AddWorkflow(
+		this IServiceCollection services,
+		IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
+		ArgumentNullException.ThrowIfNull(configuration);
 
-		return services.AddPlayerConnectionWorkflowDependencies();
+		return services
+			.AddCountryAccess()
+			.AddWeather(configuration);
 	}
 }

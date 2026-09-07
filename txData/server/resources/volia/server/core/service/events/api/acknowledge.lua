@@ -7,10 +7,7 @@ function Events.acknowledge(eventId, callback)
 	return ServiceClient.Core.Client.execute({
 		scope = 'server',
 		operation = 'server.events.acknowledge',
-		path = '/api/fivem/server/events/ack',
-		method = 'POST',
-		body = {
-			eventId = eventId,
-		},
+		path = ('/api/fivem/server/events/%s'):format(eventId),
+		method = 'DELETE',
 	}, callback)
 end

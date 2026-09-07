@@ -13,15 +13,15 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає всі залежності Service до контейнера.
 	/// </summary>
-	public static IServiceCollection AddServiceDependencies(this IServiceCollection services, IConfiguration configuration)
+	public static IServiceCollection AddService(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddFeatureDependencies(configuration)
-			.AddInfrastructureDependencies(configuration)
-			.AddWorkflowDependencies()
-			.AddPresentationDependencies(configuration);
+			.AddFeature(configuration)
+			.AddInfrastructure(configuration)
+			.AddWorkflow(configuration)
+			.AddPresentation(configuration);
 	}
 }

@@ -17,8 +17,8 @@ public sealed class CreateInventories : Migration
 		CreateInventoryRecords();
 		CreateInventoryTemplateForeignKey();
 		CreateItemDefinitions();
-		CreateItemInstances();
 		CreateItemOperations();
+		CreateItemInstances();
 		CreateInventoryItems();
 		CreateItemOperationItems();
 		CreateItemTransfers();
@@ -31,8 +31,8 @@ public sealed class CreateInventories : Migration
 		DeleteItemTransfers();
 		DeleteItemOperationItems();
 		DeleteInventoryItems();
-		DeleteItemOperations();
 		DeleteItemInstances();
+		DeleteItemOperations();
 		DeleteItemDefinitions();
 		DeleteInventories();
 		DeleteInventoryTemplates();
@@ -48,8 +48,12 @@ public sealed class CreateInventories : Migration
 		_ = Create.Table(DatabaseTableNames.InventoryTemplates)
 			.WithColumn("owner_type").AsInt16().NotNullable()
 			.WithColumn("type").AsInt16().NotNullable()
-			.WithColumn("slot_count").AsInt32().NotNullable()
-			.WithColumn("max_weight_grams").AsInt32().Nullable()
+			.WithColumn("slot_count")
+				.AsCustom("integer CHECK (slot_count >= 0)")
+				.NotNullable()
+			.WithColumn("max_weight_grams")
+				.AsCustom("integer CHECK (max_weight_grams IS NULL OR max_weight_grams >= 0)")
+				.Nullable()
 			.WithColumn("allow_nested").AsBoolean().NotNullable()
 				.WithDefaultValue(false)
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
@@ -73,9 +77,9 @@ public sealed class CreateInventories : Migration
 			.WithColumn("owner_type").AsInt16().NotNullable()
 			.WithColumn("owner_id").AsInt64().NotNullable()
 			.WithColumn("type").AsInt16().NotNullable()
-			.WithColumn("current_weight_grams").AsInt64().NotNullable()
-				.WithDefaultValue(0)
-			.WithColumn("revision").AsInt32().NotNullable()
+			.WithColumn("current_weight_grams")
+				.AsCustom("bigint CHECK (current_weight_grams >= 0)")
+				.NotNullable()
 				.WithDefaultValue(0)
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
@@ -114,11 +118,15 @@ public sealed class CreateInventories : Migration
 			.WithColumn("id").AsInt64().NotNullable().PrimaryKey().Identity()
 			.WithColumn("code").AsString(256).NotNullable()
 			.WithColumn("type").AsInt16().NotNullable()
-			.WithColumn("weight_grams").AsInt64().NotNullable()
+			.WithColumn("unit_weight_grams")
+				.AsCustom("bigint CHECK (unit_weight_grams >= 0)")
+				.NotNullable()
 				.WithDefaultValue(0)
 			.WithColumn("is_stackable").AsBoolean().NotNullable()
 				.WithDefaultValue(false)
-			.WithColumn("max_stack_quantity").AsInt32().NotNullable()
+			.WithColumn("max_stack_quantity")
+				.AsCustom("integer CHECK (max_stack_quantity > 0)")
+				.NotNullable()
 				.WithDefaultValue(1)
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
@@ -141,10 +149,13 @@ public sealed class CreateInventories : Migration
 		_ = Create.Table(DatabaseTableNames.ItemInstances)
 			.WithColumn("id").AsInt64().NotNullable().PrimaryKey().Identity()
 			.WithColumn("definition_id").AsInt64().NotNullable()
-			.WithColumn("quantity").AsInt32().NotNullable()
+			.WithColumn("quantity")
+				.AsCustom("integer CHECK (quantity > 0)")
+				.NotNullable()
 				.WithDefaultValue(1)
 			.WithColumn("status").AsInt16().NotNullable()
 				.WithDefaultValue(1)
+			.WithColumn("created_by_operation_id").AsGuid().NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
@@ -153,6 +164,10 @@ public sealed class CreateInventories : Migration
 		_ = Create.Index("ix_item_instances_definition")
 			.OnTable(DatabaseTableNames.ItemInstances)
 			.OnColumn("definition_id").Ascending();
+
+		_ = Create.Index("ix_item_instances_created_by_operation")
+			.OnTable(DatabaseTableNames.ItemInstances)
+			.OnColumn("created_by_operation_id").Ascending();
 	}
 
 	private void CreateItemOperations()
@@ -188,7 +203,9 @@ public sealed class CreateInventories : Migration
 			.WithColumn("owner_type").AsInt16().NotNullable()
 			.WithColumn("owner_id").AsInt64().NotNullable()
 			.WithColumn("inventory_type").AsInt16().NotNullable()
-			.WithColumn("slot_index").AsInt32().NotNullable()
+			.WithColumn("slot_index")
+				.AsCustom("integer CHECK (slot_index >= 0)")
+				.NotNullable()
 			.WithColumn("item_instance_id").AsInt64().NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
@@ -216,7 +233,9 @@ public sealed class CreateInventories : Migration
 			.WithColumn("operation_id").AsGuid().NotNullable()
 			.WithColumn("item_instance_id").AsInt64().NotNullable()
 			.WithColumn("direction").AsInt16().NotNullable()
-			.WithColumn("quantity").AsInt32().NotNullable()
+			.WithColumn("quantity")
+				.AsCustom("integer CHECK (quantity > 0)")
+				.NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
@@ -240,7 +259,9 @@ public sealed class CreateInventories : Migration
 			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
 			.WithColumn("operation_id").AsGuid().NotNullable()
 			.WithColumn("item_instance_id").AsInt64().NotNullable()
-			.WithColumn("quantity").AsInt32().NotNullable()
+			.WithColumn("quantity")
+				.AsCustom("integer CHECK (quantity > 0)")
+				.NotNullable()
 			.WithColumn("from_owner_type").AsInt16().NotNullable()
 			.WithColumn("from_owner_id").AsInt64().NotNullable()
 			.WithColumn("from_inventory_type").AsInt16().NotNullable()
@@ -248,8 +269,6 @@ public sealed class CreateInventories : Migration
 			.WithColumn("to_owner_id").AsInt64().NotNullable()
 			.WithColumn("to_inventory_type").AsInt16().NotNullable()
 			.WithColumn("reason").AsInt16().NotNullable()
-			.WithColumn("actor_type").AsInt16().Nullable()
-			.WithColumn("actor_id").AsInt64().Nullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
@@ -260,6 +279,20 @@ public sealed class CreateInventories : Migration
 		_ = Create.Index("ix_item_transfers_created_at")
 			.OnTable(DatabaseTableNames.ItemTransfers)
 			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_item_transfers_from_inventory")
+			.OnTable(DatabaseTableNames.ItemTransfers)
+			.OnColumn("from_owner_type").Ascending()
+			.OnColumn("from_owner_id").Ascending()
+			.OnColumn("from_inventory_type").Ascending()
+			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_item_transfers_to_inventory")
+			.OnTable(DatabaseTableNames.ItemTransfers)
+			.OnColumn("to_owner_type").Ascending()
+			.OnColumn("to_owner_id").Ascending()
+			.OnColumn("to_inventory_type").Ascending()
+			.OnColumn("created_at").Ascending();
 	}
 
 	private void CreateItemForeignKeys()
@@ -269,6 +302,13 @@ public sealed class CreateInventories : Migration
 			DatabaseTableNames.ItemInstances,
 			["definition_id"],
 			DatabaseTableNames.ItemDefinitions,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_item_instances_created_by_operation",
+			DatabaseTableNames.ItemInstances,
+			["created_by_operation_id"],
+			DatabaseTableNames.ItemOperations,
 			["id"]);
 
 		CreateForeignKeyIfMissing(

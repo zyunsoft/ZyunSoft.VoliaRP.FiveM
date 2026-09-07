@@ -15,9 +15,6 @@ local initialProfile = {
 	precipitationType = 'none',
 	sourceConditionCode = 1000,
 	rainLevel = 0,
-	snowLevel = 0,
-	snowfallLevel = 0,
-	groundSnowLevel = 0,
 	groundSnowEnabled = false,
 	cloudCover = 0,
 	visibilityKilometers = 20,
@@ -56,14 +53,6 @@ local function normalizeDegrees(value)
 	return normalizedValue < 0 and normalizedValue + 360 or normalizedValue
 end
 
-local snowWeatherTypes = {
-	SNOW = true,
-	SNOWLIGHT = true,
-	BLIZZARD = true,
-	XMAS = true,
-	SNOW_HALLOWEEN = true,
-}
-
 local halloweenWeatherTypes = {
 	HALLOWEEN = true,
 	RAIN_HALLOWEEN = true,
@@ -90,32 +79,6 @@ local function publishTemperature(profile)
 		'volia:weather:feelsLikeCelsius',
 		feelsLikeTemperature,
 		false)
-end
-
-local function getGroundSnowLevel(profile)
-	local groundSnowLevel = tonumber(profile.groundSnowLevel)
-	if groundSnowLevel == nil then
-		groundSnowLevel = tonumber(profile.snowLevel)
-	end
-
-	return clamp(groundSnowLevel, 0, 1)
-end
-
-local function getSnowfallLevel(profile)
-	local snowfallLevel = tonumber(profile.snowfallLevel)
-	if snowfallLevel == nil then
-		if profile.weatherType == 'SNOWLIGHT' then
-			return 0.2
-		end
-
-		if profile.weatherType == 'BLIZZARD' then
-			return 0.9
-		end
-
-		return snowWeatherTypes[profile.weatherType] and 0.5 or 0
-	end
-
-	return clamp(snowfallLevel, 0, 1)
 end
 
 ---@param handler fun(profile: table)
@@ -146,15 +109,12 @@ end
 
 ---@param profile table
 local function applyProfile(profile)
-	local groundSnowLevel = getGroundSnowLevel(profile)
-	local snowfallLevel = getSnowfallLevel(profile)
 	local windSpeed = clamp(profile.windSpeed, 0, 12)
 	local windSpeedKilometersPerHour = clamp(profile.windSpeedKilometersPerHour, 0, 120)
-	local hasGroundSnow = groundSnowLevel > 0.01
+	local hasGroundSnow = profile.groundSnowEnabled == true
 	local isHalloweenWeather = halloweenWeatherTypes[profile.weatherType] == true
 	local useSnowOverride = not isHalloweenWeather
 		and (profile.weatherType == 'XMAS'
-			or profile.groundSnowEnabled == true
 			or hasGroundSnow)
 	-- Для покриву використовуємо саме XMAS як ефективний native-тип.
 	-- BLIZZARD/SNOW без цього інколи залишають снігопад без зимового шару.
@@ -178,7 +138,7 @@ local function applyProfile(profile)
 	end
 
 	SetRainLevel(clamp(profile.rainLevel, 0, 1))
-	SetSnowLevel(groundSnowLevel)
+	SetSnowLevel(hasGroundSnow and 1 or 0)
 	SetCloudsAlpha(clamp(profile.cloudCover, 0, 1))
 	SetWindSpeed(windSpeed)
 	SetWindDirection(normalizeDegrees(profile.windDirectionDegrees))

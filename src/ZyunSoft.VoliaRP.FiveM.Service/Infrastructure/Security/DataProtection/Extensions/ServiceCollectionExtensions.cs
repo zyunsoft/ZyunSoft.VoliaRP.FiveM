@@ -13,7 +13,7 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає PostgreSQL-сховище ключів Data Protection.
 	/// </summary>
-	public static IServiceCollection AddDataProtectionDependencies(this IServiceCollection services)
+	public static IServiceCollection AddPostgreSqlDataProtection(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 

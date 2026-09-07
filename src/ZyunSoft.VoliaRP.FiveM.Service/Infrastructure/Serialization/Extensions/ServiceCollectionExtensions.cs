@@ -11,7 +11,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Serialization.Extensions
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddSerializationDependencies(this IServiceCollection services)
+	internal static IServiceCollection AddSerialization(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 

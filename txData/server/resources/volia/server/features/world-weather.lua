@@ -8,10 +8,12 @@ local WorldWeather = Volia.WorldWeather or {}
 Volia.WorldWeather = WorldWeather
 
 local weatherChannel = 'weather'
-local weatherUpdatedEvent = 'weather.profile.updated'
+local weatherUpdatedEvent = 'weather.current.updated'
+local forecastUpdatedEvent = 'weather.forecast.updated'
 local currentWeatherPath = '/api/fivem/server/weather/current'
 local profileRequestInProgress = false
 local lastProfileRequestErrorKey
+local latestForecast
 
 local halloweenEnabled = GetConvarBool('World__Halloween__Enabled', true)
 local halloweenPeriodStart = GetConvar('World__Halloween__PeriodStart', '10-30')
@@ -37,9 +39,6 @@ local profileSignatureFields = {
 	'precipitationType',
 	'sourceConditionCode',
 	'rainLevel',
-	'snowLevel',
-	'snowfallLevel',
-	'groundSnowLevel',
 	'groundSnowEnabled',
 	'cloudCover',
 	'visibilityKilometers',
@@ -218,14 +217,11 @@ end
 ---@return string
 local function getHalloweenWeatherType(profile)
 	local precipitationType = tostring(profile.precipitationType or '')
-	local snowfallLevel = tonumber(profile.snowfallLevel) or 0
-	local snowLevel = tonumber(profile.snowLevel) or 0
 	local rainLevel = tonumber(profile.rainLevel) or 0
 
 	if precipitationType == 'snow'
 		or precipitationType == 'sleet'
-		or snowfallLevel > 0.01
-		or snowLevel > 0.01 then
+		or profile.groundSnowEnabled == true then
 		return 'SNOW_HALLOWEEN'
 	end
 
@@ -249,9 +245,6 @@ local function createChristmasProfile(profile)
 	effectiveProfile.weatherType = 'XMAS'
 	effectiveProfile.precipitationType = 'snow'
 	effectiveProfile.rainLevel = 0
-	effectiveProfile.snowfallLevel = math.max(tonumber(profile.snowfallLevel) or 0, 0.5)
-	effectiveProfile.snowLevel = 1
-	effectiveProfile.groundSnowLevel = 1
 	effectiveProfile.groundSnowEnabled = true
 
 	return effectiveProfile
@@ -293,9 +286,6 @@ local realProfile = {
 	precipitationType = 'none',
 	sourceConditionCode = 1000,
 	rainLevel = 0,
-	snowLevel = 0,
-	snowfallLevel = 0,
-	groundSnowLevel = 0,
 	groundSnowEnabled = false,
 	cloudCover = 0,
 	visibilityKilometers = 20,
@@ -398,10 +388,10 @@ CreateThread(function()
 	end
 end)
 
-Events.register(weatherUpdatedEvent, function(event, done)
+local function handleWeatherUpdated(event, done)
 	local payload = type(event) == 'table' and event.payload or nil
 	---@type table|nil
-	local profile = type(payload) == 'table' and payload.profile or nil
+	local profile = type(payload) == 'table' and (payload.current or payload.profile) or nil
 
 	if not WorldWeather.setCurrent(profile) then
 		Volia.Logger.error('Сервіс повернув некоректний погодний профіль.')
@@ -421,7 +411,37 @@ Events.register(weatherUpdatedEvent, function(event, done)
 			tostring(profile.weatherType)))
 
 	done(nil)
+end
+
+Events.register(weatherUpdatedEvent, handleWeatherUpdated)
+
+Events.register(forecastUpdatedEvent, function(event, done)
+	local payload = type(event) == 'table' and event.payload or nil
+	local forecast = type(payload) == 'table' and payload.forecast or nil
+
+	if type(forecast) ~= 'table' or type(forecast.days) ~= 'table' then
+		Volia.Logger.error('Сервіс повернув некоректний прогноз погоди.')
+		done(ServiceClient.Core.Errors.create(
+			'invalid_weather_forecast',
+			'Сервіс повернув некоректний прогноз погоди.',
+			nil,
+			nil))
+		return
+	end
+
+	latestForecast = forecast
+	Volia.Logger.info(
+		('Отримано подію оновлення прогнозу погоди [%s], днів: %s'):format(
+			tostring(type(event) == 'table' and event.id or 'невідомо'),
+			tostring(#forecast.days)))
+
+	done(nil)
 end)
+
+---@return table|nil
+function WorldWeather.getForecast()
+	return latestForecast
+end
 
 local function loadCurrentProfile()
 	if profileRequestInProgress then

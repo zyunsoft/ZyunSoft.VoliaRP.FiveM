@@ -10,11 +10,11 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає PostgreSQL і пов'язані залежності бази даних.
 	/// </summary>
-	public static IServiceCollection AddDatabaseDependencies(this IServiceCollection services, IConfiguration configuration)
+	public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
-		return services.AddPostgreSqlDependencies(configuration);
+		return services.AddPostgreSql(configuration);
 	}
 }

@@ -5,7 +5,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationO
 	Args = args,
 	WebRootPath = "Presentation/Razor/wwwroot"
 });
-_ = builder.Services.AddServiceDependencies(builder.Configuration);
+_ = builder.Services.AddService(builder.Configuration);
 
 WebApplication app = builder.Build();
 

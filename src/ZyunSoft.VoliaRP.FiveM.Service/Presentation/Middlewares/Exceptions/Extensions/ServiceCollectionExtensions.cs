@@ -5,7 +5,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Exceptions.Ext
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddExceptionDependencies(this IServiceCollection services)
+	internal static IServiceCollection AddException(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 

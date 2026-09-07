@@ -7,15 +7,15 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
 
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddInfrastructureDependencies(this IServiceCollection services, IConfiguration configuration)
+	internal static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddCacheDependencies(configuration)
-			.AddDatabaseDependencies(configuration)
-			.AddSecurityDependencies()
-			.AddSerializationDependencies();
+			.AddCache(configuration)
+			.AddDatabase(configuration)
+			.AddSecurity()
+			.AddSerialization();
 	}
 }

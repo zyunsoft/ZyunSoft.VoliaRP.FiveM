@@ -1,0 +1,50 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
+
+/// <summary>
+/// Базовий виняток фічі інвентаря.
+/// </summary>
+public abstract class InventoryException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400,
+	Type? resourceType = null) : DomainException(
+		code,
+		messageKey,
+		defaultMessage,
+		statusCode,
+		resourceType ?? typeof(InventoryException));
+
+public sealed class InventoryRequiredException : InventoryException
+{
+	public InventoryRequiredException()
+		: base("inventory_required", "InventoryRequired", "Інвентарь є обов'язковим.")
+	{
+	}
+}
+
+public sealed class InventoryDataRequiredException : InventoryException
+{
+	public InventoryDataRequiredException()
+		: base("inventory_data_required", "InventoryDataRequired", "Дані інвентаря є обов'язковими.")
+	{
+	}
+}
+
+public sealed class InventoryWeightInvalidException : InventoryException
+{
+	public InventoryWeightInvalidException()
+		: base("inventory_weight_invalid", "InventoryWeightInvalid", "Вага інвентаря не може бути від'ємною.")
+	{
+	}
+}
+
+public sealed class InventoryWeightLimitExceededException : InventoryException
+{
+	public InventoryWeightLimitExceededException()
+		: base("inventory_weight_limit_exceeded", "InventoryWeightLimitExceeded", "Вага інвентаря перевищує допустимий ліміт.")
+	{
+	}
+}

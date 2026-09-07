@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Common.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Exceptions;
 
@@ -11,6 +11,16 @@ internal sealed class ServiceExceptionHandler(
 	ILogger<ServiceExceptionHandler> logger,
 	IStringLocalizerFactory localizerFactory) : IExceptionHandler
 {
+	private static readonly Action<ILogger, string, Exception?> DomainOperationRejected = LoggerMessage.Define<string>(
+		LogLevel.Warning,
+		new EventId(1, nameof(DomainOperationRejected)),
+		"Відхилено некоректну доменну операцію {Path}.");
+
+	private static readonly Action<ILogger, string, Exception?> UnhandledRequestFailed = LoggerMessage.Define<string>(
+		LogLevel.Error,
+		new EventId(2, nameof(UnhandledRequestFailed)),
+		"Необроблена помилка запиту {Path}.");
+
 	public async ValueTask<bool> TryHandleAsync(
 		HttpContext httpContext,
 		Exception exception,
@@ -33,11 +43,11 @@ internal sealed class ServiceExceptionHandler(
 			: GetLocalizedMessage(typeof(ServiceErrorsResource), "Internal", "Внутрішня помилка Service.");
 		if (domainError is not null)
 		{
-			logger.LogWarning(exception, "Відхилено некоректну доменну операцію {Path}.", httpContext.Request.Path);
+			DomainOperationRejected(logger, httpContext.Request.Path.ToString(), exception);
 		}
 		else
 		{
-			logger.LogError(exception, "Необроблена помилка запиту {Path}.", httpContext.Request.Path);
+			UnhandledRequestFailed(logger, httpContext.Request.Path.ToString(), exception);
 		}
 
 		httpContext.Response.StatusCode = statusCode;

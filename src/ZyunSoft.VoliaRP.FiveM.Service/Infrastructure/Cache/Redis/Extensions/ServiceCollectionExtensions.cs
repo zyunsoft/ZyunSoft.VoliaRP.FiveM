@@ -17,7 +17,7 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає підключення Redis і readiness health check.
 	/// </summary>
-	public static IServiceCollection AddRedisDependencies(this IServiceCollection services, IConfiguration configuration)
+	public static IServiceCollection AddRedis(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);

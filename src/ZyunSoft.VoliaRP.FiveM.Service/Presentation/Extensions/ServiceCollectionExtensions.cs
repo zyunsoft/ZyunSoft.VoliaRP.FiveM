@@ -16,7 +16,7 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає HTTP API, Razor Pages, UI та пов'язані presentation-залежності.
 	/// </summary>
-	internal static IServiceCollection AddPresentationDependencies(this IServiceCollection services, IConfiguration configuration)
+	internal static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
@@ -34,8 +34,8 @@ internal static class ServiceCollectionExtensions
 		});
 
 		return services
-			.AddAuthenticationDependencies(configuration)
-			.AddLocalizationDependencies()
-			.AddMiddlewareDependencies();
+			.AddAuthentication(configuration)
+			.AddServiceLocalization()
+			.AddMiddleware();
 	}
 }

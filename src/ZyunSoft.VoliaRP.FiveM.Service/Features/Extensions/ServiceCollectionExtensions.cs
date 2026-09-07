@@ -1,7 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.CountryAccess.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Events.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Api.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Extensions;
 
@@ -13,15 +11,13 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає всі feature-залежності до контейнера.
 	/// </summary>
-	internal static IServiceCollection AddFeatureDependencies(this IServiceCollection services, IConfiguration configuration)
+	internal static IServiceCollection AddFeature(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddEventsDependencies(configuration)
-			.AddWeatherDependencies(configuration)
-			.AddCountryAccessDependencies(configuration)
-			.AddUsersDependencies();
+			.AddDatabase(configuration)
+			.AddApi(configuration);
 	}
 }
