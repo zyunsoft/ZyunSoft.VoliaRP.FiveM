@@ -36,6 +36,6 @@ internal static class ServiceCollectionExtensions
 		return services
 			.AddAuthentication(configuration)
 			.AddServiceLocalization()
-			.AddMiddleware();
+			.AddMiddlewares();
 	}
 }

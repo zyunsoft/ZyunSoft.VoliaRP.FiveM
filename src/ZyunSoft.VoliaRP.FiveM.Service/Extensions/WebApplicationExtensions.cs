@@ -20,6 +20,8 @@ internal static class WebApplicationExtensions
 		IOptions<RequestLocalizationOptions> localizationOptions =
 			application.Services.GetRequiredService<IOptions<RequestLocalizationOptions>>();
 
+		_ = application.UseForwardedHeaders();
+		_ = application.UseExceptionHandler();
 		_ = application.UseWorkflows();
 		_ = application.UsePresentation(localizationOptions.Value);
 		_ = application.MapServiceHealthChecks(application.Environment);

@@ -57,6 +57,7 @@ local function prepareProfile(profile)
 		exitRadius = normalizeRadius(profile.exitRadius, nil),
 		priority = normalizePriority(profile.priority),
 		getZoom = profile.getZoom,
+		getRadarOrigin = profile.getRadarOrigin,
 		interior = profile.interior,
 		radarOrigin = profile.radarOrigin or vec2(profile.center.x, profile.center.y),
 		heading = math.floor(tonumber(profile.heading) or 0) % 360,
@@ -75,6 +76,11 @@ local function prepareProfile(profile)
 
 	if preparedProfile.getZoom ~= nil
 		and type(preparedProfile.getZoom) ~= 'function' then
+		return nil
+	end
+
+	if preparedProfile.getRadarOrigin ~= nil
+		and type(preparedProfile.getRadarOrigin) ~= 'function' then
 		return nil
 	end
 

@@ -48,6 +48,14 @@ internal sealed class UserPersistence(
 			OR (@Discord IS NOT NULL AND discord = @Discord);
 		""";
 
+	private const string SelectByAllIdentifiersSql = $"""
+		SELECT {SelectFields}
+		FROM users
+		WHERE fivem = @FiveM
+			AND license = @License
+			AND discord = @Discord;
+		""";
+
 	private const string InsertSql = """
 		INSERT INTO users (
 			fivem,
@@ -63,8 +71,7 @@ internal sealed class UserPersistence(
 			@CreatedAt,
 			@UpdatedAt
 		)
-		ON CONFLICT (fivem, license, discord) DO UPDATE SET
-			updated_at = EXCLUDED.updated_at
+		ON CONFLICT DO NOTHING
 		RETURNING id;
 		""";
 
@@ -179,16 +186,34 @@ internal sealed class UserPersistence(
 			model.UpdatedAt
 		};
 
-		long savedId;
+		UserModel savedModel;
 		try
 		{
-			savedId = id is null
-				? await connection.QuerySingleAsync<long>(new CommandDefinition(
+			if (id is null)
+			{
+				var insertedId = await connection.QuerySingleOrDefaultAsync<long?>(new CommandDefinition(
 					InsertSql,
 					parameters,
 					transaction,
-					cancellationToken: cancellationToken))
-				: await connection.QuerySingleAsync<long>(new CommandDefinition(
+					cancellationToken: cancellationToken));
+
+				savedModel = insertedId is not null
+					? UserModel.FromDomain(data, insertedId.Value)
+					: await connection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
+						SelectByAllIdentifiersSql,
+						new
+						{
+							parameters.FiveM,
+							parameters.License,
+							parameters.Discord
+						},
+						transaction,
+						cancellationToken: cancellationToken))
+						?? throw new UserIdentifierAlreadyAssignedException();
+			}
+			else
+			{
+				var savedId = await connection.QuerySingleAsync<long>(new CommandDefinition(
 					UpdateSql,
 					new
 					{
@@ -200,6 +225,8 @@ internal sealed class UserPersistence(
 					},
 					transaction,
 					cancellationToken: cancellationToken));
+				savedModel = UserModel.FromDomain(data, savedId);
+			}
 		}
 		catch (PostgresException exception) when (
 			exception.SqlState == PostgresErrorCodes.UniqueViolation
@@ -208,9 +235,8 @@ internal sealed class UserPersistence(
 			throw new UserIdentifierAlreadyAssignedException();
 		}
 
-		UserModel savedModel = UserModel.FromDomain(data, savedId);
 		postgreSqlTransaction.RegisterPostCommit(() => userCache.StoreAsync(savedModel, CancellationToken.None));
-		return new UserId(savedId);
+		return new UserId(savedModel.Id);
 	}
 
 	private async Task<User?> FindBySqlAsync(

@@ -32,6 +32,7 @@ internal sealed class WeatherForecastClient(
 		1069, 1198, 1201, 1204, 1207, 1249, 1252, 1261, 1264
 	];
 	private static readonly int[] FreezingPrecipitationCodes = [1072, 1168, 1171, 1193];
+	private static readonly int[] FogCodes = [1030, 1135, 1147];
 	private static readonly int[] RainCodes =
 	[
 		1063, 1150, 1153, 1180, 1183, 1186, 1189, 1191, 1192, 1195, 1240,
@@ -86,16 +87,16 @@ internal sealed class WeatherForecastClient(
 			Condition = GetCondition(conditionCode, visibilityKilometers),
 			WeatherType = GetWeatherType(conditionCode, visibilityKilometers),
 			PrecipitationType = precipitationType,
-			MinimumTemperatureCelsius = NormalizeFinite(day.MinimumTemperatureCelsius),
-			MaximumTemperatureCelsius = NormalizeFinite(day.MaximumTemperatureCelsius),
-			AverageTemperatureCelsius = NormalizeFinite(day.AverageTemperatureCelsius),
-			MaximumWindSpeedKilometersPerHour = NormalizeNonNegative(day.MaximumWindSpeedKilometersPerHour),
-			PrecipitationMillimeters = NormalizeNonNegative(day.TotalPrecipitationMillimeters),
-			RainChancePercentage = Clamp(day.RainChancePercentage, 0d, 100d),
-			SnowChancePercentage = Clamp(day.SnowChancePercentage, 0d, 100d),
-			HumidityPercentage = Clamp(NormalizeNonNegative(day.AverageHumidityPercentage), 0d, 100d),
-			VisibilityKilometers = visibilityKilometers,
-			UvIndex = NormalizeNonNegative(day.UvIndex),
+			MinimumTemperatureCelsius = Round(NormalizeFinite(day.MinimumTemperatureCelsius)),
+			MaximumTemperatureCelsius = Round(NormalizeFinite(day.MaximumTemperatureCelsius)),
+			AverageTemperatureCelsius = Round(NormalizeFinite(day.AverageTemperatureCelsius)),
+			MaximumWindSpeedKilometersPerHour = Round(NormalizeNonNegative(day.MaximumWindSpeedKilometersPerHour)),
+			PrecipitationMillimeters = Round(NormalizeNonNegative(day.TotalPrecipitationMillimeters)),
+			RainChancePercentage = Round(Clamp(day.RainChancePercentage, 0d, 100d)),
+			SnowChancePercentage = Round(Clamp(day.SnowChancePercentage, 0d, 100d)),
+			HumidityPercentage = Round(Clamp(NormalizeNonNegative(day.AverageHumidityPercentage), 0d, 100d)),
+			VisibilityKilometers = Round(visibilityKilometers),
+			UvIndex = Round(NormalizeNonNegative(day.UvIndex)),
 			GroundSnowEnabled = isSnow && day.AverageTemperatureCelsius <= 3d
 		};
 	}
@@ -151,9 +152,16 @@ internal sealed class WeatherForecastClient(
 			return WeatherCondition.Rain;
 		}
 
-		return visibilityKilometers is > 0d and < 1d
-			? WeatherCondition.Fog
-			: WeatherCondition.Clear;
+		if (FogCodes.Contains(code) || visibilityKilometers is > 0d and < 1d)
+		{
+			return WeatherCondition.Fog;
+		}
+
+		return code switch
+		{
+			1003 or 1006 or 1009 => WeatherCondition.Clouds,
+			_ => WeatherCondition.Clear
+		};
 	}
 
 	private static WeatherType GetWeatherType(int code, double visibilityKilometers)
@@ -207,6 +215,11 @@ internal sealed class WeatherForecastClient(
 	private static double Clamp(double value, double minimum, double maximum)
 	{
 		return Math.Clamp(value, minimum, maximum);
+	}
+
+	private static double Round(double value)
+	{
+		return Math.Round(value, 2, MidpointRounding.AwayFromZero);
 	}
 
 	private sealed class WeatherApiResponse

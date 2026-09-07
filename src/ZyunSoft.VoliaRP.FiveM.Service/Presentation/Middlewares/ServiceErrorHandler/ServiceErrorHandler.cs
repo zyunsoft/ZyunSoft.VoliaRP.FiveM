@@ -3,12 +3,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.ServiceErrorHandler.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.ServiceErrorHandler;
 
-/// <summary>Єдина безпечна HTTP-відповідь для необроблених винятків presentation pipeline.</summary>
-internal sealed class ServiceExceptionHandler(
-	ILogger<ServiceExceptionHandler> logger,
+/// <summary>
+/// Формує єдину безпечну HTTP-відповідь для необроблених помилок presentation pipeline.
+/// </summary>
+internal sealed class ServiceErrorHandler(
+	ILogger<ServiceErrorHandler> logger,
 	IStringLocalizerFactory localizerFactory) : IExceptionHandler
 {
 	private static readonly Action<ILogger, string, Exception?> DomainOperationRejected = LoggerMessage.Define<string>(
@@ -40,7 +43,7 @@ internal sealed class ServiceExceptionHandler(
 		var errorCode = domainError?.Code ?? "internal_error";
 		var message = domainError is not null
 			? GetLocalizedMessage(domainError.ResourceType, domainError.MessageKey, domainError.DefaultMessage)
-			: GetLocalizedMessage(typeof(ServiceErrorsResource), "Internal", "Внутрішня помилка Service.");
+			: GetLocalizedMessage(typeof(ServiceErrorsException), "Internal", "Внутрішня помилка Service.");
 		if (domainError is not null)
 		{
 			DomainOperationRejected(logger, httpContext.Request.Path.ToString(), exception);

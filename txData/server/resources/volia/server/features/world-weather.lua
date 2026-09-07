@@ -11,8 +11,11 @@ local weatherChannel = 'weather'
 local weatherUpdatedEvent = 'weather.current.updated'
 local forecastUpdatedEvent = 'weather.forecast.updated'
 local currentWeatherPath = '/api/fivem/server/weather/current'
+local forecastPath = '/api/fivem/server/weather/forecast'
 local profileRequestInProgress = false
 local lastProfileRequestErrorKey
+local forecastRequestInProgress = false
+local lastForecastRequestErrorKey
 local latestForecast
 
 local halloweenEnabled = GetConvarBool('World__Halloween__Enabled', true)
@@ -481,6 +484,49 @@ local function loadCurrentProfile()
 	end)
 end
 
+local function loadForecast()
+	if forecastRequestInProgress then
+		return
+	end
+
+	forecastRequestInProgress = true
+	ServiceClient.Core.Client.execute({
+		scope = 'server',
+		operation = 'server.weather.forecast',
+		path = forecastPath,
+		method = 'GET',
+	}, function(response, error)
+		forecastRequestInProgress = false
+
+		if error ~= nil then
+			local errorKey = ('%s:%s'):format(
+				tostring(error.code),
+				tostring(error.message))
+			if errorKey ~= lastForecastRequestErrorKey then
+				lastForecastRequestErrorKey = errorKey
+				Volia.Logger.warn(
+					('Не вдалося отримати прогноз погоди [%s]: %s'):format(
+						tostring(error.code),
+						tostring(error.message)))
+			end
+			return
+		end
+
+		lastForecastRequestErrorKey = nil
+
+		if response == nil then
+			return
+		end
+
+		if type(response) ~= 'table' or type(response.days) ~= 'table' then
+			Volia.Logger.error('Сервіс повернув некоректний прогноз погоди.')
+			return
+		end
+
+		latestForecast = response
+	end)
+end
+
 AddEventHandler('onServerResourceStart', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then
 		return
@@ -493,5 +539,6 @@ AddEventHandler('onServerResourceStart', function(resourceName)
 
 		Wait(1000)
 		loadCurrentProfile()
+		loadForecast()
 	end)
 end)

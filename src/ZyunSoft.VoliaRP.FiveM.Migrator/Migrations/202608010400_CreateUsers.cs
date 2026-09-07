@@ -28,13 +28,6 @@ public sealed class CreateUsers : Migration
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
-		_ = Create.Index("ux_users_fivem_license_discord")
-			.OnTable(DatabaseTableNames.Users)
-			.OnColumn("fivem").Ascending()
-			.OnColumn("license").Ascending()
-			.OnColumn("discord").Ascending()
-			.WithOptions().Unique();
-
 		_ = Create.Index("ux_users_fivem")
 			.OnTable(DatabaseTableNames.Users)
 			.OnColumn("fivem").Ascending()

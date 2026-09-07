@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Exceptions.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.ServiceErrorHandler.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Extensions;
 
@@ -7,10 +7,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Extensions;
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddMiddleware(this IServiceCollection services)
+	internal static IServiceCollection AddMiddlewares(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services.AddException();
+		return services.AddServiceErrorHandler();
 	}
 }

@@ -78,24 +78,24 @@ internal sealed class WeatherCurrentClient(
 			WeatherType = weatherType,
 			PrecipitationType = precipitationType,
 			SourceConditionCode = conditionCode,
-			RainLevel = rainLevel,
+			RainLevel = Round(rainLevel),
 			GroundSnowEnabled = isSnow && current.TemperatureCelsius <= 3d,
-			CloudCover = cloudCover,
-			VisibilityKilometers = visibilityKilometers,
-			WindSpeed = Clamp(NormalizeNonNegative(current.WindSpeedKilometersPerHour) / 8.333333d, 0d, 12d),
-			WindSpeedKilometersPerHour = NormalizeNonNegative(current.WindSpeedKilometersPerHour),
-			WindDirectionDegrees = NormalizeDegrees(current.WindDirectionDegrees),
-			WindGustKilometersPerHour = NormalizeNonNegative(current.WindGustKilometersPerHour),
-			TemperatureCelsius = NormalizeFinite(current.TemperatureCelsius),
-			FeelsLikeCelsius = NormalizeFinite(current.FeelsLikeCelsius),
-			HumidityPercentage = Clamp(NormalizeNonNegative(current.HumidityPercentage), 0d, 100d),
-			PressureMillibars = NormalizeNonNegative(current.PressureMillibars),
-			DewPointCelsius = NormalizeFinite(current.DewPointCelsius),
-			HeatIndexCelsius = NormalizeFinite(current.HeatIndexCelsius),
-			WindChillCelsius = NormalizeFinite(current.WindChillCelsius),
-			UvIndex = NormalizeNonNegative(current.UvIndex),
-			PrecipitationMillimeters = precipitationMillimeters,
-			FogLevel = fogLevel,
+			CloudCover = Round(cloudCover),
+			VisibilityKilometers = Round(visibilityKilometers),
+			WindSpeed = Round(Clamp(NormalizeNonNegative(current.WindSpeedKilometersPerHour) / 8.333333d, 0d, 12d)),
+			WindSpeedKilometersPerHour = Round(NormalizeNonNegative(current.WindSpeedKilometersPerHour)),
+			WindDirectionDegrees = Round(NormalizeDegrees(current.WindDirectionDegrees)),
+			WindGustKilometersPerHour = Round(NormalizeNonNegative(current.WindGustKilometersPerHour)),
+			TemperatureCelsius = Round(NormalizeFinite(current.TemperatureCelsius)),
+			FeelsLikeCelsius = Round(NormalizeFinite(current.FeelsLikeCelsius)),
+			HumidityPercentage = Round(Clamp(NormalizeNonNegative(current.HumidityPercentage), 0d, 100d)),
+			PressureMillibars = Round(NormalizeNonNegative(current.PressureMillibars)),
+			DewPointCelsius = Round(NormalizeFinite(current.DewPointCelsius)),
+			HeatIndexCelsius = Round(NormalizeFinite(current.HeatIndexCelsius)),
+			WindChillCelsius = Round(NormalizeFinite(current.WindChillCelsius)),
+			UvIndex = Round(NormalizeNonNegative(current.UvIndex)),
+			PrecipitationMillimeters = Round(precipitationMillimeters),
+			FogLevel = Round(fogLevel),
 			SourceUpdatedAt = GetSourceUpdatedAt(current.LastUpdatedEpoch, fetchedAt),
 			FetchedAt = fetchedAt
 		};
@@ -289,6 +289,11 @@ internal sealed class WeatherCurrentClient(
 	private static double Clamp(double value, double minimum, double maximum)
 	{
 		return Math.Clamp(value, minimum, maximum);
+	}
+
+	private static double Round(double value)
+	{
+		return Math.Round(value, 2, MidpointRounding.AwayFromZero);
 	}
 
 	private sealed class WeatherApiResponse

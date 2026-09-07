@@ -8,6 +8,11 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Exceptions;
 public abstract class UserException : DomainException
 {
 	protected UserException()
+		: base(
+			"user_error",
+			"User",
+			"Помилка користувача.",
+			resourceType: typeof(UserException))
 	{
 	}
 
@@ -17,7 +22,7 @@ public abstract class UserException : DomainException
 		string defaultMessage,
 		int statusCode = 400,
 		Type? resourceType = null)
-		: base(code, messageKey, defaultMessage, statusCode, resourceType)
+		: base(code, messageKey, defaultMessage, statusCode, resourceType ?? typeof(UserException))
 	{
 	}
 }
