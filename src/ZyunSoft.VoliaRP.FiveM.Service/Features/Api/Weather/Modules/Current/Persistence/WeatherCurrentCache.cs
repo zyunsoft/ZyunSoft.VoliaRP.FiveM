@@ -19,7 +19,7 @@ internal sealed class WeatherCurrentCache(
 	: RedisCache<WeatherCurrent>(connectionMultiplexer, jsonSerializerOptions, cacheOptions),
 	IWeatherCurrentRepository
 {
-	private const string Key = "weather:current:v2";
+	private const string Key = "weather:current";
 
 	public Task<WeatherCurrent?> GetAsync(CancellationToken cancellationToken = default)
 	{
