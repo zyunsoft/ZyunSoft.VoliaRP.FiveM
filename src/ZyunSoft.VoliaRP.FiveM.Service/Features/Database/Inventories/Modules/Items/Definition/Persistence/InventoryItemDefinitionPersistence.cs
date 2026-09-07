@@ -10,10 +10,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// <summary>
 /// PostgreSQL persistence каталогу визначень предметів.
 /// </summary>
-internal sealed class ItemDefinitionPersistence(
+internal sealed class InventoryItemDefinitionPersistence(
 	NpgsqlDataSource dataSource,
-	ItemDefinitionCache cache,
-	PostgreSqlTransaction postgreSqlTransaction) : ItemDefinitionRepository
+	InventoryItemDefinitionCache cache,
+	PostgreSqlTransaction postgreSqlTransaction) : InventoryItemDefinitionRepository
 {
 	private const string SelectFields = """
 		id AS Id,
@@ -28,18 +28,18 @@ internal sealed class ItemDefinitionPersistence(
 
 	private const string SelectByIdSql = $"""
 		SELECT {SelectFields}
-		FROM item_definitions
+		FROM inventory_item_definitions
 		WHERE id = @Id;
 		""";
 
 	private const string SelectByCodeSql = $"""
 		SELECT {SelectFields}
-		FROM item_definitions
+		FROM inventory_item_definitions
 		WHERE code = @Code;
 		""";
 
 	private const string InsertSql = """
-		INSERT INTO item_definitions (
+		INSERT INTO inventory_item_definitions (
 			code,
 			type,
 			unit_weight_grams,
@@ -61,7 +61,7 @@ internal sealed class ItemDefinitionPersistence(
 		""";
 
 	private const string UpdateSql = """
-		UPDATE item_definitions
+		UPDATE inventory_item_definitions
 		SET
 			code = @Code,
 			type = @Type,
@@ -73,8 +73,8 @@ internal sealed class ItemDefinitionPersistence(
 		RETURNING id;
 		""";
 
-	public override Task<ItemDefinition?> FindByIdAsync(
-		ItemDefinitionId id,
+	public override Task<InventoryItemDefinition?> FindByIdAsync(
+		InventoryItemDefinitionId id,
 		CancellationToken cancellationToken = default)
 	{
 		return FindAsync(
@@ -84,7 +84,7 @@ internal sealed class ItemDefinitionPersistence(
 			cancellationToken);
 	}
 
-	public override Task<ItemDefinition?> FindByCodeAsync(
+	public override Task<InventoryItemDefinition?> FindByCodeAsync(
 		string code,
 		CancellationToken cancellationToken = default)
 	{
@@ -96,8 +96,8 @@ internal sealed class ItemDefinitionPersistence(
 			cancellationToken);
 	}
 
-	public override Task<ItemDefinition> SaveAsync(
-		ItemDefinition definition,
+	public override Task<InventoryItemDefinition> SaveAsync(
+		InventoryItemDefinition definition,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(definition);
@@ -107,13 +107,13 @@ internal sealed class ItemDefinitionPersistence(
 			cancellationToken);
 	}
 
-	private async Task<ItemDefinition?> FindAsync(
+	private async Task<InventoryItemDefinition?> FindAsync(
 		string sql,
 		object parameters,
-		Func<CancellationToken, Task<ItemDefinitionModel?>> cacheLookup,
+		Func<CancellationToken, Task<InventoryItemDefinitionModel?>> cacheLookup,
 		CancellationToken cancellationToken)
 	{
-		ItemDefinitionModel? model = null;
+		InventoryItemDefinitionModel? model = null;
 		if (postgreSqlTransaction.Connection is null)
 		{
 			model = await cacheLookup(cancellationToken);
@@ -123,7 +123,7 @@ internal sealed class ItemDefinitionPersistence(
 		{
 			if (postgreSqlTransaction.Connection is { } transactionConnection)
 			{
-				model = await transactionConnection.QuerySingleOrDefaultAsync<ItemDefinitionModel>(new CommandDefinition(
+				model = await transactionConnection.QuerySingleOrDefaultAsync<InventoryItemDefinitionModel>(new CommandDefinition(
 					sql,
 					parameters,
 					postgreSqlTransaction.Transaction,
@@ -132,7 +132,7 @@ internal sealed class ItemDefinitionPersistence(
 			else
 			{
 				await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-				model = await connection.QuerySingleOrDefaultAsync<ItemDefinitionModel>(new CommandDefinition(
+				model = await connection.QuerySingleOrDefaultAsync<InventoryItemDefinitionModel>(new CommandDefinition(
 					sql,
 					parameters,
 					cancellationToken: cancellationToken));
@@ -157,8 +157,8 @@ internal sealed class ItemDefinitionPersistence(
 		return model.ToDomain();
 	}
 
-	private async Task<ItemDefinition> SaveInTransactionAsync(
-		ItemDefinition definition,
+	private async Task<InventoryItemDefinition> SaveInTransactionAsync(
+		InventoryItemDefinition definition,
 		CancellationToken cancellationToken)
 	{
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
@@ -198,8 +198,8 @@ internal sealed class ItemDefinitionPersistence(
 				transaction,
 				cancellationToken: cancellationToken));
 
-		ItemDefinition saved = definition with { Id = new ItemDefinitionId(id) };
-		ItemDefinitionModel model = ItemDefinitionModel.FromDomain(saved);
+		InventoryItemDefinition saved = definition with { Id = new InventoryItemDefinitionId(id) };
+		InventoryItemDefinitionModel model = InventoryItemDefinitionModel.FromDomain(saved);
 		postgreSqlTransaction.RegisterPostCommit(
 			() => cache.StoreAsync(model, CancellationToken.None));
 

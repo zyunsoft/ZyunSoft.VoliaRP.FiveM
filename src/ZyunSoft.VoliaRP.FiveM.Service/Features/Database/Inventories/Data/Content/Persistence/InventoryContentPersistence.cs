@@ -13,11 +13,11 @@ internal static class InventoryContentPersistence
 {
 	private const string SelectSql = """
 		SELECT
-			item_instance_id AS ItemInstanceId,
+			item_instance_id AS InventoryItemInstanceId,
 			slot_index AS SlotIndex,
 			created_at AS CreatedAt,
 			updated_at AS UpdatedAt
-		FROM inventory_items
+		FROM inventory_contents
 		WHERE owner_type = @OwnerType
 			AND owner_id = @OwnerId
 			AND inventory_type = @Type
@@ -25,14 +25,14 @@ internal static class InventoryContentPersistence
 		""";
 
 	private const string DeleteSql = """
-		DELETE FROM inventory_items
+		DELETE FROM inventory_contents
 		WHERE owner_type = @OwnerType
 			AND owner_id = @OwnerId
 			AND inventory_type = @Type;
 		""";
 
 	private const string InsertSql = """
-		INSERT INTO inventory_items (
+		INSERT INTO inventory_contents (
 			owner_type,
 			owner_id,
 			inventory_type,
@@ -46,7 +46,7 @@ internal static class InventoryContentPersistence
 			@OwnerId,
 			@Type,
 			@SlotIndex,
-			@ItemInstanceId,
+			@InventoryItemInstanceId,
 			@CreatedAt,
 			@UpdatedAt
 		);
@@ -93,7 +93,7 @@ internal static class InventoryContentPersistence
 					OwnerType = (short)id.OwnerType,
 					id.OwnerId,
 					Type = (short)id.Type,
-					content.ItemInstanceId,
+					content.InventoryItemInstanceId,
 					content.SlotIndex,
 					content.CreatedAt,
 					content.UpdatedAt

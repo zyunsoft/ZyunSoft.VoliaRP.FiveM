@@ -2,18 +2,18 @@ using Dapper;
 
 using Npgsql;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfer.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Persistence;
 
 /// <summary>
 /// Зберігає незмінний журнал переміщень предметів.
 /// </summary>
-internal static class ItemTransferPersistence
+internal static class InventoryTransferPersistence
 {
 	private const string SelectSql = """
 		SELECT
 			id AS Id,
-			operation_id AS OperationId,
-			item_instance_id AS ItemInstanceId,
+			operation_id AS InventoryOperationId,
+			item_instance_id AS InventoryItemInstanceId,
 			quantity AS Quantity,
 			from_owner_type AS FromOwnerType,
 			from_owner_id AS FromOwnerId,
@@ -23,13 +23,13 @@ internal static class ItemTransferPersistence
 			to_inventory_type AS ToInventoryType,
 			reason AS Reason,
 			created_at AS CreatedAt
-		FROM item_transfers
-		WHERE operation_id = @OperationId
+		FROM inventory_transfers
+		WHERE operation_id = @InventoryOperationId
 		ORDER BY created_at;
 		""";
 
 	private const string InsertSql = """
-		INSERT INTO item_transfers (
+		INSERT INTO inventory_transfers (
 			id,
 			operation_id,
 			item_instance_id,
@@ -45,8 +45,8 @@ internal static class ItemTransferPersistence
 		)
 		VALUES (
 			@Id,
-			@OperationId,
-			@ItemInstanceId,
+			@InventoryOperationId,
+			@InventoryItemInstanceId,
 			@Quantity,
 			@FromOwnerType,
 			@FromOwnerId,
@@ -59,7 +59,7 @@ internal static class ItemTransferPersistence
 		);
 		""";
 
-	internal static async Task<IReadOnlyList<ItemTransferModel>> FindAsync(
+	internal static async Task<IReadOnlyList<InventoryTransferModel>> FindAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction? transaction,
 		Guid operationId,
@@ -67,9 +67,9 @@ internal static class ItemTransferPersistence
 	{
 		ArgumentNullException.ThrowIfNull(connection);
 
-		return [.. await connection.QueryAsync<ItemTransferModel>(new CommandDefinition(
+		return [.. await connection.QueryAsync<InventoryTransferModel>(new CommandDefinition(
 			SelectSql,
-			new { OperationId = operationId },
+			new { InventoryOperationId = operationId },
 			transaction,
 			cancellationToken: cancellationToken))];
 	}
@@ -77,16 +77,16 @@ internal static class ItemTransferPersistence
 	internal static async Task InsertAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction transaction,
-		IReadOnlyList<ItemTransfer> transfers,
+		IReadOnlyList<InventoryTransfer> transfers,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(connection);
 		ArgumentNullException.ThrowIfNull(transaction);
 		ArgumentNullException.ThrowIfNull(transfers);
 
-		foreach (ItemTransfer transfer in transfers)
+		foreach (InventoryTransfer transfer in transfers)
 		{
-			ItemTransferModel model = ItemTransferModel.FromDomain(transfer);
+			InventoryTransferModel model = InventoryTransferModel.FromDomain(transfer);
 			_ = await connection.ExecuteAsync(new CommandDefinition(
 				InsertSql,
 				model,

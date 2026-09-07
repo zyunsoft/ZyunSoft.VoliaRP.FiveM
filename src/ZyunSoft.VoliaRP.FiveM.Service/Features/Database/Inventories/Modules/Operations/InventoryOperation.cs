@@ -1,19 +1,19 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Item;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfer;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
 /// <summary>
 /// Операція над предметами та її журнал переміщень.
 /// </summary>
-public sealed record ItemOperation(
-	ItemOperationId Id,
+public sealed record InventoryOperation(
+	InventoryOperationId Id,
 	short Type,
 	short? SourceType,
 	long? SourceId,
 	short? ActorType,
 	long? ActorId,
 	DateTimeOffset CreatedAt,
-	IReadOnlyList<ItemOperationItem> Items,
-	IReadOnlyList<ItemTransfer> Transfers);
+	IReadOnlyList<InventoryOperationEntry> Entries,
+	IReadOnlyList<InventoryTransfer> Transfers);

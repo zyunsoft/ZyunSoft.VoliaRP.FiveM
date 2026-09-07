@@ -5,8 +5,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// <summary>
 /// Каталожне визначення предмета.
 /// </summary>
-public sealed record ItemDefinition(
-	ItemDefinitionId? Id,
+public sealed record InventoryItemDefinition(
+	InventoryItemDefinitionId? Id,
 	string Code,
 	short Type,
 	long UnitWeightGrams,

@@ -7,13 +7,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Defi
 /// <summary>
 /// Типізований ідентифікатор визначення предмета.
 /// </summary>
-public readonly record struct ItemDefinitionId
+public readonly record struct InventoryItemDefinitionId
 {
-	public ItemDefinitionId(long value)
+	public InventoryItemDefinitionId(long value)
 	{
 		if (value <= 0)
 		{
-			throw new ItemDefinitionIdInvalidException();
+			throw new InventoryItemDefinitionIdInvalidException();
 		}
 
 		Value = value;

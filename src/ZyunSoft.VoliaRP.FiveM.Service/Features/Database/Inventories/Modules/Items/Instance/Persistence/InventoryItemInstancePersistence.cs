@@ -10,25 +10,25 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// <summary>
 /// PostgreSQL persistence конкретних екземплярів предметів.
 /// </summary>
-internal sealed class ItemInstancePersistence(
+internal sealed class InventoryItemInstancePersistence(
 	NpgsqlDataSource dataSource,
-	PostgreSqlTransaction postgreSqlTransaction) : ItemInstanceRepository
+	PostgreSqlTransaction postgreSqlTransaction) : InventoryItemInstanceRepository
 {
 	private const string SelectSql = """
 		SELECT
 			id AS Id,
-			definition_id AS DefinitionId,
+			definition_id AS InventoryItemDefinitionId,
 			quantity AS Quantity,
 			status AS Status,
-			created_by_operation_id AS CreatedByOperationId,
+			created_by_operation_id AS CreatedByInventoryOperationId,
 			created_at AS CreatedAt,
 			updated_at AS UpdatedAt
-		FROM item_instances
+		FROM inventory_item_instances
 		WHERE id = @Id;
 		""";
 
 	private const string InsertSql = """
-		INSERT INTO item_instances (
+		INSERT INTO inventory_item_instances (
 			definition_id,
 			quantity,
 			status,
@@ -37,10 +37,10 @@ internal sealed class ItemInstancePersistence(
 			updated_at
 		)
 		VALUES (
-			@DefinitionId,
+			@InventoryItemDefinitionId,
 			@Quantity,
 			@Status,
-			@CreatedByOperationId,
+			@CreatedByInventoryOperationId,
 			@CreatedAt,
 			@UpdatedAt
 		)
@@ -48,9 +48,9 @@ internal sealed class ItemInstancePersistence(
 		""";
 
 	private const string UpdateSql = """
-		UPDATE item_instances
+		UPDATE inventory_item_instances
 		SET
-			definition_id = @DefinitionId,
+			definition_id = @InventoryItemDefinitionId,
 			quantity = @Quantity,
 			status = @Status,
 			updated_at = @UpdatedAt
@@ -58,14 +58,14 @@ internal sealed class ItemInstancePersistence(
 		RETURNING id;
 		""";
 
-	public override async Task<ItemInstance?> FindByIdAsync(
-		ItemInstanceId id,
+	public override async Task<InventoryItemInstance?> FindByIdAsync(
+		InventoryItemInstanceId id,
 		CancellationToken cancellationToken = default)
 	{
-		ItemInstanceModel? model;
+		InventoryItemInstanceModel? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<ItemInstanceModel>(new CommandDefinition(
+			model = await transactionConnection.QuerySingleOrDefaultAsync<InventoryItemInstanceModel>(new CommandDefinition(
 				SelectSql,
 				new { Id = id.Value },
 				postgreSqlTransaction.Transaction,
@@ -74,7 +74,7 @@ internal sealed class ItemInstancePersistence(
 		else
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<ItemInstanceModel>(new CommandDefinition(
+			model = await connection.QuerySingleOrDefaultAsync<InventoryItemInstanceModel>(new CommandDefinition(
 				SelectSql,
 				new { Id = id.Value },
 				cancellationToken: cancellationToken));
@@ -83,8 +83,8 @@ internal sealed class ItemInstancePersistence(
 		return model?.ToDomain();
 	}
 
-	public override Task<ItemInstance> SaveAsync(
-		ItemInstance instance,
+	public override Task<InventoryItemInstance> SaveAsync(
+		InventoryItemInstance instance,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(instance);
@@ -94,8 +94,8 @@ internal sealed class ItemInstancePersistence(
 			cancellationToken);
 	}
 
-	private async Task<ItemInstance> SaveInTransactionAsync(
-		ItemInstance instance,
+	private async Task<InventoryItemInstance> SaveInTransactionAsync(
+		InventoryItemInstance instance,
 		CancellationToken cancellationToken)
 	{
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
@@ -105,10 +105,10 @@ internal sealed class ItemInstancePersistence(
 
 		var parameters = new
 		{
-			DefinitionId = instance.DefinitionId.Value,
+			InventoryItemDefinitionId = instance.InventoryItemDefinitionId.Value,
 			instance.Quantity,
 			instance.Status,
-			CreatedByOperationId = instance.CreatedByOperationId.Value,
+			CreatedByInventoryOperationId = instance.CreatedByInventoryOperationId.Value,
 			instance.CreatedAt,
 			instance.UpdatedAt
 		};
@@ -124,7 +124,7 @@ internal sealed class ItemInstancePersistence(
 				new
 				{
 					Id = instance.Id.Value.Value,
-					parameters.DefinitionId,
+					parameters.InventoryItemDefinitionId,
 					parameters.Quantity,
 					parameters.Status,
 					parameters.UpdatedAt
@@ -132,6 +132,6 @@ internal sealed class ItemInstancePersistence(
 				transaction,
 				cancellationToken: cancellationToken));
 
-		return instance with { Id = new ItemInstanceId(id) };
+		return instance with { Id = new InventoryItemInstanceId(id) };
 	}
 }

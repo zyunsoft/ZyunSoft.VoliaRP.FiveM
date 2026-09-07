@@ -6,7 +6,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence;

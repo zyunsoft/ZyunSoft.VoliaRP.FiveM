@@ -1,5 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Extensions;
 
@@ -14,6 +15,7 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddItems()
-			.AddOperation();
+			.AddOperations()
+			.AddTransfers();
 	}
 }

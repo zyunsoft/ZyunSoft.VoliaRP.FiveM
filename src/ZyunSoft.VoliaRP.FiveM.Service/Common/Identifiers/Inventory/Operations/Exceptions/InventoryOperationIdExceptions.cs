@@ -1,11 +1,11 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations.Exceptions;
 
 /// <summary>
 /// Базовий виняток ідентифікатора операції над предметами.
 /// </summary>
-public abstract class ItemOperationIdException(
+public abstract class InventoryOperationIdException(
 	string code,
 	string messageKey,
 	string defaultMessage,
@@ -14,13 +14,13 @@ public abstract class ItemOperationIdException(
 	messageKey,
 	defaultMessage,
 	statusCode,
-	typeof(ItemOperationIdException));
+	typeof(InventoryOperationIdException));
 
 /// <summary>
 /// Виникає, коли ідентифікатор операції над предметами некоректний.
 /// </summary>
-public sealed class ItemOperationIdInvalidException()
-	: ItemOperationIdException(
-		"item_operation_id_invalid",
-		"ItemOperationIdInvalid",
+public sealed class InventoryOperationIdInvalidException()
+	: InventoryOperationIdException(
+		"inventory_operation_id_invalid",
+		"InventoryOperationIdInvalid",
 		"Ідентифікатор операції над предметами має бути коректним.");

@@ -1,4 +1,4 @@
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Persistence.Extensions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Persistence.Extensions;
 
 /// <summary>
 /// Реєструє persistence-залежності операцій над предметами.
@@ -9,7 +9,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<ItemOperationRepository, ItemOperationPersistence>();
+		_ = services.AddScoped<InventoryOperationRepository, InventoryOperationPersistence>();
 
 		return services;
 	}

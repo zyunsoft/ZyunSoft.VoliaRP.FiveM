@@ -1,11 +1,11 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Transfer.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Transfers.Exceptions;
 
 /// <summary>
 /// Базовий виняток ідентифікатора переміщення предмета.
 /// </summary>
-public abstract class ItemTransferIdException(
+public abstract class InventoryTransferIdException(
 	string code,
 	string messageKey,
 	string defaultMessage,
@@ -14,13 +14,13 @@ public abstract class ItemTransferIdException(
 	messageKey,
 	defaultMessage,
 	statusCode,
-	typeof(ItemTransferIdException));
+	typeof(InventoryTransferIdException));
 
 /// <summary>
 /// Виникає, коли ідентифікатор переміщення предмета некоректний.
 /// </summary>
-public sealed class ItemTransferIdInvalidException()
-	: ItemTransferIdException(
-		"item_transfer_id_invalid",
-		"ItemTransferIdInvalid",
+public sealed class InventoryTransferIdInvalidException()
+	: InventoryTransferIdException(
+		"inventory_transfer_id_invalid",
+		"InventoryTransferIdInvalid",
 		"Ідентифікатор переміщення предмета має бути коректним.");

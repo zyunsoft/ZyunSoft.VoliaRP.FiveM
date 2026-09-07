@@ -36,10 +36,10 @@ public sealed class Inventory
 		}
 
 		HashSet<int> occupiedSlots = [];
-		HashSet<ItemInstanceId> assignedItems = [];
+		HashSet<InventoryItemInstanceId> assignedItems = [];
 		foreach (InventoryContent content in data.Contents)
 		{
-			if (content.ItemInstanceId.Value <= 0)
+			if (content.InventoryItemInstanceId.Value <= 0)
 			{
 				throw new InventoryContentInvalidException();
 			}
@@ -54,7 +54,7 @@ public sealed class Inventory
 				throw new InventoryContentSlotAlreadyOccupiedException();
 			}
 
-			if (!assignedItems.Add(content.ItemInstanceId))
+			if (!assignedItems.Add(content.InventoryItemInstanceId))
 			{
 				throw new InventoryContentAlreadyAssignedException();
 			}

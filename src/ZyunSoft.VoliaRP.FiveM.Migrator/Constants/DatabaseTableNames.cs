@@ -11,10 +11,10 @@ internal static class DatabaseTableNames
 	internal const string BlockedCountries = "blocked_countries";
 	internal const string InventoryTemplates = "inventory_templates";
 	internal const string Inventories = "inventories";
-	internal const string ItemDefinitions = "item_definitions";
-	internal const string ItemInstances = "item_instances";
-	internal const string InventoryItems = "inventory_items";
-	internal const string ItemOperations = "item_operations";
-	internal const string ItemOperationItems = "item_operation_items";
-	internal const string ItemTransfers = "item_transfers";
+	internal const string InventoryItemDefinitions = "inventory_item_definitions";
+	internal const string InventoryItemInstances = "inventory_item_instances";
+	internal const string InventoryContents = "inventory_contents";
+	internal const string InventoryOperations = "inventory_operations";
+	internal const string InventoryOperationEntries = "inventory_operation_entries";
+	internal const string InventoryTransfers = "inventory_transfers";
 }

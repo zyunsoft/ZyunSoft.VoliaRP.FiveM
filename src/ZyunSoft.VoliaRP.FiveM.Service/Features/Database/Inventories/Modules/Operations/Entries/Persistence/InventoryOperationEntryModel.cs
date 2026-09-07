@@ -1,16 +1,16 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Item.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries.Persistence;
 
 /// <summary>
 /// Рядок участі предмета в операції у persistence-рівні.
 /// </summary>
-internal sealed class ItemOperationItemModel
+internal sealed class InventoryOperationEntryModel
 {
-	public required Guid OperationId { get; init; }
+	public required Guid InventoryOperationId { get; init; }
 
-	public required long ItemInstanceId { get; init; }
+	public required long InventoryItemInstanceId { get; init; }
 
 	public required short Direction { get; init; }
 
@@ -18,24 +18,24 @@ internal sealed class ItemOperationItemModel
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
-	internal ItemOperationItem ToDomain()
+	internal InventoryOperationEntry ToDomain()
 	{
-		return new ItemOperationItem(
-			new ItemOperationId(OperationId),
-			new ItemInstanceId(ItemInstanceId),
+		return new InventoryOperationEntry(
+			new InventoryOperationId(InventoryOperationId),
+			new InventoryItemInstanceId(InventoryItemInstanceId),
 			Direction,
 			Quantity,
 			CreatedAt);
 	}
 
-	internal static ItemOperationItemModel FromDomain(ItemOperationItem item)
+	internal static InventoryOperationEntryModel FromDomain(InventoryOperationEntry item)
 	{
 		ArgumentNullException.ThrowIfNull(item);
 
-		return new ItemOperationItemModel
+		return new InventoryOperationEntryModel
 		{
-			OperationId = item.OperationId.Value,
-			ItemInstanceId = item.ItemInstanceId.Value,
+			InventoryOperationId = item.InventoryOperationId.Value,
+			InventoryItemInstanceId = item.InventoryItemInstanceId.Value,
 			Direction = item.Direction,
 			Quantity = item.Quantity,
 			CreatedAt = item.CreatedAt

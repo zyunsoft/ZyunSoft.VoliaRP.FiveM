@@ -7,7 +7,6 @@ using StackExchange.Redis;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Enums.Inventory;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 

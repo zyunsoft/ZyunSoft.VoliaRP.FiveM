@@ -2,27 +2,27 @@ using Dapper;
 
 using Npgsql;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Item.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries.Persistence;
 
 /// <summary>
 /// Зберігає склад операції над предметами.
 /// </summary>
-internal static class ItemOperationItemPersistence
+internal static class InventoryOperationEntryPersistence
 {
 	private const string SelectSql = """
 		SELECT
-			operation_id AS OperationId,
-			item_instance_id AS ItemInstanceId,
+			operation_id AS InventoryOperationId,
+			item_instance_id AS InventoryItemInstanceId,
 			direction AS Direction,
 			quantity AS Quantity,
 			created_at AS CreatedAt
-		FROM item_operation_items
-		WHERE operation_id = @OperationId
+		FROM inventory_operation_entries
+		WHERE operation_id = @InventoryOperationId
 		ORDER BY created_at;
 		""";
 
 	private const string InsertSql = """
-		INSERT INTO item_operation_items (
+		INSERT INTO inventory_operation_entries (
 			operation_id,
 			item_instance_id,
 			direction,
@@ -30,15 +30,15 @@ internal static class ItemOperationItemPersistence
 			created_at
 		)
 		VALUES (
-			@OperationId,
-			@ItemInstanceId,
+			@InventoryOperationId,
+			@InventoryItemInstanceId,
 			@Direction,
 			@Quantity,
 			@CreatedAt
 		);
 		""";
 
-	internal static async Task<IReadOnlyList<ItemOperationItemModel>> FindAsync(
+	internal static async Task<IReadOnlyList<InventoryOperationEntryModel>> FindAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction? transaction,
 		Guid operationId,
@@ -46,9 +46,9 @@ internal static class ItemOperationItemPersistence
 	{
 		ArgumentNullException.ThrowIfNull(connection);
 
-		return [.. await connection.QueryAsync<ItemOperationItemModel>(new CommandDefinition(
+		return [.. await connection.QueryAsync<InventoryOperationEntryModel>(new CommandDefinition(
 			SelectSql,
-			new { OperationId = operationId },
+			new { InventoryOperationId = operationId },
 			transaction,
 			cancellationToken: cancellationToken))];
 	}
@@ -56,16 +56,16 @@ internal static class ItemOperationItemPersistence
 	internal static async Task InsertAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction transaction,
-		IReadOnlyList<ItemOperationItem> items,
+		IReadOnlyList<InventoryOperationEntry> items,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(connection);
 		ArgumentNullException.ThrowIfNull(transaction);
 		ArgumentNullException.ThrowIfNull(items);
 
-		foreach (ItemOperationItem item in items)
+		foreach (InventoryOperationEntry item in items)
 		{
-			ItemOperationItemModel model = ItemOperationItemModel.FromDomain(item);
+			InventoryOperationEntryModel model = InventoryOperationEntryModel.FromDomain(item);
 			_ = await connection.ExecuteAsync(new CommandDefinition(
 				InsertSql,
 				model,

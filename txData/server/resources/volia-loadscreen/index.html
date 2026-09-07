@@ -10,11 +10,13 @@
 		<main aria-label="Завантаження Volia RP">
 			<section class="loading-card">
 				<h1><span>VOLIA</span> <em>RP</em></h1>
+			</section>
 
-				<div class="progress-info">
-					<span id="loading-stage">ЗАВАНТАЖУЄМО ІГРОВИЙ СВІТ</span>
-					<strong id="loading-progress-value">—</strong>
-				</div>
+			<div class="loading-indicator" aria-label="Завантаження" role="status">
+				<svg class="loading-spinner" viewBox="0 0 48 48" aria-hidden="true">
+					<circle class="spinner-track" cx="24" cy="24" r="18"></circle>
+					<circle class="spinner-ring" cx="24" cy="24" r="18"></circle>
+				</svg>
 
 				<div
 					id="loading-progress"
@@ -23,10 +25,11 @@
 					aria-label="Прогрес завантаження"
 					aria-valuemin="0"
 					aria-valuemax="100"
+					aria-valuenow="0"
 				>
 					<div id="loading-progress-bar" class="progress-bar"></div>
 				</div>
-			</section>
+			</div>
 		</main>
 
 		<script src="loading.js"></script>

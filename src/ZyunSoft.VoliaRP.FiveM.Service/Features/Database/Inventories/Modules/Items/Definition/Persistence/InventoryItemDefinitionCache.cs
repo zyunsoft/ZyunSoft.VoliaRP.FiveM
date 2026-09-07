@@ -13,22 +13,22 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// <summary>
 /// Кеш каталожних визначень предметів.
 /// </summary>
-internal sealed class ItemDefinitionCache(
+internal sealed class InventoryItemDefinitionCache(
 	IConnectionMultiplexer connectionMultiplexer,
 	JsonSerializerOptions jsonSerializerOptions,
 	IOptions<CacheOptions> cacheOptions)
-	: RedisCache<ItemDefinitionModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
+	: RedisCache<InventoryItemDefinitionModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
 	private const string KeyPrefix = "inventory:item-definitions:v1:id:";
 
-	internal Task<ItemDefinitionModel?> FindByIdAsync(
+	internal Task<InventoryItemDefinitionModel?> FindByIdAsync(
 		long id,
 		CancellationToken cancellationToken = default)
 	{
 		return GetAsync(ComposeIdKey(id), cancellationToken);
 	}
 
-	internal Task<ItemDefinitionModel?> FindByCodeAsync(
+	internal Task<InventoryItemDefinitionModel?> FindByCodeAsync(
 		string code,
 		CancellationToken cancellationToken = default)
 	{
@@ -41,7 +41,7 @@ internal sealed class ItemDefinitionCache(
 	}
 
 	internal Task StoreAsync(
-		ItemDefinitionModel model,
+		InventoryItemDefinitionModel model,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(model);
@@ -55,7 +55,7 @@ internal sealed class ItemDefinitionCache(
 		return RemoveModelAsync(ComposeIdKey(id), cancellationToken);
 	}
 
-	protected override string GetModelKey(ItemDefinitionModel model)
+	protected override string GetModelKey(InventoryItemDefinitionModel model)
 	{
 		return ComposeIdKey(model.Id);
 	}
@@ -65,12 +65,12 @@ internal sealed class ItemDefinitionCache(
 		return KeyPrefix;
 	}
 
-	protected override string? GetAliasValue(ItemDefinitionModel model)
+	protected override string? GetAliasValue(InventoryItemDefinitionModel model)
 	{
 		return model.Id.ToString(CultureInfo.InvariantCulture);
 	}
 
-	protected override IEnumerable<string> GetAliases(ItemDefinitionModel model)
+	protected override IEnumerable<string> GetAliases(InventoryItemDefinitionModel model)
 	{
 		return [ComposeCodeKey(model.Code)];
 	}

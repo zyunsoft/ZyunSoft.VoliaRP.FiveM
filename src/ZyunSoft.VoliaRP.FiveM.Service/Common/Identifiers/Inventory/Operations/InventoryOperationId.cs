@@ -1,17 +1,17 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
 
 /// <summary>
 /// Типізований ідентифікатор операції над предметами.
 /// </summary>
-public readonly record struct ItemOperationId
+public readonly record struct InventoryOperationId
 {
-	public ItemOperationId(Guid value)
+	public InventoryOperationId(Guid value)
 	{
 		if (value == Guid.Empty)
 		{
-			throw new ItemOperationIdInvalidException();
+			throw new InventoryOperationIdInvalidException();
 		}
 
 		Value = value;

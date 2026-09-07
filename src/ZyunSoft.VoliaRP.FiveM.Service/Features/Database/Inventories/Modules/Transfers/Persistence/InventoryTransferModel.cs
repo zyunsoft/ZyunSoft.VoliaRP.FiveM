@@ -1,21 +1,21 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Enums.Inventory;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Transfer;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Transfers;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfer.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Persistence;
 
 /// <summary>
 /// Рядок переміщення предмета у persistence-рівні.
 /// </summary>
-internal sealed class ItemTransferModel
+internal sealed class InventoryTransferModel
 {
 	public required Guid Id { get; init; }
 
-	public required Guid OperationId { get; init; }
+	public required Guid InventoryOperationId { get; init; }
 
-	public required long ItemInstanceId { get; init; }
+	public required long InventoryItemInstanceId { get; init; }
 
 	public required int Quantity { get; init; }
 
@@ -35,12 +35,12 @@ internal sealed class ItemTransferModel
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
-	internal ItemTransfer ToDomain()
+	internal InventoryTransfer ToDomain()
 	{
-		return new ItemTransfer(
-			new ItemTransferId(Id),
-			new ItemOperationId(OperationId),
-			new ItemInstanceId(ItemInstanceId),
+		return new InventoryTransfer(
+			new InventoryTransferId(Id),
+			new InventoryOperationId(InventoryOperationId),
+			new InventoryItemInstanceId(InventoryItemInstanceId),
 			Quantity,
 			new InventoryId(
 				(InventoryOwnerType)FromOwnerType,
@@ -54,15 +54,15 @@ internal sealed class ItemTransferModel
 			CreatedAt);
 	}
 
-	internal static ItemTransferModel FromDomain(ItemTransfer transfer)
+	internal static InventoryTransferModel FromDomain(InventoryTransfer transfer)
 	{
 		ArgumentNullException.ThrowIfNull(transfer);
 
-		return new ItemTransferModel
+		return new InventoryTransferModel
 		{
 			Id = transfer.Id.Value,
-			OperationId = transfer.OperationId.Value,
-			ItemInstanceId = transfer.ItemInstanceId.Value,
+			InventoryOperationId = transfer.InventoryOperationId.Value,
+			InventoryItemInstanceId = transfer.InventoryItemInstanceId.Value,
 			Quantity = transfer.Quantity,
 			FromOwnerType = (short)transfer.From.OwnerType,
 			FromOwnerId = transfer.From.OwnerId,

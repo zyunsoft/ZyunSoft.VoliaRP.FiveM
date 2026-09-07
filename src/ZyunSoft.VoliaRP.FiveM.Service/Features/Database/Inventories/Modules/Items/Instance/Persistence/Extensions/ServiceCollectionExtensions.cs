@@ -9,7 +9,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<ItemInstanceRepository, ItemInstancePersistence>();
+		_ = services.AddScoped<InventoryItemInstanceRepository, InventoryItemInstancePersistence>();
 
 		return services;
 	}

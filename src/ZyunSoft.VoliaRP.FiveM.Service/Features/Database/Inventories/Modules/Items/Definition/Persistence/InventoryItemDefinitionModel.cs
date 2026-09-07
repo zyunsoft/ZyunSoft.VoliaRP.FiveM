@@ -5,7 +5,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// <summary>
 /// Рядок визначення предмета у persistence-рівні.
 /// </summary>
-internal sealed class ItemDefinitionModel
+internal sealed class InventoryItemDefinitionModel
 {
 	public required long Id { get; init; }
 
@@ -23,10 +23,10 @@ internal sealed class ItemDefinitionModel
 
 	public required DateTimeOffset UpdatedAt { get; init; }
 
-	internal ItemDefinition ToDomain()
+	internal InventoryItemDefinition ToDomain()
 	{
-		return new ItemDefinition(
-			new ItemDefinitionId(Id),
+		return new InventoryItemDefinition(
+			new InventoryItemDefinitionId(Id),
 			Code,
 			Type,
 			UnitWeightGrams,
@@ -36,11 +36,11 @@ internal sealed class ItemDefinitionModel
 			UpdatedAt);
 	}
 
-	internal static ItemDefinitionModel FromDomain(ItemDefinition definition)
+	internal static InventoryItemDefinitionModel FromDomain(InventoryItemDefinition definition)
 	{
 		ArgumentNullException.ThrowIfNull(definition);
 
-		return new ItemDefinitionModel
+		return new InventoryItemDefinitionModel
 		{
 			Id = definition.Id
 				?.Value

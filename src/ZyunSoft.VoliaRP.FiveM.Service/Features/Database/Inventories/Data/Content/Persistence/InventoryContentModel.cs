@@ -7,7 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Cont
 /// </summary>
 internal sealed class InventoryContentModel
 {
-	public required long ItemInstanceId { get; init; }
+	public required long InventoryItemInstanceId { get; init; }
 
 	public required int SlotIndex { get; init; }
 
@@ -18,7 +18,7 @@ internal sealed class InventoryContentModel
 	internal InventoryContent ToDomain()
 	{
 		return new InventoryContent(
-			new ItemInstanceId(ItemInstanceId),
+			new InventoryItemInstanceId(InventoryItemInstanceId),
 			SlotIndex,
 			CreatedAt,
 			UpdatedAt);
@@ -30,7 +30,7 @@ internal sealed class InventoryContentModel
 
 		return new InventoryContentModel
 		{
-			ItemInstanceId = content.ItemInstanceId.Value,
+			InventoryItemInstanceId = content.InventoryItemInstanceId.Value,
 			SlotIndex = content.SlotIndex,
 			CreatedAt = content.CreatedAt,
 			UpdatedAt = content.UpdatedAt

@@ -9,8 +9,8 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddSingleton<ItemDefinitionCache>();
-		_ = services.AddScoped<ItemDefinitionRepository, ItemDefinitionPersistence>();
+		_ = services.AddSingleton<InventoryItemDefinitionCache>();
+		_ = services.AddScoped<InventoryItemDefinitionRepository, InventoryItemDefinitionPersistence>();
 
 		return services;
 	}

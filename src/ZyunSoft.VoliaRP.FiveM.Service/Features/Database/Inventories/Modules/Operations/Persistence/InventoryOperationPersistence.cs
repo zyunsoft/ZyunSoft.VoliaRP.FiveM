@@ -2,19 +2,19 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Item.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfer.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Persistence;
 
 /// <summary>
 /// Координує збереження операції, її складу та журналу переміщень.
 /// </summary>
-internal sealed class ItemOperationPersistence(
+internal sealed class InventoryOperationPersistence(
 	NpgsqlDataSource dataSource,
-	PostgreSqlTransaction postgreSqlTransaction) : ItemOperationRepository
+	PostgreSqlTransaction postgreSqlTransaction) : InventoryOperationRepository
 {
 	private const string SelectSql = """
 		SELECT
@@ -25,12 +25,12 @@ internal sealed class ItemOperationPersistence(
 			actor_type AS ActorType,
 			actor_id AS ActorId,
 			created_at AS CreatedAt
-		FROM item_operations
+		FROM inventory_operations
 		WHERE id = @Id;
 		""";
 
 	private const string InsertSql = """
-		INSERT INTO item_operations (
+		INSERT INTO inventory_operations (
 			id,
 			type,
 			source_type,
@@ -50,11 +50,11 @@ internal sealed class ItemOperationPersistence(
 		);
 		""";
 
-	public override async Task<ItemOperation?> FindByIdAsync(
-		ItemOperationId id,
+	public override async Task<InventoryOperation?> FindByIdAsync(
+		InventoryOperationId id,
 		CancellationToken cancellationToken = default)
 	{
-		(ItemOperationModel Model, IReadOnlyList<ItemOperationItemModel> Items, IReadOnlyList<ItemTransferModel> Transfers)? model;
+		(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Entries, IReadOnlyList<InventoryTransferModel> Transfers)? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
 			model = await FindModelAsync(
@@ -69,11 +69,11 @@ internal sealed class ItemOperationPersistence(
 			model = await FindModelAsync(connection, null, id.Value, cancellationToken);
 		}
 
-		return model?.Model.ToDomain(model.Value.Items, model.Value.Transfers);
+		return model?.Model.ToDomain(model.Value.Entries, model.Value.Transfers);
 	}
 
-	public override Task<ItemOperation> SaveAsync(
-		ItemOperation operation,
+	public override Task<InventoryOperation> SaveAsync(
+		InventoryOperation operation,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(operation);
@@ -83,8 +83,8 @@ internal sealed class ItemOperationPersistence(
 			cancellationToken);
 	}
 
-	private async Task<ItemOperation> SaveInTransactionAsync(
-		ItemOperation operation,
+	private async Task<InventoryOperation> SaveInTransactionAsync(
+		InventoryOperation operation,
 		CancellationToken cancellationToken)
 	{
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
@@ -92,20 +92,20 @@ internal sealed class ItemOperationPersistence(
 		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
 			?? throw new InvalidOperationException("Збереження операції має виконуватися в PostgreSQL-транзакції.");
 
-		ItemOperationModel model = ItemOperationModel.FromDomain(operation);
+		InventoryOperationModel model = InventoryOperationModel.FromDomain(operation);
 		_ = await connection.ExecuteAsync(new CommandDefinition(
 			InsertSql,
 			model,
 			transaction,
 			cancellationToken: cancellationToken));
 
-		await ItemOperationItemPersistence.InsertAsync(
+		await InventoryOperationEntryPersistence.InsertAsync(
 			connection,
 			transaction,
-			operation.Items,
+			operation.Entries,
 			cancellationToken);
 
-		await ItemTransferPersistence.InsertAsync(
+		await InventoryTransferPersistence.InsertAsync(
 			connection,
 			transaction,
 			operation.Transfers,
@@ -114,13 +114,13 @@ internal sealed class ItemOperationPersistence(
 		return operation;
 	}
 
-	private static async Task<(ItemOperationModel Model, IReadOnlyList<ItemOperationItemModel> Items, IReadOnlyList<ItemTransferModel> Transfers)?> FindModelAsync(
+	private static async Task<(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Items, IReadOnlyList<InventoryTransferModel> Transfers)?> FindModelAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction? transaction,
 		Guid id,
 		CancellationToken cancellationToken)
 	{
-		ItemOperationModel? model = await connection.QuerySingleOrDefaultAsync<ItemOperationModel>(new CommandDefinition(
+		InventoryOperationModel? model = await connection.QuerySingleOrDefaultAsync<InventoryOperationModel>(new CommandDefinition(
 			SelectSql,
 			new { Id = id },
 			transaction,
@@ -131,17 +131,17 @@ internal sealed class ItemOperationPersistence(
 			return null;
 		}
 
-		IReadOnlyList<ItemOperationItemModel> items = await ItemOperationItemPersistence.FindAsync(
+		IReadOnlyList<InventoryOperationEntryModel> entries = await InventoryOperationEntryPersistence.FindAsync(
 			connection,
 			transaction,
 			id,
 			cancellationToken);
-		IReadOnlyList<ItemTransferModel> transfers = await ItemTransferPersistence.FindAsync(
+		IReadOnlyList<InventoryTransferModel> transfers = await InventoryTransferPersistence.FindAsync(
 			connection,
 			transaction,
 			id,
 			cancellationToken);
 
-		return (model, items, transfers);
+		return (model, entries, transfers);
 	}
 }

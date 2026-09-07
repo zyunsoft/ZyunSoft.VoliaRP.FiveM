@@ -6,7 +6,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Cont
 /// Розміщення конкретного екземпляра предмета в інвентарі.
 /// </summary>
 public sealed record InventoryContent(
-	ItemInstanceId ItemInstanceId,
+	InventoryItemInstanceId InventoryItemInstanceId,
 	int SlotIndex,
 	DateTimeOffset CreatedAt,
 	DateTimeOffset UpdatedAt);

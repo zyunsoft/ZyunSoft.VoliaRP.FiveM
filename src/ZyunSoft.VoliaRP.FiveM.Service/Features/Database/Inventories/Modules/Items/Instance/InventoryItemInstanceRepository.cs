@@ -5,13 +5,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// <summary>
 /// Репозиторій конкретних екземплярів предметів.
 /// </summary>
-public abstract class ItemInstanceRepository
+public abstract class InventoryItemInstanceRepository
 {
-	public abstract Task<ItemInstance?> FindByIdAsync(
-		ItemInstanceId id,
+	public abstract Task<InventoryItemInstance?> FindByIdAsync(
+		InventoryItemInstanceId id,
 		CancellationToken cancellationToken = default);
 
-	public abstract Task<ItemInstance> SaveAsync(
-		ItemInstance instance,
+	public abstract Task<InventoryItemInstance> SaveAsync(
+		InventoryItemInstance instance,
 		CancellationToken cancellationToken = default);
 }

@@ -1,13 +1,13 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Operation;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Item.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfer.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Persistence;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operation.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Persistence;
 
 /// <summary>
 /// Рядок операції у persistence-рівні.
 /// </summary>
-internal sealed class ItemOperationModel
+internal sealed class InventoryOperationModel
 {
 	public required Guid Id { get; init; }
 
@@ -23,30 +23,30 @@ internal sealed class ItemOperationModel
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
-	internal ItemOperation ToDomain(
-		IReadOnlyList<ItemOperationItemModel> items,
-		IReadOnlyList<ItemTransferModel> transfers)
+	internal InventoryOperation ToDomain(
+		IReadOnlyList<InventoryOperationEntryModel> entries,
+		IReadOnlyList<InventoryTransferModel> transfers)
 	{
-		ArgumentNullException.ThrowIfNull(items);
+		ArgumentNullException.ThrowIfNull(entries);
 		ArgumentNullException.ThrowIfNull(transfers);
 
-		return new ItemOperation(
-			new ItemOperationId(Id),
+		return new InventoryOperation(
+			new InventoryOperationId(Id),
 			Type,
 			SourceType,
 			SourceId,
 			ActorType,
 			ActorId,
 			CreatedAt,
-			[.. items.Select(static item => item.ToDomain())],
+			[.. entries.Select(static entry => entry.ToDomain())],
 			[.. transfers.Select(static transfer => transfer.ToDomain())]);
 	}
 
-	internal static ItemOperationModel FromDomain(ItemOperation operation)
+	internal static InventoryOperationModel FromDomain(InventoryOperation operation)
 	{
 		ArgumentNullException.ThrowIfNull(operation);
 
-		return new ItemOperationModel
+		return new InventoryOperationModel
 		{
 			Id = operation.Id.Value,
 			Type = operation.Type,

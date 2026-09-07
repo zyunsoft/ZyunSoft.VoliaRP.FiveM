@@ -6,7 +6,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template
 
 using InventoryAggregate = ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Inventory;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence;
 
 /// <summary>
 /// Повна persistence-модель агрегата інвентаря.

@@ -1,7 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence;
 
 /// <summary>
 /// Рядок конкретного інвентаря у persistence-рівні.
