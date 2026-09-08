@@ -8,7 +8,7 @@ Volia.SharedDimensions = SharedDimensions
 
 local function configureSharedDimension(dimension)
 	SetRoutingBucketPopulationEnabled(dimension.bucket, false)
-	SetRoutingBucketEntityLockdownMode(dimension.bucket, 'inactive')
+	SetRoutingBucketEntityLockdownMode(dimension.bucket, 'strict')
 	DimensionEnvironment.configure(
 		dimension.bucket,
 		'weather',

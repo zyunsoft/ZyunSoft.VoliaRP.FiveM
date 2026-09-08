@@ -1,5 +1,6 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.CountryAccess.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Weather.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Synchronizers.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
@@ -19,7 +20,8 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddCountryAccess()
-			.AddWeather(configuration);
+			.AddDatabase()
+			.AddSecurity()
+			.AddSynchronizers(configuration);
 	}
 }

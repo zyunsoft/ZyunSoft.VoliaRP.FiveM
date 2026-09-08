@@ -6,7 +6,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identifiers.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Persistence.Models;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.UseCases.ResolveUser;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Persistence;
@@ -116,18 +115,20 @@ internal sealed class UserPersistence(
 	}
 
 	public override async Task<IReadOnlyList<User>> FindByAnyIdentifierAsync(
-		ResolveUserConnectionIdentifiers identifiers,
+		string? fivem,
+		string license,
+		string? discord,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(identifiers);
+		ArgumentException.ThrowIfNullOrWhiteSpace(license);
 
 		return await FindManyBySqlAsync(
 			SelectByAnyIdentifierSql,
 			new
 			{
-				identifiers.FiveM,
-				identifiers.License,
-				identifiers.Discord
+				FiveM = fivem,
+				License = license,
+				Discord = discord
 			},
 			cancellationToken);
 	}

@@ -1,6 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.UseCases.ResolveUser;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 
@@ -27,7 +26,9 @@ public abstract class UserRepository
 	/// Знаходить усіх користувачів, яким належить хоча б один доступний ідентифікатор.
 	/// </summary>
 	public abstract Task<IReadOnlyList<User>> FindByAnyIdentifierAsync(
-		ResolveUserConnectionIdentifiers identifiers,
+		string? fivem,
+		string license,
+		string? discord,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>

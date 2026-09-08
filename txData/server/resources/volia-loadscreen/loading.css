@@ -36,6 +36,7 @@ main::before {
 	background: rgba(52, 211, 153, 0.1);
 	content: '';
 	filter: blur(72px);
+	animation: ambient-glow 7s ease-in-out infinite;
 }
 
 .loading-card {
@@ -138,6 +139,19 @@ h1 em {
 	50% {
 		stroke-dasharray: 38 76;
 		stroke-dashoffset: -18;
+	}
+}
+
+@keyframes ambient-glow {
+	0%,
+	100% {
+		opacity: 0.65;
+		transform: translate3d(-3%, -2%, 0) scale(0.94);
+	}
+
+	50% {
+		opacity: 1;
+		transform: translate3d(3%, 2%, 0) scale(1.06);
 	}
 }
 

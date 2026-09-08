@@ -112,6 +112,40 @@ local function releaseBucket(bucket)
 	end
 end
 
+-- Видалення мережевих сутностей може завершитися пізніше за DeleteEntity.
+-- До підтвердження порожнього bucket його номер залишається зарезервованим.
+local function cleanReleasedBucket(bucket)
+	CreateThread(function()
+		local deadline = GetGameTimer() + 10000
+		local emptyPasses = 0
+		repeat
+			if dimensionsByBucket[bucket] ~= nil then return end
+			local playerPeds = {}
+			for _, player in ipairs(GetPlayers()) do
+				if GetPlayerRoutingBucket(player) == bucket then return end
+				playerPeds[GetPlayerPed(player)] = true
+			end
+			local found = false
+			for _, entities in ipairs({ GetAllVehicles(), GetAllPeds(), GetAllObjects() }) do
+				for _, entity in ipairs(entities) do
+					if DoesEntityExist(entity) and GetEntityRoutingBucket(entity) == bucket then
+						found = true
+						-- Ped гравця може ще завершувати перехід між bucket.
+						if not playerPeds[entity] then DeleteEntity(entity) end
+					end
+				end
+			end
+			emptyPasses = found and 0 or emptyPasses + 1
+			if emptyPasses >= 2 then
+				releaseBucket(bucket)
+				return
+			end
+			Wait(250)
+		until GetGameTimer() >= deadline
+		Volia.Logger.error(('Вимір %s не очищено; номер заблоковано для повторного використання.'):format(bucket))
+	end)
+end
+
 ---@param dimension Dimension|nil
 local function releaseDimension(dimension)
 	if dimension == nil
@@ -128,7 +162,8 @@ local function releaseDimension(dimension)
 		dimensionsByKey[key] = nil
 	end
 
-	releaseBucket(dimension.bucket)
+	SetRoutingBucketPopulationEnabled(dimension.bucket, false)
+	SetRoutingBucketEntityLockdownMode(dimension.bucket, 'strict')
 	for _, handler in ipairs(dimensionReleasedHandlers) do
 		local success, errorMessage = pcall(handler, dimension)
 		if not success
@@ -140,6 +175,7 @@ local function releaseDimension(dimension)
 					tostring(errorMessage)))
 		end
 	end
+	cleanReleasedBucket(dimension.bucket)
 end
 
 local function removePlayerFromBucket(playerSource, bucket)
@@ -154,9 +190,6 @@ local function removePlayerFromBucket(playerSource, bucket)
 			local dimension = dimensionsByBucket[bucket]
 			if dimension == nil or dimension.autoRelease then
 				releaseDimension(dimension)
-				if dimension == nil then
-					releaseBucket(bucket)
-				end
 			end
 		end
 	end
@@ -615,6 +648,17 @@ function Dimensions.restore()
 
 	local players = {}
 	local highestBucket = firstDynamicBucket - 1
+
+	-- Після рестарту registry порожній, але сутності FXServer залишаються.
+	-- Невідомі непорожні bucket резервуємо, не видаляючи чужі сутності.
+	for _, entities in ipairs({ GetAllVehicles(), GetAllPeds(), GetAllObjects() }) do
+		for _, entity in ipairs(entities) do
+			if DoesEntityExist(entity) then
+				local bucket = GetEntityRoutingBucket(entity)
+				if bucket > Dimensions.BaseBucket then usedBuckets[bucket] = true end
+			end
+		end
+	end
 
 	for _, rawPlayerSource in ipairs(GetPlayers()) do
 		local playerSource = tonumber(rawPlayerSource)
