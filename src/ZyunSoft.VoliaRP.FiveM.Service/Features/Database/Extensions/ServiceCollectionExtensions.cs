@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.BlockedCountries.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Extensions;
@@ -18,7 +18,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddBlockedCountries()
+			.AddCountries()
 			.AddEvents(configuration)
 			.AddInventories()
 			.AddUsers();

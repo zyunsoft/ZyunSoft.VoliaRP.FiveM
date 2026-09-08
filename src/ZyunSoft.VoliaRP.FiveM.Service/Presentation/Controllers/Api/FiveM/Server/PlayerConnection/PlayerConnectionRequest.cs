@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json.Serialization;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Serialization.Converters;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.IpAddresses;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server.PlayerConnection;
 

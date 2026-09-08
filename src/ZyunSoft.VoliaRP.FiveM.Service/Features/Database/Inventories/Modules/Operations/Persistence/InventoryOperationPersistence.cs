@@ -2,9 +2,9 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Persistence;
@@ -54,7 +54,7 @@ internal sealed class InventoryOperationPersistence(
 		InventoryOperationId id,
 		CancellationToken cancellationToken = default)
 	{
-		(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Entries, IReadOnlyList<InventoryTransferModel> Transfers)? model;
+		(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Entries, IReadOnlyList<InventoryItemTransferModel> Transfers)? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
 			model = await FindModelAsync(
@@ -102,19 +102,19 @@ internal sealed class InventoryOperationPersistence(
 		await InventoryOperationEntryPersistence.InsertAsync(
 			connection,
 			transaction,
-			operation.Entries,
+			operation.Data.Entries,
 			cancellationToken);
 
-		await InventoryTransferPersistence.InsertAsync(
+		await InventoryItemTransferPersistence.InsertAsync(
 			connection,
 			transaction,
-			operation.Transfers,
+			operation.Data.Transfers,
 			cancellationToken);
 
 		return operation;
 	}
 
-	private static async Task<(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Items, IReadOnlyList<InventoryTransferModel> Transfers)?> FindModelAsync(
+	private static async Task<(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Items, IReadOnlyList<InventoryItemTransferModel> Transfers)?> FindModelAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction? transaction,
 		Guid id,
@@ -136,7 +136,7 @@ internal sealed class InventoryOperationPersistence(
 			transaction,
 			id,
 			cancellationToken);
-		IReadOnlyList<InventoryTransferModel> transfers = await InventoryTransferPersistence.FindAsync(
+		IReadOnlyList<InventoryItemTransferModel> transfers = await InventoryItemTransferPersistence.FindAsync(
 			connection,
 			transaction,
 			id,

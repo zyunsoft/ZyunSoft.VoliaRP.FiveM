@@ -1,6 +1,7 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers.Persistence;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Persistence;
 
@@ -13,33 +14,34 @@ internal sealed class InventoryOperationModel
 
 	public required short Type { get; init; }
 
-	public short? SourceType { get; init; }
+	public required short SourceType { get; init; }
 
-	public long? SourceId { get; init; }
+	public required long SourceId { get; init; }
 
-	public short? ActorType { get; init; }
+	public required short ActorType { get; init; }
 
-	public long? ActorId { get; init; }
+	public required long ActorId { get; init; }
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
 	internal InventoryOperation ToDomain(
 		IReadOnlyList<InventoryOperationEntryModel> entries,
-		IReadOnlyList<InventoryTransferModel> transfers)
+		IReadOnlyList<InventoryItemTransferModel> transfers)
 	{
 		ArgumentNullException.ThrowIfNull(entries);
 		ArgumentNullException.ThrowIfNull(transfers);
 
-		return new InventoryOperation(
-			new InventoryOperationId(Id),
-			Type,
-			SourceType,
+		InventoryOperationData data = new(
+			(InventoryOperationType)Type,
+			(InventoryOperationSourceType)SourceType,
 			SourceId,
-			ActorType,
+			(InventoryOperationActorType)ActorType,
 			ActorId,
 			CreatedAt,
 			[.. entries.Select(static entry => entry.ToDomain())],
 			[.. transfers.Select(static transfer => transfer.ToDomain())]);
+
+		return new InventoryOperation(new InventoryOperationId(Id), data);
 	}
 
 	internal static InventoryOperationModel FromDomain(InventoryOperation operation)
@@ -49,12 +51,12 @@ internal sealed class InventoryOperationModel
 		return new InventoryOperationModel
 		{
 			Id = operation.Id.Value,
-			Type = operation.Type,
-			SourceType = operation.SourceType,
-			SourceId = operation.SourceId,
-			ActorType = operation.ActorType,
-			ActorId = operation.ActorId,
-			CreatedAt = operation.CreatedAt
+			Type = (short)operation.Data.Type,
+			SourceType = (short)operation.Data.SourceType,
+			SourceId = operation.Data.SourceId,
+			ActorType = (short)operation.Data.ActorType,
+			ActorId = operation.Data.ActorId,
+			CreatedAt = operation.Data.CreatedAt
 		};
 	}
 }

@@ -11,6 +11,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services.AddPersistence();
+		return services
+			.AddPersistence();
 	}
 }

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Users.Resolve;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.CountryAccess;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.CountryRestriction;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server.PlayerConnection;
 
@@ -12,7 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Serv
 [Route("api/fivem/server/player-connection")]
 public sealed class PlayerConnectionController(
 	ResolveUserWorkflow resolveUser,
-	CountryAccessWorkflow countryAccess) : FiveMControllerBase
+	CountryRestrictionWorkflow countryRestriction) : FiveMControllerBase
 {
 	[HttpPost]
 	public async Task<ActionResult<PlayerConnectionResponse>> ConnectAsync(
@@ -21,7 +21,7 @@ public sealed class PlayerConnectionController(
 	{
 		ArgumentNullException.ThrowIfNull(request);
 
-		await countryAccess.ExecuteAsync(request.Ip, cancellationToken);
+		await countryRestriction.ExecuteAsync(request.Ip, cancellationToken);
 
 		User user = await resolveUser.ExecuteAsync(
 			new ResolveUserIdentifiers(

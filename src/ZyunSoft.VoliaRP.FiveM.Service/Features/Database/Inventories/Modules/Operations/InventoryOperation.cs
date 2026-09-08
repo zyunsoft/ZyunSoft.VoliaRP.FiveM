@@ -1,19 +1,29 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Entries;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Transfers;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
 /// <summary>
-/// Операція над предметами та її журнал переміщень.
+/// Агрегат операції над предметами.
 /// </summary>
-public sealed record InventoryOperation(
-	InventoryOperationId Id,
-	short Type,
-	short? SourceType,
-	long? SourceId,
-	short? ActorType,
-	long? ActorId,
-	DateTimeOffset CreatedAt,
-	IReadOnlyList<InventoryOperationEntry> Entries,
-	IReadOnlyList<InventoryTransfer> Transfers);
+public sealed class InventoryOperation
+{
+	internal InventoryOperation(InventoryOperationId id, InventoryOperationData data)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+
+		Id = id;
+		Data = data;
+	}
+
+	/// <summary>
+	/// Ідентифікатор операції.
+	/// </summary>
+	public InventoryOperationId Id { get; }
+
+	/// <summary>
+	/// Дані операції.
+	/// </summary>
+	public InventoryOperationData Data { get; }
+
+}

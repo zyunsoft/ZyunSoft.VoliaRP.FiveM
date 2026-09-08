@@ -1,5 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Exceptions;
@@ -13,7 +13,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 /// </summary>
 public sealed class Inventory
 {
-	private Inventory(InventoryId id, InventoryData data)
+	internal Inventory(InventoryId id, InventoryData data)
 	{
 		ArgumentNullException.ThrowIfNull(data);
 		ArgumentNullException.ThrowIfNull(data.Template);
@@ -67,13 +67,4 @@ public sealed class Inventory
 	public InventoryId Id { get; }
 
 	public InventoryData Data { get; }
-
-	/// <summary>
-	/// Створює або відновлює агрегат із повним набором даних.
-	/// Окремий прапорець IsNew не потрібен: ідентичність інвентаря складена й відома завжди.
-	/// </summary>
-	public static Inventory FromData(InventoryId id, InventoryData data)
-	{
-		return new Inventory(id, data);
-	}
 }

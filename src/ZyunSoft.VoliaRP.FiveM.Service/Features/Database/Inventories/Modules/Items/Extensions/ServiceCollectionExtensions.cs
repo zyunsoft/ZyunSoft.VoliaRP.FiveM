@@ -1,10 +1,9 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Definition.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Instance.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Extensions;
 
 /// <summary>
-/// Прокидає залежності модулів предметів.
+/// Реєструє залежності модуля предметів.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
@@ -12,8 +11,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services
-			.AddDefinition()
-			.AddInstance();
+		return services.AddPersistence();
 	}
 }

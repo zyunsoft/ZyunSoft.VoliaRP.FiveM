@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Exceptions;
 
 public abstract class InventoryIdException(
 	string code,

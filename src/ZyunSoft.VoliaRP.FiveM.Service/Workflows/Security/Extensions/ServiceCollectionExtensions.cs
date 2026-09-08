@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.CountryAccess.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.CountryRestriction.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.Extensions;
 
@@ -12,6 +12,6 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
-			.AddCountryAccess();
+			.AddCountryRestriction();
 	}
 }

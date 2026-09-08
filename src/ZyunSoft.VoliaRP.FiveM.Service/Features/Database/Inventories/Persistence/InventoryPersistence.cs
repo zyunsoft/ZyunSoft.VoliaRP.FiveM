@@ -2,10 +2,11 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence;
@@ -155,7 +156,7 @@ internal sealed class InventoryPersistence(
 		InventoryId id,
 		CancellationToken cancellationToken)
 	{
-		InventoryRecordModel? inventory = await connection.QuerySingleOrDefaultAsync<InventoryRecordModel>(new CommandDefinition(
+		InventoryDataModel? inventory = await connection.QuerySingleOrDefaultAsync<InventoryDataModel>(new CommandDefinition(
 			SelectSql,
 			new
 			{

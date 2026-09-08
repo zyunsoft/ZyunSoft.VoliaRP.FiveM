@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Modules.Cleanup;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Persistence.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Persistence.Serialization;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
@@ -19,10 +18,10 @@ internal sealed class EventPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
 	EventSerializer serializer,
-	IOptions<EventCleanupOptions> cleanupOptions) : IEventRepository
+	IOptions<EventOptions> eventOptions) : IEventRepository
 {
 	private readonly EventSerializer eventSerializer = serializer;
-	private readonly TimeSpan notificationWindow = cleanupOptions.Value.Retention;
+	private readonly TimeSpan notificationWindow = eventOptions.Value.Retention;
 
 	public async Task CreateAsync(Event @event, CancellationToken cancellationToken = default)
 	{

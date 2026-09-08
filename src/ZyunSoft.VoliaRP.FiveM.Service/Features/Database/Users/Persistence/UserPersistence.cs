@@ -2,7 +2,7 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identifiers.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Persistence.Models;

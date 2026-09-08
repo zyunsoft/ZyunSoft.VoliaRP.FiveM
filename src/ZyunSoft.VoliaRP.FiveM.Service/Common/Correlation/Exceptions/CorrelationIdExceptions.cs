@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Correlation.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Correlation.Exceptions;
 
 /// <summary>
 /// Базовий виняток ідентифікатора кореляції.

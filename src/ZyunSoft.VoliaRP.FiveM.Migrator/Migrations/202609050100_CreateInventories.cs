@@ -21,7 +21,7 @@ public sealed class CreateInventories : Migration
 		CreateInventoryItemInstances();
 		CreateInventoryContents();
 		CreateInventoryOperationEntries();
-		CreateInventoryTransfers();
+		CreateInventoryItemTransfers();
 		CreateInventoryForeignKeys();
 	}
 
@@ -29,7 +29,8 @@ public sealed class CreateInventories : Migration
 	public override void Down()
 	{
 		DeleteLegacyInventoryTables();
-		DeleteInventoryTransfers();
+		DeleteTableIfExists("inventory_transfers");
+		DeleteInventoryItemTransfers();
 		DeleteInventoryOperationEntries();
 		DeleteInventoryContents();
 		DeleteInventoryItemInstances();
@@ -108,6 +109,11 @@ public sealed class CreateInventories : Migration
 		_ = Create.PrimaryKey("pk_inventories")
 			.OnTable(DatabaseTableNames.Inventories)
 			.Columns("owner_type", "owner_id", "type");
+
+		_ = Create.Index("ix_inventories_template")
+			.OnTable(DatabaseTableNames.Inventories)
+			.OnColumn("owner_type").Ascending()
+			.OnColumn("type").Ascending();
 	}
 
 	private void CreateInventoryTemplateForeignKey()
@@ -172,8 +178,6 @@ public sealed class CreateInventories : Migration
 				.AsCustom("integer CHECK (quantity > 0)")
 				.NotNullable()
 				.WithDefaultValue(1)
-			.WithColumn("status").AsInt16().NotNullable()
-				.WithDefaultValue(1)
 			.WithColumn("created_by_operation_id").AsGuid().NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
@@ -199,15 +203,27 @@ public sealed class CreateInventories : Migration
 		_ = Create.Table(DatabaseTableNames.InventoryOperations)
 			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
 			.WithColumn("type").AsInt16().NotNullable()
-			.WithColumn("source_type").AsInt16().Nullable()
-			.WithColumn("source_id").AsInt64().Nullable()
-			.WithColumn("actor_type").AsInt16().Nullable()
-			.WithColumn("actor_id").AsInt64().Nullable()
+			.WithColumn("source_type").AsInt16().NotNullable()
+			.WithColumn("source_id").AsInt64().NotNullable()
+			.WithColumn("actor_type").AsInt16().NotNullable()
+			.WithColumn("actor_id").AsInt64().NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
 		_ = Create.Index("ix_inventory_operations_created_at")
 			.OnTable(DatabaseTableNames.InventoryOperations)
+			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_inventory_operations_source")
+			.OnTable(DatabaseTableNames.InventoryOperations)
+			.OnColumn("source_type").Ascending()
+			.OnColumn("source_id").Ascending()
+			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_inventory_operations_actor")
+			.OnTable(DatabaseTableNames.InventoryOperations)
+			.OnColumn("actor_type").Ascending()
+			.OnColumn("actor_id").Ascending()
 			.OnColumn("created_at").Ascending();
 	}
 
@@ -265,16 +281,21 @@ public sealed class CreateInventories : Migration
 		_ = Create.Index("ix_inventory_operation_entries_item_instance")
 			.OnTable(DatabaseTableNames.InventoryOperationEntries)
 			.OnColumn("item_instance_id").Ascending();
+
+		_ = Create.Index("ix_inventory_operation_entries_operation_created_at")
+			.OnTable(DatabaseTableNames.InventoryOperationEntries)
+			.OnColumn("operation_id").Ascending()
+			.OnColumn("created_at").Ascending();
 	}
 
-	private void CreateInventoryTransfers()
+	private void CreateInventoryItemTransfers()
 	{
-		if (Schema.Table(DatabaseTableNames.InventoryTransfers).Exists())
+		if (Schema.Table(DatabaseTableNames.InventoryItemTransfers).Exists())
 		{
 			return;
 		}
 
-		_ = Create.Table(DatabaseTableNames.InventoryTransfers)
+		_ = Create.Table(DatabaseTableNames.InventoryItemTransfers)
 			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
 			.WithColumn("operation_id").AsGuid().NotNullable()
 			.WithColumn("item_instance_id").AsInt64().NotNullable()
@@ -291,23 +312,29 @@ public sealed class CreateInventories : Migration
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
-		_ = Create.Index("ix_inventory_transfers_item_instance")
-			.OnTable(DatabaseTableNames.InventoryTransfers)
-			.OnColumn("item_instance_id").Ascending();
-
-		_ = Create.Index("ix_inventory_transfers_created_at")
-			.OnTable(DatabaseTableNames.InventoryTransfers)
+		_ = Create.Index("ix_inventory_item_transfers_item_instance")
+			.OnTable(DatabaseTableNames.InventoryItemTransfers)
+			.OnColumn("item_instance_id").Ascending()
 			.OnColumn("created_at").Ascending();
 
-		_ = Create.Index("ix_inventory_transfers_from_inventory")
-			.OnTable(DatabaseTableNames.InventoryTransfers)
+		_ = Create.Index("ix_inventory_item_transfers_operation_created_at")
+			.OnTable(DatabaseTableNames.InventoryItemTransfers)
+			.OnColumn("operation_id").Ascending()
+			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_inventory_item_transfers_created_at")
+			.OnTable(DatabaseTableNames.InventoryItemTransfers)
+			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_inventory_item_transfers_from_inventory")
+			.OnTable(DatabaseTableNames.InventoryItemTransfers)
 			.OnColumn("from_owner_type").Ascending()
 			.OnColumn("from_owner_id").Ascending()
 			.OnColumn("from_inventory_type").Ascending()
 			.OnColumn("created_at").Ascending();
 
-		_ = Create.Index("ix_inventory_transfers_to_inventory")
-			.OnTable(DatabaseTableNames.InventoryTransfers)
+		_ = Create.Index("ix_inventory_item_transfers_to_inventory")
+			.OnTable(DatabaseTableNames.InventoryItemTransfers)
 			.OnColumn("to_owner_type").Ascending()
 			.OnColumn("to_owner_id").Ascending()
 			.OnColumn("to_inventory_type").Ascending()
@@ -359,29 +386,29 @@ public sealed class CreateInventories : Migration
 			["id"]);
 
 		CreateForeignKeyIfMissing(
-			"fk_inventory_transfers_operation",
-			DatabaseTableNames.InventoryTransfers,
+			"fk_inventory_item_transfers_operation",
+			DatabaseTableNames.InventoryItemTransfers,
 			["operation_id"],
 			DatabaseTableNames.InventoryOperations,
 			["id"]);
 
 		CreateForeignKeyIfMissing(
-			"fk_inventory_transfers_item_instance",
-			DatabaseTableNames.InventoryTransfers,
+			"fk_inventory_item_transfers_item_instance",
+			DatabaseTableNames.InventoryItemTransfers,
 			["item_instance_id"],
 			DatabaseTableNames.InventoryItemInstances,
 			["id"]);
 
 		CreateForeignKeyIfMissing(
-			"fk_inventory_transfers_from_inventory",
-			DatabaseTableNames.InventoryTransfers,
+			"fk_inventory_item_transfers_from_inventory",
+			DatabaseTableNames.InventoryItemTransfers,
 			["from_owner_type", "from_owner_id", "from_inventory_type"],
 			DatabaseTableNames.Inventories,
 			["owner_type", "owner_id", "type"]);
 
 		CreateForeignKeyIfMissing(
-			"fk_inventory_transfers_to_inventory",
-			DatabaseTableNames.InventoryTransfers,
+			"fk_inventory_item_transfers_to_inventory",
+			DatabaseTableNames.InventoryItemTransfers,
 			["to_owner_type", "to_owner_id", "to_inventory_type"],
 			DatabaseTableNames.Inventories,
 			["owner_type", "owner_id", "type"]);
@@ -406,11 +433,11 @@ public sealed class CreateInventories : Migration
 			.PrimaryColumns(primaryColumns);
 	}
 
-	private void DeleteInventoryTransfers()
+	private void DeleteInventoryItemTransfers()
 	{
-		if (Schema.Table(DatabaseTableNames.InventoryTransfers).Exists())
+		if (Schema.Table(DatabaseTableNames.InventoryItemTransfers).Exists())
 		{
-			_ = Delete.Table(DatabaseTableNames.InventoryTransfers);
+			_ = Delete.Table(DatabaseTableNames.InventoryItemTransfers);
 		}
 	}
 

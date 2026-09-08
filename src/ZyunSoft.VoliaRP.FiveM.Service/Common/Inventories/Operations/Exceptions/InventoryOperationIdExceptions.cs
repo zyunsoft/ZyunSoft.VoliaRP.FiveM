@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Operations.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations.Exceptions;
 
 /// <summary>
 /// Базовий виняток ідентифікатора операції над предметами.

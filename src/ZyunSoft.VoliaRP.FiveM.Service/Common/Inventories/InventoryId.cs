@@ -1,9 +1,8 @@
 using System.Globalization;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Enums.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Inventory;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 
 /// <summary>
 /// Складений ідентифікатор конкретного інвентаря.

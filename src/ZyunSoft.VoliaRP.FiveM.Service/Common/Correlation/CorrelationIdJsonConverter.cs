@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Correlation;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Correlation;
 
 /// <summary>
 /// JSON-конвертер ідентифікатора кореляції.

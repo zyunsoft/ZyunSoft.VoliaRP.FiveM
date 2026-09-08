@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 
 /// <summary>
 /// JSON-конвертер ідентифікатора користувача.

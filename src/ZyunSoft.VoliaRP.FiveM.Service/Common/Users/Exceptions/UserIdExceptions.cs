@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Users.Exceptions;
 
 /// <summary>
 /// Базовий виняток ідентифікатора користувача.

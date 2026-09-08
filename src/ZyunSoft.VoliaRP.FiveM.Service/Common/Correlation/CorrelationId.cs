@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Correlation.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Correlation.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.Correlation;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Correlation;
 
 /// <summary>Ідентифікатор, що пов'язує одну runtime-операцію між Service і FiveM.</summary>
 [JsonConverter(typeof(CorrelationIdJsonConverter))]

@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Users.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Identifiers.User;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 
 /// <summary>
 /// Внутрішній ідентифікатор користувача.

@@ -22,6 +22,7 @@ internal static class WebApplicationExtensions
 
 		_ = application.UseForwardedHeaders();
 		_ = application.UseExceptionHandler();
+		_ = application.UseRouting();
 		_ = application.UseWorkflows();
 		_ = application.UsePresentation(localizationOptions.Value);
 		_ = application.MapServiceHealthChecks(application.Environment);
