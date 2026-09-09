@@ -11,14 +11,14 @@ internal static class ServiceCollectionExtensions
 {
 	private const string DefaultLanguage = "uk";
 
-	internal static IServiceCollection AddServiceLocalization(this IServiceCollection services)
+	internal static IServiceCollection AddLocalization(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
 		string[] supportedCultures = [DefaultLanguage, "en"];
 		CultureInfo[] cultures = [.. supportedCultures.Select(static culture => new CultureInfo(culture))];
 
-		_ = services.AddLocalization();
+		_ = LocalizationServiceCollectionExtensions.AddLocalization(services);
 		_ = services.Configure<RequestLocalizationOptions>(options =>
 		{
 			_ = options.SetDefaultCulture(DefaultLanguage)

@@ -12,9 +12,9 @@ internal sealed class InventoryItemTransferModel
 {
 	public required Guid Id { get; init; }
 
-	public required Guid InventoryOperationId { get; init; }
+	public required Guid OperationId { get; init; }
 
-	public required long InventoryItemInstanceId { get; init; }
+	public required long ItemInstanceId { get; init; }
 
 	public required int Quantity { get; init; }
 
@@ -38,8 +38,8 @@ internal sealed class InventoryItemTransferModel
 	{
 		return new InventoryItemTransfer(
 			new InventoryItemTransferId(Id),
-			new InventoryOperationId(InventoryOperationId),
-			new InventoryItemInstanceId(InventoryItemInstanceId),
+			new OperationId(OperationId),
+			new ItemInstanceId(ItemInstanceId),
 			Quantity,
 			new InventoryId(
 				(InventoryOwnerType)FromOwnerType,
@@ -61,8 +61,8 @@ internal sealed class InventoryItemTransferModel
 		return new InventoryItemTransferModel
 		{
 			Id = transfer.Id.Value,
-			InventoryOperationId = transfer.InventoryOperationId.Value,
-			InventoryItemInstanceId = transfer.InventoryItemInstanceId.Value,
+			OperationId = transfer.OperationId.Value,
+			ItemInstanceId = transfer.ItemInstanceId.Value,
 			Quantity = transfer.Quantity,
 			FromOwnerType = (short)transfer.From.OwnerType,
 			FromOwnerId = transfer.From.OwnerId,

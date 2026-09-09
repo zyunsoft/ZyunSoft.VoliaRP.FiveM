@@ -1,8 +1,8 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 
@@ -11,32 +11,28 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// </summary>
 public abstract class InventoryItemRepository
 {
-	public abstract Task<InventoryItemDefinition?> FindDefinitionByIdAsync(
-		InventoryItemDefinitionId id,
+	internal abstract Task<InventoryItem> SaveAsync(
+		string definitionCode,
+		int quantity,
+		InventoryOperation creationOperation,
 		CancellationToken cancellationToken = default);
 
-	public abstract Task<InventoryItemDefinition?> FindDefinitionByCodeAsync(
-		string code,
+	public abstract Task<InventoryItem> GetByIdAsync(
+		ItemInstanceId id,
 		CancellationToken cancellationToken = default);
 
-	public abstract Task<InventoryItemDefinition> SaveDefinitionAsync(
-		string code,
+	public abstract Task<IReadOnlyList<InventoryItem>> FindByTypeAsync(
+		InventoryId inventoryId,
 		InventoryItemType type,
-		long unitWeightGrams,
-		bool isStackable,
-		int maxStackQuantity,
-		DateTimeOffset createdAt,
-		DateTimeOffset updatedAt,
-		InventoryItemDefinitionId? id = null,
 		CancellationToken cancellationToken = default);
 
-	public abstract Task<InventoryItem?> FindByIdAsync(
-		InventoryItemInstanceId id,
+	public abstract Task<InventoryItem> GetForUpdateAsync(
+		ItemInstanceId id,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<InventoryItem> SaveAsync(
 		InventoryItemData data,
-		InventoryItemInstanceId? id = null,
+		ItemInstanceId? id = null,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>

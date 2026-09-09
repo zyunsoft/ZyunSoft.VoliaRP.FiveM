@@ -8,11 +8,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.O
 /// </summary>
 internal sealed class InventoryOperationEntryModel
 {
-	public required Guid InventoryOperationId { get; init; }
+	public required Guid OperationId { get; init; }
 
-	public required long InventoryItemInstanceId { get; init; }
+	public required long ItemInstanceId { get; init; }
 
 	public required short Direction { get; init; }
+
+	public required short Reason { get; init; }
 
 	public required int Quantity { get; init; }
 
@@ -21,9 +23,10 @@ internal sealed class InventoryOperationEntryModel
 	internal InventoryOperationEntry ToDomain()
 	{
 		return new InventoryOperationEntry(
-			new InventoryOperationId(InventoryOperationId),
-			new InventoryItemInstanceId(InventoryItemInstanceId),
+			new OperationId(OperationId),
+			new ItemInstanceId(ItemInstanceId),
 			(InventoryOperationEntryDirection)Direction,
+			(InventoryOperationEntryReason)Reason,
 			Quantity,
 			CreatedAt);
 	}
@@ -34,9 +37,10 @@ internal sealed class InventoryOperationEntryModel
 
 		return new InventoryOperationEntryModel
 		{
-			InventoryOperationId = item.InventoryOperationId.Value,
-			InventoryItemInstanceId = item.InventoryItemInstanceId.Value,
+			OperationId = item.OperationId.Value,
+			ItemInstanceId = item.ItemInstanceId.Value,
 			Direction = (short)item.Direction,
+			Reason = (short)item.Reason,
 			Quantity = item.Quantity,
 			CreatedAt = item.CreatedAt
 		};

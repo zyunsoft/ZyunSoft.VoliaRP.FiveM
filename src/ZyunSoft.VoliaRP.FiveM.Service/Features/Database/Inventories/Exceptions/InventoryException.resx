@@ -8,4 +8,7 @@
   <data name="InventoryDataRequired" xml:space="preserve"><value>Дані інвентаря є обов'язковими.</value></data>
   <data name="InventoryWeightInvalid" xml:space="preserve"><value>Вага інвентаря не може бути від'ємною.</value></data>
   <data name="InventoryWeightLimitExceeded" xml:space="preserve"><value>Вага інвентаря перевищує допустимий ліміт.</value></data>
+  <data name="InventorySlotUnavailable" xml:space="preserve"><value>У інвентарі немає вільного слота.</value></data>
+  <data name="InventorySlotOccupied" xml:space="preserve"><value>Вказаний слот інвентаря вже зайнятий.</value></data>
+  <data name="InventoryItemNotFound" xml:space="preserve"><value>Предмет не знайдено в інвентарі.</value></data>
 </root>

@@ -36,21 +36,4 @@ internal sealed class InventoryItemDefinitionModel
 			CreatedAt,
 			UpdatedAt);
 	}
-
-	internal static InventoryItemDefinitionModel FromDomain(InventoryItemDefinition definition)
-	{
-		ArgumentNullException.ThrowIfNull(definition);
-
-		return new InventoryItemDefinitionModel
-		{
-			Id = definition.Id.Value,
-			Code = definition.Code,
-			Type = (short)definition.Type,
-			UnitWeightGrams = definition.UnitWeightGrams,
-			IsStackable = definition.IsStackable,
-			MaxStackQuantity = definition.MaxStackQuantity,
-			CreatedAt = definition.CreatedAt,
-			UpdatedAt = definition.UpdatedAt
-		};
-	}
 }

@@ -5,4 +5,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 /// </summary>
 public enum InventoryOperationSourceType : short
 {
+	UserRegistration = 1
 }

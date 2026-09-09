@@ -48,3 +48,30 @@ public sealed class InventoryWeightLimitExceededException : InventoryException
 	{
 	}
 }
+
+public sealed class InventorySlotUnavailableException : InventoryException
+{
+	public InventorySlotUnavailableException()
+		: base("inventory_slot_unavailable", "InventorySlotUnavailable", "У інвентарі немає вільного слота.")
+	{
+	}
+}
+
+public sealed class InventorySlotOccupiedException : InventoryException
+{
+	public InventorySlotOccupiedException()
+		: base(
+			"inventory_slot_occupied",
+			"InventorySlotOccupied",
+			"Вказаний слот інвентаря вже зайнятий.")
+	{
+	}
+}
+
+public sealed class InventoryItemNotFoundException : InventoryException
+{
+	public InventoryItemNotFoundException()
+		: base("inventory_item_not_found", "InventoryItemNotFound", "Предмет не знайдено в інвентарі.")
+	{
+	}
+}

@@ -8,6 +8,7 @@ end
 VoliaRegisterPreviewScenario({
     id = 'hair_male',
     label = 'Волосся — чоловічий персонаж',
+    logCatalog = true,
     subject = {
         type = 'ped', model = 'mp_m_freemode_01',
         position = { x = -2037.50, y = -3737.50, z = 100.05, heading = 180.0 },
@@ -52,24 +53,33 @@ VoliaRegisterPreviewScenario({
 	catalog = function(ped)
 		local items = {}
 
-        for drawable = 0, GetNumberOfPedDrawableVariations(ped, 2) - 1 do
-			items[#items + 1] = {
-				id = drawable,
-				metadata = {
-					category = 'hair',
-					gender = 'male',
-					drawable = drawable
+		local drawableCount = GetNumberOfPedDrawableVariations(ped, 2)
+		local hairColorCount = GetNumHairColors()
+
+		for drawable = 0, drawableCount - 1 do
+			local textureCount = math.max(1, GetNumberOfPedTextureVariations(ped, 2, drawable))
+			for texture = 0, textureCount - 1 do
+				items[#items + 1] = {
+					id = drawable * 1000 + texture,
+					metadata = {
+						category = 'hair',
+						gender = 'male',
+						drawable = drawable,
+						texture = texture,
+						hairColorCount = hairColorCount
+					}
 				}
-			}
+			end
 		end
 
 		return items
 	end,
 	apply = function(ped, item)
 		local drawable = item.metadata.drawable
+		local texture = item.metadata.texture or 0
 
 		preloadHair(ped, drawable)
-		SetPedComponentVariation(ped, 2, drawable, 0, 0)
+		SetPedComponentVariation(ped, 2, drawable, texture, 0)
 		ReleasePedPreloadVariationData(ped)
 
 		SetPedHairColor(ped, 0, 0)

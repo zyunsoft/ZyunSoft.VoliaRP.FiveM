@@ -21,14 +21,7 @@ internal sealed class InventoryCache(
 	IOptions<CacheOptions> cacheOptions)
 	: RedisCache<InventoryModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
-	private const string KeyPrefix = "inventories:v1:";
-
-	internal Task<InventoryModel?> FindByIdAsync(
-		InventoryId id,
-		CancellationToken cancellationToken = default)
-	{
-		return GetAsync(ComposeIdKey(id), cancellationToken);
-	}
+	private const string KeyPrefix = "inventories:";
 
 	internal Task StoreAsync(
 		Inventory inventory,
@@ -36,6 +29,13 @@ internal sealed class InventoryCache(
 	{
 		ArgumentNullException.ThrowIfNull(inventory);
 		return StoreModelAsync(InventoryModel.FromDomain(inventory), cancellationToken: cancellationToken);
+	}
+
+	internal Task<InventoryModel?> FindAsync(
+		InventoryId id,
+		CancellationToken cancellationToken = default)
+	{
+		return GetAsync(ComposeIdKey(id), cancellationToken);
 	}
 
 	internal Task<bool> RemoveAsync(

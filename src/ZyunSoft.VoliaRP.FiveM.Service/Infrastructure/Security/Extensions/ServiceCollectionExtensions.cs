@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Security.DataProtection.Extensions;
+using DataProtectionServiceCollectionExtensions = ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Security.DataProtection.Extensions.ServiceCollectionExtensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Security.Extensions;
 
@@ -14,6 +14,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services.AddPostgreSqlDataProtection();
+		return DataProtectionServiceCollectionExtensions.AddDataProtection(services);
 	}
 }

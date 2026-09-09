@@ -1,5 +1,7 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
@@ -7,8 +9,34 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// Дані екземпляра предмета без його ідентичності.
 /// </summary>
 public sealed record InventoryItemData(
-	InventoryItemDefinitionId InventoryItemDefinitionId,
+	InventoryItemDefinition Definition,
 	int Quantity,
-	InventoryOperationId CreatedByInventoryOperationId,
+	OperationId CreatedByOperationId,
 	DateTimeOffset CreatedAt,
-	DateTimeOffset UpdatedAt);
+	DateTimeOffset UpdatedAt)
+{
+	internal static InventoryItemData CreateFromOperation(
+		InventoryItemDefinition definition,
+		int quantity,
+		InventoryOperation creationOperation)
+	{
+		ArgumentNullException.ThrowIfNull(definition);
+		ArgumentNullException.ThrowIfNull(creationOperation);
+
+		if (quantity <= 0 ||
+			(!definition.IsStackable && quantity != 1) ||
+			(definition.IsStackable && quantity > definition.MaxStackQuantity))
+		{
+			throw new InventoryItemQuantityInvalidException();
+		}
+
+		DateTimeOffset now = creationOperation.Data.CreatedAt;
+
+		return new InventoryItemData(
+			definition,
+			quantity,
+			creationOperation.Id,
+			now,
+			now);
+	}
+}

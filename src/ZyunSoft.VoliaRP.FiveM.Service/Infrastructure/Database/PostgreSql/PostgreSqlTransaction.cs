@@ -1,5 +1,7 @@
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 /// </summary>
 public sealed class PostgreSqlTransaction(
 	NpgsqlDataSource dataSource,
-	ILogger<PostgreSqlTransaction> logger)
+	ILogger<PostgreSqlTransaction> logger) : IUnitOfWork
 {
 	private readonly AsyncLocal<TransactionState?> currentState = new();
 	private static readonly Action<ILogger, Exception?> PostCommitActionFailed = LoggerMessage.Define(
@@ -72,6 +74,21 @@ public sealed class PostgreSqlTransaction(
 		}
 
 		return result;
+	}
+
+	public Task ExecuteAsync(
+		Func<CancellationToken, Task> operation,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(operation);
+
+		return ExecuteAsync(
+			async transactionCancellationToken =>
+			{
+				await operation(transactionCancellationToken);
+				return true;
+			},
+			cancellationToken);
 	}
 
 	/// <summary>

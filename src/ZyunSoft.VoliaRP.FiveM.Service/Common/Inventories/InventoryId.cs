@@ -7,7 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 /// <summary>
 /// Складений ідентифікатор конкретного інвентаря.
 /// </summary>
-public readonly record struct InventoryId
+public readonly record struct InventoryId : IComparable<InventoryId>
 {
 	public InventoryId(
 		InventoryOwnerType ownerType,
@@ -39,6 +39,40 @@ public readonly record struct InventoryId
 	public long OwnerId { get; }
 
 	public InventoryType Type { get; }
+
+	public int CompareTo(InventoryId other)
+	{
+		var comparison = OwnerType.CompareTo(other.OwnerType);
+		if (comparison != 0)
+		{
+			return comparison;
+		}
+
+		comparison = OwnerId.CompareTo(other.OwnerId);
+		return comparison != 0
+			? comparison
+			: Type.CompareTo(other.Type);
+	}
+
+	public static bool operator <(InventoryId left, InventoryId right)
+	{
+		return left.CompareTo(right) < 0;
+	}
+
+	public static bool operator <=(InventoryId left, InventoryId right)
+	{
+		return left.CompareTo(right) <= 0;
+	}
+
+	public static bool operator >(InventoryId left, InventoryId right)
+	{
+		return left.CompareTo(right) > 0;
+	}
+
+	public static bool operator >=(InventoryId left, InventoryId right)
+	{
+		return left.CompareTo(right) >= 0;
+	}
 
 	public override string ToString()
 	{

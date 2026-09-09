@@ -5,6 +5,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 /// </summary>
 public enum InventoryOwnerType : short
 {
-	Character = 1,
-	CharacterDraft = 2
+	User = 1,
+	Character = 2,
+	Item = 3
 }

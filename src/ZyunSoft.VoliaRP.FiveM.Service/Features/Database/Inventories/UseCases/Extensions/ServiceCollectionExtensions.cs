@@ -1,3 +1,6 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.EnsureEmpty.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Extensions;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Extensions;
 
 /// <summary>
@@ -9,6 +12,8 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services;
+		return services
+			.AddEnsureEmpty()
+			.AddItems();
 	}
 }

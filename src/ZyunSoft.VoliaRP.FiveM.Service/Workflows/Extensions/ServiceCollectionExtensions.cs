@@ -12,7 +12,7 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає всі залежності workflow-рівня до контейнера.
 	/// </summary>
-	internal static IServiceCollection AddWorkflow(
+	internal static IServiceCollection AddWorkflows(
 		this IServiceCollection services,
 		IConfiguration configuration)
 	{

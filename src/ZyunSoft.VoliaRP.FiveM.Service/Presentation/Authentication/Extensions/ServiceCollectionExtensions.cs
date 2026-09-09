@@ -18,7 +18,7 @@ internal static class ServiceCollectionExtensions
 
 		AuthenticationBuilder authenticationBuilder = services.AddAuthentication();
 
-		_ = authenticationBuilder.AddServiceApiAuthentication(configuration);
+		_ = authenticationBuilder.AddServiceApi(configuration);
 
 		_ = services.AddAuthorizationBuilder();
 

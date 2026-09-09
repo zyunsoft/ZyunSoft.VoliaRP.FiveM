@@ -7,8 +7,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.O
 /// Участь конкретного екземпляра предмета в операції.
 /// </summary>
 public sealed record InventoryOperationEntry(
-	InventoryOperationId InventoryOperationId,
-	InventoryItemInstanceId InventoryItemInstanceId,
+	OperationId OperationId,
+	ItemInstanceId ItemInstanceId,
 	InventoryOperationEntryDirection Direction,
+	InventoryOperationEntryReason Reason,
 	int Quantity,
 	DateTimeOffset CreatedAt);

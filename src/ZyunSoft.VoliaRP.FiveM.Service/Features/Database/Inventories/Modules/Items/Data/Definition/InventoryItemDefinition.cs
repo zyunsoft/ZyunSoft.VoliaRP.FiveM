@@ -67,5 +67,4 @@ public sealed class InventoryItemDefinition
 	/// Час останньої зміни визначення предмета.
 	/// </summary>
 	public DateTimeOffset UpdatedAt { get; }
-
 }

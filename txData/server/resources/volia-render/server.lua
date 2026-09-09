@@ -52,6 +52,15 @@ local function scenarioAllowsItem(scenario, item)
     return validated and allowed == true
 end
 
+local function logCatalog(scenario, catalog)
+    if scenario == nil or scenario.logCatalog ~= true then return end
+
+    print(('[Volia catalog] %s: %d елементів'):format(scenario.id, #catalog))
+    for index, item in ipairs(catalog) do
+        print(('[Volia catalog] %s[%d] %s'):format(scenario.id, index, json.encode(item)))
+    end
+end
+
 local function validMetadata(metadata)
     if metadata == nil then return true end
     local encoded, value = pcall(json.encode, metadata)
@@ -207,6 +216,22 @@ RegisterCommand('volia_generate_previews', function(source)
     startJob(math.floor(playerSource), { 'hair_male' })
 end, true)
 
+RegisterCommand('volia_log_appearance_catalog', function(source)
+    local playerSource = tonumber(source)
+    if playerSource == nil or playerSource <= 0 then
+        print('[Volia previews] Запустіть команду від імені підключеного клієнта')
+        return
+    end
+
+    startJob(math.floor(playerSource), {
+        'hair_male',
+        'hair_female',
+        'beard_male',
+        'eyebrows_male',
+        'eyebrows_female'
+    })
+end, true)
+
 RegisterNetEvent('volia:preview-generator:start', function(scenarioIds)
     local playerSource = eventPlayerSource()
     if playerSource == nil or not IsPlayerAceAllowed(tostring(playerSource), 'command.volia_generate_previews') then
@@ -241,6 +266,7 @@ RegisterNetEvent('volia:preview-generator:catalog', function(jobId, scenarioId, 
     end
 
     job.catalog = normalizedCatalog
+    logCatalog(scenario, normalizedCatalog)
     local invoked, cleared, clearError = pcall(clearScenarioImages, scenario)
     if not invoked or type(cleared) ~= 'number' then
         finish(playerSource, job, 'Помилка очистки сценарію: ' .. tostring(clearError or cleared))

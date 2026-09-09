@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 
@@ -7,7 +8,15 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 /// </summary>
 public abstract class InventoryRepository
 {
-	public abstract Task<Inventory?> FindByIdAsync(
+	public abstract Task<Inventory> GetAsync(
+		InventoryId id,
+		CancellationToken cancellationToken = default);
+
+	public abstract Task<Inventory> GetForUpdateAsync(
+		InventoryId id,
+		CancellationToken cancellationToken = default);
+
+	public abstract Task<InventoryTemplate> GetTemplateAsync(
 		InventoryId id,
 		CancellationToken cancellationToken = default);
 

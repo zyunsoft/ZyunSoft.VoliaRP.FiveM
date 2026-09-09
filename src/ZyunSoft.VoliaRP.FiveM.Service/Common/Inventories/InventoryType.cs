@@ -5,5 +5,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 /// </summary>
 public enum InventoryType : short
 {
-	Primary = 1
+	Primary = 1,
+	Appearance = 2,
+	Nested = 3
 }

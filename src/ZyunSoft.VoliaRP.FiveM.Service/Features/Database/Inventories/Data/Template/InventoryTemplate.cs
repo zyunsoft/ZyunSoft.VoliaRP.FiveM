@@ -8,8 +8,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Temp
 public sealed record InventoryTemplate(
 	InventoryOwnerType OwnerType,
 	InventoryType Type,
-	int SlotCount,
+	int? SlotCount,
 	long? MaxWeightGrams,
-	bool AllowNested,
 	DateTimeOffset CreatedAt,
 	DateTimeOffset UpdatedAt);

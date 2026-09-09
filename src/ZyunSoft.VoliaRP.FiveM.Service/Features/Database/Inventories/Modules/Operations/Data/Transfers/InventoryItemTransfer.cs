@@ -10,8 +10,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.O
 /// </summary>
 public sealed record InventoryItemTransfer(
 	InventoryItemTransferId Id,
-	InventoryOperationId InventoryOperationId,
-	InventoryItemInstanceId InventoryItemInstanceId,
+	OperationId OperationId,
+	ItemInstanceId ItemInstanceId,
 	int Quantity,
 	InventoryId From,
 	InventoryId To,

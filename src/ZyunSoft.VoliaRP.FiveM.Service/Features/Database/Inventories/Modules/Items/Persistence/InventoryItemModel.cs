@@ -1,7 +1,7 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence;
 
@@ -12,24 +12,26 @@ internal sealed class InventoryItemModel
 {
 	public required long Id { get; init; }
 
-	public required long InventoryItemDefinitionId { get; init; }
+	public required long DefinitionId { get; init; }
 
 	public required int Quantity { get; init; }
 
-	public required Guid CreatedByInventoryOperationId { get; init; }
+	public required Guid CreatedByOperationId { get; init; }
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
 	public required DateTimeOffset UpdatedAt { get; init; }
 
-	internal InventoryItem ToDomain()
+	internal InventoryItem ToDomain(InventoryItemDefinition definition)
 	{
+		ArgumentNullException.ThrowIfNull(definition);
+
 		return new InventoryItem(
-			new InventoryItemInstanceId(Id),
+			new ItemInstanceId(Id),
 			new InventoryItemData(
-				new InventoryItemDefinitionId(InventoryItemDefinitionId),
+				definition,
 				Quantity,
-				new InventoryOperationId(CreatedByInventoryOperationId),
+				new OperationId(CreatedByOperationId),
 				CreatedAt,
 				UpdatedAt));
 	}
@@ -41,9 +43,9 @@ internal sealed class InventoryItemModel
 		return new InventoryItemModel
 		{
 			Id = item.Id.Value,
-			InventoryItemDefinitionId = item.Data.InventoryItemDefinitionId.Value,
+			DefinitionId = item.Data.Definition.Id.Value,
 			Quantity = item.Data.Quantity,
-			CreatedByInventoryOperationId = item.Data.CreatedByInventoryOperationId.Value,
+			CreatedByOperationId = item.Data.CreatedByOperationId.Value,
 			CreatedAt = item.Data.CreatedAt,
 			UpdatedAt = item.Data.UpdatedAt
 		};

@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Extensions;
@@ -19,6 +20,7 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddCountries()
+			.AddCharacters()
 			.AddEvents(configuration)
 			.AddInventories()
 			.AddUsers();

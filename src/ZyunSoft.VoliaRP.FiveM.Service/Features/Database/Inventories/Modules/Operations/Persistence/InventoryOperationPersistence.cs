@@ -3,8 +3,10 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Persistence;
@@ -14,7 +16,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.O
 /// </summary>
 internal sealed class InventoryOperationPersistence(
 	NpgsqlDataSource dataSource,
-	PostgreSqlTransaction postgreSqlTransaction) : InventoryOperationRepository
+	PostgreSqlTransaction postgreSqlTransaction,
+	InventoryOperationEntryStore entryStore,
+	InventoryItemTransferStore transferStore) : InventoryOperationRepository
 {
 	private const string SelectSql = """
 		SELECT
@@ -50,8 +54,30 @@ internal sealed class InventoryOperationPersistence(
 		);
 		""";
 
-	public override async Task<InventoryOperation?> FindByIdAsync(
-		InventoryOperationId id,
+	public override Task AppendEntryAsync(
+		InventoryOperationEntry entry,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(entry);
+
+		return postgreSqlTransaction.ExecuteAsync(
+			transactionCancellationToken => AddEntryInTransactionAsync(
+				entry,
+				transactionCancellationToken),
+			cancellationToken);
+	}
+
+	private async Task AddEntryInTransactionAsync(
+		InventoryOperationEntry entry,
+		CancellationToken cancellationToken)
+	{
+		await entryStore.InsertAsync(
+			[entry],
+			cancellationToken);
+	}
+
+	public override async Task<InventoryOperation> GetByIdAsync(
+		OperationId id,
 		CancellationToken cancellationToken = default)
 	{
 		(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Entries, IReadOnlyList<InventoryItemTransferModel> Transfers)? model;
@@ -69,7 +95,12 @@ internal sealed class InventoryOperationPersistence(
 			model = await FindModelAsync(connection, null, id.Value, cancellationToken);
 		}
 
-		return model?.Model.ToDomain(model.Value.Entries, model.Value.Transfers);
+		if (model is null)
+		{
+			throw new InventoryOperationRequiredException();
+		}
+
+		return model.Value.Model.ToDomain(model.Value.Entries, model.Value.Transfers);
 	}
 
 	public override Task<InventoryOperation> SaveAsync(
@@ -99,22 +130,18 @@ internal sealed class InventoryOperationPersistence(
 			transaction,
 			cancellationToken: cancellationToken));
 
-		await InventoryOperationEntryPersistence.InsertAsync(
-			connection,
-			transaction,
+		await entryStore.InsertAsync(
 			operation.Data.Entries,
 			cancellationToken);
 
-		await InventoryItemTransferPersistence.InsertAsync(
-			connection,
-			transaction,
+		await transferStore.InsertAsync(
 			operation.Data.Transfers,
 			cancellationToken);
 
 		return operation;
 	}
 
-	private static async Task<(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Items, IReadOnlyList<InventoryItemTransferModel> Transfers)?> FindModelAsync(
+	private async Task<(InventoryOperationModel Model, IReadOnlyList<InventoryOperationEntryModel> Items, IReadOnlyList<InventoryItemTransferModel> Transfers)?> FindModelAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction? transaction,
 		Guid id,
@@ -131,14 +158,10 @@ internal sealed class InventoryOperationPersistence(
 			return null;
 		}
 
-		IReadOnlyList<InventoryOperationEntryModel> entries = await InventoryOperationEntryPersistence.FindAsync(
-			connection,
-			transaction,
+		IReadOnlyList<InventoryOperationEntryModel> entries = await entryStore.FindAsync(
 			id,
 			cancellationToken);
-		IReadOnlyList<InventoryItemTransferModel> transfers = await InventoryItemTransferPersistence.FindAsync(
-			connection,
-			transaction,
+		IReadOnlyList<InventoryItemTransferModel> transfers = await transferStore.FindAsync(
 			id,
 			cancellationToken);
 

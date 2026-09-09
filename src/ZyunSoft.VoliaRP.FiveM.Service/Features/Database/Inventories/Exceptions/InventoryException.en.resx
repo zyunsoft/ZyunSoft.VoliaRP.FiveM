@@ -8,4 +8,7 @@
   <data name="InventoryDataRequired" xml:space="preserve"><value>Inventory data is required.</value></data>
   <data name="InventoryWeightInvalid" xml:space="preserve"><value>Inventory weight cannot be negative.</value></data>
   <data name="InventoryWeightLimitExceeded" xml:space="preserve"><value>Inventory weight exceeds the allowed limit.</value></data>
+  <data name="InventorySlotUnavailable" xml:space="preserve"><value>No free slot is available in the inventory.</value></data>
+  <data name="InventorySlotOccupied" xml:space="preserve"><value>The specified inventory slot is already occupied.</value></data>
+  <data name="InventoryItemNotFound" xml:space="preserve"><value>The item was not found in the inventory.</value></data>
 </root>

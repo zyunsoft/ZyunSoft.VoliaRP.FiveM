@@ -2,6 +2,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql.Extensions;
 
 /// <summary>
@@ -27,6 +29,8 @@ internal static class ServiceCollectionExtensions
 
 		_ = services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 		_ = services.AddSingleton<PostgreSqlTransaction>();
+		_ = services.AddSingleton<IUnitOfWork>(serviceProvider =>
+			serviceProvider.GetRequiredService<PostgreSqlTransaction>());
 		_ = services.AddHealthChecks().AddNpgSql(
 			connectionString: connectionString,
 			name: HealthCheckName,

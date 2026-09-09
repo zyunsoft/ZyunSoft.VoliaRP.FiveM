@@ -11,11 +11,9 @@ internal sealed class InventoryTemplateModel
 
 	public required short Type { get; init; }
 
-	public required int SlotCount { get; init; }
+	public int? SlotCount { get; init; }
 
 	public long? MaxWeightGrams { get; init; }
-
-	public required bool AllowNested { get; init; }
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
@@ -28,7 +26,6 @@ internal sealed class InventoryTemplateModel
 			(InventoryType)Type,
 			SlotCount,
 			MaxWeightGrams,
-			AllowNested,
 			CreatedAt,
 			UpdatedAt);
 	}
@@ -43,7 +40,6 @@ internal sealed class InventoryTemplateModel
 			Type = (short)template.Type,
 			SlotCount = template.SlotCount,
 			MaxWeightGrams = template.MaxWeightGrams,
-			AllowNested = template.AllowNested,
 			CreatedAt = template.CreatedAt,
 			UpdatedAt = template.UpdatedAt
 		};

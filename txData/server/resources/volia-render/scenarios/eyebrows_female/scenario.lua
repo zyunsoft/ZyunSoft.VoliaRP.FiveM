@@ -2,6 +2,7 @@
 VoliaRegisterPreviewScenario({
     id = 'eyebrows_female',
     label = 'Брови — жіночий персонаж',
+    logCatalog = true,
     subject = {
         type = 'ped', model = 'mp_f_freemode_01',
         position = { x = -1037.50, y = -2737.50, z = 1120.05, heading = 0.0 },
@@ -46,7 +47,7 @@ VoliaRegisterPreviewScenario({
 	end,
     catalog = function(ped)
         local items = {}
-        for overlay = 1, GetNumHeadOverlayValues(2) do
+        for overlay = 0, GetNumHeadOverlayValues(2) - 1 do
             items[#items + 1] = {
                 id = overlay,
                 metadata = {

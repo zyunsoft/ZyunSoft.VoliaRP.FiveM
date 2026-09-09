@@ -5,4 +5,6 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Transfers;
 /// </summary>
 public enum InventoryItemTransferReason : short
 {
+	Creation = 1,
+	Transfer = 2
 }

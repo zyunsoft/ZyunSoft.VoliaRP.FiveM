@@ -11,7 +11,7 @@ internal static class ServiceCollectionExtensions
 	/// <summary>
 	/// Додає всі feature-залежності до контейнера.
 	/// </summary>
-	internal static IServiceCollection AddFeature(this IServiceCollection services, IConfiguration configuration)
+	internal static IServiceCollection AddFeatures(this IServiceCollection services, IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);

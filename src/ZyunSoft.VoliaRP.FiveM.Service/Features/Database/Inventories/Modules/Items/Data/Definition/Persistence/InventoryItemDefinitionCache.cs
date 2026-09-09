@@ -19,14 +19,7 @@ internal sealed class InventoryItemDefinitionCache(
 	IOptions<CacheOptions> cacheOptions)
 	: RedisCache<InventoryItemDefinitionModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
-	private const string KeyPrefix = "inventory:item-definitions:v1:id:";
-
-	internal Task<InventoryItemDefinitionModel?> FindByIdAsync(
-		long id,
-		CancellationToken cancellationToken = default)
-	{
-		return GetAsync(ComposeIdKey(id), cancellationToken);
-	}
+	private const string KeyPrefix = "inventory:item-definitions:id:";
 
 	internal Task<InventoryItemDefinitionModel?> FindByCodeAsync(
 		string code,
@@ -38,6 +31,13 @@ internal sealed class InventoryItemDefinitionCache(
 			ComposeCodeKey(code),
 			KeyPrefix,
 			cancellationToken);
+	}
+
+	internal Task<InventoryItemDefinitionModel?> FindByIdAsync(
+		long id,
+		CancellationToken cancellationToken = default)
+	{
+		return GetAsync(ComposeIdKey(id), cancellationToken);
 	}
 
 	internal Task StoreAsync(
@@ -82,6 +82,6 @@ internal sealed class InventoryItemDefinitionCache(
 
 	private string ComposeCodeKey(string code)
 	{
-		return ComposeKey($"inventory:item-definitions:v1:code:{Uri.EscapeDataString(code.Trim())}");
+		return ComposeKey($"inventory:item-definitions:code:{Uri.EscapeDataString(code.Trim())}");
 	}
 }

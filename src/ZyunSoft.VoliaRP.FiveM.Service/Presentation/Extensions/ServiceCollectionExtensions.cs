@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Vite.AspNetCore;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Localization.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Extensions;
+
+using LocalizationServiceCollectionExtensions = ZyunSoft.VoliaRP.FiveM.Service.Presentation.Localization.Extensions.ServiceCollectionExtensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Extensions;
 
@@ -33,9 +34,9 @@ internal static class ServiceCollectionExtensions
 			options.KnownProxies.Clear();
 		});
 
-		return services
-			.AddAuthentication(configuration)
-			.AddServiceLocalization()
-			.AddMiddlewares();
+		IServiceCollection localizedServices = LocalizationServiceCollectionExtensions.AddLocalization(
+			services.AddAuthentication(configuration));
+
+		return localizedServices.AddMiddlewares();
 	}
 }

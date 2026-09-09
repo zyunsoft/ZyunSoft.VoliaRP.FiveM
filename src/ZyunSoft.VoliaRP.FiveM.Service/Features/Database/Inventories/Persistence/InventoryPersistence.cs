@@ -4,8 +4,9 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -17,6 +18,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persisten
 internal sealed class InventoryPersistence(
 	NpgsqlDataSource dataSource,
 	InventoryCache cache,
+	InventoryContentStore contentStore,
 	PostgreSqlTransaction postgreSqlTransaction) : InventoryRepository
 {
 	private const string SelectSql = """
@@ -31,6 +33,21 @@ internal sealed class InventoryPersistence(
 		WHERE owner_type = @OwnerType
 			AND owner_id = @OwnerId
 			AND type = @Type;
+		""";
+
+	private const string SelectForUpdateSql = """
+		SELECT
+			owner_type AS OwnerType,
+			owner_id AS OwnerId,
+			type AS Type,
+			current_weight_grams AS CurrentWeightGrams,
+			created_at AS CreatedAt,
+			updated_at AS UpdatedAt
+		FROM inventories
+		WHERE owner_type = @OwnerType
+			AND owner_id = @OwnerId
+			AND type = @Type
+		FOR UPDATE;
 		""";
 
 	private const string UpsertSql = """
@@ -55,51 +72,71 @@ internal sealed class InventoryPersistence(
 			updated_at = EXCLUDED.updated_at;
 		""";
 
-	public override async Task<Inventory?> FindByIdAsync(
+	public override async Task<Inventory> GetAsync(
 		InventoryId id,
 		CancellationToken cancellationToken = default)
 	{
-		if (postgreSqlTransaction.Connection is null)
+		InventoryModel? model = await cache.FindAsync(id, cancellationToken);
+		if (model is null)
 		{
-			InventoryModel? cachedModel = await cache.FindByIdAsync(id, cancellationToken);
-			if (cachedModel is not null)
-			{
-				return cachedModel.ToDomain();
-			}
+			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+			model = await FindModelAsync(
+				connection,
+				null,
+				id,
+				cancellationToken);
 		}
 
-		InventoryModel? model;
+		return model?.ToDomain()
+			?? throw new InventoryRequiredException();
+	}
+
+	public override async Task<Inventory> GetForUpdateAsync(
+		InventoryId id,
+		CancellationToken cancellationToken = default)
+	{
+		NpgsqlConnection connection = postgreSqlTransaction.Connection
+			?? throw new InvalidOperationException("Пошук інвентаря з блокуванням має виконуватися в PostgreSQL-транзакції.");
+
+		postgreSqlTransaction.RegisterPostCommit(
+			() => cache.RemoveAsync(id, CancellationToken.None));
+
+		InventoryModel? model = await FindModelAsync(
+			connection,
+			postgreSqlTransaction.Transaction,
+			id,
+			cancellationToken,
+			forUpdate: true);
+
+		return model?.ToDomain()
+			?? throw new InventoryRequiredException();
+	}
+
+	public override async Task<InventoryTemplate> GetTemplateAsync(
+		InventoryId id,
+		CancellationToken cancellationToken = default)
+	{
+		InventoryTemplateModel model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			model = await FindModelAsync(
+			model = await InventoryTemplateStore.GetAsync(
 				transactionConnection,
 				postgreSqlTransaction.Transaction,
 				id,
-				cancellationToken);
+				forUpdate: true,
+				cancellationToken: cancellationToken);
 		}
 		else
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await FindModelAsync(connection, null, id, cancellationToken);
+			model = await InventoryTemplateStore.GetAsync(
+				connection,
+				null,
+				id,
+				cancellationToken: cancellationToken);
 		}
 
-		if (model is null)
-		{
-			return null;
-		}
-
-		Inventory inventory = model.ToDomain();
-		if (postgreSqlTransaction.Connection is null)
-		{
-			await cache.StoreAsync(inventory, cancellationToken);
-		}
-		else
-		{
-			postgreSqlTransaction.RegisterPostCommit(
-				() => cache.StoreAsync(inventory, CancellationToken.None));
-		}
-
-		return inventory;
+		return model.ToDomain();
 	}
 
 	public override Task<Inventory> SaveAsync(
@@ -137,27 +174,26 @@ internal sealed class InventoryPersistence(
 			transaction,
 			cancellationToken: cancellationToken));
 
-		await InventoryContentPersistence.ReplaceAsync(
-			connection,
-			transaction,
+		await contentStore.UpdateAsync(
 			inventory.Id,
 			model.Contents,
 			cancellationToken);
 
 		postgreSqlTransaction.RegisterPostCommit(
-			() => cache.StoreAsync(inventory, CancellationToken.None));
+			() => cache.RemoveAsync(inventory.Id, CancellationToken.None));
 
 		return inventory;
 	}
 
-	private static async Task<InventoryModel?> FindModelAsync(
+	private async Task<InventoryModel?> FindModelAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction? transaction,
 		InventoryId id,
-		CancellationToken cancellationToken)
+		CancellationToken cancellationToken,
+		bool forUpdate = false)
 	{
 		InventoryDataModel? inventory = await connection.QuerySingleOrDefaultAsync<InventoryDataModel>(new CommandDefinition(
-			SelectSql,
+			forUpdate ? SelectForUpdateSql : SelectSql,
 			new
 			{
 				OwnerType = (short)id.OwnerType,
@@ -172,16 +208,13 @@ internal sealed class InventoryPersistence(
 			return null;
 		}
 
-		InventoryTemplateModel template = await InventoryTemplatePersistence.FindAsync(
+		InventoryTemplateModel template = await InventoryTemplateStore.GetAsync(
 			connection,
 			transaction,
 			id,
-			cancellationToken)
-			?? throw new InventoryTemplateRequiredException();
+			cancellationToken: cancellationToken);
 
-		IReadOnlyList<InventoryContentModel> contents = await InventoryContentPersistence.FindAsync(
-			connection,
-			transaction,
+		IReadOnlyList<InventoryContentModel> contents = await contentStore.FindAsync(
 			id,
 			cancellationToken);
 

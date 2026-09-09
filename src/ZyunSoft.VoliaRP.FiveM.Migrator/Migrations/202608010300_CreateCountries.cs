@@ -1,6 +1,6 @@
 using FluentMigrator;
 
-using ZyunSoft.VoliaRP.FiveM.Migrator.Constants;
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Countries;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
@@ -8,7 +8,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 /// Створює довідник країн і модуль обмежень країн.
 /// </summary>
 [Migration(202608010300)]
-public sealed class CreateCountries : Migration
+public sealed class CreateCountriesMigration : CountryMigration
 {
 	private const string CountryCodes = """
 		AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
@@ -23,49 +23,36 @@ public sealed class CreateCountries : Migration
 	/// <inheritdoc />
 	public override void Up()
 	{
-		CreateCountryTable();
+		CreateCountries();
 		CreateCountryRestrictions();
 	}
 
 	/// <inheritdoc />
 	public override void Down()
 	{
-		if (Schema.Table(DatabaseTableNames.CountryRestrictions).Exists())
-		{
-			_ = Delete.Table(DatabaseTableNames.CountryRestrictions);
-		}
-
-		if (Schema.Table(DatabaseTableNames.Countries).Exists())
-		{
-			_ = Delete.Table(DatabaseTableNames.Countries);
-		}
-
-		// Видаляє таблицю старої версії міграції під час переходу на нову схему.
-		if (Schema.Table("blocked_countries").Exists())
-		{
-			_ = Delete.Table("blocked_countries");
-		}
+		DeleteTableIfExists(CountryTableNames.CountryRestrictions);
+		DeleteTableIfExists(CountryTableNames.Countries);
 	}
 
-	private void CreateCountryTable()
+	private void CreateCountries()
 	{
-		if (Schema.Table(DatabaseTableNames.Countries).Exists())
+		if (Schema.Table(CountryTableNames.Countries).Exists())
 		{
 			return;
 		}
 
-		_ = Create.Table(DatabaseTableNames.Countries)
+		_ = Create.Table(CountryTableNames.Countries)
 			.WithColumn("id").AsInt64().NotNullable().PrimaryKey().Identity()
 			.WithColumn("code").AsString(2).NotNullable();
 
 		_ = Create.Index("ux_countries_code")
-			.OnTable(DatabaseTableNames.Countries)
+			.OnTable(CountryTableNames.Countries)
 			.OnColumn("code").Ascending()
 			.WithOptions().Unique();
 
 		foreach (var countryCode in CountryCodes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
 		{
-			_ = Insert.IntoTable(DatabaseTableNames.Countries).Row(new
+			_ = Insert.IntoTable(CountryTableNames.Countries).Row(new
 			{
 				code = countryCode
 			});
@@ -74,12 +61,12 @@ public sealed class CreateCountries : Migration
 
 	private void CreateCountryRestrictions()
 	{
-		if (Schema.Table(DatabaseTableNames.CountryRestrictions).Exists())
+		if (Schema.Table(CountryTableNames.CountryRestrictions).Exists())
 		{
 			return;
 		}
 
-		_ = Create.Table(DatabaseTableNames.CountryRestrictions)
+		_ = Create.Table(CountryTableNames.CountryRestrictions)
 			.WithColumn("country_id").AsInt64().NotNullable().PrimaryKey()
 			.WithColumn("reason").AsString(512).NotNullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
@@ -87,25 +74,17 @@ public sealed class CreateCountries : Migration
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
-		_ = Create.ForeignKey("fk_country_restrictions_country")
-			.FromTable(DatabaseTableNames.CountryRestrictions)
-			.ForeignColumn("country_id")
-			.ToTable(DatabaseTableNames.Countries)
-			.PrimaryColumn("id");
+		CreateForeignKeyIfMissing(
+			"fk_country_restrictions_country",
+			CountryTableNames.CountryRestrictions,
+			["country_id"],
+			CountryTableNames.Countries,
+			["id"]);
 
-		InsertRestriction("RU", "Агресія проти України та окупація українських територій");
-		InsertRestriction("BY", "Підтримка та сприяння російській агресії проти України");
-		InsertRestriction("IR", "Військова підтримка росії у війні проти України, підтримка терористичних угруповань та систематичні порушення прав людини");
-		InsertRestriction("KP", "Військова підтримка росії у війні проти України, розвиток ядерної та ракетної програм і систематичні порушення прав людини");
-	}
-
-	private void InsertRestriction(string countryCode, string reason)
-	{
-		Execute.Sql($"""
-			INSERT INTO "{DatabaseTableNames.CountryRestrictions}" (country_id, reason)
-			SELECT id, '{reason.Replace("'", "''")}'
-			FROM "{DatabaseTableNames.Countries}"
-			WHERE code = '{countryCode}';
-			""");
+		SeedCountryRestrictions(
+			("RU", "Агресія проти України та окупація українських територій"),
+			("BY", "Підтримка та сприяння російській агресії проти України"),
+			("IR", "Військова підтримка росії у війні проти України, підтримка терористичних угруповань та систематичні порушення прав людини"),
+			("KP", "Військова підтримка росії у війні проти України, розвиток ядерної та ракетної програм і систематичні порушення прав людини"));
 	}
 }

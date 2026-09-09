@@ -41,7 +41,7 @@ internal sealed class InventoryOperationModel
 			[.. entries.Select(static entry => entry.ToDomain())],
 			[.. transfers.Select(static transfer => transfer.ToDomain())]);
 
-		return new InventoryOperation(new InventoryOperationId(Id), data);
+		return new InventoryOperation(new OperationId(Id), data);
 	}
 
 	internal static InventoryOperationModel FromDomain(InventoryOperation operation)

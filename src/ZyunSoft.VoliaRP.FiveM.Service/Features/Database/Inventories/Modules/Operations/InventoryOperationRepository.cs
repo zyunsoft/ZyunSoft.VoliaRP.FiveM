@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
@@ -7,8 +8,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.O
 /// </summary>
 public abstract class InventoryOperationRepository
 {
-	public abstract Task<InventoryOperation?> FindByIdAsync(
-		InventoryOperationId id,
+	public abstract Task AppendEntryAsync(
+		InventoryOperationEntry entry,
+		CancellationToken cancellationToken = default);
+
+	public abstract Task<InventoryOperation> GetByIdAsync(
+		OperationId id,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<InventoryOperation> SaveAsync(

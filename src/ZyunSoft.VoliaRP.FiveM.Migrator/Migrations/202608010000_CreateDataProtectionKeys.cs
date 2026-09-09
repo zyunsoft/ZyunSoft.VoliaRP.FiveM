@@ -1,6 +1,7 @@
 using FluentMigrator;
 
-using ZyunSoft.VoliaRP.FiveM.Migrator.Constants;
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables;
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.DataProtection;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
@@ -8,17 +9,17 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 /// Створює таблицю ключів ASP.NET Core Data Protection.
 /// </summary>
 [Migration(202608010000)]
-public sealed class CreateDataProtectionKeys : Migration
+public sealed class CreateDataProtectionKeysMigration : DatabaseMigration
 {
 	/// <inheritdoc />
 	public override void Up()
 	{
-		if (Schema.Table(DatabaseTableNames.DataProtectionKeys).Exists())
+		if (Schema.Table(DataProtectionTableNames.DataProtectionKeys).Exists())
 		{
 			return;
 		}
 
-		_ = Create.Table(DatabaseTableNames.DataProtectionKeys)
+		_ = Create.Table(DataProtectionTableNames.DataProtectionKeys)
 			.WithColumn("id").AsInt64().PrimaryKey().Identity()
 			.WithColumn("friendly_name").AsString(512).Nullable()
 			.WithColumn("xml").AsCustom("text").NotNullable()
@@ -26,7 +27,7 @@ public sealed class CreateDataProtectionKeys : Migration
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
 		_ = Create.Index("ix_data_protection_keys_created_at")
-			.OnTable(DatabaseTableNames.DataProtectionKeys)
+			.OnTable(DataProtectionTableNames.DataProtectionKeys)
 			.OnColumn("created_at")
 			.Ascending();
 	}
@@ -34,9 +35,6 @@ public sealed class CreateDataProtectionKeys : Migration
 	/// <inheritdoc />
 	public override void Down()
 	{
-		if (Schema.Table(DatabaseTableNames.DataProtectionKeys).Exists())
-		{
-			_ = Delete.Table(DatabaseTableNames.DataProtectionKeys);
-		}
+		DeleteTableIfExists(DataProtectionTableNames.DataProtectionKeys);
 	}
 }

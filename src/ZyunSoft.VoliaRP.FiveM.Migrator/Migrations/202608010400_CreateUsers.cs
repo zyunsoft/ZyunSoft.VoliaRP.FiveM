@@ -1,6 +1,7 @@
 using FluentMigrator;
 
-using ZyunSoft.VoliaRP.FiveM.Migrator.Constants;
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables;
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
@@ -8,17 +9,17 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 /// Створює локальних користувачів FiveM, ідентифікованих набором зовнішніх ідентифікаторів.
 /// </summary>
 [Migration(202608010400)]
-public sealed class CreateUsers : Migration
+public sealed class CreateUsersMigration : DatabaseMigration
 {
 	/// <inheritdoc />
 	public override void Up()
 	{
-		if (Schema.Table(DatabaseTableNames.Users).Exists())
+		if (Schema.Table(UserTableNames.Users).Exists())
 		{
 			return;
 		}
 
-		_ = Create.Table(DatabaseTableNames.Users)
+		_ = Create.Table(UserTableNames.Users)
 			.WithColumn("id").AsInt64().PrimaryKey().Identity()
 			.WithColumn("fivem").AsString(256).NotNullable()
 			.WithColumn("license").AsString(256).NotNullable()
@@ -29,17 +30,17 @@ public sealed class CreateUsers : Migration
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
 		_ = Create.Index("ux_users_fivem")
-			.OnTable(DatabaseTableNames.Users)
+			.OnTable(UserTableNames.Users)
 			.OnColumn("fivem").Ascending()
 			.WithOptions().Unique();
 
 		_ = Create.Index("ux_users_license")
-			.OnTable(DatabaseTableNames.Users)
+			.OnTable(UserTableNames.Users)
 			.OnColumn("license").Ascending()
 			.WithOptions().Unique();
 
 		_ = Create.Index("ux_users_discord")
-			.OnTable(DatabaseTableNames.Users)
+			.OnTable(UserTableNames.Users)
 			.OnColumn("discord").Ascending()
 			.WithOptions().Unique();
 	}
@@ -47,9 +48,6 @@ public sealed class CreateUsers : Migration
 	/// <inheritdoc />
 	public override void Down()
 	{
-		if (Schema.Table(DatabaseTableNames.Users).Exists())
-		{
-			_ = Delete.Table(DatabaseTableNames.Users);
-		}
+		DeleteTableIfExists(UserTableNames.Users);
 	}
 }

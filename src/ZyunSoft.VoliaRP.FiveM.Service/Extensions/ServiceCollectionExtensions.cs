@@ -19,9 +19,9 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddFeature(configuration)
+			.AddFeatures(configuration)
 			.AddInfrastructure(configuration)
-			.AddWorkflow(configuration)
+			.AddWorkflows(configuration)
 			.AddPresentation(configuration);
 	}
 }
