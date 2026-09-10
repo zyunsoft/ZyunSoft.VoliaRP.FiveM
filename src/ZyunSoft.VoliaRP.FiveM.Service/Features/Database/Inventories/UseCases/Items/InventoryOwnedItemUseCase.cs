@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.EnsureItemOwnership;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.EnsureOwnership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items;
@@ -10,7 +10,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.
 /// </summary>
 public abstract class InventoryOwnedItemUseCase(
 	InventoryOperationRepository inventoryOperationRepository,
-	InventoryEnsureItemOwnershipCommand inventoryEnsureItemOwnershipCommand)
+	InventoryItemEnsureOwnershipCommand inventoryItemEnsureOwnershipCommand)
 	: InventoryItemUseCase(inventoryOperationRepository)
 {
 	/// <summary>
@@ -23,7 +23,7 @@ public abstract class InventoryOwnedItemUseCase(
 		CancellationToken cancellationToken)
 	{
 		return checkOwnership
-			? inventoryEnsureItemOwnershipCommand.ExecuteAsync(
+			? inventoryItemEnsureOwnershipCommand.ExecuteAsync(
 				itemInstanceId,
 				inventoryId,
 				cancellationToken)

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.EnsureItemOwnership;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.EnsureOwnership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
@@ -15,7 +15,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Play
 public abstract class CharacterControllerBase(
 	UserRepository userRepository,
 	CharacterRepository characterRepository,
-	InventoryEnsureItemOwnershipCommand inventoryEnsureItemOwnershipCommand)
+	InventoryItemEnsureOwnershipCommand inventoryItemEnsureOwnershipCommand)
 	: PlayerControllerBase(userRepository)
 {
 	/// <summary>
@@ -33,7 +33,7 @@ public abstract class CharacterControllerBase(
 			player.Id.Value,
 			InventoryType.Primary);
 
-		await inventoryEnsureItemOwnershipCommand.ExecuteAsync(
+		await inventoryItemEnsureOwnershipCommand.ExecuteAsync(
 			characterItemInstanceId,
 			playerInventoryId,
 			cancellationToken);

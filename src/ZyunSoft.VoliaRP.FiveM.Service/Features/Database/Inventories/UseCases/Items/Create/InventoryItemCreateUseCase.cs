@@ -1,6 +1,8 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 
@@ -11,6 +13,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.
 /// </summary>
 public sealed class InventoryItemCreateUseCase(
 	InventoryItemRepository inventoryItemRepository,
+	InventoryItemDefinitionStore inventoryItemDefinitionStore,
 	InventoryRepository inventoryRepository,
 	IUnitOfWork unitOfWork,
 	InventoryOperationRepository inventoryOperationRepository)
@@ -44,11 +47,15 @@ public sealed class InventoryItemCreateUseCase(
 			operation,
 			cancellationToken);
 
-		InventoryItem item = await inventoryItemRepository.SaveAsync(
+		InventoryItemDefinition definition = await inventoryItemDefinitionStore.GetByCodeAsync(
 			parameters.DefinitionCode,
-			parameters.Quantity,
-			operation,
 			cancellationToken);
+		InventoryItem item = await inventoryItemRepository.SaveAsync(
+			InventoryItemData.CreateFromOperation(
+				definition,
+				parameters.Quantity,
+				operation),
+			cancellationToken: cancellationToken);
 
 		_ = await inventoryRepository.SaveAsync(
 			parameters.Inventory.PlaceItem(item),

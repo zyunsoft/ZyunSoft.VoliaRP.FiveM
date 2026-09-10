@@ -4,6 +4,7 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Blush.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Blush.Persistence;
@@ -63,7 +64,7 @@ internal sealed class CharacterAppearanceItemBlushPersistence(
 			opacity = EXCLUDED.opacity;
 		""";
 
-	public override async Task<CharacterAppearanceItemBlush?> FindByItemInstanceIdAsync(
+	public override async Task<CharacterAppearanceItemBlush> GetAsync(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
@@ -85,7 +86,7 @@ internal sealed class CharacterAppearanceItemBlushPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain();
+		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
 	}
 
 	public override async Task<CharacterAppearanceItemBlush> SaveAsync(

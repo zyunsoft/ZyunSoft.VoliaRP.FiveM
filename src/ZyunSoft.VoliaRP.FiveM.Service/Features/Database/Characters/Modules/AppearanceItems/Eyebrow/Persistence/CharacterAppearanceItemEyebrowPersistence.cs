@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Eyebrow.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -63,7 +64,7 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 			opacity = EXCLUDED.opacity;
 		""";
 
-	public override async Task<CharacterAppearanceItemEyebrow?> FindByItemInstanceIdAsync(
+	public override async Task<CharacterAppearanceItemEyebrow> GetAsync(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
@@ -85,7 +86,7 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain();
+		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
 	}
 
 	public override async Task<CharacterAppearanceItemEyebrow> SaveAsync(

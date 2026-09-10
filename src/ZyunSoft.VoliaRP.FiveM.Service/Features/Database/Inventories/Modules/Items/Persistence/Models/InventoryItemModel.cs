@@ -3,12 +3,12 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence.Models;
 
 /// <summary>
 /// Рядок екземпляра предмета у persistence-рівні.
 /// </summary>
-internal sealed class InventoryItemModel
+internal class InventoryItemModel
 {
 	public required long Id { get; init; }
 

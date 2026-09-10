@@ -5,4 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="CharacterAppearanceItemTattooValueInvalid" xml:space="preserve"><value>Значення параметра tattoo зовнішності персонажа є некоректним.</value></data>
+  <data name="CharacterAppearanceItemTattooAlreadyApplied" xml:space="preserve"><value>Це татуювання вже застосоване до персонажа.</value></data>
+  <data name="CharacterAppearanceItemTattooNotFound" xml:space="preserve"><value>Татуювання не знайдено в appearance-інвентарі персонажа.</value></data>
+  <data name="CharacterAppearanceItemTattooDefinitionInvalid" xml:space="preserve"><value>Визначення предмета не належить до типу tattoo.</value></data>
 </root>

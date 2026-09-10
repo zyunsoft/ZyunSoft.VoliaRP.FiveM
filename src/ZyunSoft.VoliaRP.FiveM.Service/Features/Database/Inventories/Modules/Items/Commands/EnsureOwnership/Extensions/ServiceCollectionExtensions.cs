@@ -1,15 +1,15 @@
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.EnsureItemOwnership.Extensions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.EnsureOwnership.Extensions;
 
 /// <summary>
 /// Реєструє команду перевірки належності предмета власнику.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddEnsureItemOwnership(this IServiceCollection services)
+	internal static IServiceCollection AddEnsureOwnership(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<InventoryEnsureItemOwnershipCommand>();
+		_ = services.AddScoped<InventoryItemEnsureOwnershipCommand>();
 
 		return services;
 	}

@@ -28,3 +28,15 @@ public sealed class CharacterAppearanceItemValueInvalidException(string property
 {
 	public string PropertyName { get; } = propertyName;
 }
+
+/// <summary>
+/// Typed-дані appearance-предмета не знайдено.
+/// </summary>
+public sealed class CharacterAppearanceItemRequiredException
+	: CharacterAppearanceItemException(
+		"character_appearance_item_required",
+		"CharacterAppearanceItemRequired",
+		"Typed-дані appearance-предмета не знайдено.",
+		404)
+{
+}

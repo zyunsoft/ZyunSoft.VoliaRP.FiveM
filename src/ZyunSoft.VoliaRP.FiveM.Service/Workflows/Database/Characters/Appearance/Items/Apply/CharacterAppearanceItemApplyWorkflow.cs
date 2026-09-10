@@ -63,7 +63,9 @@ public abstract class CharacterAppearanceItemApplyWorkflow<TItem>(
 		InventoryItem? existingItem = (await inventoryItemRepository.FindByTypeAsync(
 			inventory.Id,
 			ItemType,
-			cancellationToken)).SingleOrDefault();
+			includeRemoved: false,
+			definitionCodes: [],
+			cancellationToken: cancellationToken)).SingleOrDefault();
 
 		InventoryItem itemToSave = existingItem is null
 			? (await inventoryCreateItemUseCase.ExecuteAsync(

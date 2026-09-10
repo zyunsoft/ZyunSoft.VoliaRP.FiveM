@@ -4,14 +4,12 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence;
@@ -49,36 +47,44 @@ internal sealed class InventoryItemPersistence(
 		FOR UPDATE;
 		""";
 
-	private const string SelectByIdsSql = """
-		SELECT
-			item.id AS ItemId,
-			item.definition_id AS DefinitionId,
-			item.quantity AS Quantity,
-			item.created_by_operation_id AS CreatedByOperationId,
-			item.created_at AS ItemCreatedAt,
-			item.updated_at AS ItemUpdatedAt,
-			definition.code AS DefinitionCode,
-			definition.type AS DefinitionType,
-			definition.unit_weight_grams AS DefinitionUnitWeightGrams,
-			definition.is_stackable AS DefinitionIsStackable,
-			definition.max_stack_quantity AS DefinitionMaxStackQuantity,
-			definition.created_at AS DefinitionCreatedAt,
-			definition.updated_at AS DefinitionUpdatedAt
-		FROM inventory_item_instances item
-		INNER JOIN inventory_item_definitions definition
-			ON definition.id = item.definition_id
-		WHERE item.id = ANY(@Ids)
-		ORDER BY item.id;
+	private const string ExistsForOwnerSql = """
+		WITH RECURSIVE item_owners(item_instance_id, owner_type, owner_id, path) AS (
+			SELECT
+				item_instance_id,
+				owner_type,
+				owner_id,
+				ARRAY[item_instance_id]::bigint[]
+			FROM inventory_contents
+			WHERE item_instance_id = @ItemInstanceId
+
+			UNION ALL
+
+			SELECT
+				item_owners.item_instance_id,
+				parent.owner_type,
+				parent.owner_id,
+				item_owners.path || parent.item_instance_id
+			FROM item_owners
+			INNER JOIN inventory_contents parent
+				ON item_owners.owner_id = parent.item_instance_id
+				AND item_owners.owner_type IN (@ItemOwnerType, @CharacterOwnerType)
+				AND NOT parent.item_instance_id = ANY(item_owners.path)
+		)
+		SELECT EXISTS (
+			SELECT 1
+			FROM item_owners
+			WHERE owner_type = @OwnerType
+				AND owner_id = @OwnerId);
 		""";
 
 	private const string SelectByInventoryAndTypeSql = """
 		SELECT
-			item.id AS ItemId,
+			item.id AS Id,
 			item.definition_id AS DefinitionId,
 			item.quantity AS Quantity,
 			item.created_by_operation_id AS CreatedByOperationId,
-			item.created_at AS ItemCreatedAt,
-			item.updated_at AS ItemUpdatedAt,
+			item.created_at AS CreatedAt,
+			item.updated_at AS UpdatedAt,
 			definition.code AS DefinitionCode,
 			definition.type AS DefinitionType,
 			definition.unit_weight_grams AS DefinitionUnitWeightGrams,
@@ -95,34 +101,9 @@ internal sealed class InventoryItemPersistence(
 			AND content.owner_id = @OwnerId
 			AND content.inventory_type = @InventoryType
 			AND definition.type = @ItemType
+			AND (@IncludeRemoved OR item.quantity > 0)
+			AND (@DefinitionCodesCount = 0 OR definition.code = ANY(@DefinitionCodes))
 		ORDER BY content.slot_index;
-		""";
-
-	private const string SelectAtSlotSql = """
-		SELECT
-			item.id AS ItemId,
-			item.definition_id AS DefinitionId,
-			item.quantity AS Quantity,
-			item.created_by_operation_id AS CreatedByOperationId,
-			item.created_at AS ItemCreatedAt,
-			item.updated_at AS ItemUpdatedAt,
-			definition.code AS DefinitionCode,
-			definition.type AS DefinitionType,
-			definition.unit_weight_grams AS DefinitionUnitWeightGrams,
-			definition.is_stackable AS DefinitionIsStackable,
-			definition.max_stack_quantity AS DefinitionMaxStackQuantity,
-			definition.created_at AS DefinitionCreatedAt,
-			definition.updated_at AS DefinitionUpdatedAt
-		FROM inventory_contents content
-		INNER JOIN inventory_item_instances item
-			ON item.id = content.item_instance_id
-		INNER JOIN inventory_item_definitions definition
-			ON definition.id = item.definition_id
-		WHERE content.owner_type = @OwnerType
-			AND content.owner_id = @OwnerId
-			AND content.inventory_type = @InventoryType
-			AND content.slot_index = @SlotIndex
-			AND item.quantity > 0;
 		""";
 
 	private const string InsertSql = """
@@ -183,49 +164,24 @@ internal sealed class InventoryItemPersistence(
 		return await HydrateAsync(model, cancellationToken);
 	}
 
-	public override async Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(
-		IReadOnlyCollection<ItemInstanceId> ids,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(ids);
-		if (ids.Count == 0)
-		{
-			return [];
-		}
-
-		long[] itemIds = [.. ids.Select(static id => id.Value).Distinct()];
-		IReadOnlyList<InventoryItemWithDefinitionModel> models;
-		if (postgreSqlTransaction.Connection is { } transactionConnection)
-		{
-			models = [.. await transactionConnection.QueryAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
-				SelectByIdsSql,
-				new { Ids = itemIds },
-				postgreSqlTransaction.Transaction,
-				cancellationToken: cancellationToken))];
-		}
-		else
-		{
-			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			models = [.. await connection.QueryAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
-				SelectByIdsSql,
-				new { Ids = itemIds },
-				cancellationToken: cancellationToken))];
-		}
-
-		return [.. models.Select(static model => model.ToDomain())];
-	}
-
 	public override async Task<IReadOnlyList<InventoryItem>> FindByTypeAsync(
 		InventoryId inventoryId,
 		InventoryItemType type,
+		bool includeRemoved,
+		IReadOnlyCollection<string> definitionCodes,
 		CancellationToken cancellationToken = default)
 	{
+		ArgumentNullException.ThrowIfNull(definitionCodes);
+
 		var parameters = new
 		{
 			OwnerType = (short)inventoryId.OwnerType,
 			inventoryId.OwnerId,
 			InventoryType = (short)inventoryId.Type,
-			ItemType = (short)type
+			ItemType = (short)type,
+			IncludeRemoved = includeRemoved,
+			DefinitionCodes = definitionCodes.ToArray(),
+			DefinitionCodesCount = definitionCodes.Count
 		};
 
 		IReadOnlyList<InventoryItemWithDefinitionModel> models;
@@ -247,40 +203,6 @@ internal sealed class InventoryItemPersistence(
 		}
 
 		return [.. models.Select(static model => model.ToDomain())];
-	}
-
-	public override async Task<InventoryItem?> FindAtSlotAsync(
-		InventoryId inventoryId,
-		int slotIndex,
-		CancellationToken cancellationToken = default)
-	{
-		var parameters = new
-		{
-			OwnerType = (short)inventoryId.OwnerType,
-			inventoryId.OwnerId,
-			InventoryType = (short)inventoryId.Type,
-			SlotIndex = slotIndex
-		};
-
-		InventoryItemWithDefinitionModel? model;
-		if (postgreSqlTransaction.Connection is { } transactionConnection)
-		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
-				SelectAtSlotSql,
-				parameters,
-				postgreSqlTransaction.Transaction,
-				cancellationToken: cancellationToken));
-		}
-		else
-		{
-			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
-				SelectAtSlotSql,
-				parameters,
-				cancellationToken: cancellationToken));
-		}
-
-		return model?.ToDomain();
 	}
 
 	public override async Task<InventoryItem> GetForUpdateAsync(
@@ -298,6 +220,36 @@ internal sealed class InventoryItemPersistence(
 		return await HydrateAsync(model, cancellationToken);
 	}
 
+	public override async Task<bool> IsOwnedByAsync(
+		ItemInstanceId itemInstanceId,
+		InventoryId inventoryId,
+		CancellationToken cancellationToken = default)
+	{
+		var parameters = new
+		{
+			ItemInstanceId = itemInstanceId.Value,
+			OwnerType = (short)inventoryId.OwnerType,
+			inventoryId.OwnerId,
+			ItemOwnerType = (short)InventoryOwnerType.Item,
+			CharacterOwnerType = (short)InventoryOwnerType.Character
+		};
+
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			return await transactionConnection.QuerySingleAsync<bool>(new CommandDefinition(
+				ExistsForOwnerSql,
+				parameters,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken));
+		}
+
+		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+		return await connection.QuerySingleAsync<bool>(new CommandDefinition(
+			ExistsForOwnerSql,
+			parameters,
+			cancellationToken: cancellationToken));
+	}
+
 	public override Task<InventoryItem> SaveAsync(
 		InventoryItemData data,
 		ItemInstanceId? id = null,
@@ -306,29 +258,11 @@ internal sealed class InventoryItemPersistence(
 		ArgumentNullException.ThrowIfNull(data);
 
 		return postgreSqlTransaction.ExecuteAsync(
-			transactionCancellationToken => SaveInTransactionAsync(data, id, transactionCancellationToken),
+			transactionCancellationToken => SaveCoreAsync(data, id, transactionCancellationToken),
 			cancellationToken);
 	}
 
-	internal override async Task<InventoryItem> SaveAsync(
-		string definitionCode,
-		int quantity,
-		InventoryOperation creationOperation,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(definitionCode);
-		ArgumentNullException.ThrowIfNull(creationOperation);
-
-		InventoryItemDefinition definition = await definitionStore.GetByCodeAsync(
-			definitionCode,
-			cancellationToken);
-
-		return await SaveAsync(
-			InventoryItemData.CreateFromOperation(definition, quantity, creationOperation),
-			cancellationToken: cancellationToken);
-	}
-
-	private async Task<InventoryItem> SaveInTransactionAsync(
+	private async Task<InventoryItem> SaveCoreAsync(
 		InventoryItemData data,
 		ItemInstanceId? id,
 		CancellationToken cancellationToken)
@@ -377,56 +311,5 @@ internal sealed class InventoryItemPersistence(
 			cancellationToken);
 
 		return model.ToDomain(definition);
-	}
-
-	private sealed class InventoryItemWithDefinitionModel
-	{
-		public required long ItemId { get; init; }
-
-		public required long DefinitionId { get; init; }
-
-		public required int Quantity { get; init; }
-
-		public required Guid CreatedByOperationId { get; init; }
-
-		public required DateTimeOffset ItemCreatedAt { get; init; }
-
-		public required DateTimeOffset ItemUpdatedAt { get; init; }
-
-		public required string DefinitionCode { get; init; }
-
-		public required short DefinitionType { get; init; }
-
-		public required long DefinitionUnitWeightGrams { get; init; }
-
-		public required bool DefinitionIsStackable { get; init; }
-
-		public required int DefinitionMaxStackQuantity { get; init; }
-
-		public required DateTimeOffset DefinitionCreatedAt { get; init; }
-
-		public required DateTimeOffset DefinitionUpdatedAt { get; init; }
-
-		internal InventoryItem ToDomain()
-		{
-			InventoryItemDefinition definition = new(
-				new InventoryItemDefinitionId(DefinitionId),
-				DefinitionCode,
-				(InventoryItemType)DefinitionType,
-				DefinitionUnitWeightGrams,
-				DefinitionIsStackable,
-				DefinitionMaxStackQuantity,
-				DefinitionCreatedAt,
-				DefinitionUpdatedAt);
-
-			return new InventoryItem(
-				new ItemInstanceId(ItemId),
-				new InventoryItemData(
-					definition,
-					Quantity,
-					new OperationId(CreatedByOperationId),
-					ItemCreatedAt,
-					ItemUpdatedAt));
-		}
 	}
 }

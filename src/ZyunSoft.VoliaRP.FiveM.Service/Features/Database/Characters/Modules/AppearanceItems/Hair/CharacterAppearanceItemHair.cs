@@ -1,6 +1,9 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Hair.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Hair;
 
@@ -8,6 +11,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Ap
 /// Агрегат hair-предмета зовнішності персонажа.
 /// </summary>
 public sealed class CharacterAppearanceItemHair
+	: CharacterAppearanceItem, ICharacterAppearanceItem<CharacterAppearanceItemHair>
 {
 	internal CharacterAppearanceItemHair(
 		CharacterAppearanceItemHairDefinition definition,
@@ -24,7 +28,23 @@ public sealed class CharacterAppearanceItemHair
 
 	internal CharacterAppearanceItemHairInstance Instance { get; }
 
-	public InventoryItemDefinitionId DefinitionId => Definition.ItemDefinitionId;
+	public override InventoryItemDefinitionId DefinitionId => Definition.ItemDefinitionId;
 
-	public ItemInstanceId InstanceId => Instance.ItemInstanceId;
+	public override ItemInstanceId InstanceId => Instance.ItemInstanceId;
+
+	public static CharacterAppearanceItemHair CreateDefault(InventoryItem inventoryItem)
+	{
+		ArgumentNullException.ThrowIfNull(inventoryItem);
+
+		return new CharacterAppearanceItemHair(
+			new CharacterAppearanceItemHairDefinition(
+				inventoryItem.Data.Definition.Id,
+				new CharacterAppearanceItemCollectionCode("base"),
+				new CharacterAppearanceItemIndex(0),
+				new CharacterAppearanceItemIndex(0)),
+			new CharacterAppearanceItemHairInstance(
+				inventoryItem.Id,
+				new CharacterAppearanceHairColor(0),
+				new CharacterAppearanceHairColor(0)));
+	}
 }

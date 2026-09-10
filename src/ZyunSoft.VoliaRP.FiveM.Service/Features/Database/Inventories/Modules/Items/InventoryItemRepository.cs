@@ -2,7 +2,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 
@@ -11,32 +10,24 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// </summary>
 public abstract class InventoryItemRepository
 {
-	internal abstract Task<InventoryItem> SaveAsync(
-		string definitionCode,
-		int quantity,
-		InventoryOperation creationOperation,
-		CancellationToken cancellationToken = default);
-
 	public abstract Task<InventoryItem> GetAsync(
 		ItemInstanceId id,
-		CancellationToken cancellationToken = default);
-
-	public abstract Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(
-		IReadOnlyCollection<ItemInstanceId> ids,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<IReadOnlyList<InventoryItem>> FindByTypeAsync(
 		InventoryId inventoryId,
 		InventoryItemType type,
-		CancellationToken cancellationToken = default);
-
-	public abstract Task<InventoryItem?> FindAtSlotAsync(
-		InventoryId inventoryId,
-		int slotIndex,
+		bool includeRemoved,
+		IReadOnlyCollection<string> definitionCodes,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<InventoryItem> GetForUpdateAsync(
 		ItemInstanceId id,
+		CancellationToken cancellationToken = default);
+
+	public abstract Task<bool> IsOwnedByAsync(
+		ItemInstanceId itemInstanceId,
+		InventoryId inventoryId,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<InventoryItem> SaveAsync(

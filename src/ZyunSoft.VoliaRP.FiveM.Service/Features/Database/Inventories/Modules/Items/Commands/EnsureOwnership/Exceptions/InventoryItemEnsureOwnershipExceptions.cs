@@ -1,11 +1,11 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.EnsureItemOwnership.Exceptions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.EnsureOwnership.Exceptions;
 
 /// <summary>
 /// Базовий виняток перевірки належності предмета власнику.
 /// </summary>
-public abstract class InventoryEnsureItemOwnershipException(
+public abstract class InventoryItemEnsureOwnershipException(
 	string code,
 	string messageKey,
 	string defaultMessage,
@@ -14,12 +14,12 @@ public abstract class InventoryEnsureItemOwnershipException(
 	messageKey,
 	defaultMessage,
 	statusCode,
-	typeof(InventoryEnsureItemOwnershipException));
+	typeof(InventoryItemEnsureOwnershipException));
 
 /// <summary>
 /// Предмет не належить вказаному власнику.
 /// </summary>
-public sealed class InventoryItemNotOwnedException : InventoryEnsureItemOwnershipException
+public sealed class InventoryItemNotOwnedException : InventoryItemEnsureOwnershipException
 {
 	public InventoryItemNotOwnedException()
 		: base(

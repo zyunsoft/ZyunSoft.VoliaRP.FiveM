@@ -4,6 +4,7 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Persistence;
@@ -67,7 +68,7 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 			opacity = EXCLUDED.opacity;
 		""";
 
-	public override async Task<CharacterAppearanceItemTattoo?> FindByItemInstanceIdAsync(
+	public override async Task<CharacterAppearanceItemTattoo> GetAsync(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
@@ -89,7 +90,7 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain();
+		return model?.ToDomain() ?? throw new CharacterAppearanceItemTattooNotFoundException();
 	}
 
 	public override async Task<CharacterAppearanceItemTattoo> SaveAsync(

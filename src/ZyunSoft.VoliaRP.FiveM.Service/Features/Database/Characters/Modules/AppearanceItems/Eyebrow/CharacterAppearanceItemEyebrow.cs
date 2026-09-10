@@ -1,6 +1,10 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Eyebrow.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Eyebrow;
 
@@ -8,6 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Ap
 /// Агрегат eyebrow-предмета зовнішності персонажа.
 /// </summary>
 public sealed class CharacterAppearanceItemEyebrow
+	: CharacterAppearanceItem, ICharacterAppearanceItem<CharacterAppearanceItemEyebrow>
 {
 	internal CharacterAppearanceItemEyebrow(
 		CharacterAppearanceItemEyebrowDefinition definition,
@@ -24,7 +29,22 @@ public sealed class CharacterAppearanceItemEyebrow
 
 	internal CharacterAppearanceItemEyebrowInstance Instance { get; }
 
-	public InventoryItemDefinitionId DefinitionId => Definition.ItemDefinitionId;
+	public override InventoryItemDefinitionId DefinitionId => Definition.ItemDefinitionId;
 
-	public ItemInstanceId InstanceId => Instance.ItemInstanceId;
+	public override ItemInstanceId InstanceId => Instance.ItemInstanceId;
+
+	public static CharacterAppearanceItemEyebrow CreateDefault(InventoryItem inventoryItem)
+	{
+		ArgumentNullException.ThrowIfNull(inventoryItem);
+
+		return new CharacterAppearanceItemEyebrow(
+			new CharacterAppearanceItemEyebrowDefinition(
+				inventoryItem.Data.Definition.Id,
+				new CharacterAppearanceItemCollectionCode("base"),
+				new CharacterAppearanceItemIndex(0)),
+			new CharacterAppearanceItemEyebrowInstance(
+				inventoryItem.Id,
+				new CharacterAppearanceHairColor(0),
+				CharacterAppearanceFactor.Zero));
+	}
 }

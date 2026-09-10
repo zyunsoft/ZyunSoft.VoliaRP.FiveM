@@ -1,6 +1,10 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Beard.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Beard;
 
@@ -8,6 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Ap
 /// Агрегат beard-предмета зовнішності персонажа.
 /// </summary>
 public sealed class CharacterAppearanceItemBeard
+	: CharacterAppearanceItem, ICharacterAppearanceItem<CharacterAppearanceItemBeard>
 {
 	internal CharacterAppearanceItemBeard(
 		CharacterAppearanceItemBeardDefinition definition,
@@ -24,7 +29,22 @@ public sealed class CharacterAppearanceItemBeard
 
 	internal CharacterAppearanceItemBeardInstance Instance { get; }
 
-	public InventoryItemDefinitionId DefinitionId => Definition.ItemDefinitionId;
+	public override InventoryItemDefinitionId DefinitionId => Definition.ItemDefinitionId;
 
-	public ItemInstanceId InstanceId => Instance.ItemInstanceId;
+	public override ItemInstanceId InstanceId => Instance.ItemInstanceId;
+
+	public static CharacterAppearanceItemBeard CreateDefault(InventoryItem inventoryItem)
+	{
+		ArgumentNullException.ThrowIfNull(inventoryItem);
+
+		return new CharacterAppearanceItemBeard(
+			new CharacterAppearanceItemBeardDefinition(
+				inventoryItem.Data.Definition.Id,
+				new CharacterAppearanceItemCollectionCode("base"),
+				new CharacterAppearanceItemIndex(0)),
+			new CharacterAppearanceItemBeardInstance(
+				inventoryItem.Id,
+				new CharacterAppearanceHairColor(0),
+				CharacterAppearanceFactor.Zero));
+	}
 }

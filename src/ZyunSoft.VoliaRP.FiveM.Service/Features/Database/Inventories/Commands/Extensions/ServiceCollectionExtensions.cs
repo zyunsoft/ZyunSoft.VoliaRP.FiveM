@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.EnsureItemOwnership.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Resolve.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Update.Extensions;
 
@@ -15,7 +14,6 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddResolve()
-			.AddUpdate()
-			.AddEnsureItemOwnership();
+			.AddUpdate();
 	}
 }

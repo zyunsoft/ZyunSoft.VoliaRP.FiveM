@@ -1,9 +1,9 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Transfers;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.EnsureItemOwnership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Update;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.EnsureOwnership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Transfer.Exceptions;
@@ -15,14 +15,14 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.
 /// </summary>
 public sealed class InventoryItemQuantityTransferUseCase(
 	InventoryItemRepository inventoryItemRepository,
-	InventoryEnsureItemOwnershipCommand inventoryEnsureItemOwnershipCommand,
+	InventoryItemEnsureOwnershipCommand inventoryItemEnsureOwnershipCommand,
 	InventoryUpdateCommand inventoryUpdateCommand,
 	InventoryRepository inventoryRepository,
 	IUnitOfWork unitOfWork,
 	InventoryOperationRepository inventoryOperationRepository)
 	: InventoryOwnedItemUseCase(
 		inventoryOperationRepository,
-		inventoryEnsureItemOwnershipCommand)
+		inventoryItemEnsureOwnershipCommand)
 {
 	public Task<InventoryOperationResult<InventoryItemQuantityTransfer>> ExecuteAsync(
 		InventoryItemQuantityTransferParameters parameters,

@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Hair.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -67,7 +68,7 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 			highlight_color = EXCLUDED.highlight_color;
 		""";
 
-	public override async Task<CharacterAppearanceItemHair?> FindByItemInstanceIdAsync(
+	public override async Task<CharacterAppearanceItemHair> GetAsync(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
@@ -89,7 +90,7 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain();
+		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
 	}
 
 	public override async Task<CharacterAppearanceItemHair> SaveAsync(
