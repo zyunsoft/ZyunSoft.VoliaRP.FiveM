@@ -1,5 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Decrease.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Increase.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Change.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Transfer.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Extensions;
@@ -14,8 +13,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
-			.AddDecrease()
-			.AddIncrease()
+			.AddChange()
 			.AddTransfer();
 	}
 }

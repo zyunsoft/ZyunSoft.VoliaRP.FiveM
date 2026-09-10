@@ -26,3 +26,18 @@ public abstract class UserException : DomainException
 	{
 	}
 }
+
+/// <summary>
+/// Користувача не знайдено.
+/// </summary>
+public sealed class UserRequiredException : UserException
+{
+	public UserRequiredException()
+		: base(
+			"user_required",
+			"UserRequired",
+			"Користувача не знайдено.",
+			404)
+	{
+	}
+}

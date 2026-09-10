@@ -49,6 +49,28 @@ internal sealed class InventoryItemPersistence(
 		FOR UPDATE;
 		""";
 
+	private const string SelectByIdsSql = """
+		SELECT
+			item.id AS ItemId,
+			item.definition_id AS DefinitionId,
+			item.quantity AS Quantity,
+			item.created_by_operation_id AS CreatedByOperationId,
+			item.created_at AS ItemCreatedAt,
+			item.updated_at AS ItemUpdatedAt,
+			definition.code AS DefinitionCode,
+			definition.type AS DefinitionType,
+			definition.unit_weight_grams AS DefinitionUnitWeightGrams,
+			definition.is_stackable AS DefinitionIsStackable,
+			definition.max_stack_quantity AS DefinitionMaxStackQuantity,
+			definition.created_at AS DefinitionCreatedAt,
+			definition.updated_at AS DefinitionUpdatedAt
+		FROM inventory_item_instances item
+		INNER JOIN inventory_item_definitions definition
+			ON definition.id = item.definition_id
+		WHERE item.id = ANY(@Ids)
+		ORDER BY item.id;
+		""";
+
 	private const string SelectByInventoryAndTypeSql = """
 		SELECT
 			item.id AS ItemId,
@@ -74,6 +96,33 @@ internal sealed class InventoryItemPersistence(
 			AND content.inventory_type = @InventoryType
 			AND definition.type = @ItemType
 		ORDER BY content.slot_index;
+		""";
+
+	private const string SelectAtSlotSql = """
+		SELECT
+			item.id AS ItemId,
+			item.definition_id AS DefinitionId,
+			item.quantity AS Quantity,
+			item.created_by_operation_id AS CreatedByOperationId,
+			item.created_at AS ItemCreatedAt,
+			item.updated_at AS ItemUpdatedAt,
+			definition.code AS DefinitionCode,
+			definition.type AS DefinitionType,
+			definition.unit_weight_grams AS DefinitionUnitWeightGrams,
+			definition.is_stackable AS DefinitionIsStackable,
+			definition.max_stack_quantity AS DefinitionMaxStackQuantity,
+			definition.created_at AS DefinitionCreatedAt,
+			definition.updated_at AS DefinitionUpdatedAt
+		FROM inventory_contents content
+		INNER JOIN inventory_item_instances item
+			ON item.id = content.item_instance_id
+		INNER JOIN inventory_item_definitions definition
+			ON definition.id = item.definition_id
+		WHERE content.owner_type = @OwnerType
+			AND content.owner_id = @OwnerId
+			AND content.inventory_type = @InventoryType
+			AND content.slot_index = @SlotIndex
+			AND item.quantity > 0;
 		""";
 
 	private const string InsertSql = """
@@ -104,7 +153,7 @@ internal sealed class InventoryItemPersistence(
 		RETURNING id;
 		""";
 
-	public override async Task<InventoryItem> GetByIdAsync(
+	public override async Task<InventoryItem> GetAsync(
 		ItemInstanceId id,
 		CancellationToken cancellationToken = default)
 	{
@@ -132,6 +181,38 @@ internal sealed class InventoryItemPersistence(
 		}
 
 		return await HydrateAsync(model, cancellationToken);
+	}
+
+	public override async Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(
+		IReadOnlyCollection<ItemInstanceId> ids,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(ids);
+		if (ids.Count == 0)
+		{
+			return [];
+		}
+
+		long[] itemIds = [.. ids.Select(static id => id.Value).Distinct()];
+		IReadOnlyList<InventoryItemWithDefinitionModel> models;
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			models = [.. await transactionConnection.QueryAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
+				SelectByIdsSql,
+				new { Ids = itemIds },
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken))];
+		}
+		else
+		{
+			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+			models = [.. await connection.QueryAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
+				SelectByIdsSql,
+				new { Ids = itemIds },
+				cancellationToken: cancellationToken))];
+		}
+
+		return [.. models.Select(static model => model.ToDomain())];
 	}
 
 	public override async Task<IReadOnlyList<InventoryItem>> FindByTypeAsync(
@@ -166,6 +247,40 @@ internal sealed class InventoryItemPersistence(
 		}
 
 		return [.. models.Select(static model => model.ToDomain())];
+	}
+
+	public override async Task<InventoryItem?> FindAtSlotAsync(
+		InventoryId inventoryId,
+		int slotIndex,
+		CancellationToken cancellationToken = default)
+	{
+		var parameters = new
+		{
+			OwnerType = (short)inventoryId.OwnerType,
+			inventoryId.OwnerId,
+			InventoryType = (short)inventoryId.Type,
+			SlotIndex = slotIndex
+		};
+
+		InventoryItemWithDefinitionModel? model;
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			model = await transactionConnection.QuerySingleOrDefaultAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
+				SelectAtSlotSql,
+				parameters,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken));
+		}
+		else
+		{
+			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+			model = await connection.QuerySingleOrDefaultAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
+				SelectAtSlotSql,
+				parameters,
+				cancellationToken: cancellationToken));
+		}
+
+		return model?.ToDomain();
 	}
 
 	public override async Task<InventoryItem> GetForUpdateAsync(

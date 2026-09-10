@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Users.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Extensions;
@@ -12,6 +13,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
+			.AddCharacters()
 			.AddUsers();
 	}
 }

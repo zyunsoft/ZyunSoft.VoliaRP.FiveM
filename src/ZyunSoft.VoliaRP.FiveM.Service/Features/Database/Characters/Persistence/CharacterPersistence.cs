@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Persistence;
@@ -22,6 +23,22 @@ internal sealed class CharacterPersistence(
 			first_name AS FirstName,
 			last_name AS LastName,
 			gender AS Gender,
+			eye_color_id AS EyeColorId,
+			chest_hair_style_id AS ChestHairStyleId,
+			chest_hair_color_id AS ChestHairColorId,
+			chest_hair_opacity AS ChestHairOpacity,
+			ageing_style_id AS AgeingStyleId,
+			ageing_opacity AS AgeingOpacity,
+			blemish_style_id AS BlemishStyleId,
+			blemish_opacity AS BlemishOpacity,
+			complexion_style_id AS ComplexionStyleId,
+			complexion_opacity AS ComplexionOpacity,
+			sun_damage_style_id AS SunDamageStyleId,
+			sun_damage_opacity AS SunDamageOpacity,
+			mole_style_id AS MoleStyleId,
+			mole_opacity AS MoleOpacity,
+			body_blemish_style_id AS BodyBlemishStyleId,
+			body_blemish_opacity AS BodyBlemishOpacity,
 			head_blend_shape_first AS HeadBlendShapeFirst,
 			head_blend_shape_second AS HeadBlendShapeSecond,
 			head_blend_shape_third AS HeadBlendShapeThird,
@@ -64,6 +81,22 @@ internal sealed class CharacterPersistence(
 			first_name,
 			last_name,
 			gender,
+			eye_color_id,
+			chest_hair_style_id,
+			chest_hair_color_id,
+			chest_hair_opacity,
+			ageing_style_id,
+			ageing_opacity,
+			blemish_style_id,
+			blemish_opacity,
+			complexion_style_id,
+			complexion_opacity,
+			sun_damage_style_id,
+			sun_damage_opacity,
+			mole_style_id,
+			mole_opacity,
+			body_blemish_style_id,
+			body_blemish_opacity,
 			head_blend_shape_first,
 			head_blend_shape_second,
 			head_blend_shape_third,
@@ -102,6 +135,22 @@ internal sealed class CharacterPersistence(
 			@FirstName,
 			@LastName,
 			@Gender,
+			@EyeColorId,
+			@ChestHairStyleId,
+			@ChestHairColorId,
+			@ChestHairOpacity,
+			@AgeingStyleId,
+			@AgeingOpacity,
+			@BlemishStyleId,
+			@BlemishOpacity,
+			@ComplexionStyleId,
+			@ComplexionOpacity,
+			@SunDamageStyleId,
+			@SunDamageOpacity,
+			@MoleStyleId,
+			@MoleOpacity,
+			@BodyBlemishStyleId,
+			@BodyBlemishOpacity,
 			@HeadBlendShapeFirst,
 			@HeadBlendShapeSecond,
 			@HeadBlendShapeThird,
@@ -139,6 +188,22 @@ internal sealed class CharacterPersistence(
 			first_name = EXCLUDED.first_name,
 			last_name = EXCLUDED.last_name,
 			gender = EXCLUDED.gender,
+			eye_color_id = EXCLUDED.eye_color_id,
+			chest_hair_style_id = EXCLUDED.chest_hair_style_id,
+			chest_hair_color_id = EXCLUDED.chest_hair_color_id,
+			chest_hair_opacity = EXCLUDED.chest_hair_opacity,
+			ageing_style_id = EXCLUDED.ageing_style_id,
+			ageing_opacity = EXCLUDED.ageing_opacity,
+			blemish_style_id = EXCLUDED.blemish_style_id,
+			blemish_opacity = EXCLUDED.blemish_opacity,
+			complexion_style_id = EXCLUDED.complexion_style_id,
+			complexion_opacity = EXCLUDED.complexion_opacity,
+			sun_damage_style_id = EXCLUDED.sun_damage_style_id,
+			sun_damage_opacity = EXCLUDED.sun_damage_opacity,
+			mole_style_id = EXCLUDED.mole_style_id,
+			mole_opacity = EXCLUDED.mole_opacity,
+			body_blemish_style_id = EXCLUDED.body_blemish_style_id,
+			body_blemish_opacity = EXCLUDED.body_blemish_opacity,
 			head_blend_shape_first = EXCLUDED.head_blend_shape_first,
 			head_blend_shape_second = EXCLUDED.head_blend_shape_second,
 			head_blend_shape_third = EXCLUDED.head_blend_shape_third,
@@ -171,7 +236,7 @@ internal sealed class CharacterPersistence(
 			updated_at = EXCLUDED.updated_at;
 		""";
 
-	public override async Task<Character?> FindByItemInstanceIdAsync(
+	public override async Task<Character> GetAsync(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
@@ -207,38 +272,37 @@ internal sealed class CharacterPersistence(
 			await characterCache.StoreAsync(model, cancellationToken);
 		}
 
-		return model?.ToDomain();
+		return model?.ToDomain()
+			?? throw new CharacterRequiredException();
 	}
 
-	public override Task<Character> SaveAsync(
+	public override async Task<Character> SaveAsync(
 		Character character,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(character);
-
-		return postgreSqlTransaction.ExecuteAsync(
-			transactionCancellationToken => SaveInTransactionAsync(character, transactionCancellationToken),
-			cancellationToken);
-	}
-
-	private async Task<Character> SaveInTransactionAsync(
-		Character character,
-		CancellationToken cancellationToken)
-	{
-		NpgsqlConnection connection = postgreSqlTransaction.Connection
-			?? throw new InvalidOperationException("Збереження персонажа має виконуватися в PostgreSQL-транзакції.");
-		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
-			?? throw new InvalidOperationException("Збереження персонажа має виконуватися в PostgreSQL-транзакції.");
 		CharacterModel model = CharacterModel.FromDomain(character);
 
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			_ = await transactionConnection.ExecuteAsync(new CommandDefinition(
+				UpsertSql,
+				model,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken));
+
+			postgreSqlTransaction.RegisterPostCommit(
+				() => characterCache.StoreAsync(model, CancellationToken.None));
+			return character;
+		}
+
+		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
 		_ = await connection.ExecuteAsync(new CommandDefinition(
 			UpsertSql,
 			model,
-			transaction,
 			cancellationToken: cancellationToken));
 
-		postgreSqlTransaction.RegisterPostCommit(
-			() => characterCache.StoreAsync(model, CancellationToken.None));
+		await characterCache.StoreAsync(model, cancellationToken);
 
 		return character;
 	}

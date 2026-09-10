@@ -1,0 +1,26 @@
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.FaceFeatures;
+
+/// <summary>
+/// Значення двадцяти параметрів обличчя GTA.
+/// </summary>
+public sealed record CharacterAppearanceFaceFeaturesSetting(
+	CharacterAppearanceFaceFeatureValue NoseWidth,
+	CharacterAppearanceFaceFeatureValue NosePeakHeight,
+	CharacterAppearanceFaceFeatureValue NosePeakLength,
+	CharacterAppearanceFaceFeatureValue NoseBoneHeight,
+	CharacterAppearanceFaceFeatureValue NosePeakLowering,
+	CharacterAppearanceFaceFeatureValue NoseBoneTwist,
+	CharacterAppearanceFaceFeatureValue EyebrowHeight,
+	CharacterAppearanceFaceFeatureValue EyebrowDepth,
+	CharacterAppearanceFaceFeatureValue CheekboneHeight,
+	CharacterAppearanceFaceFeatureValue CheekboneWidth,
+	CharacterAppearanceFaceFeatureValue CheeksWidth,
+	CharacterAppearanceFaceFeatureValue Eyes,
+	CharacterAppearanceFaceFeatureValue Lips,
+	CharacterAppearanceFaceFeatureValue JawWidth,
+	CharacterAppearanceFaceFeatureValue JawHeight,
+	CharacterAppearanceFaceFeatureValue ChinLength,
+	CharacterAppearanceFaceFeatureValue ChinPosition,
+	CharacterAppearanceFaceFeatureValue ChinWidth,
+	CharacterAppearanceFaceFeatureValue ChinShape,
+	CharacterAppearanceFaceFeatureValue NeckThickness);

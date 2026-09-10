@@ -6,5 +6,6 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 public enum InventoryOperationEntryDirection : short
 {
 	Increase = 1,
-	Decrease = 2
+	Decrease = 2,
+	Unchanged = 3
 }

@@ -5,8 +5,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Serv
 /// <summary>
 /// Перевіряє доступність захищеного server API для FiveM-ресурсу.
 /// </summary>
-[Route("api/fivem/server/ping")]
-public sealed class ServerPingController : FiveMControllerBase
+[Route("ping")]
+public sealed class ServerPingController : ServerControllerBase
 {
 	[HttpGet]
 	public IActionResult Get()

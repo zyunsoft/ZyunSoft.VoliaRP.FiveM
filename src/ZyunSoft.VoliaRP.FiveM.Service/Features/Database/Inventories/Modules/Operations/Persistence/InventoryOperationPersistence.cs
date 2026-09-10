@@ -60,19 +60,19 @@ internal sealed class InventoryOperationPersistence(
 	{
 		ArgumentNullException.ThrowIfNull(entry);
 
-		return postgreSqlTransaction.ExecuteAsync(
-			transactionCancellationToken => AddEntryInTransactionAsync(
-				entry,
-				transactionCancellationToken),
-			cancellationToken);
+		return AppendEntriesAsync([entry], cancellationToken);
 	}
 
-	private async Task AddEntryInTransactionAsync(
-		InventoryOperationEntry entry,
-		CancellationToken cancellationToken)
+	public override Task AppendEntriesAsync(
+		IReadOnlyList<InventoryOperationEntry> entries,
+		CancellationToken cancellationToken = default)
 	{
-		await entryStore.InsertAsync(
-			[entry],
+		ArgumentNullException.ThrowIfNull(entries);
+
+		return postgreSqlTransaction.ExecuteAsync(
+			transactionCancellationToken => entryStore.InsertAsync(
+				entries,
+				transactionCancellationToken),
 			cancellationToken);
 	}
 

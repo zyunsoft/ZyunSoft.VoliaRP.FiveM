@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
@@ -35,6 +36,36 @@ internal sealed class InventoryContentStore(
 			AND slot_index IN @SlotIndexes;
 		""";
 
+	private const string ExistsForOwnerSql = """
+		WITH RECURSIVE item_owners(item_instance_id, owner_type, owner_id, path) AS (
+			SELECT
+				item_instance_id,
+				owner_type,
+				owner_id,
+				ARRAY[item_instance_id]::bigint[]
+			FROM inventory_contents
+			WHERE item_instance_id = @ItemInstanceId
+
+			UNION ALL
+
+			SELECT
+				item_owners.item_instance_id,
+				parent.owner_type,
+				parent.owner_id,
+				item_owners.path || parent.item_instance_id
+			FROM item_owners
+			INNER JOIN inventory_contents parent
+				ON item_owners.owner_id = parent.item_instance_id
+				AND item_owners.owner_type IN (@ItemOwnerType, @CharacterOwnerType)
+				AND NOT parent.item_instance_id = ANY(item_owners.path)
+		)
+		SELECT EXISTS (
+			SELECT 1
+			FROM item_owners
+			WHERE owner_type = @OwnerType
+				AND owner_id = @OwnerId);
+		""";
+
 	internal async Task<IReadOnlyList<InventoryContentModel>> FindAsync(
 		InventoryId id,
 		CancellationToken cancellationToken = default)
@@ -50,6 +81,36 @@ internal sealed class InventoryContentStore(
 
 		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
 		return await FindAsyncInConnection(connection, null, id, cancellationToken);
+	}
+
+	internal async Task<bool> IsItemOwnedByAsync(
+		ItemInstanceId itemInstanceId,
+		InventoryId inventoryId,
+		CancellationToken cancellationToken = default)
+	{
+		var parameters = new
+		{
+			ItemInstanceId = itemInstanceId.Value,
+			OwnerType = (short)inventoryId.OwnerType,
+			inventoryId.OwnerId,
+			ItemOwnerType = (short)InventoryOwnerType.Item,
+			CharacterOwnerType = (short)InventoryOwnerType.Character
+		};
+
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			return await transactionConnection.QuerySingleAsync<bool>(new CommandDefinition(
+				ExistsForOwnerSql,
+				parameters,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken));
+		}
+
+		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+		return await connection.QuerySingleAsync<bool>(new CommandDefinition(
+			ExistsForOwnerSql,
+			parameters,
+			cancellationToken: cancellationToken));
 	}
 
 	private static async Task<IReadOnlyList<InventoryContentModel>> FindAsyncInConnection(

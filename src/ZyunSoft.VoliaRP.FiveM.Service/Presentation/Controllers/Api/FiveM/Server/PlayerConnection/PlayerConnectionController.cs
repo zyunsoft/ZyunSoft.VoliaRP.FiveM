@@ -9,10 +9,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Serv
 /// <summary>
 /// Підключає користувача до FiveM сервера.
 /// </summary>
-[Route("api/fivem/server/player-connection")]
+[Route("player-connection")]
 public sealed class PlayerConnectionController(
-	ResolveUserWorkflow resolveUser,
-	CountryRestrictionWorkflow countryRestriction) : FiveMControllerBase
+	UserResolveWorkflow resolveUser,
+	CountryRestrictionWorkflow countryRestriction) : ServerControllerBase
 {
 	[HttpPost]
 	public async Task<ActionResult<PlayerConnectionResponse>> ConnectAsync(
@@ -24,7 +24,7 @@ public sealed class PlayerConnectionController(
 		await countryRestriction.ExecuteAsync(request.Ip, cancellationToken);
 
 		User user = await resolveUser.ExecuteAsync(
-			new ResolveUserIdentifiers(
+			new UserResolveIdentifiers(
 				request.FiveM,
 				request.License,
 				request.Discord),

@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Persistence;
@@ -137,6 +138,17 @@ internal sealed class InventoryPersistence(
 		}
 
 		return model.ToDomain();
+	}
+
+	public override Task<bool> IsItemOwnedByAsync(
+		ItemInstanceId itemInstanceId,
+		InventoryId inventoryId,
+		CancellationToken cancellationToken = default)
+	{
+		return contentStore.IsItemOwnedByAsync(
+			itemInstanceId,
+			inventoryId,
+			cancellationToken);
 	}
 
 	public override Task<Inventory> SaveAsync(

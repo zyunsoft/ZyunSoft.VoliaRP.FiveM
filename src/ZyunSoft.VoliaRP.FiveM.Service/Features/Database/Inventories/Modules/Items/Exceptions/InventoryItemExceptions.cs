@@ -40,6 +40,17 @@ public sealed class InventoryItemRemovedException : InventoryItemException
 	}
 }
 
+public sealed class InventoryItemAlreadyActiveException : InventoryItemException
+{
+	public InventoryItemAlreadyActiveException()
+		: base(
+			"inventory_item_already_active",
+			"InventoryItemAlreadyActive",
+			"Предмет уже є активним і не потребує відновлення.")
+	{
+	}
+}
+
 public sealed class InventoryItemStackLimitExceededException : InventoryItemException
 {
 	public InventoryItemStackLimitExceededException()
@@ -47,6 +58,28 @@ public sealed class InventoryItemStackLimitExceededException : InventoryItemExce
 			"inventory_item_stack_limit_exceeded",
 			"InventoryItemStackLimitExceeded",
 			"Кількість предметів у стосі перевищує допустимий ліміт.")
+	{
+	}
+}
+
+public sealed class InventoryItemSplitNotStackableException : InventoryItemException
+{
+	public InventoryItemSplitNotStackableException()
+		: base(
+			"inventory_item_split_not_stackable",
+			"InventoryItemSplitNotStackable",
+			"Цей предмет не можна розділити на стоси.")
+	{
+	}
+}
+
+public sealed class InventoryItemSplitQuantityInvalidException : InventoryItemException
+{
+	public InventoryItemSplitQuantityInvalidException()
+		: base(
+			"inventory_item_split_quantity_invalid",
+			"InventoryItemSplitQuantityInvalid",
+			"Кількість предметів для нового стосу має бути меншою за поточну кількість.")
 	{
 	}
 }

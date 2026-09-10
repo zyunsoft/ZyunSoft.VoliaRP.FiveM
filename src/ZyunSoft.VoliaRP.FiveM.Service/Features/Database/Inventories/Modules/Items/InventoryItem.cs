@@ -111,9 +111,32 @@ public sealed class InventoryItem
 			});
 	}
 
+	internal InventoryItem RestoreQuantity(int quantity)
+	{
+		if (!IsRemoved)
+		{
+			throw new InventoryItemAlreadyActiveException();
+		}
+
+		if (quantity <= RemovedQuantity ||
+			(!Data.Definition.IsStackable && quantity != 1) ||
+			(Data.Definition.IsStackable && quantity > Data.Definition.MaxStackQuantity))
+		{
+			throw new InventoryItemQuantityInvalidException();
+		}
+
+		return new InventoryItem(
+			Id,
+			Data with
+			{
+				Quantity = quantity,
+				UpdatedAt = DateTimeOffset.UtcNow
+			});
+	}
+
 	internal InventoryItem DecreaseQuantity(int quantity)
 	{
-		if (quantity <= 0 || quantity > Data.Quantity)
+		if (IsRemoved || quantity <= 0 || quantity >= Data.Quantity)
 		{
 			throw new InventoryItemQuantityInvalidException();
 		}
@@ -125,6 +148,37 @@ public sealed class InventoryItem
 				Quantity = Data.Quantity == quantity
 					? RemovedQuantity
 					: Data.Quantity - quantity,
+				UpdatedAt = DateTimeOffset.UtcNow
+			});
+	}
+
+	internal InventoryItem Remove()
+	{
+		if (IsRemoved)
+		{
+			throw new InventoryItemRemovedException();
+		}
+
+		return new InventoryItem(
+			Id,
+			Data with
+			{
+				Quantity = RemovedQuantity,
+				UpdatedAt = DateTimeOffset.UtcNow
+			});
+	}
+
+	internal InventoryItem MarkUpdated()
+	{
+		if (IsRemoved)
+		{
+			throw new InventoryItemRemovedException();
+		}
+
+		return new InventoryItem(
+			Id,
+			Data with
+			{
 				UpdatedAt = DateTimeOffset.UtcNow
 			});
 	}

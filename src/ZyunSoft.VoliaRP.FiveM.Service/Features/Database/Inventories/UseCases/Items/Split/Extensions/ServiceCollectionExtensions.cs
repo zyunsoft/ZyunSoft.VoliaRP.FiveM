@@ -9,7 +9,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<InventorySplitItemUseCase>();
+		_ = services.AddScoped<InventoryItemSplitUseCase>();
 
 		return services;
 	}

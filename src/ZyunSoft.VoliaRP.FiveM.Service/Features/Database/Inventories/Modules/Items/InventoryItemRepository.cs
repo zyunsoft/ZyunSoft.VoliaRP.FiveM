@@ -17,13 +17,22 @@ public abstract class InventoryItemRepository
 		InventoryOperation creationOperation,
 		CancellationToken cancellationToken = default);
 
-	public abstract Task<InventoryItem> GetByIdAsync(
+	public abstract Task<InventoryItem> GetAsync(
 		ItemInstanceId id,
+		CancellationToken cancellationToken = default);
+
+	public abstract Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(
+		IReadOnlyCollection<ItemInstanceId> ids,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<IReadOnlyList<InventoryItem>> FindByTypeAsync(
 		InventoryId inventoryId,
 		InventoryItemType type,
+		CancellationToken cancellationToken = default);
+
+	public abstract Task<InventoryItem?> FindAtSlotAsync(
+		InventoryId inventoryId,
+		int slotIndex,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<InventoryItem> GetForUpdateAsync(

@@ -1,7 +1,11 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Create.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Merge.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Move.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Remove.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Restore.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Split.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Update.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Extensions;
 
@@ -18,6 +22,10 @@ internal static class ServiceCollectionExtensions
 			.AddCreate()
 			.AddQuantity()
 			.AddMove()
-			.AddSplit();
+			.AddRemove()
+			.AddRestore()
+			.AddMerge()
+			.AddSplit()
+			.AddUpdate();
 	}
 }

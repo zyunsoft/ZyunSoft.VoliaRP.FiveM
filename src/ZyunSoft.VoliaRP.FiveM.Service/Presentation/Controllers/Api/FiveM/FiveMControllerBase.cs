@@ -10,4 +10,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM;
 /// </summary>
 [ApiController]
 [Authorize(AuthenticationSchemes = ServiceApiAuthenticationDefaults.SchemeName)]
+[Route("api/fivem")]
 public abstract class FiveMControllerBase : ControllerBase;

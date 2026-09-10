@@ -1,0 +1,30 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common.Exceptions;
+
+/// <summary>
+/// Базовий виняток спільних значень appearance-предметів.
+/// </summary>
+public abstract class CharacterAppearanceItemException(
+	string code,
+	string messageKey,
+	string defaultMessage,
+	int statusCode = 400)
+	: DomainException(
+		code,
+		messageKey,
+		defaultMessage,
+		statusCode,
+		typeof(CharacterAppearanceItemException));
+
+/// <summary>
+/// Спільне значення appearance-предмета не відповідає обмеженням.
+/// </summary>
+public sealed class CharacterAppearanceItemValueInvalidException(string propertyName)
+	: CharacterAppearanceItemException(
+		"character_appearance_item_value_invalid",
+		"CharacterAppearanceItemValueInvalid",
+		"Значення appearance-предмета є некоректним.")
+{
+	public string PropertyName { get; } = propertyName;
+}

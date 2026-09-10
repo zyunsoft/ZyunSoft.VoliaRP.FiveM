@@ -12,6 +12,10 @@ public abstract class InventoryOperationRepository
 		InventoryOperationEntry entry,
 		CancellationToken cancellationToken = default);
 
+	public abstract Task AppendEntriesAsync(
+		IReadOnlyList<InventoryOperationEntry> entries,
+		CancellationToken cancellationToken = default);
+
 	public abstract Task<InventoryOperation> GetByIdAsync(
 		OperationId id,
 		CancellationToken cancellationToken = default);

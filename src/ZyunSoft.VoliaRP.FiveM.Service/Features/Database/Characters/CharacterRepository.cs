@@ -7,7 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters;
 /// </summary>
 public abstract class CharacterRepository
 {
-	public abstract Task<Character?> FindByItemInstanceIdAsync(
+	public abstract Task<Character> GetAsync(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default);
 

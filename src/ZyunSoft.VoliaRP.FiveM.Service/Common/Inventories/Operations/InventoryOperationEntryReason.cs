@@ -1,7 +1,7 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 
 /// <summary>
-/// Причина зміни кількості екземпляра предмета в операції.
+/// Причина участі екземпляра предмета в операції.
 /// </summary>
 public enum InventoryOperationEntryReason : short
 {
@@ -14,5 +14,8 @@ public enum InventoryOperationEntryReason : short
 	SplitResult = 7,
 	Increase = 8,
 	TransferSource = 9,
-	TransferTarget = 10
+	TransferTarget = 10,
+	Update = 11,
+	Restoration = 12,
+	Decrease = 13
 }

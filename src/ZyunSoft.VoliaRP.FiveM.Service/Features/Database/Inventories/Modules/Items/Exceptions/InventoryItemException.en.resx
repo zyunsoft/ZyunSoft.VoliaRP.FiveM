@@ -6,5 +6,8 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="InventoryItemQuantityInvalid" xml:space="preserve"><value>The item quantity is invalid.</value></data>
   <data name="InventoryItemRemoved" xml:space="preserve"><value>The item has already been removed from the inventory.</value></data>
+  <data name="InventoryItemAlreadyActive" xml:space="preserve"><value>The item is already active and does not need to be restored.</value></data>
   <data name="InventoryItemStackLimitExceeded" xml:space="preserve"><value>The item stack quantity exceeds the allowed limit.</value></data>
+  <data name="InventoryItemSplitNotStackable" xml:space="preserve"><value>This item cannot be split into stacks.</value></data>
+  <data name="InventoryItemSplitQuantityInvalid" xml:space="preserve"><value>The quantity for the new stack must be less than the current quantity.</value></data>
 </root>

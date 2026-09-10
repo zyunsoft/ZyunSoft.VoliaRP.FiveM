@@ -1,0 +1,14 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Makeup.Data;
+
+/// <summary>
+/// Типізовані змінні дані екземпляра makeup для конкретного персонажа.
+/// </summary>
+public sealed record CharacterAppearanceItemMakeupInstance(
+	ItemInstanceId ItemInstanceId,
+	CharacterAppearanceHairColor Color,
+	CharacterAppearanceFactor Opacity
+);
