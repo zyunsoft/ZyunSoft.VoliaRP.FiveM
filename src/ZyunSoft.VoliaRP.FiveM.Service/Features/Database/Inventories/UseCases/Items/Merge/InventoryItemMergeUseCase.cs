@@ -60,10 +60,7 @@ public sealed class InventoryItemMergeUseCase(
 		InventoryItem removedSource = parameters.SourceItem.Remove();
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.Merge,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		operation.AddEntry(operation.CreateEntry(
 			parameters.SourceItem,
 			InventoryOperationEntryDirection.Decrease,

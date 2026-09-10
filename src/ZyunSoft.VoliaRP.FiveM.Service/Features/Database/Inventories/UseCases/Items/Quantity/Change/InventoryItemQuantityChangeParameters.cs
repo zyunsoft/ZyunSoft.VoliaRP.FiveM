@@ -12,8 +12,5 @@ public sealed record InventoryItemQuantityChangeParameters(
 	InventoryItem Item,
 	bool CheckOwnership,
 	int QuantityDelta,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

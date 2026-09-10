@@ -12,8 +12,5 @@ public sealed record InventoryItemMoveParameters(
 	Inventory TargetInventory,
 	int TargetSlotIndex,
 	bool CheckOwnership,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

@@ -1,13 +1,12 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearance.Items.Apply;
 
 /// <summary>
-/// Контекст створення предмета зовнішності, якщо його ще немає в appearance-інвентарі.
+/// Параметри зміни предмета зовнішності персонажа.
 /// </summary>
 public sealed record CharacterAppearanceItemApplyParameters(
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	ItemInstanceId CharacterId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

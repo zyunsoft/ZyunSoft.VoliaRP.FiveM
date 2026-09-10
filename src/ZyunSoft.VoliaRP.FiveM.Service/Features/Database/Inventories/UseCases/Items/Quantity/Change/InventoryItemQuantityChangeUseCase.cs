@@ -57,10 +57,7 @@ public sealed class InventoryItemQuantityChangeUseCase(
 
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.QuantityChange,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		operation.AddEntry(operation.CreateEntry(
 			changedItem,
 			isIncrease

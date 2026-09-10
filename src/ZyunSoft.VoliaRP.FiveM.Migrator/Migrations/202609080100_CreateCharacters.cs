@@ -35,10 +35,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 				InventorySeedValues.PrimaryInventoryType),
 			new InventoryTemplateKey(
 				InventorySeedValues.CharacterOwnerType,
-				InventorySeedValues.AppearanceInventoryType),
-			new InventoryTemplateKey(
-				InventorySeedValues.ItemOwnerType,
-				InventorySeedValues.NestedInventoryType));
+				InventorySeedValues.AppearanceInventoryType));
 	}
 
 	private void SeedInventoryFoundation()
@@ -53,11 +50,6 @@ public sealed class CreateCharactersMigration : InventoryMigration
 				InventorySeedValues.CharacterOwnerType,
 				InventorySeedValues.AppearanceInventoryType,
 				64,
-				null),
-			new InventoryTemplateSeed(
-				InventorySeedValues.ItemOwnerType,
-				InventorySeedValues.NestedInventoryType,
-				null,
 				null));
 
 		SeedInventoryItemDefinitions(
@@ -331,6 +323,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 		ExecuteSql($"""
 			CREATE TABLE IF NOT EXISTS "{definitionTable}" (
 				item_definition_id bigint NOT NULL PRIMARY KEY,
+				name varchar(128) NOT NULL CHECK (length(trim(name)) > 0),
 				collection_code varchar(100) NOT NULL DEFAULT 'base' CHECK (length(trim(collection_code)) > 0),
 				{definitionColumns}
 			);

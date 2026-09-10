@@ -11,7 +11,6 @@ internal static class InventorySeedValues
 
 	internal const short PrimaryInventoryType = 1;
 	internal const short AppearanceInventoryType = 2;
-	internal const short NestedInventoryType = 3;
 
 	internal const short CharacterItemType = 1;
 	internal const short CharacterAppearanceItemType = 2;

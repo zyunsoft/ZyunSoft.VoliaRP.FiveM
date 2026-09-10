@@ -33,10 +33,11 @@ internal sealed class InventoryOperationModel
 
 		InventoryOperationData data = new(
 			(InventoryOperationType)Type,
-			(InventoryOperationSourceType)SourceType,
-			SourceId,
-			(InventoryOperationActorType)ActorType,
-			ActorId,
+			new InventoryOperationContext(
+				(InventoryOperationSourceType)SourceType,
+				SourceId,
+				(InventoryOperationActorType)ActorType,
+				ActorId),
 			CreatedAt,
 			[.. entries.Select(static entry => entry.ToDomain())],
 			[.. transfers.Select(static transfer => transfer.ToDomain())]);
@@ -52,10 +53,10 @@ internal sealed class InventoryOperationModel
 		{
 			Id = operation.Id.Value,
 			Type = (short)operation.Data.Type,
-			SourceType = (short)operation.Data.SourceType,
-			SourceId = operation.Data.SourceId,
-			ActorType = (short)operation.Data.ActorType,
-			ActorId = operation.Data.ActorId,
+			SourceType = (short)operation.Data.Context.SourceType,
+			SourceId = operation.Data.Context.SourceId,
+			ActorType = (short)operation.Data.Context.ActorType,
+			ActorId = operation.Data.Context.ActorId,
 			CreatedAt = operation.Data.CreatedAt
 		};
 	}

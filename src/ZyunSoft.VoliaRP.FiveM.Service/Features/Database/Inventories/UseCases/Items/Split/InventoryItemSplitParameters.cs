@@ -11,7 +11,4 @@ public sealed record InventoryItemSplitParameters(
 	InventoryItem Item,
 	int Quantity,
 	bool CheckOwnership,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId);
+	InventoryOperationContext OperationContext);

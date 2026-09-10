@@ -47,10 +47,7 @@ public sealed class InventoryItemRemoveUseCase(
 		InventoryItem removedItem = parameters.Item.Remove();
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.Removal,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		operation.AddEntry(operation.CreateEntry(
 			parameters.Item,
 			InventoryOperationEntryDirection.Decrease,

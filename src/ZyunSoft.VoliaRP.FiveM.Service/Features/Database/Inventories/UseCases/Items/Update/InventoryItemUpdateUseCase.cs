@@ -34,10 +34,7 @@ public sealed class InventoryItemUpdateUseCase(
 		InventoryItem updatedItem = parameters.Item.MarkUpdated();
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.Update,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		operation.AddEntry(operation.CreateEntry(
 			parameters.Item,
 			InventoryOperationEntryDirection.Unchanged,

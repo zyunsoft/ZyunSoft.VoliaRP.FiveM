@@ -31,67 +31,69 @@ public sealed record CharacterData(
 	DateTimeOffset CreatedAt,
 	DateTimeOffset UpdatedAt)
 {
-	internal static CharacterData CreateDraft(DateTimeOffset now)
+	internal static CharacterData CreateDraft(
+		DateTimeOffset now,
+		CharacterGender gender = CharacterGender.Male)
 	{
 		CharacterAppearanceSettings settings = new(
-			new CharacterAppearanceEyeColorSetting((short)0),
-			new CharacterAppearanceHeadBlendSetting(
-				new CharacterAppearanceHeadBlendHeritage((short)0),
-				new CharacterAppearanceHeadBlendHeritage((short)0),
-				new CharacterAppearanceHeadBlendHeritage((short)0),
-				new CharacterAppearanceHeadBlendHeritage((short)0),
-				new CharacterAppearanceHeadBlendHeritage((short)0),
-				new CharacterAppearanceHeadBlendHeritage((short)0),
+			new CharacterAppearanceSettingEyeColor((short)0),
+			new CharacterAppearanceSettingHeadBlend(
+				new CharacterAppearanceSettingHeadBlendHeritage((short)0),
+				new CharacterAppearanceSettingHeadBlendHeritage((short)0),
+				new CharacterAppearanceSettingHeadBlendHeritage((short)0),
+				new CharacterAppearanceSettingHeadBlendHeritage((short)0),
+				new CharacterAppearanceSettingHeadBlendHeritage((short)0),
+				new CharacterAppearanceSettingHeadBlendHeritage((short)0),
 				CharacterAppearanceFactor.Zero,
 				CharacterAppearanceFactor.Zero,
 				CharacterAppearanceFactor.Zero),
-			new CharacterAppearanceFaceFeaturesSetting(
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero,
-				CharacterAppearanceFaceFeatureValue.Zero),
-			new CharacterAppearanceSkinSettings(
-				new CharacterAppearanceSkinAgeingSetting(
-					CharacterAppearanceSkinAgeingStyle.Default,
+			new CharacterAppearanceSettingFaceFeatures(
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero,
+				CharacterAppearanceSettingFaceFeatureValue.Zero),
+			new CharacterAppearanceSettingSkin(
+				new CharacterAppearanceSettingSkinAgeing(
+					CharacterAppearanceSettingSkinAgeingStyle.Default,
 					new CharacterAppearanceFactor(0)),
-				new CharacterAppearanceSkinBlemishSetting(
-					CharacterAppearanceSkinBlemishStyle.Default,
+				new CharacterAppearanceSettingSkinBlemish(
+					CharacterAppearanceSettingSkinBlemishStyle.Default,
 					new CharacterAppearanceFactor(0)),
-				new CharacterAppearanceSkinBodyBlemishSetting(
-					CharacterAppearanceSkinBodyBlemishStyle.Default,
+				new CharacterAppearanceSettingSkinBodyBlemish(
+					CharacterAppearanceSettingSkinBodyBlemishStyle.Default,
 					new CharacterAppearanceFactor(0)),
-				new CharacterAppearanceSkinComplexionSetting(
-					CharacterAppearanceSkinComplexionStyle.Default,
+				new CharacterAppearanceSettingSkinComplexion(
+					CharacterAppearanceSettingSkinComplexionStyle.Default,
 					new CharacterAppearanceFactor(0)),
-				new CharacterAppearanceSkinSunDamageSetting(
-					CharacterAppearanceSkinSunDamageStyle.Default,
+				new CharacterAppearanceSettingSkinSunDamage(
+					CharacterAppearanceSettingSkinSunDamageStyle.Default,
 					new CharacterAppearanceFactor(0))),
-			new CharacterAppearanceSkinMoleSetting(
-				CharacterAppearanceSkinMoleStyle.Default,
+			new CharacterAppearanceSettingSkinMole(
+				CharacterAppearanceSettingSkinMoleStyle.Default,
 				new CharacterAppearanceFactor(0)),
-				new CharacterAppearanceChestHairSetting(
-					CharacterAppearanceChestHairStyle.Default,
+				new CharacterAppearanceSettingChestHair(
+					CharacterAppearanceSettingChestHairStyle.Default,
 				new CharacterAppearanceHairColor(0),
 				new CharacterAppearanceFactor(0)));
 
 		return new CharacterData(
-			CharacterIdentity.CreateDefault(),
+			CharacterIdentity.CreateDefault(gender),
 			CharacterStatus.Creating,
 			settings,
 			now,

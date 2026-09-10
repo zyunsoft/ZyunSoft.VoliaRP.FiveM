@@ -78,10 +78,11 @@ public sealed class UserResolveWorkflow(
 					userInventory,
 					InventoryItemCodes.Character,
 					1,
-					InventoryOperationSourceType.UserRegistration,
-					userId.Value,
-					InventoryOperationActorType.User,
-					userId.Value),
+					new InventoryOperationContext(
+						InventoryOperationSourceType.UserRegistration,
+						userId.Value,
+						InventoryOperationActorType.User,
+						userId.Value)),
 				transactionCancellationToken)).Value;
 
 			_ = await characterRepository.SaveAsync(

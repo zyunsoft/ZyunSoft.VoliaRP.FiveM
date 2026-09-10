@@ -15,20 +15,16 @@ public sealed class InventoryOperation
 {
 	public static InventoryOperation Create(
 		InventoryOperationType type,
-		InventoryOperationSourceType sourceType,
-		long sourceId,
-		InventoryOperationActorType actorType,
-		long actorId)
+		InventoryOperationContext operationContext)
 	{
+		ArgumentNullException.ThrowIfNull(operationContext);
+
 		DateTimeOffset now = DateTimeOffset.UtcNow;
 		return new InventoryOperation(
 			new OperationId(Guid.NewGuid()),
 			new InventoryOperationData(
 				type,
-				sourceType,
-				sourceId,
-				actorType,
-				actorId,
+				operationContext,
 				now,
 				[],
 				[]));

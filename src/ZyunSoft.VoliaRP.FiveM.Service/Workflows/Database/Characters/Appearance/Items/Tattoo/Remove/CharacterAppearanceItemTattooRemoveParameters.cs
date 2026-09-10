@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 
@@ -8,10 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearanc
 /// Параметри видалення tattoo-предмета з appearance-інвентаря персонажа.
 /// </summary>
 public sealed record CharacterAppearanceItemTattooRemoveParameters(
-	InventoryId AppearanceInventoryId,
+	ItemInstanceId CharacterId,
 	ItemInstanceId ItemInstanceId,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

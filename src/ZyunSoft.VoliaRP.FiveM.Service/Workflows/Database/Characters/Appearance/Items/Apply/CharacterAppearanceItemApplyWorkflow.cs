@@ -1,10 +1,9 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Resolve;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Create;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Update;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearance.Items.Apply;
@@ -15,14 +14,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearanc
 public abstract class CharacterAppearanceItemApplyWorkflow<TItem>(
 	InventoryItemRepository inventoryItemRepository,
 	InventoryResolveCommand inventoryResolveCommand,
-	InventoryItemCreateUseCase inventoryCreateItemUseCase,
 	InventoryItemUpdateUseCase inventoryUpdateItemUseCase,
 	IUnitOfWork unitOfWork)
+	: CharacterAppearanceWorkflow(inventoryResolveCommand)
 	where TItem : class
 {
 	protected abstract InventoryItemType ItemType { get; }
-
-	protected abstract string DefinitionCode { get; }
 
 	protected abstract TItem BindToInventoryItem(
 		TItem item,
@@ -33,7 +30,6 @@ public abstract class CharacterAppearanceItemApplyWorkflow<TItem>(
 		CancellationToken cancellationToken);
 
 	public Task<TItem> ExecuteAsync(
-		InventoryId inventoryId,
 		TItem item,
 		CharacterAppearanceItemApplyParameters parameters,
 		CancellationToken cancellationToken = default)
@@ -43,7 +39,6 @@ public abstract class CharacterAppearanceItemApplyWorkflow<TItem>(
 
 		return unitOfWork.ExecuteAsync(
 			transactionCancellationToken => ExecuteInTransactionAsync(
-				inventoryId,
 				item,
 				parameters,
 				transactionCancellationToken),
@@ -51,42 +46,28 @@ public abstract class CharacterAppearanceItemApplyWorkflow<TItem>(
 	}
 
 	private async Task<TItem> ExecuteInTransactionAsync(
-		InventoryId inventoryId,
 		TItem item,
 		CharacterAppearanceItemApplyParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await inventoryResolveCommand.ExecuteAsync(
-			inventoryId,
-			createIfMissing: true,
+		Inventory inventory = await ResolveAppearanceInventoryAsync(
+			parameters.CharacterId,
+			createIfMissing: false,
 			cancellationToken);
-		InventoryItem? existingItem = (await inventoryItemRepository.FindByTypeAsync(
+		InventoryItem existingItem = (await inventoryItemRepository.FindByTypeAsync(
 			inventory.Id,
 			ItemType,
 			includeRemoved: false,
 			definitionCodes: [],
-			cancellationToken: cancellationToken)).SingleOrDefault();
+			cancellationToken: cancellationToken)).SingleOrDefault()
+			?? throw new InventoryItemNotFoundException();
 
-		InventoryItem itemToSave = existingItem is null
-			? (await inventoryCreateItemUseCase.ExecuteAsync(
-				new InventoryItemCreateParameters(
-					inventory,
-					DefinitionCode,
-					1,
-					parameters.SourceType,
-					parameters.SourceId,
-					parameters.ActorType,
-					parameters.ActorId),
-				cancellationToken)).Value
-			: (await inventoryUpdateItemUseCase.ExecuteAsync(
-				new InventoryItemUpdateParameters(
-					existingItem,
-					parameters.SourceType,
-					parameters.SourceId,
-					parameters.ActorType,
-					parameters.ActorId,
-					parameters.SaveHistory),
-				cancellationToken)).Value;
+		InventoryItem itemToSave = (await inventoryUpdateItemUseCase.ExecuteAsync(
+			new InventoryItemUpdateParameters(
+				existingItem,
+				parameters.OperationContext,
+				parameters.SaveHistory),
+			cancellationToken)).Value;
 		TItem boundItem = BindToInventoryItem(item, itemToSave);
 		return await SaveTypedItemAsync(boundItem, cancellationToken);
 	}

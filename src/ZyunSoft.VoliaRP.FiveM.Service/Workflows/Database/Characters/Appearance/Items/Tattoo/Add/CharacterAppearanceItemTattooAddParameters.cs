@@ -1,10 +1,8 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Data.Definition;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data.Definition;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearance.Items.Tattoo.Add;
 
@@ -12,15 +10,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearanc
 /// Параметри додавання tattoo-предмета до appearance-інвентаря персонажа.
 /// </summary>
 public sealed record CharacterAppearanceItemTattooAddParameters(
-	InventoryId AppearanceInventoryId,
+	ItemInstanceId CharacterId,
 	CharacterAppearanceItems AppearanceItems,
 	string DefinitionCode,
-	CharacterAppearanceItemCollectionCode CollectionCode,
-	CharacterAppearanceItemTattooZoneId Zone,
-	CharacterAppearanceItemIndex OverlayId,
-	CharacterAppearanceHairColor Color,
-	CharacterAppearanceFactor Opacity,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId);
+	CharacterAppearanceItemTattooDefinition Definition,
+	CharacterAppearanceItemTattooInstance Instance,
+	InventoryOperationContext OperationContext);

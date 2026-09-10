@@ -8,8 +8,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.
 /// </summary>
 public sealed record InventoryItemUpdateParameters(
 	InventoryItem Item,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

@@ -89,10 +89,7 @@ public sealed class InventoryItemMoveUseCase(
 
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.Transfer,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		operation.AddEntry(operation.CreateEntry(
 			parameters.Item,
 			InventoryOperationEntryDirection.Decrease,

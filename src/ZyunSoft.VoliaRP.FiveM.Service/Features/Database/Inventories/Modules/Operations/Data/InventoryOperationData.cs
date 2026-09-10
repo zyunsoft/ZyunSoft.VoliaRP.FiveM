@@ -9,10 +9,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.O
 /// </summary>
 public sealed record InventoryOperationData(
 	InventoryOperationType Type,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext Context,
 	DateTimeOffset CreatedAt,
 	IReadOnlyList<InventoryOperationEntry> Entries,
 	IReadOnlyList<InventoryItemTransfer> Transfers);

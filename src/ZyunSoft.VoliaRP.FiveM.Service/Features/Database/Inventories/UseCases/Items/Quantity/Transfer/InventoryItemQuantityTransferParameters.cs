@@ -14,8 +14,5 @@ public sealed record InventoryItemQuantityTransferParameters(
 	bool CheckSourceOwnership,
 	bool CheckTargetOwnership,
 	int Quantity,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

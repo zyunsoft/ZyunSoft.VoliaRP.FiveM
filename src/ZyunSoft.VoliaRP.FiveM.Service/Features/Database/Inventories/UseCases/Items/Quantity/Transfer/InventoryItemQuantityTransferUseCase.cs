@@ -117,10 +117,7 @@ public sealed class InventoryItemQuantityTransferUseCase(
 	{
 		return InventoryOperation.Create(
 			InventoryOperationType.Transfer,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 	}
 
 	private static void AddOperationEntries(

@@ -1,9 +1,8 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Makeup;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Makeup;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Resolve;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Create;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Update;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearance.Items.Apply;
 
@@ -14,19 +13,15 @@ public sealed class CharacterAppearanceItemApplyMakeupWorkflow(
 	CharacterAppearanceItemMakeupRepository appearanceRepository,
 	InventoryItemRepository inventoryItemRepository,
 	InventoryResolveCommand inventoryResolveCommand,
-	InventoryItemCreateUseCase inventoryCreateItemUseCase,
 	InventoryItemUpdateUseCase inventoryUpdateItemUseCase,
 	IUnitOfWork unitOfWork)
 	: CharacterAppearanceItemApplyWorkflow<CharacterAppearanceItemMakeup>(
 		inventoryItemRepository,
 		inventoryResolveCommand,
-		inventoryCreateItemUseCase,
 		inventoryUpdateItemUseCase,
 		unitOfWork)
 {
 	protected override InventoryItemType ItemType => InventoryItemType.CharacterMakeup;
-
-	protected override string DefinitionCode => InventoryItemCodes.CharacterAppearanceItemMakeup;
 
 	protected override CharacterAppearanceItemMakeup BindToInventoryItem(
 		CharacterAppearanceItemMakeup item,

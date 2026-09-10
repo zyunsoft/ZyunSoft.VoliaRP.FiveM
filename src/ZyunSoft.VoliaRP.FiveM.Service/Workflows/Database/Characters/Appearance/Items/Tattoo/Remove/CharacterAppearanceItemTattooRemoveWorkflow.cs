@@ -1,6 +1,8 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Resolve;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.Resolve;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Remove;
@@ -16,6 +18,7 @@ public sealed class CharacterAppearanceItemTattooRemoveWorkflow(
 	InventoryItemRemoveUseCase inventoryItemRemoveUseCase,
 	CharacterAppearanceItemTattooRepository tattooRepository,
 	IUnitOfWork unitOfWork)
+	: CharacterAppearanceWorkflow(inventoryResolveCommand)
 {
 	public Task<InventoryOperationResult<CharacterAppearanceItemTattoo>> ExecuteAsync(
 		CharacterAppearanceItemTattooRemoveParameters parameters,
@@ -34,8 +37,8 @@ public sealed class CharacterAppearanceItemTattooRemoveWorkflow(
 		CharacterAppearanceItemTattooRemoveParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await inventoryResolveCommand.ExecuteAsync(
-			parameters.AppearanceInventoryId,
+		Inventory inventory = await ResolveAppearanceInventoryAsync(
+			parameters.CharacterId,
 			createIfMissing: false,
 			cancellationToken);
 		InventoryItem item = await inventoryItemResolveCommand.ExecuteAsync(
@@ -51,10 +54,7 @@ public sealed class CharacterAppearanceItemTattooRemoveWorkflow(
 				inventory,
 				item,
 				CheckOwnership: true,
-				parameters.SourceType,
-				parameters.SourceId,
-				parameters.ActorType,
-				parameters.ActorId,
+				parameters.OperationContext,
 				parameters.SaveHistory),
 			cancellationToken);
 

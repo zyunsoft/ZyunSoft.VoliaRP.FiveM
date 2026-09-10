@@ -50,10 +50,7 @@ public sealed class InventoryItemSplitUseCase(
 
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.Assignment,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		OperationId operationId = await SaveOperationHistoryAsync(
 			operation,
 			cancellationToken);

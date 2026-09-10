@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Extensions;
 
@@ -11,6 +11,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services.AddAppearanceItems();
+		return services.AddAppearance();
 	}
 }

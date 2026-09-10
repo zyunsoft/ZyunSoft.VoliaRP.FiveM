@@ -83,59 +83,59 @@ internal sealed class CharacterModel
 
 	internal Character ToDomain()
 	{
-		CharacterAppearanceHeadBlendSetting headBlend = new(
-			new CharacterAppearanceHeadBlendHeritage((short)HeadBlendShapeFirst),
-			new CharacterAppearanceHeadBlendHeritage((short)HeadBlendShapeSecond),
-			new CharacterAppearanceHeadBlendHeritage((short)HeadBlendShapeThird),
-			new CharacterAppearanceHeadBlendHeritage((short)HeadBlendSkinFirst),
-			new CharacterAppearanceHeadBlendHeritage((short)HeadBlendSkinSecond),
-			new CharacterAppearanceHeadBlendHeritage((short)HeadBlendSkinThird),
+		CharacterAppearanceSettingHeadBlend headBlend = new(
+			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendShapeFirst),
+			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendShapeSecond),
+			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendShapeThird),
+			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendSkinFirst),
+			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendSkinSecond),
+			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendSkinThird),
 			new CharacterAppearanceFactor(HeadBlendShapeMix),
 			new CharacterAppearanceFactor(HeadBlendSkinMix),
 			new CharacterAppearanceFactor(HeadBlendThirdMix));
 
-		CharacterAppearanceFaceFeaturesSetting faceFeatures = new(
-			new CharacterAppearanceFaceFeatureValue(FaceNoseWidth),
-			new CharacterAppearanceFaceFeatureValue(FaceNosePeakHeight),
-			new CharacterAppearanceFaceFeatureValue(FaceNosePeakLength),
-			new CharacterAppearanceFaceFeatureValue(FaceNoseBoneHeight),
-			new CharacterAppearanceFaceFeatureValue(FaceNosePeakLowering),
-			new CharacterAppearanceFaceFeatureValue(FaceNoseBoneTwist),
-			new CharacterAppearanceFaceFeatureValue(FaceEyebrowHeight),
-			new CharacterAppearanceFaceFeatureValue(FaceEyebrowDepth),
-			new CharacterAppearanceFaceFeatureValue(FaceCheekboneHeight),
-			new CharacterAppearanceFaceFeatureValue(FaceCheekboneWidth),
-			new CharacterAppearanceFaceFeatureValue(FaceCheeksWidth),
-			new CharacterAppearanceFaceFeatureValue(FaceEyes),
-			new CharacterAppearanceFaceFeatureValue(FaceLips),
-			new CharacterAppearanceFaceFeatureValue(FaceJawWidth),
-			new CharacterAppearanceFaceFeatureValue(FaceJawHeight),
-			new CharacterAppearanceFaceFeatureValue(FaceChinLength),
-			new CharacterAppearanceFaceFeatureValue(FaceChinPosition),
-			new CharacterAppearanceFaceFeatureValue(FaceChinWidth),
-			new CharacterAppearanceFaceFeatureValue(FaceChinShape),
-			new CharacterAppearanceFaceFeatureValue(FaceNeckThickness));
+		CharacterAppearanceSettingFaceFeatures faceFeatures = new(
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNoseWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNosePeakHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNosePeakLength),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNoseBoneHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNosePeakLowering),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNoseBoneTwist),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceEyebrowHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceEyebrowDepth),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceCheekboneHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceCheekboneWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceCheeksWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceEyes),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceLips),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceJawWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceJawHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceChinLength),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceChinPosition),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceChinWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceChinShape),
+			new CharacterAppearanceSettingFaceFeatureValue(FaceNeckThickness));
 
-		CharacterAppearanceSkinAgeingSetting ageing = new(
-			new CharacterAppearanceSkinAgeingStyle(AgeingStyleId),
+		CharacterAppearanceSettingSkinAgeing ageing = new(
+			new CharacterAppearanceSettingSkinAgeingStyle(AgeingStyleId),
 			new CharacterAppearanceFactor(AgeingOpacity));
-		CharacterAppearanceSkinBlemishSetting blemish = new(
-			new CharacterAppearanceSkinBlemishStyle(BlemishStyleId),
+		CharacterAppearanceSettingSkinBlemish blemish = new(
+			new CharacterAppearanceSettingSkinBlemishStyle(BlemishStyleId),
 			new CharacterAppearanceFactor(BlemishOpacity));
-		CharacterAppearanceSkinComplexionSetting complexion = new(
-			new CharacterAppearanceSkinComplexionStyle(ComplexionStyleId),
+		CharacterAppearanceSettingSkinComplexion complexion = new(
+			new CharacterAppearanceSettingSkinComplexionStyle(ComplexionStyleId),
 			new CharacterAppearanceFactor(ComplexionOpacity));
-		CharacterAppearanceSkinSunDamageSetting sunDamage = new(
-			new CharacterAppearanceSkinSunDamageStyle(SunDamageStyleId),
+		CharacterAppearanceSettingSkinSunDamage sunDamage = new(
+			new CharacterAppearanceSettingSkinSunDamageStyle(SunDamageStyleId),
 			new CharacterAppearanceFactor(SunDamageOpacity));
-		CharacterAppearanceSkinMoleSetting mole = new(
-			new CharacterAppearanceSkinMoleStyle(MoleStyleId),
+		CharacterAppearanceSettingSkinMole mole = new(
+			new CharacterAppearanceSettingSkinMoleStyle(MoleStyleId),
 			new CharacterAppearanceFactor(MoleOpacity));
-		CharacterAppearanceSkinBodyBlemishSetting bodyBlemish = new(
-			new CharacterAppearanceSkinBodyBlemishStyle(BodyBlemishStyleId),
+		CharacterAppearanceSettingSkinBodyBlemish bodyBlemish = new(
+			new CharacterAppearanceSettingSkinBodyBlemishStyle(BodyBlemishStyleId),
 			new CharacterAppearanceFactor(BodyBlemishOpacity));
 
-		CharacterAppearanceSkinSettings skin = new(
+		CharacterAppearanceSettingSkin skin = new(
 			ageing,
 			blemish,
 			bodyBlemish,
@@ -143,13 +143,13 @@ internal sealed class CharacterModel
 			sunDamage);
 
 		CharacterAppearanceSettings settings = new(
-			new CharacterAppearanceEyeColorSetting(EyeColorId),
+			new CharacterAppearanceSettingEyeColor(EyeColorId),
 			headBlend,
 			faceFeatures,
 			skin,
 			mole,
-			new CharacterAppearanceChestHairSetting(
-				new CharacterAppearanceChestHairStyle((short)ChestHairStyleId),
+			new CharacterAppearanceSettingChestHair(
+				new CharacterAppearanceSettingChestHairStyle((short)ChestHairStyleId),
 				new CharacterAppearanceHairColor(ChestHairColorId),
 				new CharacterAppearanceFactor(ChestHairOpacity)));
 
@@ -173,8 +173,8 @@ internal sealed class CharacterModel
 		CharacterData data = character.Data;
 		CharacterIdentity identity = data.Identity;
 		CharacterAppearanceSettings settings = data.AppearanceSettings;
-		CharacterAppearanceHeadBlendSetting headBlend = settings.HeadBlend;
-		CharacterAppearanceFaceFeaturesSetting face = settings.FaceFeatures;
+		CharacterAppearanceSettingHeadBlend headBlend = settings.HeadBlend;
+		CharacterAppearanceSettingFaceFeatures face = settings.FaceFeatures;
 
 		return new CharacterModel
 		{

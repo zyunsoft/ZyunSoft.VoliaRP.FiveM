@@ -13,8 +13,5 @@ public sealed record InventoryItemMergeParameters(
 	InventoryItem TargetItem,
 	bool CheckSourceOwnership,
 	bool CheckTargetOwnership,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

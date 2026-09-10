@@ -1,16 +1,19 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Beard;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Blush;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Common.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Eyebrow;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Hair;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Lipstick;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Makeup;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Beard;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Blush;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Eyebrow;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Lipstick;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Makeup;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Resolve;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Create;
 
@@ -20,7 +23,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearanc
 /// Завантажує або створює дефолтні typed-предмети зовнішності персонажа одним агрегатом.
 /// </summary>
 public sealed class CharacterAppearanceItemsGetWorkflow(
-	InventoryRepository inventoryRepository,
+	InventoryResolveCommand inventoryResolveCommand,
 	InventoryItemRepository inventoryItemRepository,
 	CharacterAppearanceItemBeardRepository beardRepository,
 	CharacterAppearanceItemBlushRepository blushRepository,
@@ -31,6 +34,7 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 	CharacterAppearanceItemTattooRepository tattooRepository,
 	InventoryItemCreateUseCase inventoryItemCreateUseCase,
 	IUnitOfWork unitOfWork)
+	: CharacterAppearanceWorkflow(inventoryResolveCommand)
 {
 	public Task<CharacterAppearanceItems> ExecuteAsync(
 		CharacterAppearanceItemsGetParameters parameters,
@@ -49,8 +53,9 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 		CharacterAppearanceItemsGetParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await inventoryRepository.GetForUpdateAsync(
-			parameters.AppearanceInventoryId,
+		Inventory inventory = await ResolveAppearanceInventoryAsync(
+			parameters.CharacterId,
+			createIfMissing: true,
 			cancellationToken);
 
 		CharacterAppearanceItemBeard beard = await GetSingleAsync(
@@ -59,7 +64,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 			InventoryItemCodes.CharacterAppearanceItemBeard,
 			beardRepository.GetAsync,
 			beardRepository.SaveAsync,
-			parameters,
 			cancellationToken);
 		CharacterAppearanceItemBlush blush = await GetSingleAsync(
 			inventory,
@@ -67,7 +71,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 			InventoryItemCodes.CharacterAppearanceItemBlush,
 			blushRepository.GetAsync,
 			blushRepository.SaveAsync,
-			parameters,
 			cancellationToken);
 		CharacterAppearanceItemEyebrow eyebrow = await GetSingleAsync(
 			inventory,
@@ -75,7 +78,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 			InventoryItemCodes.CharacterAppearanceItemEyebrow,
 			eyebrowRepository.GetAsync,
 			eyebrowRepository.SaveAsync,
-			parameters,
 			cancellationToken);
 		CharacterAppearanceItemHair hair = await GetSingleAsync(
 			inventory,
@@ -83,7 +85,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 			InventoryItemCodes.CharacterAppearanceItemHair,
 			hairRepository.GetAsync,
 			hairRepository.SaveAsync,
-			parameters,
 			cancellationToken);
 		CharacterAppearanceItemLipstick lipstick = await GetSingleAsync(
 			inventory,
@@ -91,7 +92,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 			InventoryItemCodes.CharacterAppearanceItemLipstick,
 			lipstickRepository.GetAsync,
 			lipstickRepository.SaveAsync,
-			parameters,
 			cancellationToken);
 		CharacterAppearanceItemMakeup makeup = await GetSingleAsync(
 			inventory,
@@ -99,7 +99,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 			InventoryItemCodes.CharacterAppearanceItemMakeup,
 			makeupRepository.GetAsync,
 			makeupRepository.SaveAsync,
-			parameters,
 			cancellationToken);
 
 		IReadOnlyList<InventoryItem> tattooItems = await inventoryItemRepository.FindByTypeAsync(
@@ -111,10 +110,9 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 		List<CharacterAppearanceItemTattoo> tattoos = [];
 		foreach (InventoryItem tattooItem in tattooItems)
 		{
-			CharacterAppearanceItemTattoo tattoo = await tattooRepository.GetAsync(
+			tattoos.Add(await tattooRepository.GetAsync(
 				tattooItem.Id,
-				cancellationToken);
-			tattoos.Add(tattoo);
+				cancellationToken));
 		}
 
 		return new CharacterAppearanceItems(
@@ -133,7 +131,6 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 		string definitionCode,
 		Func<ItemInstanceId, CancellationToken, Task<TItem>> getTypedItemAsync,
 		Func<TItem, CancellationToken, Task<TItem>> saveTypedItemAsync,
-		CharacterAppearanceItemsGetParameters parameters,
 		CancellationToken cancellationToken)
 		where TItem : CharacterAppearanceItem, ICharacterAppearanceItem<TItem>
 	{
@@ -150,10 +147,11 @@ public sealed class CharacterAppearanceItemsGetWorkflow(
 				inventory,
 				definitionCode,
 				1,
-				parameters.SourceType,
-				parameters.SourceId,
-				parameters.ActorType,
-				parameters.ActorId),
+				new InventoryOperationContext(
+					InventoryOperationSourceType.CharacterCreation,
+					inventory.Id.OwnerId,
+					InventoryOperationActorType.Character,
+					inventory.Id.OwnerId)),
 			cancellationToken)).Value;
 
 		try

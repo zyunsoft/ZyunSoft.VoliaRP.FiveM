@@ -30,3 +30,17 @@ public sealed class CharacterRequiredException : CharacterException
 	{
 	}
 }
+
+/// <summary>
+/// Стать персонажа можна змінювати лише під час його створення.
+/// </summary>
+public sealed class CharacterGenderChangeNotAllowedException : CharacterException
+{
+	public CharacterGenderChangeNotAllowedException()
+		: base(
+			"character_gender_change_not_allowed",
+			"CharacterGenderChangeNotAllowed",
+			"Стать персонажа можна змінювати лише під час його створення.")
+	{
+	}
+}

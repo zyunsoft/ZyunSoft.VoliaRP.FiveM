@@ -8,11 +8,11 @@ public sealed record CharacterIdentity(
 	string LastName,
 	CharacterGender Gender)
 {
-	internal static CharacterIdentity CreateDefault()
+	internal static CharacterIdentity CreateDefault(CharacterGender gender = CharacterGender.Male)
 	{
 		return new CharacterIdentity(
 			"Ім’я",
 			"Прізвище",
-			CharacterGender.Male);
+			gender);
 	}
 }

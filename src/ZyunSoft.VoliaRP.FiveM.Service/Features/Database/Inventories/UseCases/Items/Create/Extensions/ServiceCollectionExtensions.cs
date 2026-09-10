@@ -1,3 +1,8 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Create.Extensions;
 
 /// <summary>
@@ -9,7 +14,13 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<InventoryItemCreateUseCase>();
+		_ = services.AddScoped(serviceProvider =>
+			new InventoryItemCreateUseCase(
+				serviceProvider.GetRequiredService<InventoryItemRepository>(),
+				serviceProvider.GetRequiredService<InventoryItemDefinitionStore>(),
+				serviceProvider.GetRequiredService<InventoryRepository>(),
+				serviceProvider.GetRequiredService<IUnitOfWork>(),
+				serviceProvider.GetRequiredService<InventoryOperationRepository>()));
 
 		return services;
 	}

@@ -1,14 +1,9 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Characters.Appearance.Items.Get;
 
 /// <summary>
-/// Параметри завантаження appearance-предметів із можливістю створити відсутні дефолтні предмети.
+/// Параметри завантаження appearance-предметів персонажа.
 /// </summary>
 public sealed record CharacterAppearanceItemsGetParameters(
-	InventoryId AppearanceInventoryId,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId);
+	ItemInstanceId CharacterId);

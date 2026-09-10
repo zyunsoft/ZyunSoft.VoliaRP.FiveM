@@ -11,9 +11,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.Appea
 /// Налаштування зовнішності персонажа, що зберігаються в його typed-даних.
 /// </summary>
 public sealed record CharacterAppearanceSettings(
-	CharacterAppearanceEyeColorSetting EyeColor,
-	CharacterAppearanceHeadBlendSetting HeadBlend,
-	CharacterAppearanceFaceFeaturesSetting FaceFeatures,
-	CharacterAppearanceSkinSettings Skin,
-	CharacterAppearanceSkinMoleSetting Mole,
-	CharacterAppearanceChestHairSetting ChestHair);
+	CharacterAppearanceSettingEyeColor EyeColor,
+	CharacterAppearanceSettingHeadBlend HeadBlend,
+	CharacterAppearanceSettingFaceFeatures FaceFeatures,
+	CharacterAppearanceSettingSkin Skin,
+	CharacterAppearanceSettingSkinMole Mole,
+	CharacterAppearanceSettingChestHair ChestHair);

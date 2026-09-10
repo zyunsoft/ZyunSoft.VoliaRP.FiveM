@@ -10,8 +10,5 @@ public sealed record InventoryItemRemoveParameters(
 	Inventory Inventory,
 	InventoryItem Item,
 	bool CheckOwnership,
-	InventoryOperationSourceType SourceType,
-	long SourceId,
-	InventoryOperationActorType ActorType,
-	long ActorId,
+	InventoryOperationContext OperationContext,
 	bool SaveHistory);

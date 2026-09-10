@@ -1,9 +1,9 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Data.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.AppearanceItems.Tattoo.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data.Definition;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Commands.Resolve;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
@@ -20,6 +20,7 @@ public sealed class CharacterAppearanceItemTattooAddWorkflow(
 	InventoryItemCreateUseCase inventoryItemCreateUseCase,
 	CharacterAppearanceItemTattooRepository tattooRepository,
 	IUnitOfWork unitOfWork)
+	: CharacterAppearanceWorkflow(inventoryResolveCommand)
 {
 	public Task<InventoryOperationResult<CharacterAppearanceItemTattoo>> ExecuteAsync(
 		CharacterAppearanceItemTattooAddParameters parameters,
@@ -38,14 +39,14 @@ public sealed class CharacterAppearanceItemTattooAddWorkflow(
 		CharacterAppearanceItemTattooAddParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await inventoryResolveCommand.ExecuteAsync(
-			parameters.AppearanceInventoryId,
+		Inventory inventory = await ResolveAppearanceInventoryAsync(
+			parameters.CharacterId,
 			createIfMissing: true,
 			cancellationToken);
 
 		if (parameters.AppearanceItems.Tattoos.Any(tattoo =>
-			tattoo.Definition.CollectionCode == parameters.CollectionCode
-			&& tattoo.Definition.OverlayId == parameters.OverlayId))
+			tattoo.Definition.CollectionCode == parameters.Definition.CollectionCode
+			&& tattoo.Definition.OverlayId == parameters.Definition.OverlayId))
 		{
 			throw new CharacterAppearanceItemTattooAlreadyAppliedException();
 		}
@@ -55,10 +56,7 @@ public sealed class CharacterAppearanceItemTattooAddWorkflow(
 				inventory,
 				parameters.DefinitionCode,
 				1,
-				parameters.SourceType,
-				parameters.SourceId,
-				parameters.ActorType,
-				parameters.ActorId),
+				parameters.OperationContext),
 			cancellationToken);
 
 		InventoryItem item = result.Value;
@@ -67,16 +65,17 @@ public sealed class CharacterAppearanceItemTattooAddWorkflow(
 			throw new CharacterAppearanceItemTattooDefinitionInvalidException();
 		}
 
+		CharacterAppearanceItemTattooDefinition definition = parameters.Definition with
+		{
+			ItemDefinitionId = item.Data.Definition.Id
+		};
+		CharacterAppearanceItemTattooInstance instance = parameters.Instance with
+		{
+			ItemInstanceId = item.Id
+		};
 		CharacterAppearanceItemTattoo tattoo = new(
-			new CharacterAppearanceItemTattooDefinition(
-				item.Data.Definition.Id,
-				parameters.CollectionCode,
-				parameters.Zone,
-				parameters.OverlayId),
-			new CharacterAppearanceItemTattooInstance(
-				item.Id,
-				parameters.Color,
-				parameters.Opacity));
+			definition,
+			instance);
 
 		_ = await tattooRepository.SaveAsync(tattoo, cancellationToken);
 

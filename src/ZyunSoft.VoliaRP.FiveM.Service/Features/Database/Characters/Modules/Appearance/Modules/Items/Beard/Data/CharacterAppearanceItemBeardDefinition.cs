@@ -1,0 +1,14 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Beard.Data;
+
+/// <summary>
+/// Типізовані незмінні дані визначення beard як предмета appearance-інвентаря.
+/// </summary>
+public sealed record CharacterAppearanceItemBeardDefinition(
+	InventoryItemDefinitionId ItemDefinitionId,
+	string Name,
+	CharacterAppearanceItemCollectionCode CollectionCode,
+	CharacterAppearanceItemIndex StyleId
+) : CharacterAppearanceItemDefinition(Name);

@@ -45,10 +45,7 @@ public sealed class InventoryItemRestoreUseCase(
 		InventoryItem restoredItem = parameters.Item.RestoreQuantity(parameters.Quantity);
 		InventoryOperation operation = InventoryOperation.Create(
 			InventoryOperationType.Restoration,
-			parameters.SourceType,
-			parameters.SourceId,
-			parameters.ActorType,
-			parameters.ActorId);
+			parameters.OperationContext);
 		operation.AddEntry(operation.CreateEntry(
 			restoredItem,
 			InventoryOperationEntryDirection.Increase,

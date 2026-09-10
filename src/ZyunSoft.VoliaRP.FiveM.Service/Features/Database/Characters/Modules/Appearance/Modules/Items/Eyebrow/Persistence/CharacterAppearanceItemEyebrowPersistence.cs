@@ -1,0 +1,217 @@
+using Dapper;
+
+using Npgsql;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Eyebrow.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Eyebrow.Persistence;
+
+/// <summary>
+/// PostgreSQL persistence eyebrow-предмета зовнішності.
+/// </summary>
+internal sealed class CharacterAppearanceItemEyebrowPersistence(
+	NpgsqlDataSource dataSource,
+	PostgreSqlTransaction postgreSqlTransaction) : CharacterAppearanceItemEyebrowRepository
+{
+	private const string SelectSql = """
+		SELECT
+			definition.item_definition_id AS ItemDefinitionId,
+			definition.name AS Name,
+			definition.collection_code AS CollectionCode,
+			definition.style_id AS StyleId,
+			appearance_instance.item_instance_id AS ItemInstanceId,
+			appearance_instance.color_id AS ColorId,
+			appearance_instance.opacity AS Opacity
+		FROM character_eyebrow_instances appearance_instance
+		INNER JOIN inventory_item_instances inventory_item
+			ON inventory_item.id = appearance_instance.item_instance_id
+		INNER JOIN character_eyebrow_definitions definition
+			ON definition.item_definition_id = inventory_item.definition_id
+		WHERE appearance_instance.item_instance_id = @ItemInstanceId;
+		""";
+
+	private const string SelectDefinitionSql = """
+		SELECT
+			item_definition_id AS ItemDefinitionId,
+			name AS Name,
+			collection_code AS CollectionCode,
+			style_id AS StyleId
+		FROM character_eyebrow_definitions
+		WHERE item_definition_id = @ItemDefinitionId;
+		""";
+
+	private const string SelectDefinitionsSql = """
+		SELECT
+			item_definition_id AS ItemDefinitionId,
+			name AS Name,
+			collection_code AS CollectionCode,
+			style_id AS StyleId
+		FROM character_eyebrow_definitions
+		WHERE (@Cursor IS NULL OR item_definition_id > @Cursor)
+			AND (@CollectionCode IS NULL OR collection_code = @CollectionCode)
+		ORDER BY item_definition_id
+		LIMIT @Limit;
+		""";
+
+	private const string UpsertDefinitionSql = """
+		INSERT INTO character_eyebrow_definitions (
+			item_definition_id,
+			name,
+			collection_code,
+			style_id
+		)
+		VALUES (
+			@ItemDefinitionId,
+			@Name,
+			@CollectionCode,
+			@StyleId
+		)
+		ON CONFLICT (item_definition_id) DO UPDATE SET
+			name = EXCLUDED.name,
+			collection_code = EXCLUDED.collection_code,
+			style_id = EXCLUDED.style_id;
+		""";
+
+	private const string UpsertInstanceSql = """
+		INSERT INTO character_eyebrow_instances (
+			item_instance_id,
+			color_id,
+			opacity
+		)
+		VALUES (
+			@ItemInstanceId,
+			@ColorId,
+			@Opacity
+		)
+		ON CONFLICT (item_instance_id) DO UPDATE SET
+			color_id = EXCLUDED.color_id,
+			opacity = EXCLUDED.opacity;
+		""";
+
+	public override async Task<CharacterAppearanceItemEyebrowDefinition> GetDefinitionAsync(
+		InventoryItemDefinitionId itemDefinitionId,
+		CancellationToken cancellationToken = default)
+	{
+		CharacterAppearanceItemEyebrowDefinitionModel? model = (await QueryDefinitionModelsAsync(
+			SelectDefinitionSql,
+			new { ItemDefinitionId = itemDefinitionId.Value },
+			cancellationToken)).SingleOrDefault();
+
+		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+	}
+
+	public override async Task<CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemEyebrowDefinition>> GetDefinitionsAsync(
+		CharacterAppearanceItemDefinitionQuery query,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(query);
+
+		var pageSize = Math.Clamp(query.Limit, 1, 100);
+		List<CharacterAppearanceItemEyebrowDefinitionModel> models = await QueryDefinitionModelsAsync(
+			SelectDefinitionsSql,
+			new
+			{
+				Cursor = query.Cursor?.Value,
+				CollectionCode = query.CollectionCode?.Value,
+				Limit = pageSize + 1
+			},
+			cancellationToken);
+
+		var hasNextPage = models.Count > pageSize;
+		if (hasNextPage)
+		{
+			models.RemoveAt(pageSize);
+		}
+
+		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemEyebrowDefinition>(
+			[.. models.Select(static model => model.ToDomain())],
+			hasNextPage ? new InventoryItemDefinitionId(models[^1].ItemDefinitionId) : null);
+	}
+
+	public override async Task<CharacterAppearanceItemEyebrow> GetAsync(
+		ItemInstanceId itemInstanceId,
+		CancellationToken cancellationToken = default)
+	{
+		CharacterAppearanceItemEyebrowModel? model;
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemEyebrowModel>(new CommandDefinition(
+				SelectSql,
+				new { ItemInstanceId = itemInstanceId.Value },
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken));
+		}
+		else
+		{
+			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemEyebrowModel>(new CommandDefinition(
+				SelectSql,
+				new { ItemInstanceId = itemInstanceId.Value },
+				cancellationToken: cancellationToken));
+		}
+
+		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+	}
+
+	public override async Task<CharacterAppearanceItemEyebrow> SaveAsync(
+		CharacterAppearanceItemEyebrow appearance,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(appearance);
+
+		CharacterAppearanceItemEyebrowData data = new(appearance.Definition, appearance.Instance);
+		return await postgreSqlTransaction.ExecuteAsync(
+			async transactionCancellationToken =>
+			{
+				NpgsqlConnection connection = postgreSqlTransaction.Connection
+					?? throw new InvalidOperationException("Збереження appearance-предмета має виконуватися в PostgreSQL-транзакції.");
+				NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
+					?? throw new InvalidOperationException("Збереження appearance-предмета має виконуватися в PostgreSQL-транзакції.");
+
+				_ = await connection.ExecuteAsync(new CommandDefinition(
+					UpsertDefinitionSql,
+					new
+					{
+						ItemDefinitionId = data.Definition.ItemDefinitionId.Value,
+						data.Definition.Name,
+						CollectionCode = data.Definition.CollectionCode.Value,
+						StyleId = data.Definition.StyleId.Value
+					},
+					transaction,
+					cancellationToken: transactionCancellationToken));
+
+				_ = await connection.ExecuteAsync(new CommandDefinition(
+					UpsertInstanceSql,
+					new
+					{
+						ItemInstanceId = data.Instance.ItemInstanceId.Value,
+						ColorId = data.Instance.Color.Index,
+						Opacity = data.Instance.Opacity.Value
+					},
+					transaction,
+					cancellationToken: transactionCancellationToken));
+
+				return appearance;
+			},
+			cancellationToken);
+	}
+
+	private async Task<List<CharacterAppearanceItemEyebrowDefinitionModel>> QueryDefinitionModelsAsync(
+		string sql,
+		object parameters,
+		CancellationToken cancellationToken)
+	{
+		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemEyebrowDefinitionModel>(
+			dataSource,
+			postgreSqlTransaction,
+			sql,
+			parameters,
+			cancellationToken);
+	}
+}
