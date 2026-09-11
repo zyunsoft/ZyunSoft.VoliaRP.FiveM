@@ -12,5 +12,6 @@ public enum InventoryOperationType : short
 	Update = 5,
 	Restoration = 6,
 	QuantityChange = 7,
-	Merge = 8
+	Merge = 8,
+	Copy = 9
 }

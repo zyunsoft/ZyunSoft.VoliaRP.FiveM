@@ -55,7 +55,7 @@ internal sealed class WeatherForecastSynchronizationWorkflow(
 		try
 		{
 			WeatherForecast forecast = await GetForecastWithRetryAsync(cancellationToken);
-			WeatherForecast? previous = await weatherForecastCache.GetAsync(cancellationToken);
+			WeatherForecast? previous = await weatherForecastCache.FindAsync(cancellationToken);
 
 			if (!HasMeaningfulChanges(previous, forecast))
 			{

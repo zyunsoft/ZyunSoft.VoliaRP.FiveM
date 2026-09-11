@@ -1,4 +1,4 @@
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.Identity;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data;
 
 /// <summary>
 /// Стать персонажа, яка визначає базову модель гри.

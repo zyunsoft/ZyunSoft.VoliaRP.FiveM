@@ -17,5 +17,7 @@ public enum InventoryOperationEntryReason : short
 	TransferTarget = 10,
 	Update = 11,
 	Restoration = 12,
-	Decrease = 13
+	Decrease = 13,
+	CopySource = 14,
+	CopyResult = 15
 }

@@ -5,6 +5,7 @@ using Npgsql;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
@@ -72,6 +73,28 @@ internal sealed class InventoryOperationPersistence(
 		return postgreSqlTransaction.ExecuteAsync(
 			transactionCancellationToken => entryStore.InsertAsync(
 				entries,
+				transactionCancellationToken),
+			cancellationToken);
+	}
+
+	public override Task AppendTransferAsync(
+		InventoryItemTransfer transfer,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(transfer);
+
+		return AppendTransfersAsync([transfer], cancellationToken);
+	}
+
+	public override Task AppendTransfersAsync(
+		IReadOnlyList<InventoryItemTransfer> transfers,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(transfers);
+
+		return postgreSqlTransaction.ExecuteAsync(
+			transactionCancellationToken => transferStore.InsertAsync(
+				transfers,
 				transactionCancellationToken),
 			cancellationToken);
 	}

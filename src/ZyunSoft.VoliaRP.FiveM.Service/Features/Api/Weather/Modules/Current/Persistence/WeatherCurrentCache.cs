@@ -21,7 +21,7 @@ internal sealed class WeatherCurrentCache(
 {
 	private const string Key = "weather:current";
 
-	public Task<WeatherCurrent?> GetAsync(CancellationToken cancellationToken = default)
+	public Task<WeatherCurrent?> FindAsync(CancellationToken cancellationToken = default)
 	{
 		return GetAsync(ComposeKey(Key), cancellationToken);
 	}

@@ -1,3 +1,5 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Transfer.WithStacking.Extensions;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Quantity.Transfer.Extensions;
 
 /// <summary>
@@ -10,7 +12,6 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		_ = services.AddScoped<InventoryItemQuantityTransferUseCase>();
-
-		return services;
+		return services.AddWithStacking();
 	}
 }

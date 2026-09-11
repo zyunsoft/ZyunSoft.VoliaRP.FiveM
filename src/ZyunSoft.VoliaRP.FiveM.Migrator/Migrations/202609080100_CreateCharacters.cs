@@ -74,7 +74,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 				.AsCustom("smallint CHECK (status IN (1, 2, 3))")
 				.NotNullable()
 			.WithColumn("first_name").AsString(128).NotNullable().WithDefaultValue("Ім’я")
-			.WithColumn("last_name").AsString(128).NotNullable().WithDefaultValue("Прізвище")
+			.WithColumn("last_name").AsString(128).NotNullable().WithDefaultValue("Шевченко")
 			.WithColumn("gender")
 				.AsCustom("smallint CHECK (gender IN (1, 2))")
 				.NotNullable()

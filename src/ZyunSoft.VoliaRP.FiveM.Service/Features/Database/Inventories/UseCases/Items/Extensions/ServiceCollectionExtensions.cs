@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Copy.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Create.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Merge.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items.Move.Extensions;
@@ -20,6 +21,7 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddCreate()
+			.AddCopy()
 			.AddQuantity()
 			.AddMove()
 			.AddRemove()

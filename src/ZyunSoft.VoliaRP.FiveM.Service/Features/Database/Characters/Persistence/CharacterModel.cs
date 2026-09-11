@@ -19,7 +19,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.Appearanc
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.Skin.Complexion.Style;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.Skin.SunDamage;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.Skin.SunDamage.Style;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.Identity;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Persistence;
 
@@ -154,10 +153,10 @@ internal sealed class CharacterModel
 				new CharacterAppearanceFactor(ChestHairOpacity)));
 
 		CharacterData data = new(
-			new CharacterIdentity(
+			new CharacterName(
 				FirstName,
-				LastName,
-				(CharacterGender)Gender),
+				LastName),
+			(CharacterGender)Gender,
 			(CharacterStatus)Status,
 			settings,
 			CreatedAt,
@@ -171,7 +170,7 @@ internal sealed class CharacterModel
 		ArgumentNullException.ThrowIfNull(character);
 
 		CharacterData data = character.Data;
-		CharacterIdentity identity = data.Identity;
+		CharacterName name = data.Name;
 		CharacterAppearanceSettings settings = data.AppearanceSettings;
 		CharacterAppearanceSettingHeadBlend headBlend = settings.HeadBlend;
 		CharacterAppearanceSettingFaceFeatures face = settings.FaceFeatures;
@@ -180,9 +179,9 @@ internal sealed class CharacterModel
 		{
 			ItemInstanceId = character.ItemInstanceId.Value,
 			Status = (short)data.Status,
-			FirstName = identity.FirstName,
-			LastName = identity.LastName,
-			Gender = (short)identity.Gender,
+			FirstName = name.FirstName,
+			LastName = name.LastName,
+			Gender = (short)data.Gender,
 			EyeColorId = (short)settings.EyeColor.Value,
 			ChestHairStyleId = settings.ChestHair.Style.Value,
 			ChestHairColorId = settings.ChestHair.Color.Index,

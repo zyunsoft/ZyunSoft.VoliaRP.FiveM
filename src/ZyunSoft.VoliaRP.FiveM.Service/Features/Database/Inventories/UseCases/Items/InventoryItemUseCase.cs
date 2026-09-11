@@ -1,6 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.UseCases.Items;
 
@@ -61,5 +62,29 @@ public abstract class InventoryItemUseCase(
 		ArgumentNullException.ThrowIfNull(entries);
 
 		return inventoryOperationRepository.AppendEntriesAsync(entries, cancellationToken);
+	}
+
+	/// <summary>
+	/// Додає один запис переміщення до історії операції.
+	/// </summary>
+	protected Task AppendOperationTransferHistoryAsync(
+		InventoryItemTransfer transfer,
+		CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(transfer);
+
+		return inventoryOperationRepository.AppendTransferAsync(transfer, cancellationToken);
+	}
+
+	/// <summary>
+	/// Пакетно додає записи переміщень до історії операції.
+	/// </summary>
+	protected Task AppendOperationTransfersHistoryAsync(
+		IReadOnlyList<InventoryItemTransfer> transfers,
+		CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(transfers);
+
+		return inventoryOperationRepository.AppendTransfersAsync(transfers, cancellationToken);
 	}
 }

@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM;
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Events.Presentation.Controllers.Api.FiveM.Server.Polling;
 
 /// <summary>
 /// Видає FiveM серверу нові events через захищене API.
 /// </summary>
-[Route("api/fivem/server/events/poll")]
-public sealed class EventPollingController(IEventRepository eventRepository) : FiveMControllerBase
+[Route("events/poll")]
+public sealed class EventPollingController(IEventRepository eventRepository) : ServerControllerBase
 {
 	[HttpPost]
 	public async Task<ActionResult<EventPollResponse>> PollAsync(

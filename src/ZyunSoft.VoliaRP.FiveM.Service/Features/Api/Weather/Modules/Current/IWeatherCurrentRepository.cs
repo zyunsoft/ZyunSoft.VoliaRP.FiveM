@@ -5,5 +5,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Api.Weather.Modules.Current;
 /// </summary>
 public interface IWeatherCurrentRepository
 {
-	Task<WeatherCurrent?> GetAsync(CancellationToken cancellationToken = default);
+	Task<WeatherCurrent?> FindAsync(CancellationToken cancellationToken = default);
 }

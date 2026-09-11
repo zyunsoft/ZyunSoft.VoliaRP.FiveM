@@ -9,7 +9,8 @@ public readonly record struct CharacterAppearanceSettingSkinAgeingStyle
 {
 	public CharacterAppearanceSettingSkinAgeingStyle(int value)
 	{
-		if (!Enum.IsDefined(typeof(CharacterAppearanceSettingSkinAgeingStyleCode), value))
+		if (value is < short.MinValue or > short.MaxValue
+			|| !Enum.IsDefined(typeof(CharacterAppearanceSettingSkinAgeingStyleCode), (short)value))
 		{
 			throw new CharacterAppearanceSettingSkinAgeingStyleInvalidException(
 				nameof(CharacterAppearanceSettingSkinAgeingStyle));

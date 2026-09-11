@@ -7,7 +7,7 @@ local MainDimension = {}
 Volia.MainDimension = MainDimension
 
 local function configureMainDimension()
-	SetRoutingBucketPopulationEnabled(Dimensions.BaseBucket, true)
+	SetRoutingBucketPopulationEnabled(Dimensions.BaseBucket, false)
 	SetRoutingBucketEntityLockdownMode(Dimensions.BaseBucket, 'strict')
 	DimensionEnvironment.configure(
 		Dimensions.BaseBucket,

@@ -33,7 +33,7 @@ internal sealed class IpQueryHttpClient(
 		new EventId(4, nameof(IpQueryResponseInvalid)),
 		"ipquery повернув некоректну відповідь. Перевірку країни пропущено");
 
-	public override async Task<IpQuery?> GetAsync(
+	public override async Task<IpQuery?> FindAsync(
 		IPAddress ipAddress,
 		CancellationToken cancellationToken = default)
 	{

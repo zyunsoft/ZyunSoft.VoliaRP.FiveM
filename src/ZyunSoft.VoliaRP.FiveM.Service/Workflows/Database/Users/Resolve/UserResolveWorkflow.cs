@@ -86,7 +86,7 @@ public sealed class UserResolveWorkflow(
 				transactionCancellationToken)).Value;
 
 			_ = await characterRepository.SaveAsync(
-				Character.CreateDraft(characterItem.Id),
+				Character.Create(characterItem.Id),
 				transactionCancellationToken);
 
 			return userId;

@@ -63,7 +63,7 @@ internal sealed class WeatherCurrentSynchronizationWorkflow(
 			WeatherCurrent current = await GetCurrentWithRetryAsync(
 				weatherCurrentClient,
 				cancellationToken);
-			WeatherCurrent? previous = await weatherCurrentCache.GetAsync(cancellationToken);
+			WeatherCurrent? previous = await weatherCurrentCache.FindAsync(cancellationToken);
 
 			if (!HasMeaningfulChanges(previous, current))
 			{

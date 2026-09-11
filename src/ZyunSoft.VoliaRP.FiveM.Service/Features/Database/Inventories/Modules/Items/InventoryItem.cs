@@ -56,6 +56,14 @@ public sealed class InventoryItem
 			&& other.Data.Definition.IsStackable;
 	}
 
+	internal bool CanAddQuantity(int quantity)
+	{
+		return !IsRemoved
+			&& quantity > 0
+			&& Data.Definition.IsStackable
+			&& quantity <= Data.Definition.MaxStackQuantity - Data.Quantity;
+	}
+
 	internal InventoryItem MergeInto(InventoryItem target)
 	{
 		ArgumentNullException.ThrowIfNull(target);
@@ -73,6 +81,7 @@ public sealed class InventoryItem
 		int quantity)
 	{
 		ArgumentNullException.ThrowIfNull(target);
+		EnsureCanTransferQuantity(quantity);
 
 		if (!CanStackWith(target))
 		{
@@ -82,6 +91,19 @@ public sealed class InventoryItem
 		return new(
 			DecreaseQuantity(quantity),
 			target.AddQuantity(quantity));
+	}
+
+	internal void EnsureCanTransferQuantity(int quantity)
+	{
+		if (IsRemoved)
+		{
+			throw new InventoryItemNotFoundException();
+		}
+
+		if (quantity <= 0 || quantity > Data.Quantity)
+		{
+			throw new InventoryItemQuantityInvalidException();
+		}
 	}
 
 	internal InventoryItem AddQuantity(int quantity)
@@ -136,7 +158,7 @@ public sealed class InventoryItem
 
 	internal InventoryItem DecreaseQuantity(int quantity)
 	{
-		if (IsRemoved || quantity <= 0 || quantity >= Data.Quantity)
+		if (IsRemoved || quantity <= 0 || quantity > Data.Quantity)
 		{
 			throw new InventoryItemQuantityInvalidException();
 		}

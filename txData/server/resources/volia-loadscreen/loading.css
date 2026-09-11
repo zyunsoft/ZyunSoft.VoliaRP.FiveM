@@ -65,13 +65,12 @@ h1 em {
 }
 
 .loading-indicator {
-	position: fixed;
-	right: 40px;
-	bottom: 34px;
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 14px;
-	width: 190px;
+	width: min(100%, 190px);
+	margin: 28px auto 0;
 }
 
 .loading-spinner {
@@ -157,8 +156,6 @@ h1 em {
 
 @media (max-width: 640px) {
 	.loading-indicator {
-		right: 24px;
-		bottom: 24px;
 		width: 160px;
 	}
 }

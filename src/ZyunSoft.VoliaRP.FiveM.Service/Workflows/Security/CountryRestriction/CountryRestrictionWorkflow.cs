@@ -34,7 +34,7 @@ public sealed class CountryRestrictionWorkflow(
 		IpQuery? ipQuery;
 		try
 		{
-			ipQuery = await ipQueryRepository.GetAsync(ipAddress, cancellationToken);
+			ipQuery = await ipQueryRepository.FindAsync(ipAddress, cancellationToken);
 		}
 		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 		{

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Vite.AspNetCore;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Conventions.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Middlewares.Extensions;
 
 using LocalizationServiceCollectionExtensions = ZyunSoft.VoliaRP.FiveM.Service.Presentation.Localization.Extensions.ServiceCollectionExtensions;
@@ -24,7 +25,8 @@ internal static class ServiceCollectionExtensions
 
 		_ = services.AddRazorPages()
 			.AddRazorPagesOptions(options => options.RootDirectory = "/Presentation/Razor/Pages");
-		_ = services.AddControllers();
+		_ = services.AddControllers()
+			.AddConventions();
 		_ = services.AddProblemDetails();
 		_ = services.AddViteServices(options => options.Manifest = "manifest.json");
 		_ = services.Configure<ForwardedHeadersOptions>(options =>

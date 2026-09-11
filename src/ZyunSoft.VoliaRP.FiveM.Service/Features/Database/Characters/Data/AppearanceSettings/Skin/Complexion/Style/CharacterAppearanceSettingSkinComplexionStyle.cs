@@ -9,7 +9,8 @@ public readonly record struct CharacterAppearanceSettingSkinComplexionStyle
 {
 	public CharacterAppearanceSettingSkinComplexionStyle(int value)
 	{
-		if (!Enum.IsDefined(typeof(CharacterAppearanceSettingSkinComplexionStyleCode), value))
+		if (value is < short.MinValue or > short.MaxValue
+			|| !Enum.IsDefined(typeof(CharacterAppearanceSettingSkinComplexionStyleCode), (short)value))
 		{
 			throw new CharacterAppearanceSettingSkinComplexionStyleInvalidException(
 				nameof(CharacterAppearanceSettingSkinComplexionStyle));

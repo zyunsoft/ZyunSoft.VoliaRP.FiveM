@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.Identity;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters;
@@ -21,13 +21,13 @@ public sealed class Character
 	/// <summary>
 	/// Створює порожнього персонажа в режимі створення.
 	/// </summary>
-	public static Character CreateDraft(
+	public static Character Create(
 		ItemInstanceId itemInstanceId,
 		CharacterGender gender = CharacterGender.Male)
 	{
 		return new Character(
 			itemInstanceId,
-			CharacterData.CreateDraft(DateTimeOffset.UtcNow, gender));
+			CharacterData.Create(DateTimeOffset.UtcNow, gender));
 	}
 
 	/// <summary>
@@ -40,14 +40,35 @@ public sealed class Character
 			throw new CharacterGenderChangeNotAllowedException();
 		}
 
-		if (Data.Identity.Gender == gender)
+		if (Data.Gender == gender)
 		{
 			return;
 		}
 
 		Data = Data with
 		{
-			Identity = Data.Identity with { Gender = gender },
+			Gender = gender,
+			AppearanceSettings = CharacterAppearanceSettings.CreateDefault(gender),
+			UpdatedAt = DateTimeOffset.UtcNow
+		};
+	}
+
+	public void Rename(CharacterName name)
+	{
+		Data = Data with
+		{
+			Name = name,
+			UpdatedAt = DateTimeOffset.UtcNow
+		};
+	}
+
+	public void ApplyAppearanceSettings(CharacterAppearanceSettings appearanceSettings)
+	{
+		ArgumentNullException.ThrowIfNull(appearanceSettings);
+
+		Data = Data with
+		{
+			AppearanceSettings = appearanceSettings,
 			UpdatedAt = DateTimeOffset.UtcNow
 		};
 	}
