@@ -3,10 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get;
 using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.List;
+using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.Controllers.Api.FiveM.Players.Characters;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Users.Resolve;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.CountryRestriction;
-
-using CharacterContract = ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.CharacterModel;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server.PlayerConnection;
 
@@ -41,9 +40,7 @@ public sealed class PlayerConnectionController(
 		return Ok(new PlayerConnectionResponse
 		{
 			UserId = user.Id,
-			Characters = [.. characters.Select(static character => CharacterContract.FromDomain(
-				character.Character,
-				character.AppearanceItems))],
+			Characters = [.. characters.Select(static character => CharacterResponse.FromDomain(character))],
 		});
 	}
 }

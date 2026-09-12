@@ -5,14 +5,12 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
 
-using CharacterContract = ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.CharacterModel;
-
-namespace ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.Controllers.Api.FiveM.Players.Characters.Get;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.Controllers.Api.FiveM.Players.Characters;
 
 /// <summary>
 /// Отримує одного персонажа конкретного користувача.
 /// </summary>
-public sealed class CharacterGetController(
+public sealed class CharacterController(
 	UserRepository userRepository,
 	CharacterRepository characterRepository,
 	InventoryItemEnsureOwnershipCommand inventoryItemEnsureOwnershipCommand,
@@ -23,7 +21,7 @@ public sealed class CharacterGetController(
 		inventoryItemEnsureOwnershipCommand)
 {
 	[HttpGet]
-	public async Task<ActionResult<CharacterContract>> GetAsync(
+	public async Task<ActionResult<CharacterResponse>> GetAsync(
 		long playerId,
 		long characterId,
 		CancellationToken cancellationToken)
@@ -37,8 +35,6 @@ public sealed class CharacterGetController(
 			new CharacterGetParameters(new(characterId)),
 			cancellationToken);
 
-		return Ok(CharacterContract.FromDomain(
-			character.Character,
-			character.AppearanceItems));
+		return Ok(CharacterResponse.FromDomain(character));
 	}
 }

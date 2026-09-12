@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
@@ -25,7 +27,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters;
 /// <summary>
 /// Persistence-модель агрегата персонажа.
 /// </summary>
-internal sealed class CharacterModel
+public class CharacterModel
 {
 	public required long ItemInstanceId { get; init; }
 	public required short Status { get; init; }
@@ -79,6 +81,10 @@ internal sealed class CharacterModel
 	public required double FaceNeckThickness { get; init; }
 	public required DateTimeOffset CreatedAt { get; init; }
 	public required DateTimeOffset UpdatedAt { get; init; }
+
+	public CharacterModel()
+	{
+	}
 
 	internal Character ToDomain()
 	{
@@ -165,7 +171,8 @@ internal sealed class CharacterModel
 		return new Character(new ItemInstanceId(ItemInstanceId), data);
 	}
 
-	internal static CharacterModel FromDomain(Character character)
+	[SetsRequiredMembers]
+	protected CharacterModel(Character character)
 	{
 		ArgumentNullException.ThrowIfNull(character);
 
@@ -175,60 +182,62 @@ internal sealed class CharacterModel
 		CharacterAppearanceSettingHeadBlend headBlend = settings.HeadBlend;
 		CharacterAppearanceSettingFaceFeatures face = settings.FaceFeatures;
 
-		return new CharacterModel
-		{
-			ItemInstanceId = character.ItemInstanceId.Value,
-			Status = (short)data.Status,
-			FirstName = name.FirstName,
-			LastName = name.LastName,
-			Gender = (short)data.Gender,
-			EyeColorId = (short)settings.EyeColor.Value,
-			ChestHairStyleId = settings.ChestHair.Style.Value,
-			ChestHairColorId = settings.ChestHair.Color.Index,
-			ChestHairOpacity = settings.ChestHair.Opacity.Value,
-			AgeingStyleId = (short)settings.Skin.Ageing.Style.Value,
-			AgeingOpacity = settings.Skin.Ageing.Opacity.Value,
-			BlemishStyleId = (short)settings.Skin.Blemish.Style.Value,
-			BlemishOpacity = settings.Skin.Blemish.Opacity.Value,
-			ComplexionStyleId = (short)settings.Skin.Complexion.Style.Value,
-			ComplexionOpacity = settings.Skin.Complexion.Opacity.Value,
-			SunDamageStyleId = (short)settings.Skin.SunDamage.Style.Value,
-			SunDamageOpacity = settings.Skin.SunDamage.Opacity.Value,
-			MoleStyleId = (short)settings.Mole.Style.Value,
-			MoleOpacity = settings.Mole.Opacity.Value,
-			BodyBlemishStyleId = (short)settings.Skin.BodyBlemish.Style.Value,
-			BodyBlemishOpacity = settings.Skin.BodyBlemish.Opacity.Value,
-			HeadBlendShapeFirst = headBlend.ShapeFirst.Index,
-			HeadBlendShapeSecond = headBlend.ShapeSecond.Index,
-			HeadBlendShapeThird = headBlend.ShapeThird.Index,
-			HeadBlendSkinFirst = headBlend.SkinFirst.Index,
-			HeadBlendSkinSecond = headBlend.SkinSecond.Index,
-			HeadBlendSkinThird = headBlend.SkinThird.Index,
-			HeadBlendShapeMix = headBlend.ShapeMix.Value,
-			HeadBlendSkinMix = headBlend.SkinMix.Value,
-			HeadBlendThirdMix = headBlend.ThirdMix.Value,
-			FaceNoseWidth = face.NoseWidth.Value,
-			FaceNosePeakHeight = face.NosePeakHeight.Value,
-			FaceNosePeakLength = face.NosePeakLength.Value,
-			FaceNoseBoneHeight = face.NoseBoneHeight.Value,
-			FaceNosePeakLowering = face.NosePeakLowering.Value,
-			FaceNoseBoneTwist = face.NoseBoneTwist.Value,
-			FaceEyebrowHeight = face.EyebrowHeight.Value,
-			FaceEyebrowDepth = face.EyebrowDepth.Value,
-			FaceCheekboneHeight = face.CheekboneHeight.Value,
-			FaceCheekboneWidth = face.CheekboneWidth.Value,
-			FaceCheeksWidth = face.CheeksWidth.Value,
-			FaceEyes = face.Eyes.Value,
-			FaceLips = face.Lips.Value,
-			FaceJawWidth = face.JawWidth.Value,
-			FaceJawHeight = face.JawHeight.Value,
-			FaceChinLength = face.ChinLength.Value,
-			FaceChinPosition = face.ChinPosition.Value,
-			FaceChinWidth = face.ChinWidth.Value,
-			FaceChinShape = face.ChinShape.Value,
-			FaceNeckThickness = face.NeckThickness.Value,
-			CreatedAt = data.CreatedAt,
-			UpdatedAt = data.UpdatedAt
-		};
+		ItemInstanceId = character.ItemInstanceId.Value;
+		Status = (short)data.Status;
+		FirstName = name.FirstName;
+		LastName = name.LastName;
+		Gender = (short)data.Gender;
+		EyeColorId = (short)settings.EyeColor.Value;
+		ChestHairStyleId = settings.ChestHair.Style.Value;
+		ChestHairColorId = settings.ChestHair.Color.Index;
+		ChestHairOpacity = settings.ChestHair.Opacity.Value;
+		AgeingStyleId = (short)settings.Skin.Ageing.Style.Value;
+		AgeingOpacity = settings.Skin.Ageing.Opacity.Value;
+		BlemishStyleId = (short)settings.Skin.Blemish.Style.Value;
+		BlemishOpacity = settings.Skin.Blemish.Opacity.Value;
+		ComplexionStyleId = (short)settings.Skin.Complexion.Style.Value;
+		ComplexionOpacity = settings.Skin.Complexion.Opacity.Value;
+		SunDamageStyleId = (short)settings.Skin.SunDamage.Style.Value;
+		SunDamageOpacity = settings.Skin.SunDamage.Opacity.Value;
+		MoleStyleId = (short)settings.Mole.Style.Value;
+		MoleOpacity = settings.Mole.Opacity.Value;
+		BodyBlemishStyleId = (short)settings.Skin.BodyBlemish.Style.Value;
+		BodyBlemishOpacity = settings.Skin.BodyBlemish.Opacity.Value;
+		HeadBlendShapeFirst = headBlend.ShapeFirst.Index;
+		HeadBlendShapeSecond = headBlend.ShapeSecond.Index;
+		HeadBlendShapeThird = headBlend.ShapeThird.Index;
+		HeadBlendSkinFirst = headBlend.SkinFirst.Index;
+		HeadBlendSkinSecond = headBlend.SkinSecond.Index;
+		HeadBlendSkinThird = headBlend.SkinThird.Index;
+		HeadBlendShapeMix = headBlend.ShapeMix.Value;
+		HeadBlendSkinMix = headBlend.SkinMix.Value;
+		HeadBlendThirdMix = headBlend.ThirdMix.Value;
+		FaceNoseWidth = face.NoseWidth.Value;
+		FaceNosePeakHeight = face.NosePeakHeight.Value;
+		FaceNosePeakLength = face.NosePeakLength.Value;
+		FaceNoseBoneHeight = face.NoseBoneHeight.Value;
+		FaceNosePeakLowering = face.NosePeakLowering.Value;
+		FaceNoseBoneTwist = face.NoseBoneTwist.Value;
+		FaceEyebrowHeight = face.EyebrowHeight.Value;
+		FaceEyebrowDepth = face.EyebrowDepth.Value;
+		FaceCheekboneHeight = face.CheekboneHeight.Value;
+		FaceCheekboneWidth = face.CheekboneWidth.Value;
+		FaceCheeksWidth = face.CheeksWidth.Value;
+		FaceEyes = face.Eyes.Value;
+		FaceLips = face.Lips.Value;
+		FaceJawWidth = face.JawWidth.Value;
+		FaceJawHeight = face.JawHeight.Value;
+		FaceChinLength = face.ChinLength.Value;
+		FaceChinPosition = face.ChinPosition.Value;
+		FaceChinWidth = face.ChinWidth.Value;
+		FaceChinShape = face.ChinShape.Value;
+		FaceNeckThickness = face.NeckThickness.Value;
+		CreatedAt = data.CreatedAt;
+		UpdatedAt = data.UpdatedAt;
+	}
+
+	internal static CharacterModel FromDomain(Character character)
+	{
+		return new CharacterModel(character);
 	}
 }
