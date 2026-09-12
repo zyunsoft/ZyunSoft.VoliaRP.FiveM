@@ -3,12 +3,14 @@ Volia = Volia or {}
 local DimensionEnvironment = Volia.DimensionEnvironment or {}
 Volia.DimensionEnvironment = DimensionEnvironment
 
+local Dimensions = Volia.Dimensions
 local environmentSyncEvent = 'volia:environment:sync'
 local channelSyncEvent = 'volia:environment:channel-sync'
 local environmentRequestEvent = 'volia:environment:request'
 local channelProviders = {}
 local bucketConfigurations = {}
 local nextSnapshotRevision = 0
+local snapshotEpoch = tostring(os.time()) .. ':' .. tostring(GetGameTimer())
 
 local function normalizeBucket(bucket)
 	local normalizedBucket = tonumber(bucket)
@@ -132,6 +134,7 @@ function DimensionEnvironment.createSnapshot(bucket)
 	nextSnapshotRevision = nextSnapshotRevision + 1
 	return {
 		bucket = normalizedBucket,
+		epoch = snapshotEpoch,
 		revision = nextSnapshotRevision,
 		channels = channels,
 	}
@@ -158,49 +161,16 @@ local function createChannelSnapshot(bucket, channel)
 		bucket = normalizedBucket,
 		revision = nextSnapshotRevision,
 		channel = channel,
+		epoch = snapshotEpoch,
 		payload = payload,
 	}
-end
-
----@param playerSource number|string
----@return number|nil
-local function getPlayerBucket(playerSource)
-	local normalizedPlayerSource = tonumber(playerSource)
-	if normalizedPlayerSource == nil
-		or GetPlayerName(normalizedPlayerSource) == nil then
-		return nil
-	end
-
-	return normalizeBucket(
-		GetPlayerRoutingBucket(normalizedPlayerSource)) or 0
-end
-
----@return table<integer, number[]>
-local function getPlayersByBucket()
-	local playersByBucket = {}
-
-	for _, rawPlayerSource in ipairs(GetPlayers()) do
-		local playerSource = tonumber(rawPlayerSource)
-		local bucket = getPlayerBucket(playerSource)
-		if playerSource ~= nil and bucket ~= nil then
-			local players = playersByBucket[bucket]
-			if players == nil then
-				players = {}
-				playersByBucket[bucket] = players
-			end
-
-			players[#players + 1] = playerSource
-		end
-	end
-
-	return playersByBucket
 end
 
 ---@param playerSource number|string
 ---@return boolean
 function DimensionEnvironment.syncPlayer(playerSource)
 	local normalizedPlayerSource = tonumber(playerSource)
-	local bucket = getPlayerBucket(normalizedPlayerSource)
+	local bucket = Dimensions.getPlayerBucket(normalizedPlayerSource)
 	if normalizedPlayerSource == nil or bucket == nil then
 		return false
 	end
@@ -217,7 +187,7 @@ end
 ---@return boolean
 function DimensionEnvironment.syncPlayerChannel(playerSource, channel)
 	local normalizedPlayerSource = tonumber(playerSource)
-	local bucket = getPlayerBucket(normalizedPlayerSource)
+	local bucket = Dimensions.getPlayerBucket(normalizedPlayerSource)
 	local snapshot = bucket ~= nil and createChannelSnapshot(bucket, channel) or nil
 	if normalizedPlayerSource == nil or snapshot == nil then
 		return false
@@ -228,12 +198,9 @@ function DimensionEnvironment.syncPlayerChannel(playerSource, channel)
 end
 
 function DimensionEnvironment.syncAll()
-	for bucket, players in pairs(getPlayersByBucket()) do
-		local snapshot = DimensionEnvironment.createSnapshot(bucket)
-		for _, playerSource in ipairs(players) do
-			TriggerClientEvent(environmentSyncEvent, playerSource, snapshot)
-		end
-	end
+	Dimensions.broadcastToBuckets(
+		environmentSyncEvent,
+		DimensionEnvironment.createSnapshot)
 end
 
 ---@param channel string
@@ -242,14 +209,11 @@ function DimensionEnvironment.syncChannelAll(channel)
 		return
 	end
 
-	for bucket, players in pairs(getPlayersByBucket()) do
-		local snapshot = createChannelSnapshot(bucket, channel)
-		if snapshot ~= nil then
-			for _, playerSource in ipairs(players) do
-				TriggerClientEvent(channelSyncEvent, playerSource, snapshot)
-			end
-		end
-	end
+	Dimensions.broadcastToBuckets(
+		channelSyncEvent,
+		function(bucket)
+			return createChannelSnapshot(bucket, channel)
+		end)
 end
 
 RegisterNetEvent(environmentRequestEvent)

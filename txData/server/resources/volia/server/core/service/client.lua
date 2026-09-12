@@ -52,9 +52,26 @@ end
 ---@param callback fun(data: any|nil, error: ServiceError|nil)|nil
 function Client.execute(operation, callback)
 	local config = ServiceClient.Core.Config
+	local completed = false
+	local timeoutId
+	local function finish(data, error)
+		if completed then return end
+		completed = true
+		if timeoutId ~= nil then ClearTimeout(timeoutId) end
+		complete(callback, data, error)
+	end
+
+	timeoutId = SetTimeout(config.requestTimeoutMilliseconds, function()
+		timeoutId = nil
+		finish(nil, ServiceClient.Core.Errors.create(
+			'request_timeout',
+			'Час очікування відповіді від сервісу вичерпано.',
+			nil,
+			{ operation = operation.operation }))
+	end)
 
 	if config.baseAddress == '' then
-		return complete(callback, nil, ServiceClient.Core.Errors.create(
+		return finish(nil, ServiceClient.Core.Errors.create(
 			'configuration_error',
 			'Не налаштовано Service__BaseAddress.',
 			nil,
@@ -74,8 +91,9 @@ function Client.execute(operation, callback)
 	}
 
 	ServiceClient.Core.Middleware.run(context, function(middlewareError)
+		if completed then return end
 		if middlewareError ~= nil then
-			return complete(callback, nil, middlewareError)
+			return finish(nil, middlewareError)
 		end
 
 		local payload = ''
@@ -84,7 +102,7 @@ function Client.execute(operation, callback)
 			local ok, encoded = pcall(json.encode, context.body)
 
 			if not ok then
-				return complete(callback, nil, ServiceClient.Core.Errors.create(
+				return finish(nil, ServiceClient.Core.Errors.create(
 					'serialization_error',
 					'Не вдалося серіалізувати тіло запиту.',
 					nil,
@@ -98,18 +116,18 @@ function Client.execute(operation, callback)
 		PerformHttpRequest(
 			context.url,
 			function(status, body, _, transportError)
+				if completed then return end
 				local data, responseError = ServiceClient.Core.Response.parse(
 					status,
 					body,
 					transportError)
 
-				complete(callback, data, responseError)
+				finish(data, responseError)
 			end,
 			context.method,
 			payload,
 			context.headers,
 			{
-				timeout = config.requestTimeoutMilliseconds,
 				followLocation = true,
 			})
 	end)

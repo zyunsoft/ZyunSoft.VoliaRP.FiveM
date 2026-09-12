@@ -17,6 +17,7 @@ local lastProfileRequestErrorKey
 local forecastRequestInProgress = false
 local lastForecastRequestErrorKey
 local latestForecast
+local startupRetryDelayMilliseconds = 5000
 
 local halloweenEnabled = GetConvarBool('World__Halloween__Enabled', true)
 local halloweenPeriodStart = GetConvar('World__Halloween__PeriodStart', '10-30')
@@ -459,28 +460,27 @@ local function loadCurrentProfile()
 		method = 'GET',
 	}, function(response, error)
 		profileRequestInProgress = false
+		if error == nil and not WorldWeather.setCurrent(response) then
+			error = ServiceClient.Core.Errors.create(
+				'invalid_weather_profile', 'Сервіс повернув некоректний погодний профіль.', nil, nil)
+		end
 
 		if error ~= nil then
 			local errorKey = ('%s:%s'):format(
 				tostring(error.code),
-				tostring(error.message))
+				ServiceClient.Core.Errors.describe(error))
 			if errorKey ~= lastProfileRequestErrorKey then
 				lastProfileRequestErrorKey = errorKey
 				Volia.Logger.warn(
 					('Не вдалося отримати актуальну погоду [%s]: %s'):format(
 						tostring(error.code),
-						tostring(error.message)))
+						ServiceClient.Core.Errors.describe(error)))
 			end
+			SetTimeout(startupRetryDelayMilliseconds, loadCurrentProfile)
 			return
 		end
 
 		lastProfileRequestErrorKey = nil
-
-		if response ~= nil then
-			if not WorldWeather.setCurrent(response) then
-				Volia.Logger.error('Сервіс повернув некоректний погодний профіль.')
-			end
-		end
 	end)
 end
 
@@ -497,31 +497,27 @@ local function loadForecast()
 		method = 'GET',
 	}, function(response, error)
 		forecastRequestInProgress = false
+		if error == nil and (type(response) ~= 'table' or type(response.days) ~= 'table') then
+			error = ServiceClient.Core.Errors.create(
+				'invalid_weather_forecast', 'Сервіс повернув некоректний прогноз погоди.', nil, nil)
+		end
 
 		if error ~= nil then
 			local errorKey = ('%s:%s'):format(
 				tostring(error.code),
-				tostring(error.message))
+				ServiceClient.Core.Errors.describe(error))
 			if errorKey ~= lastForecastRequestErrorKey then
 				lastForecastRequestErrorKey = errorKey
 				Volia.Logger.warn(
 					('Не вдалося отримати прогноз погоди [%s]: %s'):format(
 						tostring(error.code),
-						tostring(error.message)))
+						ServiceClient.Core.Errors.describe(error)))
 			end
+			SetTimeout(startupRetryDelayMilliseconds, loadForecast)
 			return
 		end
 
 		lastForecastRequestErrorKey = nil
-
-		if response == nil then
-			return
-		end
-
-		if type(response) ~= 'table' or type(response.days) ~= 'table' then
-			Volia.Logger.error('Сервіс повернув некоректний прогноз погоди.')
-			return
-		end
 
 		latestForecast = response
 	end)

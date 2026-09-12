@@ -106,7 +106,7 @@ DimensionEnvironment.on('time', function(payload, snapshot)
 		currentTime = nil
 		kyivTime = nil
 		notifyChanged()
-		return
+		return false
 	end
 
 	local seconds = normalizeSeconds(payload.seconds)
@@ -114,7 +114,7 @@ DimensionEnvironment.on('time', function(payload, snapshot)
 		currentTime = nil
 		kyivTime = nil
 		notifyChanged()
-		return
+		return false
 	end
 
 	currentTime = {
@@ -134,7 +134,9 @@ DimensionEnvironment.on('time', function(payload, snapshot)
 		receivedAt = GetGameTimer(),
 	} or nil
 
+	NetworkOverrideClockTime(math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
 	notifyChanged()
+	return true
 end)
 
 CreateThread(function()

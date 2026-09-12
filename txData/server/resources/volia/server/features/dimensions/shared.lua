@@ -11,6 +11,10 @@ local function configureSharedDimension(dimension)
 	SetRoutingBucketEntityLockdownMode(dimension.bucket, 'strict')
 	DimensionEnvironment.configure(
 		dimension.bucket,
+		'time',
+		{ mode = 'kyiv' })
+	DimensionEnvironment.configure(
+		dimension.bucket,
 		'weather',
 		{ mode = 'live' })
 	dimension.autoRelease = false

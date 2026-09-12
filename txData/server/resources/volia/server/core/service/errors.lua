@@ -21,4 +21,15 @@ function Errors.create(code, message, status, details)
 	}
 end
 
+---@param error ServiceError
+---@return string
+function Errors.describe(error)
+	local details = error.details
+	local transportError = type(details) == 'table' and details.transportError or nil
+	if type(transportError) == 'string' and transportError ~= '' then
+		return tostring(error.message) .. ' (' .. transportError .. ')'
+	end
+	return tostring(error.message)
+end
+
 ServiceClient.Core.Errors = Errors

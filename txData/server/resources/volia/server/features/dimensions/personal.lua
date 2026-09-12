@@ -8,9 +8,8 @@ local PersonalDimensions = {}
 Volia.PersonalDimensions = PersonalDimensions
 
 local function configurePersonalDimension(dimension)
-	-- Населення і створення мережевих сутностей клієнтом контролюються окремо.
-	SetRoutingBucketEntityLockdownMode(dimension.bucket, 'strict')
 	SetRoutingBucketPopulationEnabled(dimension.bucket, false)
+	SetRoutingBucketEntityLockdownMode(dimension.bucket, 'strict')
 	DimensionEnvironment.configure(
 		dimension.bucket,
 		'time',

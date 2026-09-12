@@ -156,7 +156,7 @@ end
 DimensionEnvironment.on('weather', function(profile)
 	if type(profile) ~= 'table'
 		or type(profile.weatherType) ~= 'string' then
-		return
+		return false
 	end
 
 	currentProfile = profile
@@ -171,6 +171,7 @@ DimensionEnvironment.on('weather', function(profile)
 					tostring(errorMessage)))
 		end
 	end
+	return true
 end)
 
 -- Не залежимо від порядку старту server/client event: якщо перший snapshot

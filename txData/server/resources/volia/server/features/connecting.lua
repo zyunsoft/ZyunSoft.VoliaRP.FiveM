@@ -3,6 +3,7 @@ local PlayerConnection = ServiceClient.Server.PlayerConnection or {}
 local Identifiers = Volia.Player.Identifiers
 local State = Volia.Player.State
 local connections = {}
+local pendingConnections = {}
 
 ---@class PlayerConnectionResponse
 ---@field userId integer
@@ -36,6 +37,22 @@ function PlayerConnection.get(playerSource)
 	return connections[tostring(playerSource)]
 end
 
+-- Викликається до запуску сесії: oldID належить playerConnecting,
+-- playerSource — вже остаточний мережевий ідентифікатор.
+function PlayerConnection.bind(playerSource, oldID)
+	local key = tostring(oldID)
+	local pending = pendingConnections[key]
+	if pending == nil or pending.response == nil then return false end
+	if GetPlayerName(playerSource) == nil then return false end
+	local license = Identifiers.getLicense(Identifiers.read(playerSource))
+	if license ~= pending.license then return false end
+	if not State.setUserId(playerSource, pending.response.userId) then return false end
+
+	connections[tostring(playerSource)] = pending.response
+	pendingConnections[key] = nil
+	return true
+end
+
 AddEventHandler('playerConnecting', function(_, _, deferrals)
 	local playerSource = source
 	local unavailableMessage =
@@ -52,12 +69,25 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 			'Не вдалося отримати обов’язкові ідентифікатори підключення. Перезапустіть FiveM і повторіть спробу')
 	end
 
+	local key = tostring(playerSource)
+	local pending = { license = license }
+	pendingConnections[key] = pending
+	local function isCurrent()
+		return pendingConnections[key] == pending
+	end
+	-- Незавершене завантаження клієнта не має утримувати контекст назавжди.
+	SetTimeout(300000, function()
+		if isCurrent() then pendingConnections[key] = nil end
+	end)
+
 	PlayerConnection.resolve(identifiers, function(response, connectionError)
+		if not isCurrent() then return end
 		if connectionError ~= nil then
+			pendingConnections[key] = nil
 			Volia.Logger.warning(
 				('Не вдалося підготувати гравця до підключення [%s]: %s'):format(
 					tostring(connectionError.code),
-					tostring(connectionError.message)))
+					ServiceClient.Core.Errors.describe(connectionError)))
 
 			Wait(0)
 			return deferrals.done(
@@ -66,19 +96,15 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 					unavailableMessage))
 		end
 
-		if response == nil
+		if type(response) ~= 'table'
 			or response.userId == nil
 			or type(response.characters) ~= 'table' then
 			Volia.Logger.error('Сервіс не повернув повний контекст користувача')
+			pendingConnections[key] = nil
 			return deferrals.done(unavailableMessage)
 		end
 
-		if not State.setUserId(playerSource, response.userId) then
-			Volia.Logger.error('Не вдалося отримати серверний контекст гравця')
-			return deferrals.done(unavailableMessage)
-		end
-
-		connections[tostring(playerSource)] = response
+		pending.response = response
 
 		deferrals.done()
 	end)
@@ -86,4 +112,5 @@ end)
 
 AddEventHandler('playerDropped', function()
 	connections[tostring(source)] = nil
+	pendingConnections[tostring(source)] = nil
 end)

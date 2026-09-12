@@ -17,6 +17,7 @@ local usedBuckets = {}
 local isRestoring = false
 local playerAssignedHandlers = {}
 local dimensionReleasedHandlers = {}
+local numericBucket
 
 ---@alias DimensionType string
 ---@alias DimensionRestoreHandler fun(dimension: Dimension)
@@ -65,9 +66,84 @@ local function playerExists(playerSource)
 		and GetPlayerName(normalizedPlayerSource) ~= nil
 end
 
+---@param playerSource number|string
+---@return integer|nil
+function Dimensions.getPlayerBucket(playerSource)
+	local normalizedPlayerSource = normalizePlayerSource(playerSource)
+	if normalizedPlayerSource == nil or not playerExists(normalizedPlayerSource) then
+		return nil
+	end
+
+	return numericBucket(GetPlayerRoutingBucket(normalizedPlayerSource))
+		or Dimensions.BaseBucket
+end
+
+---@return table<integer, number[]>
+local function getPlayersByBucket()
+	local playersByBucket = {}
+
+	for _, rawPlayerSource in ipairs(GetPlayers()) do
+		local playerSource = tonumber(rawPlayerSource)
+		local bucket = playerSource ~= nil and Dimensions.getPlayerBucket(playerSource) or nil
+		if bucket ~= nil then
+			local players = playersByBucket[bucket]
+			if players == nil then
+				players = {}
+				playersByBucket[bucket] = players
+			end
+
+			players[#players + 1] = playerSource
+		end
+	end
+
+	return playersByBucket
+end
+
+---@param bucket integer|number|string
+---@param eventName string
+---@param payload any
+---@return integer
+function Dimensions.broadcastToBucket(bucket, eventName, payload)
+	local normalizedBucket = numericBucket(bucket)
+	if normalizedBucket == nil or type(eventName) ~= 'string' or eventName == '' then
+		return 0
+	end
+
+	local players = getPlayersByBucket()[normalizedBucket] or {}
+	for _, playerSource in ipairs(players) do
+		TriggerClientEvent(eventName, playerSource, payload)
+	end
+
+	return #players
+end
+
+---@param eventName string
+---@param payloadFactory fun(bucket: integer): any|nil
+---@return integer
+function Dimensions.broadcastToBuckets(eventName, payloadFactory)
+	if type(eventName) ~= 'string'
+		or eventName == ''
+		or type(payloadFactory) ~= 'function' then
+		return 0
+	end
+
+	local delivered = 0
+	for bucket, players in pairs(getPlayersByBucket()) do
+		local payload = payloadFactory(bucket)
+		if payload ~= nil then
+			for _, playerSource in ipairs(players) do
+				TriggerClientEvent(eventName, playerSource, payload)
+				delivered = delivered + 1
+			end
+		end
+	end
+
+	return delivered
+end
+
 ---@param value number|string|nil
 ---@return integer|nil
-local function numericBucket(value)
+numericBucket = function(value)
 	local bucket = tonumber(value)
 	if bucket == nil or bucket < Dimensions.BaseBucket or bucket % 1 ~= 0 then
 		return nil
@@ -492,11 +568,7 @@ function Dimensions.getPlayer(playerSource)
 		return nil
 	end
 
-	local bucket = numericBucket(
-		GetPlayerRoutingBucket(normalizedPlayerSource))
-	if bucket == nil then
-		bucket = Dimensions.BaseBucket
-	end
+	local bucket = Dimensions.getPlayerBucket(normalizedPlayerSource)
 	local dimension = dimensionsByBucket[bucket]
 
 	if dimension ~= nil then

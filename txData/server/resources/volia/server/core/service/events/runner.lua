@@ -10,7 +10,7 @@ local function getErrorKey(error)
 		return nil
 	end
 
-	return ('%s:%s'):format(tostring(error.code), tostring(error.message))
+	return ('%s:%s'):format(tostring(error.code), ServiceClient.Core.Errors.describe(error))
 end
 
 local function logPollFailure(error)
@@ -24,7 +24,7 @@ local function logPollFailure(error)
 	Volia.Logger.error(
 		('Не вдалося опитати сервіс подій [%s]: %s'):format(
 			tostring(error.code),
-			tostring(error.message)))
+			ServiceClient.Core.Errors.describe(error)))
 end
 
 ---@param request function(callback: fun(response: any|nil, error: ServiceError|nil))
