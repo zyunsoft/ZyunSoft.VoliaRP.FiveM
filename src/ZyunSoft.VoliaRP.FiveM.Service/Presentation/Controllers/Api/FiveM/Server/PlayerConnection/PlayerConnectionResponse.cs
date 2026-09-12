@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
+using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server.PlayerConnection;
 
@@ -8,4 +9,6 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Serv
 public sealed class PlayerConnectionResponse
 {
 	public required UserId UserId { get; init; }
+
+	public required IReadOnlyList<CharacterModel> Characters { get; init; }
 }

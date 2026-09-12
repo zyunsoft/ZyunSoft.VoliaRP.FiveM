@@ -9,7 +9,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence;
@@ -102,8 +101,6 @@ internal sealed class InventoryItemPersistence(
 			AND content.inventory_type = @InventoryType
 			AND definition.type = @ItemType
 			AND (@IncludeRemoved OR item.quantity > 0)
-			AND (@DefinitionCodesCount = 0 OR definition.code = ANY(@DefinitionCodes))
-		ORDER BY content.slot_index;
 		""";
 
 	private const string InsertSql = """
@@ -173,22 +170,28 @@ internal sealed class InventoryItemPersistence(
 	{
 		ArgumentNullException.ThrowIfNull(definitionCodes);
 
-		var parameters = new
+		DynamicParameters parameters = new();
+		parameters.Add("OwnerType", (short)inventoryId.OwnerType);
+		parameters.Add("OwnerId", inventoryId.OwnerId);
+		parameters.Add("InventoryType", (short)inventoryId.Type);
+		parameters.Add("ItemType", (short)type);
+		parameters.Add("IncludeRemoved", includeRemoved);
+		string[] definitionCodeArray = [.. definitionCodes];
+
+		var sql = definitionCodeArray.Length == 0
+			? $"{SelectByInventoryAndTypeSql}\nORDER BY content.slot_index;"
+			: $"{SelectByInventoryAndTypeSql}\n\t\t\tAND definition.code IN ({string.Join(", ", definitionCodeArray.Select((_, index) => $"@DefinitionCode{index}"))})\n\t\tORDER BY content.slot_index;";
+
+		for (var index = 0; index < definitionCodeArray.Length; index++)
 		{
-			OwnerType = (short)inventoryId.OwnerType,
-			inventoryId.OwnerId,
-			InventoryType = (short)inventoryId.Type,
-			ItemType = (short)type,
-			IncludeRemoved = includeRemoved,
-			DefinitionCodes = definitionCodes.ToArray(),
-			DefinitionCodesCount = definitionCodes.Count
-		};
+			parameters.Add($"DefinitionCode{index}", definitionCodeArray[index]);
+		}
 
 		IReadOnlyList<InventoryItemWithDefinitionModel> models;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
 			models = [.. await transactionConnection.QueryAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
-				SelectByInventoryAndTypeSql,
+				sql,
 				parameters,
 				postgreSqlTransaction.Transaction,
 				cancellationToken: cancellationToken))];
@@ -197,7 +200,7 @@ internal sealed class InventoryItemPersistence(
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
 			models = [.. await connection.QueryAsync<InventoryItemWithDefinitionModel>(new CommandDefinition(
-				SelectByInventoryAndTypeSql,
+				sql,
 				parameters,
 				cancellationToken: cancellationToken))];
 		}

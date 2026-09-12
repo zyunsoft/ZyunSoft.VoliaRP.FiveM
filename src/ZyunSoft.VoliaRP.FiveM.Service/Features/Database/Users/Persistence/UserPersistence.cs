@@ -5,7 +5,6 @@ using Npgsql;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identifiers.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Persistence;
@@ -172,7 +171,7 @@ internal sealed class UserPersistence(
 		UserId? id,
 		CancellationToken cancellationToken)
 	{
-		UserDataModel model = UserDataModel.FromDomain(data);
+		UserModel model = UserModel.FromData(data);
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
 			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
 		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction

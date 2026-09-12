@@ -58,6 +58,42 @@ public sealed class CreateCharactersMigration : InventoryMigration
 				InventorySeedValues.CharacterItemType,
 				0,
 				false,
+				1),
+			new InventoryItemDefinitionSeed(
+				"character.appearance.hair",
+				InventorySeedValues.CharacterHairItemType,
+				0,
+				false,
+				1),
+			new InventoryItemDefinitionSeed(
+				"character.appearance.facial_hair",
+				InventorySeedValues.CharacterBeardItemType,
+				0,
+				false,
+				1),
+			new InventoryItemDefinitionSeed(
+				"character.appearance.eyebrows",
+				InventorySeedValues.CharacterEyebrowItemType,
+				0,
+				false,
+				1),
+			new InventoryItemDefinitionSeed(
+				"character.appearance.makeup",
+				InventorySeedValues.CharacterMakeupItemType,
+				0,
+				false,
+				1),
+			new InventoryItemDefinitionSeed(
+				"character.appearance.blush",
+				InventorySeedValues.CharacterBlushItemType,
+				0,
+				false,
+				1),
+			new InventoryItemDefinitionSeed(
+				"character.appearance.lipstick",
+				InventorySeedValues.CharacterLipstickItemType,
+				0,
+				false,
 				1));
 	}
 

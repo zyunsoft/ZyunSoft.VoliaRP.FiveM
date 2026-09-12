@@ -12,6 +12,8 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appear
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
+using CharacterAppearanceItemTattooPersistenceModel = ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data.CharacterAppearanceItemTattooModel;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Persistence;
 
 /// <summary>
@@ -146,10 +148,10 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemTattooModel? model;
+		CharacterAppearanceItemTattooPersistenceModel? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooModel>(new CommandDefinition(
+			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooPersistenceModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				postgreSqlTransaction.Transaction,
@@ -158,7 +160,7 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		else
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooModel>(new CommandDefinition(
+			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooPersistenceModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				cancellationToken: cancellationToken));

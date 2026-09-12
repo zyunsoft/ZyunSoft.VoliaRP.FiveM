@@ -4,8 +4,6 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries.CountryCode;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Persistence.Models;
-
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Persistence;
 
@@ -40,9 +38,7 @@ internal sealed class CountryPersistence(
 			new { CountryCode = countryCode.Value },
 			cancellationToken: cancellationToken));
 
-		Country? country = model is null
-			? null
-			: new Country(new CountryId(model.CountryId!.Value), new CountryCode(model.CountryCode));
+		Country? country = model?.ToDomain();
 
 		await cache.StoreAsync(countryCode, country, cancellationToken);
 		return country;

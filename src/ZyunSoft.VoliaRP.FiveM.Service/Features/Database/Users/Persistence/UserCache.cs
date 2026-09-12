@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 

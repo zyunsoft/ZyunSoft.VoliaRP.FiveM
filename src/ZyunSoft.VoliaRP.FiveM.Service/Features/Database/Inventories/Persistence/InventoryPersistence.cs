@@ -3,11 +3,11 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Persistence;
@@ -164,12 +164,12 @@ internal sealed class InventoryPersistence(
 			UpsertSql,
 			new
 			{
-				model.Inventory.OwnerType,
-				model.Inventory.OwnerId,
-				model.Inventory.Type,
-				model.Inventory.CurrentWeightGrams,
-				model.Inventory.CreatedAt,
-				model.Inventory.UpdatedAt
+				model.OwnerType,
+				model.OwnerId,
+				model.Type,
+				model.CurrentWeightGrams,
+				model.CreatedAt,
+				model.UpdatedAt
 			},
 			transaction,
 			cancellationToken: cancellationToken));
@@ -192,7 +192,7 @@ internal sealed class InventoryPersistence(
 		CancellationToken cancellationToken,
 		bool forUpdate = false)
 	{
-		InventoryDataModel? inventory = await connection.QuerySingleOrDefaultAsync<InventoryDataModel>(new CommandDefinition(
+		InventoryModel? inventory = await connection.QuerySingleOrDefaultAsync<InventoryModel>(new CommandDefinition(
 			forUpdate ? SelectForUpdateSql : SelectSql,
 			new
 			{
@@ -220,7 +220,12 @@ internal sealed class InventoryPersistence(
 
 		return new InventoryModel
 		{
-			Inventory = inventory,
+			OwnerType = inventory.OwnerType,
+			OwnerId = inventory.OwnerId,
+			Type = inventory.Type,
+			CurrentWeightGrams = inventory.CurrentWeightGrams,
+			CreatedAt = inventory.CreatedAt,
+			UpdatedAt = inventory.UpdatedAt,
 			Template = template,
 			Contents = contents
 		};

@@ -2,9 +2,11 @@ local ServiceClient = Volia.ServiceClient
 local PlayerConnection = ServiceClient.Server.PlayerConnection or {}
 local Identifiers = Volia.Player.Identifiers
 local State = Volia.Player.State
+local connections = {}
 
 ---@class PlayerConnectionResponse
 ---@field userId integer
+---@field characters table[]
 
 ---@param identifiers VoliaPlayerIdentifierMap
 ---@param callback fun(response: PlayerConnectionResponse|nil, error: ServiceError|nil)|nil
@@ -27,6 +29,12 @@ function PlayerConnection.resolve(identifiers, callback)
 end
 
 ServiceClient.Server.PlayerConnection = PlayerConnection
+
+---@param playerSource number
+---@return PlayerConnectionResponse|nil
+function PlayerConnection.get(playerSource)
+	return connections[tostring(playerSource)]
+end
 
 AddEventHandler('playerConnecting', function(_, _, deferrals)
 	local playerSource = source
@@ -58,8 +66,10 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 					unavailableMessage))
 		end
 
-		if response == nil or response.userId == nil then
-			Volia.Logger.error('Сервіс не повернув ідентифікатор користувача')
+		if response == nil
+			or response.userId == nil
+			or type(response.characters) ~= 'table' then
+			Volia.Logger.error('Сервіс не повернув повний контекст користувача')
 			return deferrals.done(unavailableMessage)
 		end
 
@@ -68,6 +78,12 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 			return deferrals.done(unavailableMessage)
 		end
 
+		connections[tostring(playerSource)] = response
+
 		deferrals.done()
 	end)
+end)
+
+AddEventHandler('playerDropped', function()
+	connections[tostring(source)] = nil
 end)

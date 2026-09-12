@@ -1,0 +1,50 @@
+<div class='ui-application' x-data='uiApplication'>
+	<main class='ui-screen-host' x-html='activeScreenTemplate'></main>
+
+	<div class='ui-overlay-layer' aria-live='polite'>
+		<template x-for='overlay in overlays' :key='overlay.instanceId'>
+			<section
+				class='ui-overlay'
+				:class='`ui-overlay--${overlay.presentation}`'
+				:aria-label='overlay.definitionId'
+				x-on:click='if ($event.target === $event.currentTarget && overlay.closeOnBackdrop) closeOverlay(overlay.instanceId)'
+			>
+				<div class='ui-overlay__content' x-html='overlay.template'></div>
+			</section>
+		</template>
+	</div>
+
+	<div class='ui-notification-layer' aria-live='polite' aria-atomic='false'>
+		<template x-for='notification in notifications' :key='notification.id'>
+			<article
+				class='ui-notification'
+				:class='`ui-notification--${notification.type}`'
+				:role="notification.type === 'error' ? 'alert' : 'status'"
+			>
+				<div class='ui-notification__body'>
+					<strong x-show='notification.title' x-text='notification.title'></strong>
+					<span x-text='notification.message'></span>
+				</div>
+
+				<template x-if='notification.action'>
+					<button
+						class='ui-notification__action'
+						type='button'
+						x-text='notification.action.label'
+						x-on:click='notification.action.run()'
+					></button>
+				</template>
+
+				<button
+					class='ui-notification__close'
+					x-show='notification.dismissible !== false'
+					type='button'
+					aria-label='Закрити сповіщення'
+					x-on:click='dismissNotification(notification.id)'
+				>
+					<iconify-icon icon='lucide:x' width='16' height='16'></iconify-icon>
+				</button>
+			</article>
+		</template>
+	</div>
+</div>

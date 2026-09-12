@@ -10,6 +10,8 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appear
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
+using CharacterAppearanceItemHairPersistenceModel = ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Data.CharacterAppearanceItemHairModel;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Persistence;
 
 /// <summary>
@@ -144,10 +146,10 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemHairModel? model;
+		CharacterAppearanceItemHairPersistenceModel? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairModel>(new CommandDefinition(
+			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairPersistenceModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				postgreSqlTransaction.Transaction,
@@ -156,7 +158,7 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		else
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairModel>(new CommandDefinition(
+			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairPersistenceModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				cancellationToken: cancellationToken));

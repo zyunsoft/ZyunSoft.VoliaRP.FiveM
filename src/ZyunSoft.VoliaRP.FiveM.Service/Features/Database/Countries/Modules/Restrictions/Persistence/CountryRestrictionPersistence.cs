@@ -3,8 +3,6 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Modules.Restrictions.Persistence.Models;
-
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Modules.Restrictions.Persistence;
 
@@ -39,9 +37,7 @@ internal sealed class CountryRestrictionPersistence(
 			new { CountryId = countryId.Value },
 			cancellationToken: cancellationToken));
 
-		CountryRestriction? restriction = model is null
-			? null
-			: new CountryRestriction(new CountryId(model.CountryId), model.Reason!);
+		CountryRestriction? restriction = model?.ToDomain();
 
 		await cache.StoreAsync(countryId, restriction, cancellationToken);
 		return restriction;

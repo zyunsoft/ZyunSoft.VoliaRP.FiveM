@@ -92,7 +92,6 @@ end
 
 AddEventHandler('playerSpawned', function()
 	if activeSpawnAttempt == nil then
-		ShutdownLoadingScreenNui()
 		return
 	end
 

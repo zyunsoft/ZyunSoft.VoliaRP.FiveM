@@ -1,9 +1,11 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Save;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Rename;
 
 /// <summary>
 /// Перейменовує персонажа.
 /// </summary>
-public sealed class CharacterRenameUseCase(CharacterRepository characterRepository)
+public sealed class CharacterRenameUseCase(CharacterSaveService characterSaveService)
 {
 	public async Task<Character> ExecuteAsync(
 		CharacterRenameParameters parameters,
@@ -12,6 +14,8 @@ public sealed class CharacterRenameUseCase(CharacterRepository characterReposito
 		ArgumentNullException.ThrowIfNull(parameters);
 
 		parameters.Character.Rename(parameters.Name);
-		return await characterRepository.SaveAsync(parameters.Character, cancellationToken);
+		return await characterSaveService.ExecuteAsync(
+			new CharacterSaveParameters(parameters.Character),
+			cancellationToken);
 	}
 }

@@ -76,7 +76,7 @@ public sealed class UserResolveWorkflow(
 			InventoryItem characterItem = (await createItem.ExecuteAsync(
 				new InventoryItemCreateParameters(
 					userInventory,
-					InventoryItemCodes.Character,
+					InventoryItemCode.Character,
 					1,
 					new InventoryOperationContext(
 						InventoryOperationSourceType.UserRegistration,

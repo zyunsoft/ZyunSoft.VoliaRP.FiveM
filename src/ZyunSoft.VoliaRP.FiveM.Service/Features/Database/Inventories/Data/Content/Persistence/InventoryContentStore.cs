@@ -27,14 +27,6 @@ internal sealed class InventoryContentStore(
 		ORDER BY slot_index;
 		""";
 
-	private const string DeleteSlotsSql = """
-		DELETE FROM inventory_contents
-		WHERE owner_type = @OwnerType
-			AND owner_id = @OwnerId
-			AND inventory_type = @Type
-			AND slot_index IN @SlotIndexes;
-		""";
-
 	internal async Task<IReadOnlyList<InventoryContentModel>> FindAsync(
 		InventoryId id,
 		CancellationToken cancellationToken = default)
@@ -98,15 +90,25 @@ internal sealed class InventoryContentStore(
 				.Select(content => content.SlotIndex)];
 		if (slotsToDelete.Length > 0)
 		{
+			DynamicParameters deleteParameters = new();
+			deleteParameters.Add("OwnerType", (short)id.OwnerType);
+			deleteParameters.Add("OwnerId", id.OwnerId);
+			deleteParameters.Add("Type", (short)id.Type);
+			var slotParameters = string.Join(", ", slotsToDelete.Select((_, index) => $"@SlotIndex{index}"));
+			for (var index = 0; index < slotsToDelete.Length; index++)
+			{
+				deleteParameters.Add($"SlotIndex{index}", slotsToDelete[index]);
+			}
+
 			_ = await connection.ExecuteAsync(new CommandDefinition(
-				DeleteSlotsSql,
-				new
-				{
-					OwnerType = (short)id.OwnerType,
-					id.OwnerId,
-					Type = (short)id.Type,
-					SlotIndexes = slotsToDelete
-				},
+				$"""
+					DELETE FROM inventory_contents
+					WHERE owner_type = @OwnerType
+						AND owner_id = @OwnerId
+						AND inventory_type = @Type
+						AND slot_index IN ({slotParameters});
+					""",
+				deleteParameters,
 				transaction,
 				cancellationToken: cancellationToken));
 		}
