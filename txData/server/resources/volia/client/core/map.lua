@@ -60,9 +60,17 @@ local function prepareProfile(profile)
 		getRadarOrigin = profile.getRadarOrigin,
 		interior = profile.interior,
 		radarOrigin = profile.radarOrigin or vec2(profile.center.x, profile.center.y),
+		minHeight = tonumber(profile.minHeight),
+		maxHeight = tonumber(profile.maxHeight),
 		heading = math.floor(tonumber(profile.heading) or 0) % 360,
 		zoom = math.floor(tonumber(profile.zoom) or 0),
 	}
+
+	if preparedProfile.minHeight ~= nil
+		and preparedProfile.maxHeight ~= nil
+		and preparedProfile.minHeight > preparedProfile.maxHeight then
+		return nil
+	end
 
 	if preparedProfile.exitRadius == nil
 		or preparedProfile.exitRadius < preparedProfile.enterRadius then
@@ -125,6 +133,18 @@ local function getDistance(profile, playerCoords)
 	return #(playerCoords - profile.center)
 end
 
+local function isWithinHeight(profile, playerCoords)
+	if profile.minHeight ~= nil and playerCoords.z < profile.minHeight then
+		return false
+	end
+
+	if profile.maxHeight ~= nil and playerCoords.z > profile.maxHeight then
+		return false
+	end
+
+	return true
+end
+
 local function profileHasPriority(left, right, playerCoords)
 	if right == nil then
 		return true
@@ -150,7 +170,8 @@ local function resolveProfile(playerCoords)
 	for _, profileName in ipairs(profileOrder) do
 		local profile = profiles[profileName]
 		local radius = profile == activeProfile and profile.exitRadius or profile.enterRadius
-		if getDistance(profile, playerCoords) <= radius
+		if isWithinHeight(profile, playerCoords)
+			and getDistance(profile, playerCoords) <= radius
 			and profileHasPriority(profile, resolvedProfile, playerCoords) then
 			resolvedProfile = profile
 		end

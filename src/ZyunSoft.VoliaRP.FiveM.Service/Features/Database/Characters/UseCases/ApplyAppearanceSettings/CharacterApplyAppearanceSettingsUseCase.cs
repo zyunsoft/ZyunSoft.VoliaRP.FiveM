@@ -1,11 +1,9 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Save;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.ApplyAppearanceSettings;
 
 /// <summary>
 /// Застосовує повний набір налаштувань зовнішності персонажа.
 /// </summary>
-public sealed class CharacterApplyAppearanceSettingsUseCase(CharacterSaveService characterSaveService)
+public sealed class CharacterApplyAppearanceSettingsUseCase(CharacterRepository characterRepository)
 {
 	public async Task<Character> ExecuteAsync(
 		CharacterApplyAppearanceSettingsParameters parameters,
@@ -14,8 +12,6 @@ public sealed class CharacterApplyAppearanceSettingsUseCase(CharacterSaveService
 		ArgumentNullException.ThrowIfNull(parameters);
 
 		parameters.Character.ApplyAppearanceSettings(parameters.AppearanceSettings);
-		return await characterSaveService.ExecuteAsync(
-			new CharacterSaveParameters(parameters.Character),
-			cancellationToken);
+		return await characterRepository.SaveAsync(parameters.Character, cancellationToken);
 	}
 }

@@ -22,6 +22,31 @@ public sealed record CharacterAppearanceSettingFaceFeaturesModel(
 	double ChinShape,
 	double NeckThickness)
 {
+	internal CharacterAppearanceSettingFaceFeatures ToDomain()
+	{
+		return new CharacterAppearanceSettingFaceFeatures(
+			new CharacterAppearanceSettingFaceFeatureValue(NoseWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(NosePeakHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(NosePeakLength),
+			new CharacterAppearanceSettingFaceFeatureValue(NoseBoneHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(NosePeakLowering),
+			new CharacterAppearanceSettingFaceFeatureValue(NoseBoneTwist),
+			new CharacterAppearanceSettingFaceFeatureValue(EyebrowHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(EyebrowDepth),
+			new CharacterAppearanceSettingFaceFeatureValue(CheekboneHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(CheekboneWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(CheeksWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(Eyes),
+			new CharacterAppearanceSettingFaceFeatureValue(Lips),
+			new CharacterAppearanceSettingFaceFeatureValue(JawWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(JawHeight),
+			new CharacterAppearanceSettingFaceFeatureValue(ChinLength),
+			new CharacterAppearanceSettingFaceFeatureValue(ChinPosition),
+			new CharacterAppearanceSettingFaceFeatureValue(ChinWidth),
+			new CharacterAppearanceSettingFaceFeatureValue(ChinShape),
+			new CharacterAppearanceSettingFaceFeatureValue(NeckThickness));
+	}
+
 	public static CharacterAppearanceSettingFaceFeaturesModel FromDomain(
 		CharacterAppearanceSettingFaceFeatures faceFeatures)
 	{

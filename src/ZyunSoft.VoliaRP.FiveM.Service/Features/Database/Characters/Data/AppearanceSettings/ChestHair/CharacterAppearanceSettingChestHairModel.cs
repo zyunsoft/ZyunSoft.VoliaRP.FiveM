@@ -1,3 +1,6 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.ChestHair;
 
 public sealed record CharacterAppearanceSettingChestHairModel(
@@ -5,6 +8,14 @@ public sealed record CharacterAppearanceSettingChestHairModel(
 	short Color,
 	double Opacity)
 {
+	internal CharacterAppearanceSettingChestHair ToDomain()
+	{
+		return new CharacterAppearanceSettingChestHair(
+			new CharacterAppearanceSettingChestHairStyle(Style),
+			new CharacterAppearanceHairColor(Color),
+			new CharacterAppearanceFactor(Opacity));
+	}
+
 	public static CharacterAppearanceSettingChestHairModel FromDomain(
 		CharacterAppearanceSettingChestHair chestHair)
 	{

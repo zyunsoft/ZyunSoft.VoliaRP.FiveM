@@ -4,16 +4,16 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Change.Presentation.Controllers.Api.FiveM.Players.Characters;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.ChangeGender.Presentation.Controllers.Api.FiveM.Players.Characters;
 
 /// <summary>
 /// Змінює базові дані персонажа.
 /// </summary>
-public sealed class CharacterChangeController(
+public sealed class CharacterChangeGenderController(
 	UserRepository userRepository,
 	CharacterRepository characterRepository,
 	InventoryItemEnsureOwnershipCommand inventoryItemEnsureOwnershipCommand,
-	CharacterChangeUseCase characterChangeUseCase)
+	CharacterChangeGenderUseCase characterChangeGenderUseCase)
 	: CharacterControllerBase(
 		userRepository,
 		characterRepository,
@@ -23,7 +23,7 @@ public sealed class CharacterChangeController(
 	public async Task<IActionResult> ChangeAsync(
 		long playerId,
 		long characterId,
-		[FromBody] CharacterChangeRequest request,
+		[FromBody] CharacterChangeGenderRequest request,
 		CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(request);
@@ -33,8 +33,8 @@ public sealed class CharacterChangeController(
 			characterId,
 			cancellationToken);
 
-		_ = await characterChangeUseCase.ExecuteAsync(
-			new CharacterChangeParameters(context.Character, request.Gender),
+		_ = await characterChangeGenderUseCase.ExecuteAsync(
+			new CharacterChangeGenderParameters(context.Character, request.Gender),
 			cancellationToken);
 
 		return NoContent();

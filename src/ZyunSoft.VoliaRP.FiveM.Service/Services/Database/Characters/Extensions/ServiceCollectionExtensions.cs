@@ -1,5 +1,4 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Save.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Extensions;
 
@@ -13,7 +12,6 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
-			.AddGet()
-			.AddSave();
+			.AddGet();
 	}
 }

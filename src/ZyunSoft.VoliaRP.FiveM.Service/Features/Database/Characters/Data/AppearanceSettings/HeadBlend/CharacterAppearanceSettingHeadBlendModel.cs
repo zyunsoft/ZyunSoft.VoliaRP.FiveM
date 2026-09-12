@@ -1,3 +1,6 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.HeadBlend.Heritage;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.HeadBlend;
 
 public sealed record CharacterAppearanceSettingHeadBlendModel(
@@ -11,6 +14,20 @@ public sealed record CharacterAppearanceSettingHeadBlendModel(
 	double SkinMix,
 	double ThirdMix)
 {
+	internal CharacterAppearanceSettingHeadBlend ToDomain()
+	{
+		return new CharacterAppearanceSettingHeadBlend(
+			new CharacterAppearanceSettingHeadBlendHeritage(ShapeFirst),
+			new CharacterAppearanceSettingHeadBlendHeritage(ShapeSecond),
+			new CharacterAppearanceSettingHeadBlendHeritage(ShapeThird),
+			new CharacterAppearanceSettingHeadBlendHeritage(SkinFirst),
+			new CharacterAppearanceSettingHeadBlendHeritage(SkinSecond),
+			new CharacterAppearanceSettingHeadBlendHeritage(SkinThird),
+			new CharacterAppearanceFactor(ShapeMix),
+			new CharacterAppearanceFactor(SkinMix),
+			new CharacterAppearanceFactor(ThirdMix));
+	}
+
 	public static CharacterAppearanceSettingHeadBlendModel FromDomain(
 		CharacterAppearanceSettingHeadBlend headBlend)
 	{

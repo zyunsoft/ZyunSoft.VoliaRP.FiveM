@@ -1,5 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.ApplyAppearanceSettings.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Change.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.ChangeGender.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Rename.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Extensions;
@@ -14,7 +14,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
-			.AddChange()
+			.AddChangeGender()
 			.AddRename()
 			.AddApplyAppearanceSettings();
 	}
