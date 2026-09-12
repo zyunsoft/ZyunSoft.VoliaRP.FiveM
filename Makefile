@@ -30,6 +30,7 @@ help:
 	@echo "  make ui-dev         - Запустити Vite та підключити UI з нього"
 	@echo "  make ui-prod        - Зупинити Vite та повернути зібраний UI"
 	@echo "  make ui-logs        - Перегляд логів Vite"
+	@echo "  make screencapture-build - Зібрати ресурс screencapture"
 	@echo "  make service-up      - Запустити ASP.NET Service з watch"
 	@echo "  make service-down    - Зупинити ASP.NET Service"
 	@echo "  make service-restart - Перезапустити ASP.NET Service"
@@ -121,6 +122,10 @@ ui-prod:
 .PHONY: ui-logs
 ui-logs:
 	$(COMPOSE) logs -f ui
+
+.PHONY: screencapture-build
+screencapture-build:
+	bash tools/build-screencapture.sh
 
 .PHONY: service-up
 service-up:
