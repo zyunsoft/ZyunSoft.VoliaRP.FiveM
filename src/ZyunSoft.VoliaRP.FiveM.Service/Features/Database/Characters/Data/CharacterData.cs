@@ -9,6 +9,7 @@ public sealed record CharacterData(
 	CharacterName Name,
 	CharacterGender Gender,
 	CharacterStatus Status,
+	CharacterPosition Position,
 	CharacterAppearanceSettings AppearanceSettings,
 	DateTimeOffset CreatedAt,
 	DateTimeOffset UpdatedAt)
@@ -21,6 +22,7 @@ public sealed record CharacterData(
 			CharacterName.CreateDefault(gender),
 			gender,
 			CharacterStatus.Creating,
+			CharacterPosition.Default,
 			CharacterAppearanceSettings.CreateDefault(gender),
 			now,
 			now);

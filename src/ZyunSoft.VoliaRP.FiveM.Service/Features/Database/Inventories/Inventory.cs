@@ -1,5 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Exceptions;
@@ -7,6 +5,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;
 

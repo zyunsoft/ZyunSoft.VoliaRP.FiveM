@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.ExternalIdentifiers;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
 
@@ -7,7 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
 /// </summary>
 public sealed class UserData
 {
-	internal static UserData Create(UserIdentifiers identifiers)
+	internal static UserData Create(UserExternalIdentifiers identifiers)
 	{
 		ArgumentNullException.ThrowIfNull(identifiers);
 
@@ -18,7 +18,7 @@ public sealed class UserData
 	/// <summary>
 	/// Зовнішні ідентифікатори користувача.
 	/// </summary>
-	public UserIdentifiers Identifiers { get; }
+	public UserExternalIdentifiers ExternalIdentifiers { get; }
 
 	/// <summary>
 	/// Час створення користувача.
@@ -31,13 +31,13 @@ public sealed class UserData
 	public DateTimeOffset UpdatedAt { get; internal set; }
 
 	internal UserData(
-		UserIdentifiers identifiers,
+		UserExternalIdentifiers identifiers,
 		DateTimeOffset createdAt,
 		DateTimeOffset updatedAt)
 	{
 		ArgumentNullException.ThrowIfNull(identifiers);
 
-		Identifiers = identifiers;
+		ExternalIdentifiers = identifiers;
 		CreatedAt = createdAt;
 		UpdatedAt = updatedAt < createdAt ? createdAt : updatedAt;
 	}

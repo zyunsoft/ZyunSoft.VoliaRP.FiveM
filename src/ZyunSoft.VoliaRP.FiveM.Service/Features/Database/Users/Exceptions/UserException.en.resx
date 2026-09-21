@@ -6,4 +6,5 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="User" xml:space="preserve"><value>User error.</value></data>
   <data name="UserRequired" xml:space="preserve"><value>The user was not found.</value></data>
+  <data name="UserIdInvalid" xml:space="preserve"><value>The user identifier must be greater than zero.</value></data>
 </root>

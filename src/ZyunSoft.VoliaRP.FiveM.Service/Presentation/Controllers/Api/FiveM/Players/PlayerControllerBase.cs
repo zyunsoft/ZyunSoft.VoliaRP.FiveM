@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identity;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players;

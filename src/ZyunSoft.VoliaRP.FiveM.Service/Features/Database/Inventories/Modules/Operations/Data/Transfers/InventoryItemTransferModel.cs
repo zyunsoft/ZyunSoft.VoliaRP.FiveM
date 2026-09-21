@@ -1,7 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Transfers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers;
 
@@ -16,7 +14,7 @@ internal sealed class InventoryItemTransferModel
 
 	public required long ItemInstanceId { get; init; }
 
-	public required int Quantity { get; init; }
+	public required long Quantity { get; init; }
 
 	public required short FromOwnerType { get; init; }
 
@@ -42,14 +40,14 @@ internal sealed class InventoryItemTransferModel
 			new ItemInstanceId(ItemInstanceId),
 			Quantity,
 			new InventoryId(
-				(InventoryOwnerType)FromOwnerType,
+				new InventoryOwnerType(FromOwnerType),
 				FromOwnerId,
 
-				(InventoryType)FromInventoryType),
+				new InventoryType(FromInventoryType)),
 			new InventoryId(
-				(InventoryOwnerType)ToOwnerType,
+				new InventoryOwnerType(ToOwnerType),
 				ToOwnerId,
-				(InventoryType)ToInventoryType),
+				new InventoryType(ToInventoryType)),
 			(InventoryItemTransferReason)Reason,
 			CreatedAt);
 	}
@@ -64,12 +62,12 @@ internal sealed class InventoryItemTransferModel
 			OperationId = transfer.OperationId.Value,
 			ItemInstanceId = transfer.ItemInstanceId.Value,
 			Quantity = transfer.Quantity,
-			FromOwnerType = (short)transfer.From.OwnerType,
+			FromOwnerType = transfer.From.OwnerType.Value,
 			FromOwnerId = transfer.From.OwnerId,
-			FromInventoryType = (short)transfer.From.Type,
-			ToOwnerType = (short)transfer.To.OwnerType,
+			FromInventoryType = transfer.From.Type.Value,
+			ToOwnerType = transfer.To.OwnerType.Value,
 			ToOwnerId = transfer.To.OwnerId,
-			ToInventoryType = (short)transfer.To.Type,
+			ToInventoryType = transfer.To.Type.Value,
 			Reason = (short)transfer.Reason,
 			CreatedAt = transfer.CreatedAt
 		};

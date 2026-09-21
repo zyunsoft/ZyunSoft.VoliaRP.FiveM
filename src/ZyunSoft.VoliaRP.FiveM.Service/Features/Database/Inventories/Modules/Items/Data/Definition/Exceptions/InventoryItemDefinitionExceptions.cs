@@ -25,3 +25,14 @@ public sealed class InventoryItemDefinitionRequiredException : InventoryItemDefi
 	{
 	}
 }
+
+public sealed class InventoryItemDefinitionIdInvalidException : InventoryItemDefinitionException
+{
+	public InventoryItemDefinitionIdInvalidException()
+		: base(
+			"inventory_item_definition_id_invalid",
+			"InventoryItemDefinitionIdInvalid",
+			"Ідентифікатор визначення предмета має бути більшим за нуль.")
+	{
+	}
+}

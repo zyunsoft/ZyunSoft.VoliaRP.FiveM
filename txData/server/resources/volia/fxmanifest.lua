@@ -19,7 +19,10 @@ shared_scripts {
 }
 
 client_scripts {
-	'client/core/player/state.lua',
+	'client/core/player/appearance/common.lua',
+	'client/core/player/appearance/settings.lua',
+	'client/core/player/appearance/items.lua',
+	'client/core/player/appearance/appearance.lua',
 	'client/core/environment.lua',
 	'client/core/map.lua',
 	'client/features/world/time.lua',
@@ -44,8 +47,11 @@ client_scripts {
 	'client/features/interface/branding.lua',
 	'client/features/interface/controls.lua',
 	'client/features/interface/hud.lua',
+	'client/features/interface/map.lua',
 	'client/features/player/spawn.lua',
-	'client/features/player/phase/initial.lua',
+	'client/features/player/characters/pose.lua',
+	'client/features/player/characters/camera.lua',
+	'client/features/player/characters/selection.lua',
 }
 
 server_scripts {
@@ -82,6 +88,7 @@ server_scripts {
 	'server/features/connecting.lua',
 	'server/features/player/phase/manager.lua',
 	'server/features/player/phase/initial.lua',
+	'server/features/player/characters/selection.lua',
 	'server/features/player/phase/environment.lua',
 	'server/workflows/player/session.lua',
 

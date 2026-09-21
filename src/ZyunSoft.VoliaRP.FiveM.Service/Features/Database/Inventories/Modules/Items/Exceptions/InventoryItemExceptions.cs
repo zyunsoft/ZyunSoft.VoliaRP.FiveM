@@ -18,6 +18,17 @@ public abstract class InventoryItemException(
 {
 }
 
+public sealed class InventoryItemTypeInvalidException : InventoryItemException
+{
+	public InventoryItemTypeInvalidException()
+		: base(
+			"inventory_item_type_invalid",
+			"InventoryItemTypeInvalid",
+			"Тип предмета є некоректним.")
+	{
+	}
+}
+
 public sealed class InventoryItemQuantityInvalidException : InventoryItemException
 {
 	public InventoryItemQuantityInvalidException()
@@ -80,6 +91,17 @@ public sealed class InventoryItemSplitQuantityInvalidException : InventoryItemEx
 			"inventory_item_split_quantity_invalid",
 			"InventoryItemSplitQuantityInvalid",
 			"Кількість предметів для нового стосу має бути меншою за поточну кількість.")
+	{
+	}
+}
+
+public sealed class ItemInstanceIdInvalidException : InventoryItemException
+{
+	public ItemInstanceIdInvalidException()
+		: base(
+			"item_instance_id_invalid",
+			"ItemInstanceIdInvalid",
+			"Ідентифікатор екземпляра предмета має бути більшим за нуль.")
 	{
 	}
 }

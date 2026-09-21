@@ -1,6 +1,6 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.ExternalIdentifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identity;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 
@@ -26,7 +26,7 @@ internal sealed record UserModel
 		return new User(
 			new UserId(Id),
 			new UserData(
-				new UserIdentifiers(FiveM, License, Discord),
+				new UserExternalIdentifiers(FiveM, License, Discord),
 				CreatedAt,
 				UpdatedAt));
 	}
@@ -38,9 +38,9 @@ internal sealed record UserModel
 		return new UserModel
 		{
 			Id = id,
-			FiveM = data.Identifiers.FiveM,
-			License = data.Identifiers.License,
-			Discord = data.Identifiers.Discord,
+			FiveM = data.ExternalIdentifiers.FiveM,
+			License = data.ExternalIdentifiers.License,
+			Discord = data.ExternalIdentifiers.Discord,
 			CreatedAt = data.CreatedAt,
 			UpdatedAt = data.UpdatedAt
 		};
@@ -52,9 +52,9 @@ internal sealed record UserModel
 
 		return new UserModel
 		{
-			FiveM = data.Identifiers.FiveM,
-			License = data.Identifiers.License,
-			Discord = data.Identifiers.Discord,
+			FiveM = data.ExternalIdentifiers.FiveM,
+			License = data.ExternalIdentifiers.License,
+			Discord = data.ExternalIdentifiers.Discord,
 			CreatedAt = data.CreatedAt,
 			UpdatedAt = data.UpdatedAt
 		};

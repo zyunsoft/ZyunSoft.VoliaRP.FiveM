@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries.CountryCode;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Modules.Restrictions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.UseCases.EnsureCountryAccess.Exceptions;
 

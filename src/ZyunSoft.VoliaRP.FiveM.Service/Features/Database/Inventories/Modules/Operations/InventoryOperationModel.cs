@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers;
@@ -34,9 +33,9 @@ internal sealed class InventoryOperationModel
 		InventoryOperationData data = new(
 			(InventoryOperationType)Type,
 			new InventoryOperationContext(
-				(InventoryOperationSourceType)SourceType,
+				new InventoryOperationSourceType(SourceType),
 				SourceId,
-				(InventoryOperationActorType)ActorType,
+				new InventoryOperationActorType(ActorType),
 				ActorId),
 			CreatedAt,
 			[.. entries.Select(static entry => entry.ToDomain())],
@@ -53,9 +52,9 @@ internal sealed class InventoryOperationModel
 		{
 			Id = operation.Id.Value,
 			Type = (short)operation.Data.Type,
-			SourceType = (short)operation.Data.Context.SourceType,
+			SourceType = operation.Data.Context.SourceType.Value,
 			SourceId = operation.Data.Context.SourceId,
-			ActorType = (short)operation.Data.Context.ActorType,
+			ActorType = operation.Data.Context.ActorType.Value,
 			ActorId = operation.Data.Context.ActorId,
 			CreatedAt = operation.Data.CreatedAt
 		};

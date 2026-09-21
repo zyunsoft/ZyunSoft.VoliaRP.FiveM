@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories;

@@ -119,6 +119,6 @@ public readonly record struct InventoryItemDefinitionSeed(
 	short Type,
 	long UnitWeightGrams,
 	bool IsStackable,
-	int MaxStackQuantity);
+	long MaxStackQuantity);
 
 public readonly record struct InventoryItemDefinitionKey(string Code);

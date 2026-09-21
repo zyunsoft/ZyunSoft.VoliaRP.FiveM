@@ -1,7 +1,7 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
@@ -10,14 +10,14 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// </summary>
 public sealed record InventoryItemData(
 	InventoryItemDefinition Definition,
-	int Quantity,
+	long Quantity,
 	OperationId CreatedByOperationId,
 	DateTimeOffset CreatedAt,
 	DateTimeOffset UpdatedAt)
 {
 	internal static InventoryItemData CreateFromOperation(
 		InventoryItemDefinition definition,
-		int quantity,
+		long quantity,
 		InventoryOperation creationOperation)
 	{
 		ArgumentNullException.ThrowIfNull(definition);

@@ -1,3 +1,4 @@
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Data;
 
 /// <summary>

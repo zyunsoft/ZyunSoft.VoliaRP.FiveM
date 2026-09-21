@@ -2,6 +2,7 @@ using FluentMigrator;
 
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Characters;
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
@@ -31,67 +32,67 @@ public sealed class CreateCharactersMigration : InventoryMigration
 
 		RemoveInventoryTemplates(
 			new InventoryTemplateKey(
-				InventorySeedValues.UserOwnerType,
-				InventorySeedValues.PrimaryInventoryType),
+				UserInventorySeedValues.OwnerType,
+				UserInventorySeedValues.PrimaryInventoryType),
 			new InventoryTemplateKey(
-				InventorySeedValues.CharacterOwnerType,
-				InventorySeedValues.AppearanceInventoryType));
+				CharacterInventorySeedValues.OwnerType,
+				CharacterInventorySeedValues.AppearanceInventoryType));
 	}
 
 	private void SeedInventoryFoundation()
 	{
 		SeedInventoryTemplates(
 			new InventoryTemplateSeed(
-				InventorySeedValues.UserOwnerType,
-				InventorySeedValues.PrimaryInventoryType,
+				UserInventorySeedValues.OwnerType,
+				UserInventorySeedValues.PrimaryInventoryType,
 				64,
 				null),
 			new InventoryTemplateSeed(
-				InventorySeedValues.CharacterOwnerType,
-				InventorySeedValues.AppearanceInventoryType,
+				CharacterInventorySeedValues.OwnerType,
+				CharacterInventorySeedValues.AppearanceInventoryType,
 				64,
 				null));
 
 		SeedInventoryItemDefinitions(
 			new InventoryItemDefinitionSeed(
 				"character",
-				InventorySeedValues.CharacterItemType,
+				CharacterInventorySeedValues.CharacterItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
 				"character.appearance.hair",
-				InventorySeedValues.CharacterHairItemType,
+				CharacterInventorySeedValues.HairItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
 				"character.appearance.facial_hair",
-				InventorySeedValues.CharacterBeardItemType,
+				CharacterInventorySeedValues.BeardItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
 				"character.appearance.eyebrows",
-				InventorySeedValues.CharacterEyebrowItemType,
+				CharacterInventorySeedValues.EyebrowItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
 				"character.appearance.makeup",
-				InventorySeedValues.CharacterMakeupItemType,
+				CharacterInventorySeedValues.MakeupItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
 				"character.appearance.blush",
-				InventorySeedValues.CharacterBlushItemType,
+				CharacterInventorySeedValues.BlushItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
 				"character.appearance.lipstick",
-				InventorySeedValues.CharacterLipstickItemType,
+				CharacterInventorySeedValues.LipstickItemType,
 				0,
 				false,
 				1));
@@ -115,6 +116,22 @@ public sealed class CreateCharactersMigration : InventoryMigration
 				.AsCustom("smallint CHECK (gender IN (1, 2))")
 				.NotNullable()
 				.WithDefaultValue(1)
+			.WithColumn("position_x")
+				.AsCustom("double precision")
+				.NotNullable()
+				.WithDefaultValue(-1037.71)
+			.WithColumn("position_y")
+				.AsCustom("double precision")
+				.NotNullable()
+				.WithDefaultValue(-2737.46)
+			.WithColumn("position_z")
+				.AsCustom("double precision")
+				.NotNullable()
+				.WithDefaultValue(20.17)
+			.WithColumn("position_heading")
+				.AsCustom("double precision CHECK (position_heading >= 0 AND position_heading < 360)")
+				.NotNullable()
+				.WithDefaultValue(329.0)
 			.WithColumn("eye_color_id")
 				.AsCustom("smallint CHECK (eye_color_id BETWEEN 0 AND 31)")
 				.NotNullable()

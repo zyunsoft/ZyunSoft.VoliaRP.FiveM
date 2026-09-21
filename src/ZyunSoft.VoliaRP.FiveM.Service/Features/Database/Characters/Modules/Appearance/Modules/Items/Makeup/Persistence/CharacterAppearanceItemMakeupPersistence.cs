@@ -2,12 +2,12 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Makeup.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Makeup.Persistence;
@@ -25,8 +25,8 @@ internal sealed class CharacterAppearanceItemMakeupPersistence(
 			definition.name AS Name,
 			definition.collection_code AS CollectionCode,
 			definition.style_id AS StyleId,
-			appearance_instance.item_instance_id AS ItemInstanceId,
-			appearance_instance.color_id AS ColorId,
+			appearance_instance.item_instance_id AS InstanceId,
+			appearance_instance.color_id AS Color,
 			appearance_instance.opacity AS Opacity
 		FROM character_makeup_instances appearance_instance
 		INNER JOIN inventory_item_instances inventory_item
@@ -98,12 +98,15 @@ internal sealed class CharacterAppearanceItemMakeupPersistence(
 		InventoryItemDefinitionId itemDefinitionId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemMakeupDefinitionModel? model = (await QueryDefinitionModelsAsync(
+		CharacterAppearanceItemMakeupModel? model = (await QueryModelsAsync(
 			SelectDefinitionSql,
 			new { ItemDefinitionId = itemDefinitionId.Value },
-			cancellationToken)).SingleOrDefault();
-
-		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+			cancellationToken)).SingleOrDefault() ?? throw new CharacterAppearanceItemRequiredException();
+		return new CharacterAppearanceItemMakeupDefinition(
+			new InventoryItemDefinitionId(model.ItemDefinitionId),
+			model.Name,
+			new CharacterAppearanceItemCollectionCode(model.CollectionCode),
+			new CharacterAppearanceItemIndex(model.StyleId));
 	}
 
 	public override async Task<CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemMakeupDefinition>> GetDefinitionsAsync(
@@ -113,7 +116,7 @@ internal sealed class CharacterAppearanceItemMakeupPersistence(
 		ArgumentNullException.ThrowIfNull(query);
 
 		var pageSize = Math.Clamp(query.Limit, 1, 100);
-		List<CharacterAppearanceItemMakeupDefinitionModel> models = await QueryDefinitionModelsAsync(
+		List<CharacterAppearanceItemMakeupModel> models = await QueryModelsAsync(
 			SelectDefinitionsSql,
 			new
 			{
@@ -130,7 +133,11 @@ internal sealed class CharacterAppearanceItemMakeupPersistence(
 		}
 
 		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemMakeupDefinition>(
-			[.. models.Select(static model => model.ToDomain())],
+			[.. models.Select(static model => new CharacterAppearanceItemMakeupDefinition(
+				new InventoryItemDefinitionId(model.ItemDefinitionId),
+				model.Name,
+				new CharacterAppearanceItemCollectionCode(model.CollectionCode),
+				new CharacterAppearanceItemIndex(model.StyleId)))],
 			hasNextPage ? new InventoryItemDefinitionId(models[^1].ItemDefinitionId) : null);
 	}
 
@@ -202,12 +209,12 @@ internal sealed class CharacterAppearanceItemMakeupPersistence(
 			cancellationToken);
 	}
 
-	private async Task<List<CharacterAppearanceItemMakeupDefinitionModel>> QueryDefinitionModelsAsync(
+	private async Task<List<CharacterAppearanceItemMakeupModel>> QueryModelsAsync(
 		string sql,
 		object parameters,
 		CancellationToken cancellationToken)
 	{
-		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemMakeupDefinitionModel>(
+		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemMakeupModel>(
 			dataSource,
 			postgreSqlTransaction,
 			sql,

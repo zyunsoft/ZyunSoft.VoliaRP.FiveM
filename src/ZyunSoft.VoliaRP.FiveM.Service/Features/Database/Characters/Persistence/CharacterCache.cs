@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 

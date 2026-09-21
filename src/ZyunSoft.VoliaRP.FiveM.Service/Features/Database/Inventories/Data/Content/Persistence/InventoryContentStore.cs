@@ -2,7 +2,6 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
@@ -91,9 +90,9 @@ internal sealed class InventoryContentStore(
 		if (slotsToDelete.Length > 0)
 		{
 			DynamicParameters deleteParameters = new();
-			deleteParameters.Add("OwnerType", (short)id.OwnerType);
+			deleteParameters.Add("OwnerType", id.OwnerType.Value);
 			deleteParameters.Add("OwnerId", id.OwnerId);
-			deleteParameters.Add("Type", (short)id.Type);
+			deleteParameters.Add("Type", id.Type.Value);
 			var slotParameters = string.Join(", ", slotsToDelete.Select((_, index) => $"@SlotIndex{index}"));
 			for (var index = 0; index < slotsToDelete.Length; index++)
 			{
@@ -143,9 +142,9 @@ internal sealed class InventoryContentStore(
 		{
 			InventoryContentModel content = contents[index];
 			values.Add($"(@OwnerType{index}, @OwnerId{index}, @Type{index}, @SlotIndex{index}, @ItemInstanceId{index}, @CreatedAt{index}, @UpdatedAt{index})");
-			parameters.Add($"OwnerType{index}", (short)id.OwnerType);
+			parameters.Add($"OwnerType{index}", id.OwnerType.Value);
 			parameters.Add($"OwnerId{index}", id.OwnerId);
-			parameters.Add($"Type{index}", (short)id.Type);
+			parameters.Add($"Type{index}", id.Type.Value);
 			parameters.Add($"SlotIndex{index}", content.SlotIndex);
 			parameters.Add($"ItemInstanceId{index}", content.ItemInstanceId);
 			parameters.Add($"CreatedAt{index}", content.CreatedAt);
@@ -186,9 +185,9 @@ internal sealed class InventoryContentStore(
 	{
 		return new
 		{
-			OwnerType = (short)id.OwnerType,
+			OwnerType = id.OwnerType.Value,
 			id.OwnerId,
-			Type = (short)id.Type
+			Type = id.Type.Value
 		};
 	}
 }

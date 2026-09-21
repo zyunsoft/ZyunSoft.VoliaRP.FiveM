@@ -6,12 +6,84 @@ Volia.Player.Session = PlayerSession
 
 local PhaseManager = Volia.Player.PhaseManager
 local playerPhase = Volia.Player.Phase
+local State = Volia.Player.State
+local stateKey = Volia.Player.StateKey
 local PlayerConnection = Volia.ServiceClient.Server.PlayerConnection
 local starts = {}
+local pendingOpenRequests = {}
+local startSession
 
-local function startSession(playerSource, oldID)
+local function openCharacterSelection(playerSource)
+	local connection = PlayerConnection.get(playerSource)
+	if connection == nil or type(connection.characters) ~= 'table' then
+		Volia.Logger.error(('Не вдалося відкрити вибір персонажа для гравця %s: відсутній контекст'):format(
+			tostring(playerSource)))
+		return false
+	end
+
+	if not PhaseManager.transition(playerSource, playerPhase.SELECTING_CHARACTER) then
+		Volia.Logger.error(('Не вдалося перевести гравця %s до вибору персонажа'):format(
+			tostring(playerSource)))
+		return false
+	end
+
+	TriggerClientEvent('volia:player:character-selection:open', playerSource, connection.characters)
+	return true
+end
+
+local function requestCharacterSelection(playerSource)
+	local player = tonumber(playerSource)
+	if player == nil or GetPlayerName(player) == nil then return end
+
+	if starts[player] ~= nil then
+		if pendingOpenRequests[player] ~= nil then return end
+
+		local request = {}
+		pendingOpenRequests[player] = request
+		CreateThread(function()
+			while pendingOpenRequests[player] == request
+				and starts[player] ~= nil
+				and GetPlayerName(player) ~= nil do
+				Wait(100)
+			end
+
+			if pendingOpenRequests[player] ~= request then return end
+			pendingOpenRequests[player] = nil
+			requestCharacterSelection(player)
+		end)
+		return
+	end
+
+	if State.get(player, stateKey.PHASE) == playerPhase.SELECTING_CHARACTER then
+		openCharacterSelection(player)
+		return
+	end
+
+	startSession(player)
+end
+
+local function refreshConnection(playerSource)
+	local completed = false
+	local success = false
+	PlayerConnection.refresh(playerSource, function(refreshed)
+		success = refreshed
+		completed = true
+	end)
+
+	local deadline = GetGameTimer() + 15000
+	while not completed
+		and GetPlayerName(playerSource) ~= nil
+		and GetGameTimer() < deadline do
+		Wait(100)
+	end
+
+	return completed and success
+end
+
+startSession = function(playerSource, oldID)
 	local player = tonumber(playerSource)
 	if player == nil then return end
+	if starts[player] ~= nil then return end
 	local attempt = {}
 	starts[player] = attempt
 	CreateThread(function()
@@ -21,6 +93,9 @@ local function startSession(playerSource, oldID)
 				if oldID ~= nil then
 					if not PlayerConnection.bind(player, oldID) then return false end
 					oldID = nil
+				elseif PlayerConnection.get(player) == nil
+					and not refreshConnection(player) then
+					return false
 				end
 				return PlayerSession.start(player)
 			end)
@@ -48,20 +123,28 @@ function PlayerSession.start(playerSource)
 		return false
 	end
 
-	return PhaseManager.transition(
-		normalizedPlayerSource,
-		playerPhase.INITIAL)
+	if not PhaseManager.transition(normalizedPlayerSource, playerPhase.INITIAL) then
+		return false
+	end
+
+	return openCharacterSelection(normalizedPlayerSource)
 end
 
 AddEventHandler('playerJoining', function(oldID)
 	startSession(source, oldID)
 end)
 
-AddEventHandler('playerDropped', function()
-	starts[tonumber(source)] = nil
+RegisterNetEvent('volia:player:character-selection:request-open', function()
+	requestCharacterSelection(source)
 end)
 
-AddEventHandler('onServerResourceStart', function(resourceName)
+AddEventHandler('playerDropped', function()
+	local player = tonumber(source)
+	starts[player] = nil
+	pendingOpenRequests[player] = nil
+end)
+
+AddEventHandler('onResourceStart', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then
 		return
 	end

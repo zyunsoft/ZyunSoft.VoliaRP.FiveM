@@ -1,5 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identity;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
 

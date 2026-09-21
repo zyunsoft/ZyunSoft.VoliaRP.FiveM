@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-@source './**/*.{html,ts}';
+@source './**/*.{html,njk,ts}';
 
 @theme {
 	--font-display: 'Oswald Variable', sans-serif;
@@ -11,147 +11,22 @@
 	display: none !important;
 }
 
+@keyframes ui-notification-progress {
+	from {
+		transform: scaleX(1);
+	}
+
+	to {
+		transform: scaleX(0);
+	}
+}
+
 html,
 body,
 #app {
-	width: 100%;
-	height: 100%;
-	margin: 0;
+	@apply m-0 h-full w-full;
 }
 
 body {
-	overflow: hidden;
-	background: transparent;
-	color: #f8fafc;
-	font-family: var(--font-sans);
-}
-
-.ui-application {
-	position: relative;
-	display: grid;
-	width: 100%;
-	height: 100%;
-	grid-template-areas: 'layer';
-	isolation: isolate;
-}
-
-.ui-screen-host,
-.ui-overlay-layer,
-.ui-notification-layer {
-	grid-area: layer;
-}
-
-.ui-screen-host {
-	position: relative;
-	z-index: 0;
-	min-width: 0;
-	min-height: 0;
-}
-
-.ui-overlay-layer {
-	position: relative;
-	z-index: 100;
-	pointer-events: none;
-}
-
-.ui-overlay {
-	position: absolute;
-	inset: 0;
-	display: grid;
-	pointer-events: auto;
-	background: rgb(2 8 23 / 48%);
-}
-
-.ui-overlay--dialog {
-	place-items: center;
-	padding: 24px;
-}
-
-.ui-overlay--sheet {
-	place-items: end center;
-	padding: 24px;
-}
-
-.ui-overlay--subpage {
-	place-items: stretch;
-}
-
-.ui-overlay__content {
-	max-width: 100%;
-	max-height: 100%;
-}
-
-.ui-notification-layer {
-	position: relative;
-	z-index: 200;
-	display: flex;
-	align-items: flex-end;
-	justify-content: flex-end;
-	gap: 12px;
-	padding: 24px;
-	pointer-events: none;
-}
-
-.ui-notification {
-	display: flex;
-	align-items: flex-start;
-	gap: 16px;
-	width: min(420px, calc(100vw - 48px));
-	pointer-events: auto;
-	border: 1px solid rgb(255 255 255 / 12%);
-	border-radius: 12px;
-	padding: 14px 16px;
-	background: rgb(15 23 42 / 94%);
-	box-shadow: 0 16px 40px rgb(0 0 0 / 28%);
-}
-
-.ui-notification__body {
-	display: grid;
-	flex: 1;
-	gap: 4px;
-}
-
-.ui-notification__body strong {
-	font-weight: 700;
-}
-
-.ui-notification__body span {
-	color: rgb(226 232 240 / 82%);
-	font-size: 0.875rem;
-}
-
-.ui-notification__action,
-.ui-notification__close {
-	flex: 0 0 auto;
-	border: 0;
-	background: transparent;
-	cursor: pointer;
-}
-
-.ui-notification__action {
-	color: #5ee9b5;
-	font-weight: 700;
-}
-
-.ui-notification__close {
-	color: rgb(226 232 240 / 68%);
-}
-
-.ui-notification--success {
-	border-color: rgb(94 233 181 / 42%);
-}
-
-.ui-notification--warning {
-	border-color: rgb(250 204 21 / 42%);
-}
-
-.ui-notification--error {
-	border-color: rgb(248 113 113 / 52%);
-}
-
-@media (max-width: 640px) {
-	.ui-notification-layer {
-		align-items: center;
-		padding: 16px;
-	}
+	@apply overflow-hidden bg-transparent font-sans text-slate-50 select-none;
 }

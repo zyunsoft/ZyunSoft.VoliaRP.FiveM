@@ -5,8 +5,7 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries;
-
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 

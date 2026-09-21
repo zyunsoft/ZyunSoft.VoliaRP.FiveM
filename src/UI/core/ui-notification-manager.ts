@@ -21,6 +21,10 @@ export interface UiNotification extends UiNotificationInput {
 type NotificationListener = (notifications: readonly UiNotification[]) => void;
 
 export class UiNotificationManager {
+	private static readonly maxVisibleNotifications = 5;
+
+	private static readonly defaultDurationMs = 5000;
+
 	private readonly notifications: UiNotification[] = [];
 
 	private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -31,10 +35,10 @@ export class UiNotificationManager {
 
 	push(input: UiNotificationInput): string {
 		const id = `notification:${++this.nextId}`;
-		this.notifications.push({ id, ...input });
+		const durationMs = input.durationMs ?? UiNotificationManager.defaultDurationMs;
+		this.notifications.push({ id, ...input, durationMs });
 		this.notify();
 
-		const durationMs = input.durationMs ?? 4500;
 		if (durationMs > 0) {
 			this.timers.set(
 				id,
@@ -88,19 +92,25 @@ export class UiNotificationManager {
 	}
 
 	snapshot(): readonly UiNotification[] {
-		return this.notifications;
+		return this.notifications.slice(-UiNotificationManager.maxVisibleNotifications);
+	}
+
+	pendingCount(): number {
+		return Math.max(0, this.notifications.length - UiNotificationManager.maxVisibleNotifications);
 	}
 
 	subscribe(listener: NotificationListener): () => void {
 		this.listeners.add(listener);
-		listener(this.notifications);
+		listener(this.snapshot());
 
 		return () => this.listeners.delete(listener);
 	}
 
 	private notify(): void {
+		const visibleNotifications = this.snapshot();
+
 		for (const listener of this.listeners) {
-			listener(this.notifications);
+			listener(visibleNotifications);
 		}
 	}
 }

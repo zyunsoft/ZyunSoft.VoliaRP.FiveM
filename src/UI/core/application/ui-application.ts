@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 
 import type { UiModule } from '../ui-module';
+import { UiKeyboardManager } from '../ui-keyboard-manager';
 import { UiNotificationManager } from '../ui-notification-manager';
 import { UiOverlayManager } from '../ui-overlay-manager';
 import { UiScreenManager } from '../ui-screen-manager';
@@ -12,9 +13,15 @@ export class UiApplication {
 
 	readonly notifications = new UiNotificationManager();
 
+	readonly keyboard = new UiKeyboardManager();
+
 	private readonly modules = new Set<string>();
 
+	private readonly unsubscribeEscape: () => void;
+
 	constructor(modules: readonly UiModule[] = []) {
+		this.unsubscribeEscape = this.keyboard.subscribe('Escape', () => this.overlays.closeTopOnEscape(), { allowInteractiveElement: true });
+
 		for (const module of modules) {
 			this.registerModule(module);
 		}
@@ -29,8 +36,14 @@ export class UiApplication {
 			screens: this.screens,
 			overlays: this.overlays,
 			notifications: this.notifications,
+			keyboard: this.keyboard,
 		});
 		this.modules.add(module.id);
+	}
+
+	destroy(): void {
+		this.unsubscribeEscape();
+		this.keyboard.destroy();
 	}
 
 	createController(): UiApplicationController {
@@ -45,6 +58,8 @@ export class UiApplicationController {
 
 	notifications: ReturnType<UiNotificationManager['snapshot']> = [];
 
+	pendingNotificationCount = 0;
+
 	private readonly application: UiApplication;
 
 	private unsubscribeScreen?: () => void;
@@ -53,16 +68,11 @@ export class UiApplicationController {
 
 	private unsubscribeNotifications?: () => void;
 
-	private readonly onKeydown = (event: KeyboardEvent): void => {
-		if (event.key === 'Escape' && this.application.overlays.closeTopOnEscape()) {
-			event.preventDefault();
-		}
-	};
-
 	constructor(application: UiApplication) {
 		this.application = application;
 		this.overlays = [...application.overlays.snapshot()];
 		this.notifications = [...application.notifications.snapshot()];
+		this.pendingNotificationCount = application.notifications.pendingCount();
 	}
 
 	init(): void {
@@ -74,15 +84,14 @@ export class UiApplicationController {
 		});
 		this.unsubscribeNotifications = this.application.notifications.subscribe((notifications) => {
 			this.notifications = [...notifications];
+			this.pendingNotificationCount = this.application.notifications.pendingCount();
 		});
-		window.addEventListener('keydown', this.onKeydown);
 	}
 
 	destroy(): void {
 		this.unsubscribeScreen?.();
 		this.unsubscribeOverlays?.();
 		this.unsubscribeNotifications?.();
-		window.removeEventListener('keydown', this.onKeydown);
 	}
 
 	closeOverlay(instanceId?: string): void {
@@ -91,6 +100,35 @@ export class UiApplicationController {
 
 	dismissNotification(id: string): void {
 		this.application.notifications.dismiss(id);
+	}
+
+	notificationIcon(type: string): string {
+		switch (type) {
+			case 'success':
+				return 'lucide:circle-check';
+			case 'warning':
+				return 'lucide:triangle-alert';
+			case 'error':
+				return 'lucide:circle-x';
+			default:
+				return 'lucide:info';
+		}
+	}
+
+	notificationQueueLabel(): string {
+		const count = this.pendingNotificationCount;
+		const lastTwoDigits = count % 100;
+		const lastDigit = count % 10;
+
+		if (lastDigit === 1 && lastTwoDigits !== 11) {
+			return `ЩЕ ${count} СПОВІЩЕННЯ`;
+		}
+
+		if (lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14)) {
+			return `ЩЕ ${count} СПОВІЩЕННЯ`;
+		}
+
+		return `ЩЕ ${count} СПОВІЩЕНЬ`;
 	}
 }
 

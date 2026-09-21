@@ -1,6 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Transfers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
@@ -52,7 +50,7 @@ public sealed class InventoryOperation
 		InventoryItem item,
 		InventoryOperationEntryDirection direction = InventoryOperationEntryDirection.Increase,
 		InventoryOperationEntryReason reason = InventoryOperationEntryReason.Transfer,
-		int? quantity = null)
+		long? quantity = null)
 	{
 		ArgumentNullException.ThrowIfNull(item);
 
@@ -70,7 +68,7 @@ public sealed class InventoryOperation
 		InventoryId from,
 		InventoryId to,
 		InventoryItemTransferReason reason,
-		int? quantity = null)
+		long? quantity = null)
 	{
 		ArgumentNullException.ThrowIfNull(item);
 

@@ -1,10 +1,10 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Eyebrow.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Eyebrow;
 

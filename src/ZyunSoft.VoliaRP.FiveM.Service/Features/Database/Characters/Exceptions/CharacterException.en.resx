@@ -6,4 +6,5 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="CharacterRequired" xml:space="preserve"><value>The character was not found.</value></data>
   <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>The character's gender can only be changed during creation.</value></data>
+  <data name="CharacterPositionInvalid" xml:space="preserve"><value>The character position has an invalid value.</value></data>
 </root>

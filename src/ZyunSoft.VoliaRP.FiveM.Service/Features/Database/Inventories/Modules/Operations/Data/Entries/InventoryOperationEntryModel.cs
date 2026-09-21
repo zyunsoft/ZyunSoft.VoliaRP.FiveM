@@ -1,5 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 
@@ -16,7 +15,7 @@ internal sealed class InventoryOperationEntryModel
 
 	public required short Reason { get; init; }
 
-	public required int Quantity { get; init; }
+	public required long Quantity { get; init; }
 
 	public required DateTimeOffset CreatedAt { get; init; }
 

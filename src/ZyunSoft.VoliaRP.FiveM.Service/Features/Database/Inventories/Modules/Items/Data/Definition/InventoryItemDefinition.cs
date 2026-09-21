@@ -1,6 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 
 /// <summary>
@@ -14,7 +11,7 @@ public sealed class InventoryItemDefinition
 		InventoryItemType type,
 		long unitWeightGrams,
 		bool isStackable,
-		int maxStackQuantity,
+		long maxStackQuantity,
 		DateTimeOffset createdAt,
 		DateTimeOffset updatedAt)
 	{
@@ -56,7 +53,7 @@ public sealed class InventoryItemDefinition
 	/// <summary>
 	/// Максимальна кількість предметів у стосі.
 	/// </summary>
-	public int MaxStackQuantity { get; }
+	public long MaxStackQuantity { get; }
 
 	/// <summary>
 	/// Час створення визначення предмета.

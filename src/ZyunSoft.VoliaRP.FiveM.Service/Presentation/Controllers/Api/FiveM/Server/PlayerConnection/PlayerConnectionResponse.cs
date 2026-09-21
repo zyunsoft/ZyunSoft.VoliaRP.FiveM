@@ -1,5 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Users;
-using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.Controllers.Api.FiveM.Players.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Get.Presentation.Controllers.Api.FiveM.Players.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data.Identity;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server.PlayerConnection;
 

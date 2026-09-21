@@ -53,6 +53,40 @@ function PlayerConnection.bind(playerSource, oldID)
 	return true
 end
 
+---@param playerSource number|string
+---@param callback fun(success: boolean, error: ServiceError|nil)|nil
+---@return boolean
+function PlayerConnection.refresh(playerSource, callback)
+	local normalizedPlayerSource = tonumber(playerSource)
+	if normalizedPlayerSource == nil or GetPlayerName(normalizedPlayerSource) == nil then
+		if callback ~= nil then callback(false, nil) end
+		return false
+	end
+
+	local identifiers = Identifiers.read(normalizedPlayerSource)
+	local license = Identifiers.getLicense(identifiers)
+	local ip = Identifiers.getIp(identifiers)
+	if license == nil or ip == nil then
+		if callback ~= nil then callback(false, nil) end
+		return false
+	end
+
+	PlayerConnection.resolve(identifiers, function(response, connectionError)
+		local success = connectionError == nil
+			and type(response) == 'table'
+			and response.userId ~= nil
+			and type(response.characters) == 'table'
+			and GetPlayerName(normalizedPlayerSource) ~= nil
+		if success then
+			connections[tostring(normalizedPlayerSource)] = response
+			State.setUserId(normalizedPlayerSource, response.userId)
+		end
+
+		if callback ~= nil then callback(success, connectionError) end
+	end)
+	return true
+end
+
 AddEventHandler('playerConnecting', function(_, _, deferrals)
 	local playerSource = source
 	local unavailableMessage =

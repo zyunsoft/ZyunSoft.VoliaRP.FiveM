@@ -1,5 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
 
 /// <summary>
@@ -22,8 +20,8 @@ internal sealed class InventoryTemplateModel
 	internal InventoryTemplate ToDomain()
 	{
 		return new InventoryTemplate(
-			(InventoryOwnerType)OwnerType,
-			(InventoryType)Type,
+			new InventoryOwnerType(OwnerType),
+			new InventoryType(Type),
 			SlotCount,
 			MaxWeightGrams,
 			CreatedAt,
@@ -36,8 +34,8 @@ internal sealed class InventoryTemplateModel
 
 		return new InventoryTemplateModel
 		{
-			OwnerType = (short)template.OwnerType,
-			Type = (short)template.Type,
+			OwnerType = template.OwnerType.Value,
+			Type = template.Type.Value,
 			SlotCount = template.SlotCount,
 			MaxWeightGrams = template.MaxWeightGrams,
 			CreatedAt = template.CreatedAt,

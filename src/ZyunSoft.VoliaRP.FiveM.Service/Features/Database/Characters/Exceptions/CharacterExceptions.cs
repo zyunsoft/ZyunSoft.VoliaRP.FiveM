@@ -44,3 +44,17 @@ public sealed class CharacterGenderChangeNotAllowedException : CharacterExceptio
 	{
 	}
 }
+
+/// <summary>
+/// Позиція персонажа має некоректне значення.
+/// </summary>
+public sealed class CharacterPositionInvalidException : CharacterException
+{
+	public CharacterPositionInvalidException()
+		: base(
+			"character_position_invalid",
+			"CharacterPositionInvalid",
+			"Позиція персонажа має некоректне значення.")
+	{
+	}
+}

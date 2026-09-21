@@ -1,14 +1,15 @@
 using Dapper;
 
+using Microsoft.Extensions.Options;
+
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Persistence;
@@ -19,7 +20,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 internal sealed class InventoryItemPersistence(
 	NpgsqlDataSource dataSource,
 	InventoryItemDefinitionStore definitionStore,
-	PostgreSqlTransaction postgreSqlTransaction) : InventoryItemRepository
+	PostgreSqlTransaction postgreSqlTransaction,
+	IOptions<InventoryItemOwnershipOptions> ownershipOptions) : InventoryItemRepository
 {
 	private const string SelectSql = """
 		SELECT
@@ -66,7 +68,7 @@ internal sealed class InventoryItemPersistence(
 			FROM item_owners
 			INNER JOIN inventory_contents parent
 				ON item_owners.owner_id = parent.item_instance_id
-				AND item_owners.owner_type IN (@ItemOwnerType, @CharacterOwnerType)
+				AND item_owners.owner_type = ANY(@ItemOwnerTypes)
 				AND NOT parent.item_instance_id = ANY(item_owners.path)
 		)
 		SELECT EXISTS (
@@ -171,10 +173,10 @@ internal sealed class InventoryItemPersistence(
 		ArgumentNullException.ThrowIfNull(definitionCodes);
 
 		DynamicParameters parameters = new();
-		parameters.Add("OwnerType", (short)inventoryId.OwnerType);
+		parameters.Add("OwnerType", inventoryId.OwnerType.Value);
 		parameters.Add("OwnerId", inventoryId.OwnerId);
-		parameters.Add("InventoryType", (short)inventoryId.Type);
-		parameters.Add("ItemType", (short)type);
+		parameters.Add("InventoryType", inventoryId.Type.Value);
+		parameters.Add("ItemType", type.Value);
 		parameters.Add("IncludeRemoved", includeRemoved);
 		string[] definitionCodeArray = [.. definitionCodes];
 
@@ -228,13 +230,13 @@ internal sealed class InventoryItemPersistence(
 		InventoryId inventoryId,
 		CancellationToken cancellationToken = default)
 	{
+		short[] itemOwnerTypes = [.. ownershipOptions.Value.OwnerTypeValues];
 		var parameters = new
 		{
 			ItemInstanceId = itemInstanceId.Value,
-			OwnerType = (short)inventoryId.OwnerType,
+			OwnerType = inventoryId.OwnerType.Value,
 			inventoryId.OwnerId,
-			ItemOwnerType = (short)InventoryOwnerType.Item,
-			CharacterOwnerType = (short)InventoryOwnerType.Character
+			ItemOwnerTypes = itemOwnerTypes
 		};
 
 		if (postgreSqlTransaction.Connection is { } transactionConnection)

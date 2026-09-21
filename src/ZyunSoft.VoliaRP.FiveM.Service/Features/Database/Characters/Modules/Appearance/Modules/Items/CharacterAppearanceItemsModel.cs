@@ -1,27 +1,31 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Beard;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Blush;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Eyebrow;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Lipstick;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Makeup;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items;
 
 public sealed record CharacterAppearanceItemsModel(
-	CharacterAppearanceItemStyleModel Beard,
-	CharacterAppearanceItemStyleModel Blush,
-	CharacterAppearanceItemStyleModel Eyebrow,
+	CharacterAppearanceItemBeardModel Beard,
+	CharacterAppearanceItemBlushModel Blush,
+	CharacterAppearanceItemEyebrowModel Eyebrow,
 	CharacterAppearanceItemHairModel Hair,
-	CharacterAppearanceItemStyleModel Lipstick,
-	CharacterAppearanceItemStyleModel Makeup,
+	CharacterAppearanceItemLipstickModel Lipstick,
+	CharacterAppearanceItemMakeupModel Makeup,
 	IReadOnlyList<CharacterAppearanceItemTattooModel> Tattoos)
 {
 	public static CharacterAppearanceItemsModel FromDomain(CharacterAppearanceItems items)
 	{
 		return new CharacterAppearanceItemsModel(
-			CharacterAppearanceItemStyleModel.FromDomain(items.Beard),
-			CharacterAppearanceItemStyleModel.FromDomain(items.Blush),
-			CharacterAppearanceItemStyleModel.FromDomain(items.Eyebrow),
+			CharacterAppearanceItemBeardModel.FromDomain(items.Beard),
+			CharacterAppearanceItemBlushModel.FromDomain(items.Blush),
+			CharacterAppearanceItemEyebrowModel.FromDomain(items.Eyebrow),
 			CharacterAppearanceItemHairModel.FromDomain(items.Hair),
-			CharacterAppearanceItemStyleModel.FromDomain(items.Lipstick),
-			CharacterAppearanceItemStyleModel.FromDomain(items.Makeup),
+			CharacterAppearanceItemLipstickModel.FromDomain(items.Lipstick),
+			CharacterAppearanceItemMakeupModel.FromDomain(items.Makeup),
 			[.. items.Tattoos.Select(static tattoo => CharacterAppearanceItemTattooModel.FromDomain(tattoo))]);
 	}
 }

@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
@@ -31,9 +30,9 @@ internal sealed class InventoryModel
 	internal InventoryAggregate ToDomain()
 	{
 		InventoryId id = new(
-			(InventoryOwnerType)OwnerType,
+			new InventoryOwnerType(OwnerType),
 			OwnerId,
-			(InventoryType)Type);
+			new InventoryType(Type));
 
 		InventoryData data = new(
 			Template.ToDomain(),
@@ -51,9 +50,9 @@ internal sealed class InventoryModel
 
 		return new InventoryModel
 		{
-			OwnerType = (short)inventory.Id.OwnerType,
+			OwnerType = inventory.Id.OwnerType.Value,
 			OwnerId = inventory.Id.OwnerId,
-			Type = (short)inventory.Id.Type,
+			Type = inventory.Id.Type.Value,
 			CurrentWeightGrams = inventory.Data.CurrentWeightGrams,
 			CreatedAt = inventory.Data.CreatedAt,
 			UpdatedAt = inventory.Data.UpdatedAt,

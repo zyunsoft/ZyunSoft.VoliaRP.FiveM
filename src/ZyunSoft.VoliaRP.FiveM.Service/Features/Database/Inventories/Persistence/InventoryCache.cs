@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 using StackExchange.Redis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
@@ -47,19 +47,19 @@ internal sealed class InventoryCache(
 	private string ComposeIdKey(InventoryId id)
 	{
 		return ComposeKey(KeyPrefix)
-			+ ((short)id.OwnerType).ToString(CultureInfo.InvariantCulture)
+			+ id.OwnerType.Value.ToString(CultureInfo.InvariantCulture)
 			+ ":"
 			+ id.OwnerId.ToString(CultureInfo.InvariantCulture)
 			+ ":"
-			+ ((short)id.Type).ToString(CultureInfo.InvariantCulture);
+			+ id.Type.Value.ToString(CultureInfo.InvariantCulture);
 	}
 
 	protected override string GetModelKey(InventoryModel model)
 	{
 		return ComposeIdKey(new InventoryId(
-			(InventoryOwnerType)model.OwnerType,
+			new InventoryOwnerType(model.OwnerType),
 			model.OwnerId,
-			(InventoryType)model.Type));
+			new InventoryType(model.Type)));
 	}
 
 	protected override string GetModelKeyPrefix()

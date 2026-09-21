@@ -1,6 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 
 /// <summary>
@@ -18,35 +15,18 @@ internal sealed class InventoryItemDefinitionModel
 
 	public required bool IsStackable { get; init; }
 
-	public required int MaxStackQuantity { get; init; }
+	public required long MaxStackQuantity { get; init; }
 
 	public required DateTimeOffset CreatedAt { get; init; }
 
 	public required DateTimeOffset UpdatedAt { get; init; }
-
-	internal static InventoryItemDefinitionModel FromDomain(InventoryItemDefinition definition)
-	{
-		ArgumentNullException.ThrowIfNull(definition);
-
-		return new InventoryItemDefinitionModel
-		{
-			Id = definition.Id.Value,
-			Code = definition.Code,
-			Type = (short)definition.Type,
-			UnitWeightGrams = definition.UnitWeightGrams,
-			IsStackable = definition.IsStackable,
-			MaxStackQuantity = definition.MaxStackQuantity,
-			CreatedAt = definition.CreatedAt,
-			UpdatedAt = definition.UpdatedAt
-		};
-	}
 
 	internal InventoryItemDefinition ToDomain()
 	{
 		return new InventoryItemDefinition(
 			new InventoryItemDefinitionId(Id),
 			Code,
-			(InventoryItemType)Type,
+			new InventoryItemType(Type),
 			UnitWeightGrams,
 			IsStackable,
 			MaxStackQuantity,

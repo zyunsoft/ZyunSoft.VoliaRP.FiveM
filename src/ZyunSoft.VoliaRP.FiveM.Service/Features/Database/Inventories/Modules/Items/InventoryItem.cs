@@ -1,8 +1,6 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Operations;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items;
 
@@ -11,7 +9,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.I
 /// </summary>
 public sealed class InventoryItem
 {
-	public const int RemovedQuantity = 0;
+	public const long RemovedQuantity = 0;
 
 	internal InventoryItem(
 		ItemInstanceId id,
@@ -56,7 +54,7 @@ public sealed class InventoryItem
 			&& other.Data.Definition.IsStackable;
 	}
 
-	internal bool CanAddQuantity(int quantity)
+	internal bool CanAddQuantity(long quantity)
 	{
 		return !IsRemoved
 			&& quantity > 0
@@ -78,7 +76,7 @@ public sealed class InventoryItem
 
 	internal InventoryItemQuantityTransfer TransferQuantityTo(
 		InventoryItem target,
-		int quantity)
+		long quantity)
 	{
 		ArgumentNullException.ThrowIfNull(target);
 		EnsureCanTransferQuantity(quantity);
@@ -93,7 +91,7 @@ public sealed class InventoryItem
 			target.AddQuantity(quantity));
 	}
 
-	internal void EnsureCanTransferQuantity(int quantity)
+	internal void EnsureCanTransferQuantity(long quantity)
 	{
 		if (IsRemoved)
 		{
@@ -106,7 +104,7 @@ public sealed class InventoryItem
 		}
 	}
 
-	internal InventoryItem AddQuantity(int quantity)
+	internal InventoryItem AddQuantity(long quantity)
 	{
 		if (IsRemoved)
 		{
@@ -133,7 +131,7 @@ public sealed class InventoryItem
 			});
 	}
 
-	internal InventoryItem RestoreQuantity(int quantity)
+	internal InventoryItem RestoreQuantity(long quantity)
 	{
 		if (!IsRemoved)
 		{
@@ -156,7 +154,7 @@ public sealed class InventoryItem
 			});
 	}
 
-	internal InventoryItem DecreaseQuantity(int quantity)
+	internal InventoryItem DecreaseQuantity(long quantity)
 	{
 		if (IsRemoved || quantity <= 0 || quantity > Data.Quantity)
 		{
@@ -205,7 +203,7 @@ public sealed class InventoryItem
 			});
 	}
 
-	internal InventoryItem SplitQuantity(int quantity)
+	internal InventoryItem SplitQuantity(long quantity)
 	{
 		if (!Data.Definition.IsStackable)
 		{

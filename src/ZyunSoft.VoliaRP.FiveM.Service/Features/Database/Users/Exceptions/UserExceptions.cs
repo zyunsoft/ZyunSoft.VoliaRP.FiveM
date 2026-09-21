@@ -41,3 +41,17 @@ public sealed class UserRequiredException : UserException
 	{
 	}
 }
+
+/// <summary>
+/// Виникає, коли ідентифікатор користувача не є додатним.
+/// </summary>
+public sealed class UserIdInvalidException : UserException
+{
+	public UserIdInvalidException()
+		: base(
+			"user_id_invalid",
+			"UserIdInvalid",
+			"Ідентифікатор користувача має бути більшим за нуль.")
+	{
+	}
+}

@@ -2,8 +2,8 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Persistence;
@@ -23,6 +23,10 @@ internal sealed class CharacterPersistence(
 			first_name AS FirstName,
 			last_name AS LastName,
 			gender AS Gender,
+			position_x AS PositionX,
+			position_y AS PositionY,
+			position_z AS PositionZ,
+			position_heading AS PositionHeading,
 			eye_color_id AS EyeColorId,
 			chest_hair_style_id AS ChestHairStyleId,
 			chest_hair_color_id AS ChestHairColorId,
@@ -81,6 +85,10 @@ internal sealed class CharacterPersistence(
 			first_name,
 			last_name,
 			gender,
+			position_x,
+			position_y,
+			position_z,
+			position_heading,
 			eye_color_id,
 			chest_hair_style_id,
 			chest_hair_color_id,
@@ -135,6 +143,10 @@ internal sealed class CharacterPersistence(
 			@FirstName,
 			@LastName,
 			@Gender,
+			@PositionX,
+			@PositionY,
+			@PositionZ,
+			@PositionHeading,
 			@EyeColorId,
 			@ChestHairStyleId,
 			@ChestHairColorId,
@@ -188,6 +200,10 @@ internal sealed class CharacterPersistence(
 			first_name = EXCLUDED.first_name,
 			last_name = EXCLUDED.last_name,
 			gender = EXCLUDED.gender,
+			position_x = EXCLUDED.position_x,
+			position_y = EXCLUDED.position_y,
+			position_z = EXCLUDED.position_z,
+			position_heading = EXCLUDED.position_heading,
 			eye_color_id = EXCLUDED.eye_color_id,
 			chest_hair_style_id = EXCLUDED.chest_hair_style_id,
 			chest_hair_color_id = EXCLUDED.chest_hair_color_id,

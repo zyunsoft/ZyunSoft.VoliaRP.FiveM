@@ -2,7 +2,6 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template.Persistence;
@@ -52,8 +51,8 @@ internal sealed class InventoryTemplateStore
 			forUpdate ? SelectForUpdateSql : SelectSql,
 			new
 			{
-				OwnerType = (short)id.OwnerType,
-				Type = (short)id.Type
+				OwnerType = id.OwnerType.Value,
+				Type = id.Type.Value
 			},
 			transaction,
 			cancellationToken: cancellationToken));

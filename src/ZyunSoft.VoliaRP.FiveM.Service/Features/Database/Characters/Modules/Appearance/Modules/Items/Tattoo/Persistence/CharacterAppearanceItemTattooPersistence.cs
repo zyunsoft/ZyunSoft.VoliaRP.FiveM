@@ -2,17 +2,15 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
-using CharacterAppearanceItemTattooPersistenceModel = ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Data.CharacterAppearanceItemTattooModel;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Tattoo.Persistence;
 
@@ -30,8 +28,8 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 			definition.collection_code AS CollectionCode,
 			definition.zone AS Zone,
 			definition.overlay_id AS OverlayId,
-			appearance_instance.item_instance_id AS ItemInstanceId,
-			appearance_instance.color_id AS ColorId,
+			appearance_instance.item_instance_id AS InstanceId,
+			appearance_instance.color_id AS Color,
 			appearance_instance.opacity AS Opacity
 		FROM character_tattoo_instances appearance_instance
 		INNER JOIN inventory_item_instances inventory_item
@@ -108,12 +106,16 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		InventoryItemDefinitionId itemDefinitionId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemTattooDefinitionModel? model = (await QueryDefinitionModelsAsync(
+		CharacterAppearanceItemTattooModel? model = (await QueryModelsAsync(
 			SelectDefinitionSql,
 			new { ItemDefinitionId = itemDefinitionId.Value },
-			cancellationToken)).SingleOrDefault();
-
-		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+			cancellationToken)).SingleOrDefault() ?? throw new CharacterAppearanceItemRequiredException();
+		return new CharacterAppearanceItemTattooDefinition(
+			new InventoryItemDefinitionId(model.ItemDefinitionId),
+			model.Name,
+			new CharacterAppearanceItemCollectionCode(model.CollectionCode),
+			new CharacterAppearanceItemTattooZoneId(model.Zone),
+			new CharacterAppearanceItemIndex(model.OverlayId));
 	}
 
 	public override async Task<CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemTattooDefinition>> GetDefinitionsAsync(
@@ -123,7 +125,7 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		ArgumentNullException.ThrowIfNull(query);
 
 		var pageSize = Math.Clamp(query.Limit, 1, 100);
-		List<CharacterAppearanceItemTattooDefinitionModel> models = await QueryDefinitionModelsAsync(
+		List<CharacterAppearanceItemTattooModel> models = await QueryModelsAsync(
 			SelectDefinitionsSql,
 			new
 			{
@@ -140,7 +142,12 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		}
 
 		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemTattooDefinition>(
-			[.. models.Select(static model => model.ToDomain())],
+			[.. models.Select(static model => new CharacterAppearanceItemTattooDefinition(
+				new InventoryItemDefinitionId(model.ItemDefinitionId),
+				model.Name,
+				new CharacterAppearanceItemCollectionCode(model.CollectionCode),
+				new CharacterAppearanceItemTattooZoneId(model.Zone),
+				new CharacterAppearanceItemIndex(model.OverlayId)))],
 			hasNextPage ? new InventoryItemDefinitionId(models[^1].ItemDefinitionId) : null);
 	}
 
@@ -148,10 +155,10 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemTattooPersistenceModel? model;
+		CharacterAppearanceItemTattooModel? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooPersistenceModel>(new CommandDefinition(
+			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				postgreSqlTransaction.Transaction,
@@ -160,7 +167,7 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		else
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooPersistenceModel>(new CommandDefinition(
+			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemTattooModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				cancellationToken: cancellationToken));
@@ -213,12 +220,12 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 			cancellationToken);
 	}
 
-	private async Task<List<CharacterAppearanceItemTattooDefinitionModel>> QueryDefinitionModelsAsync(
+	private async Task<List<CharacterAppearanceItemTattooModel>> QueryModelsAsync(
 		string sql,
 		object parameters,
 		CancellationToken cancellationToken)
 	{
-		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemTattooDefinitionModel>(
+		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemTattooModel>(
 			dataSource,
 			postgreSqlTransaction,
 			sql,

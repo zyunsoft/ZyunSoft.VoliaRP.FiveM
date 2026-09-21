@@ -1,5 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Entries;
 
@@ -11,5 +10,5 @@ public sealed record InventoryOperationEntry(
 	ItemInstanceId ItemInstanceId,
 	InventoryOperationEntryDirection Direction,
 	InventoryOperationEntryReason Reason,
-	int Quantity,
+	long Quantity,
 	DateTimeOffset CreatedAt);

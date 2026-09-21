@@ -75,3 +75,36 @@ public sealed class InventoryItemNotFoundException : InventoryException
 	{
 	}
 }
+
+public sealed class InventoryOwnerTypeInvalidException : InventoryException
+{
+	public InventoryOwnerTypeInvalidException()
+		: base(
+			"inventory_owner_type_invalid",
+			"InventoryOwnerTypeInvalid",
+			"Тип власника інвентаря має некоректне значення.")
+	{
+	}
+}
+
+public sealed class InventoryOwnerIdInvalidException : InventoryException
+{
+	public InventoryOwnerIdInvalidException()
+		: base(
+			"inventory_owner_id_invalid",
+			"InventoryOwnerIdInvalid",
+			"Ідентифікатор власника інвентаря має бути більшим за нуль.")
+	{
+	}
+}
+
+public sealed class InventoryTypeInvalidException : InventoryException
+{
+	public InventoryTypeInvalidException()
+		: base(
+			"inventory_type_invalid",
+			"InventoryTypeInvalid",
+			"Тип інвентаря має некоректне значення.")
+	{
+	}
+}

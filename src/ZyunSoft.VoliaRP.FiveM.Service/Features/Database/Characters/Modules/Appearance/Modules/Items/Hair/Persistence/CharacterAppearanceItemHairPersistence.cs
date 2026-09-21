@@ -2,15 +2,14 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
-using CharacterAppearanceItemHairPersistenceModel = ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Data.CharacterAppearanceItemHairModel;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Modules.Appearance.Modules.Items.Hair.Persistence;
 
@@ -28,7 +27,7 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 			definition.collection_code AS CollectionCode,
 			definition.drawable_id AS DrawableId,
 			definition.texture_id AS TextureId,
-			appearance_instance.item_instance_id AS ItemInstanceId,
+			appearance_instance.item_instance_id AS InstanceId,
 			appearance_instance.primary_color AS PrimaryColor,
 			appearance_instance.highlight_color AS HighlightColor
 		FROM character_hair_instances appearance_instance
@@ -106,12 +105,16 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		InventoryItemDefinitionId itemDefinitionId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemHairDefinitionModel? model = (await QueryDefinitionModelsAsync(
+		CharacterAppearanceItemHairModel? model = (await QueryModelsAsync(
 			SelectDefinitionSql,
 			new { ItemDefinitionId = itemDefinitionId.Value },
-			cancellationToken)).SingleOrDefault();
-
-		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+			cancellationToken)).SingleOrDefault() ?? throw new CharacterAppearanceItemRequiredException();
+		return new CharacterAppearanceItemHairDefinition(
+			new InventoryItemDefinitionId(model.ItemDefinitionId),
+			model.Name,
+			new CharacterAppearanceItemCollectionCode(model.CollectionCode),
+			new CharacterAppearanceItemIndex(model.DrawableId),
+			new CharacterAppearanceItemIndex(model.TextureId));
 	}
 
 	public override async Task<CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemHairDefinition>> GetDefinitionsAsync(
@@ -121,7 +124,7 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		ArgumentNullException.ThrowIfNull(query);
 
 		var pageSize = Math.Clamp(query.Limit, 1, 100);
-		List<CharacterAppearanceItemHairDefinitionModel> models = await QueryDefinitionModelsAsync(
+		List<CharacterAppearanceItemHairModel> models = await QueryModelsAsync(
 			SelectDefinitionsSql,
 			new
 			{
@@ -138,7 +141,12 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		}
 
 		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemHairDefinition>(
-			[.. models.Select(static model => model.ToDomain())],
+			[.. models.Select(static model => new CharacterAppearanceItemHairDefinition(
+				new InventoryItemDefinitionId(model.ItemDefinitionId),
+				model.Name,
+				new CharacterAppearanceItemCollectionCode(model.CollectionCode),
+				new CharacterAppearanceItemIndex(model.DrawableId),
+				new CharacterAppearanceItemIndex(model.TextureId)))],
 			hasNextPage ? new InventoryItemDefinitionId(models[^1].ItemDefinitionId) : null);
 	}
 
@@ -146,10 +154,10 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		ItemInstanceId itemInstanceId,
 		CancellationToken cancellationToken = default)
 	{
-		CharacterAppearanceItemHairPersistenceModel? model;
+		CharacterAppearanceItemHairModel? model;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
 		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairPersistenceModel>(new CommandDefinition(
+			model = await transactionConnection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				postgreSqlTransaction.Transaction,
@@ -158,7 +166,7 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		else
 		{
 			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairPersistenceModel>(new CommandDefinition(
+			model = await connection.QuerySingleOrDefaultAsync<CharacterAppearanceItemHairModel>(new CommandDefinition(
 				SelectSql,
 				new { ItemInstanceId = itemInstanceId.Value },
 				cancellationToken: cancellationToken));
@@ -211,12 +219,12 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 			cancellationToken);
 	}
 
-	private async Task<List<CharacterAppearanceItemHairDefinitionModel>> QueryDefinitionModelsAsync(
+	private async Task<List<CharacterAppearanceItemHairModel>> QueryModelsAsync(
 		string sql,
 		object parameters,
 		CancellationToken cancellationToken)
 	{
-		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemHairDefinitionModel>(
+		return await CharacterAppearanceItemDefinitionQueryExecutor.QueryAsync<CharacterAppearanceItemHairModel>(
 			dataSource,
 			postgreSqlTransaction,
 			sql,

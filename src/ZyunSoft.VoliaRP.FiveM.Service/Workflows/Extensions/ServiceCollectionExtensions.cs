@@ -1,6 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Synchronizers.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
@@ -19,9 +17,6 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
-		return services
-			.AddDatabase()
-			.AddSecurity()
-			.AddSynchronizers(configuration);
+		return services.AddSecurity();
 	}
 }

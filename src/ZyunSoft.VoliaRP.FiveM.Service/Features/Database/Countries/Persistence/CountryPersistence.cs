@@ -2,8 +2,7 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Countries.CountryCode;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Persistence;
 

@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.Factor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Common.HairColor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data;
@@ -21,6 +20,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.Appearanc
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.Skin.Complexion.Style;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.Skin.SunDamage;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.Data.AppearanceSettings.Skin.SunDamage.Style;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters;
 
@@ -34,6 +34,10 @@ public class CharacterModel
 	public required string FirstName { get; init; }
 	public required string LastName { get; init; }
 	public required short Gender { get; init; }
+	public required double PositionX { get; init; }
+	public required double PositionY { get; init; }
+	public required double PositionZ { get; init; }
+	public required double PositionHeading { get; init; }
 	public required short EyeColorId { get; init; }
 	public required int ChestHairStyleId { get; init; }
 	public required short ChestHairColorId { get; init; }
@@ -164,6 +168,11 @@ public class CharacterModel
 				LastName),
 			(CharacterGender)Gender,
 			(CharacterStatus)Status,
+			new CharacterPosition(
+				PositionX,
+				PositionY,
+				PositionZ,
+				PositionHeading),
 			settings,
 			CreatedAt,
 			UpdatedAt);
@@ -187,6 +196,10 @@ public class CharacterModel
 		FirstName = name.FirstName;
 		LastName = name.LastName;
 		Gender = (short)data.Gender;
+		PositionX = data.Position.X;
+		PositionY = data.Position.Y;
+		PositionZ = data.Position.Z;
+		PositionHeading = data.Position.Heading;
 		EyeColorId = (short)settings.EyeColor.Value;
 		ChestHairStyleId = settings.ChestHair.Style.Value;
 		ChestHairColorId = settings.ChestHair.Color.Index;

@@ -5,10 +5,10 @@ local State = Volia.Player.State or {}
 Volia.Player.State = State
 local statePrefix = 'volia:'
 local stateKeys = Volia.Player.StateKey
-local registeredKeys = {
-	[stateKeys.USER_ID] = true,
-	[stateKeys.PHASE] = true,
-}
+local registeredKeys = {}
+for _, key in pairs(stateKeys) do
+	registeredKeys[key] = true
+end
 
 local function composeKey(key)
 	if key:sub(1, #statePrefix) == statePrefix then

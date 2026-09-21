@@ -11,4 +11,7 @@
   <data name="InventorySlotUnavailable" xml:space="preserve"><value>No free slot is available in the inventory.</value></data>
   <data name="InventorySlotOccupied" xml:space="preserve"><value>The specified inventory slot is already occupied.</value></data>
   <data name="InventoryItemNotFound" xml:space="preserve"><value>The item was not found in the inventory.</value></data>
+  <data name="InventoryOwnerTypeInvalid" xml:space="preserve"><value>The inventory owner type is invalid.</value></data>
+  <data name="InventoryOwnerIdInvalid" xml:space="preserve"><value>The inventory owner identifier must be greater than zero.</value></data>
+  <data name="InventoryTypeInvalid" xml:space="preserve"><value>The inventory type is invalid.</value></data>
 </root>

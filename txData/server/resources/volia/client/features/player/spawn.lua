@@ -1,134 +1,153 @@
 Volia = Volia or {}
 Volia.Player = Volia.Player or {}
 
-local PlayerSpawn = Volia.Player.Spawn or {}
-Volia.Player.Spawn = PlayerSpawn
+local PlayerCharacter = Volia.Player.Character or {}
+Volia.Player.Character = PlayerCharacter
+local pendingSpawn
 
-local airportSpawn = vector4(-1037.71, -2737.46, 20.17, 329.0)
-local initialPedModel = 'a_c_rabbit_01'
-local initialPedModelHash = GetHashKey(initialPedModel)
+local characterModels = {
+	[1] = 'mp_m_freemode_01',
+	[2] = 'mp_f_freemode_01',
+}
 
-local function isPopulationEntity(entity)
-	local populationType = GetEntityPopulationType(entity)
-	return populationType >= 1 and populationType <= 5
+AddEventHandler('playerSpawned', function()
+	if pendingSpawn ~= nil then
+		pendingSpawn.completed = true
+	end
+end)
+
+local function getModelName(gender)
+	return characterModels[tonumber(gender) or 0]
 end
 
-local function getNearbyPopulation()
-	local playerPed = PlayerPedId()
-	local playerCoords = GetEntityCoords(playerPed)
-	local peds = 0
-	local populationPeds = 0
-	local vehicles = 0
-	local populationVehicles = 0
-
-	for _, ped in ipairs(GetGamePool('CPed')) do
-		if ped ~= playerPed
-			and DoesEntityExist(ped)
-			and not IsPedAPlayer(ped)
-			and #(GetEntityCoords(ped) - playerCoords) <= 150.0 then
-			peds = peds + 1
-			if isPopulationEntity(ped) then populationPeds = populationPeds + 1 end
-		end
-	end
-
-	for _, vehicle in ipairs(GetGamePool('CVehicle')) do
-		if DoesEntityExist(vehicle)
-			and #(GetEntityCoords(vehicle) - playerCoords) <= 150.0 then
-			vehicles = vehicles + 1
-			if isPopulationEntity(vehicle) then populationVehicles = populationVehicles + 1 end
-		end
-	end
-
-	return peds, populationPeds, vehicles, populationVehicles
-end
-
+---@param gender number
 ---@param isCurrent fun(): boolean
 ---@return boolean
-function PlayerSpawn.applyInitialModel(isCurrent)
+function PlayerCharacter.applyModel(gender, isCurrent)
 	if not isCurrent() then return false end
-	if GetEntityModel(PlayerPedId()) == initialPedModelHash then return true end
-	if not IsModelInCdimage(initialPedModelHash) or not IsModelValid(initialPedModelHash) then return false end
+	local modelName = getModelName(gender)
+	if modelName == nil then return false end
 
-	RequestModel(initialPedModelHash)
-	local deadline = GetGameTimer() + 5000
-	while not HasModelLoaded(initialPedModelHash) and isCurrent() and GetGameTimer() < deadline do
+	local modelHash = GetHashKey(modelName)
+	if GetEntityModel(PlayerPedId()) == modelHash then return true end
+	if not IsModelInCdimage(modelHash) or not IsModelValid(modelHash) then return false end
+
+	RequestModel(modelHash)
+	local deadline = GetGameTimer() + 10000
+	while not HasModelLoaded(modelHash) and isCurrent() and GetGameTimer() < deadline do
 		Wait(0)
 	end
-	if not isCurrent() or not HasModelLoaded(initialPedModelHash) then
-		SetModelAsNoLongerNeeded(initialPedModelHash)
+	if not isCurrent() or not HasModelLoaded(modelHash) then
+		SetModelAsNoLongerNeeded(modelHash)
 		return false
 	end
 
-	SetPlayerModel(PlayerId(), initialPedModelHash)
-	SetModelAsNoLongerNeeded(initialPedModelHash)
-	return GetEntityModel(PlayerPedId()) == initialPedModelHash
+	SetPlayerModel(PlayerId(), modelHash)
+	SetModelAsNoLongerNeeded(modelHash)
+	SetPedDefaultComponentVariation(PlayerPedId())
+	return GetEntityModel(PlayerPedId()) == modelHash
 end
 
-local function resetPlayerPed()
-	local playerId = PlayerId()
-	local playerPed = PlayerPedId()
-
-	SetEntityHealth(playerPed, GetEntityMaxHealth(playerPed))
-	SetPedArmour(playerPed, 0)
-	ClearPedBloodDamage(playerPed)
-	ResetPedVisibleDamage(playerPed)
-	ClearPedLastWeaponDamage(playerPed)
-	ClearPlayerWantedLevel(playerId)
-	SetPlayerWantedLevel(playerId, 0, false)
-	SetPlayerWantedLevelNow(playerId, false)
-end
-
--- Одна спроба спавну; повторенням і скасуванням керує поточний сценарій.
--- Завершення прив'язане до callback конкретного spawnPlayer, не до чужого playerSpawned.
+---@param position table
+---@param gender number
 ---@param isCurrent fun(): boolean
 ---@return boolean
-function PlayerSpawn.startAirport(isCurrent)
-	if not isCurrent() then return false end
-	local accepting = true
-	local spawned = false
+function PlayerCharacter.spawnAt(position, gender, isCurrent)
+	if not isCurrent()
+		or type(position) ~= 'table'
+		or type(position.x) ~= 'number'
+		or type(position.y) ~= 'number'
+		or type(position.z) ~= 'number'
+		or type(position.heading) ~= 'number' then
+		return false
+	end
+
+	local modelName = getModelName(gender)
+	if modelName == nil then return false end
+	local modelHash = GetHashKey(modelName)
+	if not IsModelInCdimage(modelHash) or not IsModelValid(modelHash) then return false end
+
+	local spawnAttempt = {}
+	pendingSpawn = spawnAttempt
+	local spawnManagerState = GetResourceState('spawnmanager')
+	if spawnManagerState ~= 'started' then
+		local resourceDeadline = GetGameTimer() + 10000
+		while GetResourceState('spawnmanager') ~= 'started'
+			and isCurrent()
+			and GetGameTimer() < resourceDeadline do
+			Wait(100)
+		end
+	end
+
+	if not isCurrent() or GetResourceState('spawnmanager') ~= 'started' then
+		if pendingSpawn == spawnAttempt then pendingSpawn = nil end
+		return false
+	end
+
+	-- Після restart volia spawnmanager може зберегти lock попереднього спавну.
+	-- Скидаємо тільки його внутрішній стан, сам спавн далі виконує spawnPlayer.
+	pcall(function()
+		exports.spawnmanager:forceRespawn()
+	end)
+	Wait(0)
+
 	local success, errorMessage = pcall(function()
 		exports.spawnmanager:spawnPlayer({
-			x = airportSpawn.x,
-			y = airportSpawn.y,
-			z = airportSpawn.z,
-			heading = airportSpawn.w,
+			x = position.x,
+			y = position.y,
+			z = position.z,
+			heading = position.heading,
+			model = modelHash,
 			skipFade = false,
-		}, function()
-			if accepting and isCurrent() then spawned = true end
-		end)
+		})
 	end)
 	if not success then
-		accepting = false
-		print(('[volia] Не вдалося запустити спавн: %s'):format(tostring(errorMessage)))
+		if pendingSpawn == spawnAttempt then pendingSpawn = nil end
+		print(('[volia] Не вдалося заспавнити персонажа: %s'):format(tostring(errorMessage)))
 		return false
 	end
 
 	local deadline = GetGameTimer() + 10000
-	while not spawned and isCurrent() and GetGameTimer() < deadline do
+	while not spawnAttempt.completed and isCurrent() and GetGameTimer() < deadline do
 		Wait(100)
 	end
-	accepting = false
-	if not spawned or not isCurrent() then return false end
-
-	resetPlayerPed()
-	ShutdownLoadingScreenNui()
-	return true
+	if pendingSpawn == spawnAttempt then pendingSpawn = nil end
+	if not spawnAttempt.completed then
+		print('[volia] spawnmanager не підтвердив спавн персонажа протягом 10 секунд.')
+	end
+	return spawnAttempt.completed and isCurrent()
 end
 
-function PlayerSpawn.reportInitialState(ticket)
-	SetTimeout(2000, function()
-		local playerPed = PlayerPedId()
-		local peds, populationPeds, vehicles, populationVehicles = getNearbyPopulation()
-		TriggerServerEvent(
-			'volia:player:initial:spawned',
-			ticket,
-			{
-				nearbyPeds = peds,
-				populationPeds = populationPeds,
-				nearbyVehicles = vehicles,
-				populationVehicles = populationVehicles,
-			})
-	end)
+---@param position table
+---@param isCurrent fun(): boolean
+---@return boolean
+function PlayerCharacter.moveTo(position, isCurrent)
+	if not isCurrent()
+		or type(position) ~= 'table'
+		or type(position.x) ~= 'number'
+		or type(position.y) ~= 'number'
+		or type(position.z) ~= 'number'
+		or type(position.heading) ~= 'number' then
+		return false
+	end
+
+	local playerPed = PlayerPedId()
+	RequestCollisionAtCoord(position.x, position.y, position.z)
+	SetEntityCoordsNoOffset(playerPed, position.x, position.y, position.z, false, false, false)
+	SetEntityHeading(playerPed, position.heading)
+
+	local deadline = GetGameTimer() + 10000
+	while isCurrent() and GetGameTimer() < deadline do
+		RequestCollisionAtCoord(position.x, position.y, position.z)
+		if HasCollisionLoadedAroundEntity(playerPed) then
+			SetEntityCoordsNoOffset(playerPed, position.x, position.y, position.z, false, false, false)
+			SetEntityHeading(playerPed, position.heading)
+			return true
+		end
+		Wait(0)
+	end
+
+	return false
 end
 
 AddEventHandler('onClientResourceStart', function(resourceName)

@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Countries.UseCases.EnsureCountryAccess.Exceptions;
 
@@ -11,7 +11,7 @@ public abstract class CountryAccessException(
 	string defaultMessage,
 	int statusCode = 400,
 	Type? resourceType = null)
-	: DomainException(
+	: CountryException(
 		code,
 		messageKey,
 		defaultMessage,

@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Commands.EnsureOwnership;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
 
@@ -29,9 +30,9 @@ public abstract class CharacterControllerBase(
 		User player = await ResolvePlayerAsync(playerId, cancellationToken);
 		ItemInstanceId characterItemInstanceId = new(characterId);
 		InventoryId playerInventoryId = new(
-			InventoryOwnerType.User,
+			UserInventoryCodes.OwnerType,
 			player.Id.Value,
-			InventoryType.Primary);
+			UserInventoryCodes.PrimaryInventoryType);
 
 		await inventoryItemEnsureOwnershipCommand.ExecuteAsync(
 			characterItemInstanceId,

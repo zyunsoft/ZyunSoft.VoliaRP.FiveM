@@ -1,7 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Items.Instance;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories.Transfers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Modules.Operations.Data.Transfers;
 
@@ -12,7 +10,7 @@ public sealed record InventoryItemTransfer(
 	InventoryItemTransferId Id,
 	OperationId OperationId,
 	ItemInstanceId ItemInstanceId,
-	int Quantity,
+	long Quantity,
 	InventoryId From,
 	InventoryId To,
 	InventoryItemTransferReason Reason,

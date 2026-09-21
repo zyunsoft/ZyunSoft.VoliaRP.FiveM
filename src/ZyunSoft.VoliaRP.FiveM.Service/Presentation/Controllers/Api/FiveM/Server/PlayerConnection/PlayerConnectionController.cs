@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Get;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.Get.Presentation.Controllers.Api.FiveM.Players.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Characters.UseCases.GetList;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users;
-using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get;
-using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.List;
-using ZyunSoft.VoliaRP.FiveM.Service.Services.Database.Characters.Get.Presentation.Controllers.Api.FiveM.Players.Characters;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Database.Users.Resolve;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Users.UseCases.Resolve;
 using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Security.CountryRestriction;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server.PlayerConnection;
@@ -14,8 +14,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Serv
 /// </summary>
 [Route("player-connection")]
 public sealed class PlayerConnectionController(
-	UserResolveWorkflow resolveUser,
-	CharacterGetListService getCharacters,
+	UserResolveUseCase resolveUser,
+	CharacterGetListUseCase getCharacters,
 	CountryRestrictionWorkflow countryRestriction) : ServerControllerBase
 {
 	[HttpPost]
@@ -28,7 +28,7 @@ public sealed class PlayerConnectionController(
 		await countryRestriction.ExecuteAsync(request.Ip, cancellationToken);
 
 		User user = await resolveUser.ExecuteAsync(
-			new UserResolveIdentifiers(
+			new UserResolveExternalIdentifiers(
 				request.FiveM,
 				request.License,
 				request.Discord),

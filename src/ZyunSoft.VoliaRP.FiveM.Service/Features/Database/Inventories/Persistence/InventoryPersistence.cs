@@ -2,7 +2,7 @@ using Dapper;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Content.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Inventories.Data.Template;
@@ -196,9 +196,9 @@ internal sealed class InventoryPersistence(
 			forUpdate ? SelectForUpdateSql : SelectSql,
 			new
 			{
-				OwnerType = (short)id.OwnerType,
+				OwnerType = id.OwnerType.Value,
 				id.OwnerId,
-				Type = (short)id.Type
+				Type = id.Type.Value
 			},
 			transaction,
 			cancellationToken: cancellationToken));
@@ -220,9 +220,9 @@ internal sealed class InventoryPersistence(
 
 		return new InventoryModel
 		{
-			OwnerType = inventory.OwnerType,
-			OwnerId = inventory.OwnerId,
-			Type = inventory.Type,
+			OwnerType = id.OwnerType.Value,
+			OwnerId = id.OwnerId,
+			Type = id.Type.Value,
 			CurrentWeightGrams = inventory.CurrentWeightGrams,
 			CreatedAt = inventory.CreatedAt,
 			UpdatedAt = inventory.UpdatedAt,

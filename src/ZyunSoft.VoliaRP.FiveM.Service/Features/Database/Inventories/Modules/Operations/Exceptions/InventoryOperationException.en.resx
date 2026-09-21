@@ -4,5 +4,9 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="InventoryOperationActorTypeInvalid" xml:space="preserve"><value>The inventory operation actor type is invalid.</value></data>
+  <data name="InventoryOperationSourceTypeInvalid" xml:space="preserve"><value>The inventory operation source type is invalid.</value></data>
   <data name="InventoryOperationRequired" xml:space="preserve"><value>Inventory operation was not found.</value></data>
+  <data name="OperationIdInvalid" xml:space="preserve"><value>The inventory operation identifier is invalid.</value></data>
+  <data name="InventoryItemTransferIdInvalid" xml:space="preserve"><value>The item transfer identifier is invalid.</value></data>
 </root>

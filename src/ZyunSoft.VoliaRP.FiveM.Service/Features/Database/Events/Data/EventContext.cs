@@ -9,8 +9,6 @@ public sealed class EventContext
 
 	public int? PlayerSource { get; init; }
 
-	public string? CorrelationId { get; init; }
-
 	public string? RequestId { get; init; }
 
 	public string? Origin { get; init; }
