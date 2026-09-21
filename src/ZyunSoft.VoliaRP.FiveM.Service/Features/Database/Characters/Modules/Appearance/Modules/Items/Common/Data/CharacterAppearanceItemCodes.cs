@@ -11,9 +11,7 @@ public static class CharacterAppearanceItemCodes
 
 	public const string Eyebrow = "character.appearance.eyebrows";
 
-	public const string FacialHair = "character.appearance.facial_hair";
-
-	public const string Beard = FacialHair;
+	public const string Beard = "character.appearance.beard";
 
 	public const string Makeup = "character.appearance.makeup";
 

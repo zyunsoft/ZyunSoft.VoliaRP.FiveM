@@ -67,7 +67,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.facial_hair",
+				"character.appearance.beard",
 				CharacterInventorySeedValues.BeardItemType,
 				0,
 				false,
