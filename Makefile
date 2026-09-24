@@ -1,3 +1,18 @@
+# Run the actual targets with external environment variables taking precedence.
+# This keeps the usual `make <target>` interface while using -e for the included env files.
+ifeq ($(ZYUNSOFT_ENV_BOOTSTRAPPED),)
+.DEFAULT_GOAL := __zyunsoft_env_dispatch
+
+.PHONY: __zyunsoft_env_dispatch
+__zyunsoft_env_dispatch:
+	@$(MAKE) --no-print-directory -e ZYUNSOFT_ENV_BOOTSTRAPPED=1 $(MAKECMDGOALS)
+
+ifneq ($(strip $(MAKECMDGOALS)),)
+$(MAKECMDGOALS): __zyunsoft_env_dispatch
+endif
+
+else
+
 include .env
 -include .env.local
 
@@ -158,3 +173,5 @@ migrate-down: migrator-build
 .PHONY: submodules-update
 submodules-update:
 	bash tools/update-submodules.sh
+
+endif
