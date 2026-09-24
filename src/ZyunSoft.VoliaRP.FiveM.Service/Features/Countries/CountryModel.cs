@@ -1,0 +1,31 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries;
+
+/// <summary>
+/// Persistence-модель країни з PostgreSQL.
+/// </summary>
+internal class CountryModel
+{
+	public long? CountryId { get; init; }
+
+	public required string CountryCode { get; init; }
+
+	internal Country ToDomain()
+	{
+		return new Country(
+			new CountryId(CountryId!.Value),
+			new CountryCode(CountryCode));
+	}
+
+	internal static CountryModel FromDomain(Country country)
+	{
+		ArgumentNullException.ThrowIfNull(country);
+
+		return new CountryModel
+		{
+			CountryId = country.Id.Value,
+			CountryCode = country.Code.Value
+		};
+	}
+}

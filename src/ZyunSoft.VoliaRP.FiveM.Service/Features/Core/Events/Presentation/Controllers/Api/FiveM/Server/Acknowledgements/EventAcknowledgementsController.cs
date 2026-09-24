@@ -1,0 +1,24 @@
+using Microsoft.AspNetCore.Mvc;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Server;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Presentation.Controllers.Api.FiveM.Server.Acknowledgements;
+
+/// <summary>
+/// Приймає підтвердження обробки events від FiveM сервера.
+/// </summary>
+[Route("events")]
+public sealed class EventAcknowledgementsController(IEventRepository eventRepository) : ServerControllerBase
+{
+	[HttpDelete("{eventId:guid}")]
+	public async Task<IActionResult> AcknowledgeAsync(
+		[FromRoute] Guid eventId,
+		CancellationToken cancellationToken)
+	{
+		await eventRepository.AcknowledgeAsync(
+			eventId,
+			cancellationToken);
+
+		return NoContent();
+	}
+}

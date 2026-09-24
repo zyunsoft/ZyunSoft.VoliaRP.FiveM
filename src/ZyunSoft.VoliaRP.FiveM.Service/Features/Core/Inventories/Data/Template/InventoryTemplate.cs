@@ -1,0 +1,12 @@
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template;
+
+/// <summary>
+/// Незмінні правила шаблону інвентаря.
+/// </summary>
+public sealed record InventoryTemplate(
+	InventoryOwnerType OwnerType,
+	InventoryType Type,
+	int? SlotCount,
+	long? MaxWeightGrams,
+	DateTimeOffset CreatedAt,
+	DateTimeOffset UpdatedAt);

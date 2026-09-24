@@ -1,5 +1,8 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Api.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Database.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Extensions;
 
@@ -17,7 +20,10 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
-			.AddDatabase(configuration)
-			.AddApi(configuration);
+			.AddCore(configuration)
+			.AddCountries()
+			.AddCharacters()
+			.AddUsers()
+			.AddWeather(configuration);
 	}
 }

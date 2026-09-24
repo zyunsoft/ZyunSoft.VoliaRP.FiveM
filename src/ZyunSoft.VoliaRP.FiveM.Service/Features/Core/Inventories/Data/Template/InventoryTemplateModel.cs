@@ -1,0 +1,45 @@
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template;
+
+/// <summary>
+/// Рядок шаблону інвентаря у persistence-рівні.
+/// </summary>
+internal sealed class InventoryTemplateModel
+{
+	public required short OwnerType { get; init; }
+
+	public required short Type { get; init; }
+
+	public int? SlotCount { get; init; }
+
+	public long? MaxWeightGrams { get; init; }
+
+	public required DateTimeOffset CreatedAt { get; init; }
+
+	public required DateTimeOffset UpdatedAt { get; init; }
+
+	internal InventoryTemplate ToDomain()
+	{
+		return new InventoryTemplate(
+			new InventoryOwnerType(OwnerType),
+			new InventoryType(Type),
+			SlotCount,
+			MaxWeightGrams,
+			CreatedAt,
+			UpdatedAt);
+	}
+
+	internal static InventoryTemplateModel FromDomain(InventoryTemplate template)
+	{
+		ArgumentNullException.ThrowIfNull(template);
+
+		return new InventoryTemplateModel
+		{
+			OwnerType = template.OwnerType.Value,
+			Type = template.Type.Value,
+			SlotCount = template.SlotCount,
+			MaxWeightGrams = template.MaxWeightGrams,
+			CreatedAt = template.CreatedAt,
+			UpdatedAt = template.UpdatedAt
+		};
+	}
+}

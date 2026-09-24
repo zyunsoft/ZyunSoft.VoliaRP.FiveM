@@ -1,7 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Workflows.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Extensions;
 
@@ -21,7 +20,6 @@ internal static class ServiceCollectionExtensions
 		return services
 			.AddFeatures(configuration)
 			.AddInfrastructure(configuration)
-			.AddWorkflows(configuration)
 			.AddPresentation(configuration);
 	}
 }
