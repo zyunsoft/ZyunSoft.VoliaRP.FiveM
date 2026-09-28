@@ -19,6 +19,6 @@ internal static class ServiceCollectionExtensions
 		return services
 			.AddEvents(configuration)
 			.AddInventories()
-			.AddIpQuery();
+			.AddIpQuery(configuration);
 	}
 }

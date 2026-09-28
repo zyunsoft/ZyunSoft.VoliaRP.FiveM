@@ -10,7 +10,7 @@ using StackExchange.Redis;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence.Cache;
 
 /// <summary>
 /// Redis-кеш відповідей ipquery.io за IP-адресами.
@@ -18,11 +18,11 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence;
 internal sealed class IpQueryCache(
 	IConnectionMultiplexer connectionMultiplexer,
 	JsonSerializerOptions jsonSerializerOptions,
-	IOptions<CacheOptions> cacheOptions)
+	IOptions<CacheOptions> cacheOptions,
+	IOptions<IpQueryCacheOptions> ipQueryCacheOptions)
 	: RedisCache<IpQueryCacheModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
 	private const string KeyPrefix = "ip-query:ip:";
-	private static readonly TimeSpan CacheTimeToLive = TimeSpan.FromHours(1);
 
 	internal Task<IpQueryCacheModel?> FindAsync(
 		IPAddress ipAddress,
@@ -46,7 +46,7 @@ internal sealed class IpQueryCache(
 				IpHash = Hash(ipAddress),
 				Data = data
 			},
-			CacheTimeToLive,
+			ipQueryCacheOptions.Value.TimeToLive,
 			cancellationToken);
 	}
 

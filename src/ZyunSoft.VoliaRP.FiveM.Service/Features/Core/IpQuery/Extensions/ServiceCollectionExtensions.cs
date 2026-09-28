@@ -8,10 +8,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Extensions;
 internal static class ServiceCollectionExtensions
 {
 	internal static IServiceCollection AddIpQuery(
-		this IServiceCollection services)
+		this IServiceCollection services,
+		IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
+		ArgumentNullException.ThrowIfNull(configuration);
 
-		return services.AddPersistence();
+		return services.AddPersistence(configuration);
 	}
 }

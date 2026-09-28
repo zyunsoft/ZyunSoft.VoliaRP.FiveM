@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence.Cache;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence;
 
 /// <summary>
@@ -13,8 +15,6 @@ internal sealed class IpQueryHttpClient(
 	ILogger<IpQueryHttpClient> logger) : IIpQueryRepository
 {
 	internal const string BaseAddress = "https://api.ipquery.io/";
-
-	internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(3);
 
 	private static readonly Action<ILogger, int, Exception?> IpQueryReturnedError = LoggerMessage.Define<int>(
 		LogLevel.Warning,

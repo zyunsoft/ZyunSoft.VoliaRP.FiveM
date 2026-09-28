@@ -1,4 +1,4 @@
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Persistence.Cache;
 
 /// <summary>
 /// Кешований результат визначення країни за IP.
