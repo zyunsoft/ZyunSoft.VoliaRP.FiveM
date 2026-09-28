@@ -1,3 +1,5 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence.Cache.Extensions;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence.Extensions;
 
 /// <summary>
@@ -5,12 +7,15 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddPersistence(this IServiceCollection services)
+	internal static IServiceCollection AddPersistence(
+		this IServiceCollection services,
+		IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
+		ArgumentNullException.ThrowIfNull(configuration);
 
-		_ = services.AddSingleton<CountryRestrictionCache>();
-		_ = services.AddSingleton<CountryRestrictionRepository, CountryRestrictionPersistence>();
+		_ = services.AddCache(configuration);
+		_ = services.AddSingleton<ICountryRestrictionRepository, CountryRestrictionPersistence>();
 
 		return services;
 	}

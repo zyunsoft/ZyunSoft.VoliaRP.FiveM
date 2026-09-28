@@ -1,5 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Payload;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events;
 
@@ -15,7 +15,6 @@ public class Event
 		long sequence,
 		string type,
 		IEventPayload payload,
-		EventContext? context,
 		DateTimeOffset createdAt,
 		DateTimeOffset? leaseUntil,
 		int attemptCount)
@@ -46,7 +45,6 @@ public class Event
 		Sequence = sequence;
 		Type = type;
 		Payload = payload;
-		Context = context;
 		CreatedAt = createdAt;
 		LeaseUntil = leaseUntil;
 		AttemptCount = attemptCount;
@@ -59,8 +57,6 @@ public class Event
 	public string Type { get; }
 
 	public IEventPayload Payload { get; }
-
-	public EventContext? Context { get; }
 
 	public DateTimeOffset CreatedAt { get; }
 
@@ -81,8 +77,7 @@ public class Event
 	public static Event<TPayload> Create<TPayload>(
 		string type,
 		TPayload payload,
-		DateTimeOffset createdAt,
-		EventContext? context = null)
+		DateTimeOffset createdAt)
 		where TPayload : IEventPayload
 	{
 		return new Event<TPayload>(
@@ -90,7 +85,6 @@ public class Event
 			sequence: 0,
 			type: type,
 			payload: payload,
-			context: context,
 			createdAt: createdAt,
 			leaseUntil: null,
 			attemptCount: 0);
@@ -101,7 +95,6 @@ public class Event
 		long sequence,
 		string type,
 		TPayload payload,
-		EventContext? context,
 		DateTimeOffset createdAt,
 		DateTimeOffset? leaseUntil,
 		int attemptCount)
@@ -112,7 +105,6 @@ public class Event
 			sequence,
 			type,
 			payload,
-			context,
 			createdAt,
 			leaseUntil,
 			attemptCount);
@@ -166,11 +158,10 @@ public sealed class Event<TPayload> : Event
 		long sequence,
 		string type,
 		TPayload payload,
-		EventContext? context,
 		DateTimeOffset createdAt,
 		DateTimeOffset? leaseUntil,
 		int attemptCount)
-		: base(id, sequence, type, payload, context, createdAt, leaseUntil, attemptCount)
+		: base(id, sequence, type, payload, createdAt, leaseUntil, attemptCount)
 	{
 	}
 

@@ -16,7 +16,6 @@ public abstract class InventoryItemRepository
 		InventoryId inventoryId,
 		InventoryItemType type,
 		bool includeRemoved,
-		IReadOnlyCollection<string> definitionCodes,
 		CancellationToken cancellationToken = default);
 
 	public abstract Task<InventoryItem> GetForUpdateAsync(

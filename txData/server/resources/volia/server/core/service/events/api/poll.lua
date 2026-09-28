@@ -10,7 +10,6 @@ local Events = ServiceClient.Server.Events
 ---@field sequence integer
 ---@field type string
 ---@field payload any
----@field context table|nil
 ---@field createdAt string
 ---@field leaseUntil string|nil
 ---@field attemptCount integer

@@ -58,3 +58,28 @@ public sealed class CharacterPositionInvalidException : CharacterException
 	{
 	}
 }
+
+public sealed class CharacterInventoryTransferNotAllowedException : CharacterException
+{
+	public CharacterInventoryTransferNotAllowedException()
+		: base(
+			"character_inventory_transfer_not_allowed",
+			"CharacterInventoryTransferNotAllowed",
+			"Персонажа не можна переносити в інший інвентар.")
+	{
+	}
+}
+
+/// <summary>
+/// Предмет не може представляти персонажа.
+/// </summary>
+public sealed class CharacterItemInvalidException : CharacterException
+{
+	public CharacterItemInvalidException()
+		: base(
+			"character_item_invalid",
+			"CharacterItemInvalid",
+			"Предмет персонажа має некоректний тип або кількість.")
+	{
+	}
+}

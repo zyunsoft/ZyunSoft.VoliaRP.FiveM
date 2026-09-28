@@ -11,9 +11,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Policies.Access;
 /// Перевіряє, чи дозволений доступ для країни.
 /// </summary>
 public sealed class CountryAccessPolicy(
-	IpQueryRepository ipQueryRepository,
-	CountryRepository countryRepository,
-	CountryRestrictionRepository countryRestrictionRepository)
+	IIpQueryRepository ipQueryRepository,
+	ICountryRepository countryRepository,
+	ICountryRestrictionRepository countryRestrictionRepository)
 {
 	public async Task EnsureAsync(
 		IPAddress ipAddress,

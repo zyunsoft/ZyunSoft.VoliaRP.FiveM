@@ -1,15 +1,10 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Create;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.UseCases.Create;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Operations.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.ExternalIdentifiers;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.ExternalIdentifiers.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identity;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Modules.Inventories.Modules.Primary;
 
 using UserAggregate = ZyunSoft.VoliaRP.FiveM.Service.Features.Users.User;
 
@@ -20,24 +15,23 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 /// </summary>
 public sealed class UserResolver(
 	UserRepository userRepository,
-	InventoryItemCreateUseCase createItem,
+	CharacterCreateUseCase createCharacter,
 	InventoryResolver inventoryResolver,
-	CharacterRepository characterRepository,
 	IUnitOfWork unitOfWork)
 {
 	public async Task<UserAggregate> ResolveAsync(
-		UserConnectionExternalIdentifiers identifiers,
+		string fivem,
+		string license,
+		string discord,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(identifiers);
-
 		UserAggregate? user = await userRepository.FindByLicenseAsync(
-			identifiers.License,
+			license,
 			cancellationToken);
 		IReadOnlyList<UserAggregate> matchedUsers = await userRepository.FindByAnyIdentifierAsync(
-			identifiers.FiveM,
-			identifiers.License,
-			identifiers.Discord,
+			fivem,
+			license,
+			discord,
 			cancellationToken);
 
 		if (user is not null)
@@ -55,41 +49,36 @@ public sealed class UserResolver(
 			throw new UserIdentifierAlreadyAssignedException();
 		}
 
-		UserExternalIdentifiers completeIdentifiers = identifiers.ToUserExternalIdentifiers();
-		UserData data = UserData.Create(completeIdentifiers);
-		UserId id = await unitOfWork.ExecuteAsync(async transactionCancellationToken =>
+		UserData data = UserData.Create(fivem, license, discord);
+		(UserAggregate User, bool Created) createResult = await unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			UserId userId = await userRepository.SaveAsync(
+			(UserAggregate User, bool Created) result = await userRepository.CreateOrFindAsync(
 				data,
-				cancellationToken: transactionCancellationToken);
-			InventoryId userInventoryId = new(
-				UserInventoryCodes.OwnerType,
-				userId.Value,
-				UserInventoryCodes.PrimaryInventoryType);
-			Inventory userInventory = await inventoryResolver.ResolveAsync(
-				userInventoryId,
+				transactionCancellationToken);
+			if (!result.Created)
+			{
+				return result;
+			}
+
+			UserId userId = result.User.Id;
+			UserPrimaryInventory userInventory = await inventoryResolver.ResolveAsync<UserPrimaryInventory>(
+				UserPrimaryInventory.IdFor(userId),
 				createIfMissing: true,
 				transactionCancellationToken);
 
-			InventoryItem characterItem = (await createItem.ExecuteAsync(
-				new InventoryItemCreateParameters(
+			_ = await createCharacter.ExecuteAsync(
+				new CharacterCreateParameters(
 					userInventory,
-					CharacterInventoryItemCodes.Character,
-					1,
 					new InventoryOperationContext(
-						UserInventoryOperationCodes.RegistrationSourceType,
+						new(InventoryCodeValues.Operation.Sources.Registration),
 						userId.Value,
-						UserInventoryOperationCodes.ActorType,
+						new(InventoryCodeValues.Operation.Actors.User),
 						userId.Value)),
-				transactionCancellationToken)).Value;
-
-			_ = await characterRepository.SaveAsync(
-				Character.Create(characterItem.Id),
 				transactionCancellationToken);
 
-			return userId;
+			return result;
 		}, cancellationToken);
 
-		return new UserAggregate(id, data);
+		return createResult.User;
 	}
 }

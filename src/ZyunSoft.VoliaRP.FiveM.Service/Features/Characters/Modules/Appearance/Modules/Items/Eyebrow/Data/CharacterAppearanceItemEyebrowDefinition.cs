@@ -8,7 +8,6 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 public sealed record CharacterAppearanceItemEyebrowDefinition(
 	InventoryItemDefinitionId ItemDefinitionId,
-	string Name,
 	CharacterAppearanceItemCollectionCode CollectionCode,
 	CharacterAppearanceItemIndex StyleId
-) : CharacterAppearanceItemDefinition(Name);
+);

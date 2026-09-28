@@ -9,6 +9,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 /// </summary>
 public readonly record struct InventoryId : IComparable<InventoryId>
 {
+	public static InventoryId For(IInventoryOwner owner, InventoryType type)
+	{
+		ArgumentNullException.ThrowIfNull(owner);
+		return new InventoryId(owner.InventoryOwnerType, owner.InventoryOwnerId, type);
+	}
+
 	public InventoryId(
 		InventoryOwnerType ownerType,
 		long ownerId,

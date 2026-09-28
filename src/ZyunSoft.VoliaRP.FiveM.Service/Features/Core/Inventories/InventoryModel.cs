@@ -27,7 +27,7 @@ internal sealed class InventoryModel
 
 	public IReadOnlyList<InventoryContentModel> Contents { get; init; } = [];
 
-	internal InventoryAggregate ToDomain()
+	internal InventoryAggregate ToDomain(InventoryFactory inventoryFactory)
 	{
 		InventoryId id = new(
 			new InventoryOwnerType(OwnerType),
@@ -41,7 +41,7 @@ internal sealed class InventoryModel
 			CreatedAt,
 			UpdatedAt);
 
-		return new InventoryAggregate(id, data);
+		return inventoryFactory.Create(id, data);
 	}
 
 	internal static InventoryModel FromDomain(InventoryAggregate inventory)

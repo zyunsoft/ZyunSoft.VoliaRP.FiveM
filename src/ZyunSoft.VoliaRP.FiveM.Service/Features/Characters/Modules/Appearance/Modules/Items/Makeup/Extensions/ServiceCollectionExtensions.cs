@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Makeup.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Makeup.UseCases.Apply.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Makeup.Extensions;
 
@@ -8,7 +9,10 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<CharacterAppearanceItemMakeupRepository, CharacterAppearanceItemMakeupPersistence>();
+		_ = services
+			.AddScoped<CharacterAppearanceItemMakeupRepository, CharacterAppearanceItemMakeupPersistence>()
+			.AddScoped<CharacterAppearanceItemMakeupResolver>()
+			.AddApplyMakeup();
 
 		return services;
 	}

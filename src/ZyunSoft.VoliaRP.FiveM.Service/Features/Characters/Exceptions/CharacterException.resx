@@ -7,4 +7,6 @@
   <data name="CharacterRequired" xml:space="preserve"><value>Персонажа не знайдено.</value></data>
   <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>Стать персонажа можна змінювати лише під час його створення.</value></data>
   <data name="CharacterPositionInvalid" xml:space="preserve"><value>Позиція персонажа має некоректне значення.</value></data>
+  <data name="CharacterInventoryTransferNotAllowed" xml:space="preserve"><value>Персонажа не можна переносити в інший інвентар.</value></data>
+  <data name="CharacterItemInvalid" xml:space="preserve"><value>Предмет персонажа має некоректний тип або кількість.</value></data>
 </root>

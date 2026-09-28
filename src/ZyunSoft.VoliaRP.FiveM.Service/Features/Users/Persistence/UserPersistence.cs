@@ -3,8 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.ExternalIdentifiers.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identity;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -140,8 +139,20 @@ internal sealed class UserPersistence(
 	{
 		ArgumentNullException.ThrowIfNull(data);
 
-		return await postgreSqlTransaction.ExecuteAsync(
+		(User User, bool Created) result = await postgreSqlTransaction.ExecuteAsync(
 			transactionCancellationToken => SaveInTransactionAsync(data, id, transactionCancellationToken),
+			cancellationToken);
+		return result.User.Id;
+	}
+
+	public override Task<(User User, bool Created)> CreateOrFindAsync(
+		UserData data,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(data);
+
+		return postgreSqlTransaction.ExecuteAsync(
+			transactionCancellationToken => SaveInTransactionAsync(data, null, transactionCancellationToken),
 			cancellationToken);
 	}
 
@@ -167,12 +178,11 @@ internal sealed class UserPersistence(
 		}, cancellationToken);
 	}
 
-	private async Task<UserId> SaveInTransactionAsync(
+	private async Task<(User User, bool Created)> SaveInTransactionAsync(
 		UserData data,
 		UserId? id,
 		CancellationToken cancellationToken)
 	{
-		UserModel model = UserModel.FromData(data);
 		NpgsqlConnection connection = postgreSqlTransaction.Connection
 			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
 		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
@@ -180,14 +190,15 @@ internal sealed class UserPersistence(
 
 		var parameters = new
 		{
-			model.FiveM,
-			model.License,
-			model.Discord,
-			model.CreatedAt,
-			model.UpdatedAt
+			data.FiveM,
+			data.License,
+			data.Discord,
+			data.CreatedAt,
+			data.UpdatedAt
 		};
 
 		UserModel savedModel;
+		var created = false;
 		try
 		{
 			if (id is null)
@@ -198,9 +209,14 @@ internal sealed class UserPersistence(
 					transaction,
 					cancellationToken: cancellationToken));
 
-				savedModel = insertedId is not null
-					? UserModel.FromDomain(data, insertedId.Value)
-					: await connection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
+				if (insertedId is not null)
+				{
+					savedModel = UserModel.FromDomain(new User(new UserId(insertedId.Value), data));
+					created = true;
+				}
+				else
+				{
+					savedModel = await connection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
 						SelectByAllIdentifiersSql,
 						new
 						{
@@ -211,6 +227,7 @@ internal sealed class UserPersistence(
 						transaction,
 						cancellationToken: cancellationToken))
 						?? throw new UserIdentifierAlreadyAssignedException();
+				}
 			}
 			else
 			{
@@ -226,7 +243,7 @@ internal sealed class UserPersistence(
 					},
 					transaction,
 					cancellationToken: cancellationToken));
-				savedModel = UserModel.FromDomain(data, savedId);
+				savedModel = UserModel.FromDomain(new User(new UserId(savedId), data));
 			}
 		}
 		catch (PostgresException exception) when (
@@ -237,7 +254,7 @@ internal sealed class UserPersistence(
 		}
 
 		postgreSqlTransaction.RegisterPostCommit(() => userCache.StoreAsync(savedModel, CancellationToken.None));
-		return new UserId(savedModel.Id);
+		return (savedModel.ToDomain(), created);
 	}
 
 	private async Task<User?> FindBySqlAsync(

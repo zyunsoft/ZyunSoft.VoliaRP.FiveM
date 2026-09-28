@@ -1,22 +1,24 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Resolvers.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Inventories.Modules.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.UseCases.Update;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Operations.Update;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.UseCases;
 
 /// <summary>
-/// Спільний use case застосування одного typed-предмета зовнішності.
+/// Спільний сценарій застосування одного типізованого предмета зовнішності.
 /// </summary>
 public abstract class CharacterAppearanceItemApplyUseCase<TItem>(
 	InventoryItemRepository inventoryItemRepository,
 	CharacterAppearanceInventoryResolver appearanceInventoryResolver,
-	InventoryItemUpdateUseCase inventoryUpdateItemUseCase,
+	InventoryItemUpdateOperation inventoryUpdateItemUseCase,
+	CharacterAppearanceItemHistoryRepository appearanceItemHistoryRepository,
+	Func<ItemInstanceId, CancellationToken, Task<TItem>> getTypedItemAsync,
 	IUnitOfWork unitOfWork)
-	where TItem : class
+	where TItem : CharacterAppearanceItem
 {
 	protected abstract InventoryItemType ItemType { get; }
 
@@ -49,7 +51,7 @@ public abstract class CharacterAppearanceItemApplyUseCase<TItem>(
 		CharacterAppearanceItemApplyParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await appearanceInventoryResolver.ResolveAsync(
+		CharacterAppearanceInventory inventory = await appearanceInventoryResolver.ResolveAsync(
 			parameters.CharacterId,
 			createIfMissing: false,
 			cancellationToken);
@@ -57,17 +59,26 @@ public abstract class CharacterAppearanceItemApplyUseCase<TItem>(
 			inventory.Id,
 			ItemType,
 			includeRemoved: false,
-			definitionCodes: [],
 			cancellationToken: cancellationToken)).SingleOrDefault()
 			?? throw new InventoryItemNotFoundException();
 
-		InventoryItem itemToSave = (await inventoryUpdateItemUseCase.ExecuteAsync(
+		TItem previousTypedItem = await getTypedItemAsync(
+			existingItem.Id,
+			cancellationToken);
+		InventoryOperationResult<InventoryItem> updateResult = await inventoryUpdateItemUseCase.ExecuteAsync(
 			new InventoryItemUpdateParameters(
-				existingItem,
-				parameters.OperationContext,
-				parameters.SaveHistory),
-			cancellationToken)).Value;
-		TItem boundItem = BindToInventoryItem(item, itemToSave);
-		return await SaveTypedItemAsync(boundItem, cancellationToken);
+				inventory.Id,
+				existingItem.Id,
+				parameters.OperationContext),
+			cancellationToken);
+		TItem boundItem = BindToInventoryItem(item, updateResult.Value);
+		TItem savedItem = await SaveTypedItemAsync(boundItem, cancellationToken);
+		await appearanceItemHistoryRepository.AppendAsync(
+			updateResult.OperationId ?? throw new InvalidOperationException("Операція оновлення не повернула ідентифікатор."),
+			previousTypedItem,
+			savedItem,
+			cancellationToken);
+
+		return savedItem;
 	}
 }

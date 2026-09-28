@@ -10,13 +10,15 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Extensions;
 internal static class ServiceCollectionExtensions
 {
 	internal static IServiceCollection AddCountries(
-		this IServiceCollection services)
+		this IServiceCollection services,
+		IConfiguration configuration)
 	{
 		ArgumentNullException.ThrowIfNull(services);
+		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
 			.AddPolicies()
-			.AddPersistence()
-			.AddModules();
+			.AddPersistence(configuration)
+			.AddModules(configuration);
 	}
 }

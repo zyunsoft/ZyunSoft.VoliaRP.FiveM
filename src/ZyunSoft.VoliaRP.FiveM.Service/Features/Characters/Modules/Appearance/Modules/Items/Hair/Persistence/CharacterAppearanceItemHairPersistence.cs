@@ -6,6 +6,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modu
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Hair.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
@@ -18,12 +19,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 internal sealed class CharacterAppearanceItemHairPersistence(
 	NpgsqlDataSource dataSource,
+	InventoryItemRepository inventoryItemRepository,
 	PostgreSqlTransaction postgreSqlTransaction) : CharacterAppearanceItemHairRepository
 {
 	private const string SelectSql = """
 		SELECT
 			definition.item_definition_id AS ItemDefinitionId,
-			definition.name AS Name,
 			definition.collection_code AS CollectionCode,
 			definition.drawable_id AS DrawableId,
 			definition.texture_id AS TextureId,
@@ -41,7 +42,6 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 	private const string SelectDefinitionSql = """
 		SELECT
 			item_definition_id AS ItemDefinitionId,
-			name AS Name,
 			collection_code AS CollectionCode,
 			drawable_id AS DrawableId,
 			texture_id AS TextureId
@@ -52,7 +52,6 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 	private const string SelectDefinitionsSql = """
 		SELECT
 			item_definition_id AS ItemDefinitionId,
-			name AS Name,
 			collection_code AS CollectionCode,
 			drawable_id AS DrawableId,
 			texture_id AS TextureId
@@ -66,20 +65,17 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 	private const string UpsertDefinitionSql = """
 		INSERT INTO character_hair_definitions (
 			item_definition_id,
-			name,
 			collection_code,
 			drawable_id,
 			texture_id
 		)
 		VALUES (
 			@ItemDefinitionId,
-			@Name,
 			@CollectionCode,
 			@DrawableId,
 			@TextureId
 		)
 		ON CONFLICT (item_definition_id) DO UPDATE SET
-			name = EXCLUDED.name,
 			collection_code = EXCLUDED.collection_code,
 			drawable_id = EXCLUDED.drawable_id,
 			texture_id = EXCLUDED.texture_id;
@@ -111,7 +107,6 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 			cancellationToken)).SingleOrDefault() ?? throw new CharacterAppearanceItemRequiredException();
 		return new CharacterAppearanceItemHairDefinition(
 			new InventoryItemDefinitionId(model.ItemDefinitionId),
-			model.Name,
 			new CharacterAppearanceItemCollectionCode(model.CollectionCode),
 			new CharacterAppearanceItemIndex(model.DrawableId),
 			new CharacterAppearanceItemIndex(model.TextureId));
@@ -143,7 +138,6 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemHairDefinition>(
 			[.. models.Select(static model => new CharacterAppearanceItemHairDefinition(
 				new InventoryItemDefinitionId(model.ItemDefinitionId),
-				model.Name,
 				new CharacterAppearanceItemCollectionCode(model.CollectionCode),
 				new CharacterAppearanceItemIndex(model.DrawableId),
 				new CharacterAppearanceItemIndex(model.TextureId)))],
@@ -172,7 +166,13 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+		if (model is null)
+		{
+			throw new CharacterAppearanceItemRequiredException();
+		}
+
+		InventoryItem item = await inventoryItemRepository.GetAsync(itemInstanceId, cancellationToken);
+		return model.ToDomain(item);
 	}
 
 	public override async Task<CharacterAppearanceItemHair> SaveAsync(
@@ -195,7 +195,6 @@ internal sealed class CharacterAppearanceItemHairPersistence(
 					new
 					{
 						ItemDefinitionId = data.Definition.ItemDefinitionId.Value,
-						data.Definition.Name,
 						CollectionCode = data.Definition.CollectionCode.Value,
 						DrawableId = data.Definition.DrawableId.Value,
 						TextureId = data.Definition.TextureId.Value

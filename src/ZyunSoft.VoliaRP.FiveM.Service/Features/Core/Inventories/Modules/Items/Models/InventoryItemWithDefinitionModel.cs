@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Operations.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Models;
 
@@ -9,8 +9,6 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items
 /// </summary>
 internal sealed class InventoryItemWithDefinitionModel : InventoryItemModel
 {
-	public required string DefinitionCode { get; init; }
-
 	public required short DefinitionType { get; init; }
 
 	public required long DefinitionUnitWeightGrams { get; init; }
@@ -27,8 +25,7 @@ internal sealed class InventoryItemWithDefinitionModel : InventoryItemModel
 	{
 		InventoryItemDefinition definition = new(
 			new InventoryItemDefinitionId(DefinitionId),
-			DefinitionCode,
-				new InventoryItemType(DefinitionType),
+			new InventoryItemType(DefinitionType),
 			DefinitionUnitWeightGrams,
 			DefinitionIsStackable,
 			DefinitionMaxStackQuantity,

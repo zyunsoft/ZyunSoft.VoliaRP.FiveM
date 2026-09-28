@@ -1,21 +1,22 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Resolvers.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Inventories.Modules.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.UseCases.Remove;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Operations.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Operations.Remove;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.UseCases.Remove;
 
 /// <summary>
-/// Видаляє tattoo-предмет з appearance-інвентаря персонажа.
+/// Видаляє предмет татуювання з інвентаря зовнішності персонажа.
 /// </summary>
 public sealed class CharacterAppearanceItemTattooRemoveUseCase(
 	CharacterAppearanceInventoryResolver appearanceInventoryResolver,
 	InventoryItemRepository inventoryItemRepository,
-	InventoryItemRemoveUseCase inventoryItemRemoveUseCase,
+	InventoryItemRemoveOperation inventoryItemRemoveUseCase,
 	CharacterAppearanceItemTattooRepository tattooRepository,
+	CharacterAppearanceItemHistoryRepository historyRepository,
 	IUnitOfWork unitOfWork)
 {
 	public Task<InventoryOperationResult<CharacterAppearanceItemTattoo>> ExecuteAsync(
@@ -35,7 +36,7 @@ public sealed class CharacterAppearanceItemTattooRemoveUseCase(
 		CharacterAppearanceItemTattooRemoveParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await appearanceInventoryResolver.ResolveAsync(
+		CharacterAppearanceInventory inventory = await appearanceInventoryResolver.ResolveAsync(
 			parameters.CharacterId,
 			createIfMissing: false,
 			cancellationToken);
@@ -52,11 +53,14 @@ public sealed class CharacterAppearanceItemTattooRemoveUseCase(
 
 		InventoryOperationResult<InventoryItem> result = await inventoryItemRemoveUseCase.ExecuteAsync(
 			new InventoryItemRemoveParameters(
-				inventory,
-				item,
-				CheckOwnership: true,
-				parameters.OperationContext,
-				parameters.SaveHistory),
+				inventory.Id,
+				item.Id,
+			parameters.OperationContext),
+			cancellationToken);
+		await historyRepository.AppendAsync(
+			result.OperationId ?? throw new InvalidOperationException("Операція вилучення не повернула ідентифікатор."),
+			tattoo,
+			null,
 			cancellationToken);
 
 		return new InventoryOperationResult<CharacterAppearanceItemTattoo>(

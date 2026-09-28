@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence.Cache;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence;
 
@@ -11,7 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions
 /// </summary>
 internal sealed class CountryRestrictionPersistence(
 	NpgsqlDataSource dataSource,
-	CountryRestrictionCache cache) : CountryRestrictionRepository
+	CountryRestrictionCache cache) : ICountryRestrictionRepository
 {
 	private const string SelectSql = """
 		SELECT country_id AS CountryId, reason AS Reason
@@ -19,7 +20,7 @@ internal sealed class CountryRestrictionPersistence(
 		WHERE country_id = @CountryId;
 		""";
 
-	public override async Task<CountryRestriction?> GetAsync(
+	public async Task<CountryRestriction?> GetAsync(
 		CountryId countryId,
 		CancellationToken cancellationToken = default)
 	{

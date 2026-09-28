@@ -24,7 +24,7 @@ public sealed class InventoryItemTypeInvalidException : InventoryItemException
 		: base(
 			"inventory_item_type_invalid",
 			"InventoryItemTypeInvalid",
-			"Тип предмета є некоректним.")
+			"Простір імен або локальний код типу предмета є некоректним.")
 	{
 	}
 }

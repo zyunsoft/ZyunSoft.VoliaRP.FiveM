@@ -3,6 +3,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Characters;
 internal static class CharacterTableNames
 {
 	internal const string Characters = "characters";
+	internal const string AppearanceItemChanges = "character_appearance_item_changes";
 
 	internal const string HairDefinitions = "character_hair_definitions";
 	internal const string HairInstances = "character_hair_instances";

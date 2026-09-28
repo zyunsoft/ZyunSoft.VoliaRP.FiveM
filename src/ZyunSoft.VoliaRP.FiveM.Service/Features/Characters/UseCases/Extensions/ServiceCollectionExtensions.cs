@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ApplyAppearanceSettings.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGender.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Items.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Create.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Rename.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.UpdatePosition.Extensions;
 
@@ -16,10 +16,10 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
+			.AddCreate()
 			.AddChangeGender()
 			.AddRename()
 			.AddApplyAppearanceSettings()
-			.AddUpdatePosition()
-			.AddItems();
+			.AddUpdatePosition();
 	}
 }

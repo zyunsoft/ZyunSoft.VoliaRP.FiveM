@@ -10,7 +10,7 @@ internal sealed class IpQueryHttpClient(
 	HttpClient httpClient,
 	IpQueryCache cache,
 	JsonSerializerOptions serializerOptions,
-	ILogger<IpQueryHttpClient> logger) : IpQueryRepository
+	ILogger<IpQueryHttpClient> logger) : IIpQueryRepository
 {
 	internal const string BaseAddress = "https://api.ipquery.io/";
 
@@ -33,7 +33,7 @@ internal sealed class IpQueryHttpClient(
 		new EventId(4, nameof(IpQueryResponseInvalid)),
 		"ipquery повернув некоректну відповідь. Перевірку країни пропущено");
 
-	public override async Task<IpQuery?> FindAsync(
+	public async Task<IpQuery?> FindAsync(
 		IPAddress ipAddress,
 		CancellationToken cancellationToken = default)
 	{

@@ -9,7 +9,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddHttpClient<IpQueryRepository, IpQueryHttpClient>(
+		_ = services.AddHttpClient<IIpQueryRepository, IpQueryHttpClient>(
 			(_, client) =>
 			{
 				client.BaseAddress = new Uri(IpQueryHttpClient.BaseAddress, UriKind.Absolute);

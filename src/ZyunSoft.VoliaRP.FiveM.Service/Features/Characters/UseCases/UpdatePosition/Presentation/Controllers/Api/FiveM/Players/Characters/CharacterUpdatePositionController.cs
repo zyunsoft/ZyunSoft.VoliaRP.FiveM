@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Policies.Ownership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
@@ -11,12 +12,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.UpdatePosi
 /// </summary>
 public sealed class CharacterUpdatePositionController(
 	UserRepository userRepository,
-	CharacterRepository characterRepository,
 	InventoryItemOwnershipValidator inventoryItemOwnershipValidator,
 	CharacterUpdatePositionUseCase characterUpdatePositionUseCase)
 	: CharacterControllerBase(
 		userRepository,
-		characterRepository,
 		inventoryItemOwnershipValidator)
 {
 	[HttpPatch("position")]
@@ -28,14 +27,14 @@ public sealed class CharacterUpdatePositionController(
 	{
 		ArgumentNullException.ThrowIfNull(request);
 
-		PlayerCharacterContext context = await ResolveCharacterAsync(
+		ItemInstanceId resolvedCharacterId = await ResolveCharacterIdAsync(
 			playerId,
 			characterId,
 			cancellationToken);
 
 		_ = await characterUpdatePositionUseCase.ExecuteAsync(
 			new CharacterUpdatePositionParameters(
-				context.Character,
+				resolvedCharacterId,
 				request.ToDomain()),
 			cancellationToken);
 

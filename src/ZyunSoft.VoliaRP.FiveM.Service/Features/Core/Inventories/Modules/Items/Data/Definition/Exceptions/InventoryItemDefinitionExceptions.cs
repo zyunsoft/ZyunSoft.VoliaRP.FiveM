@@ -26,6 +26,17 @@ public sealed class InventoryItemDefinitionRequiredException : InventoryItemDefi
 	}
 }
 
+public sealed class InventoryItemDefinitionAmbiguousException : InventoryItemDefinitionException
+{
+	public InventoryItemDefinitionAmbiguousException()
+		: base(
+			"inventory_item_definition_ambiguous",
+			"InventoryItemDefinitionAmbiguous",
+			"Для типу предмета знайдено кілька визначень.")
+	{
+	}
+}
+
 public sealed class InventoryItemDefinitionIdInvalidException : InventoryItemDefinitionException
 {
 	public InventoryItemDefinitionIdInvalidException()

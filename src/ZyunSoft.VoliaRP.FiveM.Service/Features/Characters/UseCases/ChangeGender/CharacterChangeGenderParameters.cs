@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGender;
 
@@ -6,5 +7,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGend
 /// Параметри зміни статі персонажа під час його створення.
 /// </summary>
 public sealed record CharacterChangeGenderParameters(
-	Character Character,
+	ItemInstanceId CharacterId,
 	CharacterGender Gender);

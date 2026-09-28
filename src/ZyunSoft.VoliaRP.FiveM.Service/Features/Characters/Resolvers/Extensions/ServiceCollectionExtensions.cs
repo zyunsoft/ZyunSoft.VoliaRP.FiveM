@@ -1,5 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Resolvers.Character.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Resolvers.Characters.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Resolvers.Details.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Resolvers.Extensions;
 
@@ -9,8 +8,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services
-			.AddCharacter()
-			.AddCharacters();
+		return services.AddCharacterDetails();
 	}
 }

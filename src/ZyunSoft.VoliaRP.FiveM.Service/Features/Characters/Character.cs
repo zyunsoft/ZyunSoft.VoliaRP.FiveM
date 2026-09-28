@@ -1,32 +1,54 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.AppearanceSettings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 
 /// <summary>
-/// Typed-агрегат персонажа, який є розширенням inventory item instance.
+/// Персонаж як конкретний предмет інвентаря зі своїми даними.
 /// </summary>
-public sealed class Character
+public sealed class Character : InventoryItem, IInventoryOwner
 {
-	internal Character(ItemInstanceId itemInstanceId, CharacterData data)
+	/// <summary>
+	/// Тип предмета персонажа.
+	/// </summary>
+	public static readonly InventoryItemType ItemType = new(
+		InventoryCodeValues.Character.ItemType);
+
+	internal Character(InventoryItem item, CharacterData data)
+		: base((item ?? throw new ArgumentNullException(nameof(item))).Id, item.Data)
 	{
 		ArgumentNullException.ThrowIfNull(data);
+		if (item.Data.Definition.Type != ItemType ||
+			item.Data.Definition.IsStackable || item.Data.Quantity > 1)
+		{
+			throw new CharacterItemInvalidException();
+		}
 
-		ItemInstanceId = itemInstanceId;
-		Data = data;
+		CharacterData = data;
 	}
 
 	/// <summary>
 	/// Створює порожнього персонажа в режимі створення.
 	/// </summary>
 	public static Character Create(
-		ItemInstanceId itemInstanceId,
+		InventoryItem item,
 		CharacterGender gender = CharacterGender.Male)
 	{
+		ArgumentNullException.ThrowIfNull(item);
+		if (item.Data.Quantity != 1)
+		{
+			throw new CharacterItemInvalidException();
+		}
+
 		return new Character(
-			itemInstanceId,
+			item,
 			CharacterData.Create(DateTimeOffset.UtcNow, gender));
 	}
 
@@ -35,17 +57,17 @@ public sealed class Character
 	/// </summary>
 	public void ChangeGender(CharacterGender gender)
 	{
-		if (Data.Status != CharacterStatus.Creating)
+		if (CharacterData.Status != CharacterStatus.Creating)
 		{
 			throw new CharacterGenderChangeNotAllowedException();
 		}
 
-		if (Data.Gender == gender)
+		if (CharacterData.Gender == gender)
 		{
 			return;
 		}
 
-		Data = Data with
+		CharacterData = CharacterData with
 		{
 			Gender = gender,
 			AppearanceSettings = CharacterAppearanceSettings.CreateDefault(gender),
@@ -55,7 +77,7 @@ public sealed class Character
 
 	public void Rename(CharacterName name)
 	{
-		Data = Data with
+		CharacterData = CharacterData with
 		{
 			Name = name,
 			UpdatedAt = DateTimeOffset.UtcNow
@@ -66,7 +88,7 @@ public sealed class Character
 	{
 		ArgumentNullException.ThrowIfNull(appearanceSettings);
 
-		Data = Data with
+		CharacterData = CharacterData with
 		{
 			AppearanceSettings = appearanceSettings,
 			UpdatedAt = DateTimeOffset.UtcNow
@@ -78,14 +100,23 @@ public sealed class Character
 	/// </summary>
 	public void UpdatePosition(CharacterPosition position)
 	{
-		Data = Data with
+		CharacterData = CharacterData with
 		{
 			Position = position,
 			UpdatedAt = DateTimeOffset.UtcNow
 		};
 	}
 
-	public ItemInstanceId ItemInstanceId { get; }
+	public ItemInstanceId ItemInstanceId => Id;
 
-	public CharacterData Data { get; private set; }
+	public InventoryOwnerType InventoryOwnerType => CharacterInventory.OwnerType;
+
+	public long InventoryOwnerId => Id.Value;
+
+	public CharacterData CharacterData { get; private set; }
+
+	protected override InventoryItem WithData(InventoryItemData data)
+	{
+		return new Character(new InventoryItem(Id, data), CharacterData);
+	}
 }

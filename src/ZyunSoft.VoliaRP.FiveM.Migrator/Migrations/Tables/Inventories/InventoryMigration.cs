@@ -54,7 +54,8 @@ public abstract class InventoryMigration : DatabaseMigration
 		}
 	}
 
-	protected void SeedInventoryItemDefinitions(params InventoryItemDefinitionSeed[] definitions)
+	protected void SeedInventoryItemDefinitions(
+		params InventoryItemDefinitionSeed[] definitions)
 	{
 		ArgumentNullException.ThrowIfNull(definitions);
 
@@ -62,26 +63,18 @@ public abstract class InventoryMigration : DatabaseMigration
 		{
 			ExecuteSql($"""
 				INSERT INTO "{InventoryTableNames.InventoryItemDefinitions}" (
-					code,
 					type,
 					unit_weight_grams,
 					is_stackable,
 					max_stack_quantity
 				)
 				VALUES (
-					{ToSqlLiteral(definition.Code)},
 					{definition.Type},
 					{definition.UnitWeightGrams.ToString(CultureInfo.InvariantCulture)},
 					{(definition.IsStackable ? "TRUE" : "FALSE")},
 					{definition.MaxStackQuantity}
-				)
-				ON CONFLICT (code) DO UPDATE SET
-					type = EXCLUDED.type,
-					unit_weight_grams = EXCLUDED.unit_weight_grams,
-					is_stackable = EXCLUDED.is_stackable,
-					max_stack_quantity = EXCLUDED.max_stack_quantity,
-					updated_at = CURRENT_TIMESTAMP;
-				""");
+				);
+			""");
 		}
 	}
 
@@ -93,7 +86,7 @@ public abstract class InventoryMigration : DatabaseMigration
 		{
 			ExecuteSql($"""
 				DELETE FROM "{InventoryTableNames.InventoryItemDefinitions}" definition
-				WHERE definition.code = {ToSqlLiteral(definition.Code)}
+				WHERE definition.type = {definition.Type}
 					AND NOT EXISTS (
 						SELECT 1
 						FROM "{InventoryTableNames.InventoryItemInstances}" item
@@ -114,11 +107,13 @@ public readonly record struct InventoryTemplateKey(
 	short OwnerType,
 	short Type);
 
+/// <summary>
+/// Seed визначення предмета.
+/// </summary>
 public readonly record struct InventoryItemDefinitionSeed(
-	string Code,
 	short Type,
 	long UnitWeightGrams,
 	bool IsStackable,
 	long MaxStackQuantity);
 
-public readonly record struct InventoryItemDefinitionKey(string Code);
+public readonly record struct InventoryItemDefinitionKey(short Type);

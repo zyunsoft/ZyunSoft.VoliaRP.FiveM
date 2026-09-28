@@ -3,7 +3,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Exc
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 
 /// <summary>
-/// Розширюваний тип визначення предмета.
+/// Глобально унікальний тип предмета.
 /// </summary>
 public readonly record struct InventoryItemType : IComparable<InventoryItemType>
 {

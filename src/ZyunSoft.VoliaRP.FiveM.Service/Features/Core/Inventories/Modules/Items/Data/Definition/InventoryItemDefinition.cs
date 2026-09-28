@@ -7,7 +7,6 @@ public sealed class InventoryItemDefinition
 {
 	internal InventoryItemDefinition(
 		InventoryItemDefinitionId id,
-		string code,
 		InventoryItemType type,
 		long unitWeightGrams,
 		bool isStackable,
@@ -16,7 +15,6 @@ public sealed class InventoryItemDefinition
 		DateTimeOffset updatedAt)
 	{
 		Id = id;
-		Code = code;
 		Type = type;
 		UnitWeightGrams = unitWeightGrams;
 		IsStackable = isStackable;
@@ -29,11 +27,6 @@ public sealed class InventoryItemDefinition
 	/// Ідентифікатор визначення предмета.
 	/// </summary>
 	public InventoryItemDefinitionId Id { get; }
-
-	/// <summary>
-	/// Код визначення предмета.
-	/// </summary>
-	public string Code { get; }
 
 	/// <summary>
 	/// Тип предмета.

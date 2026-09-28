@@ -1,7 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Operations.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Persistence.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Policies.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.UseCases.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Extensions;
 
@@ -18,6 +18,6 @@ internal static class ServiceCollectionExtensions
 			.AddPolicies()
 			.AddData()
 			.AddPersistence()
-			.AddUseCases();
+			.AddOperations();
 	}
 }

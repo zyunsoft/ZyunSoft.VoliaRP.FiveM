@@ -1,5 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Beard.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Blush.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Eyebrow.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Hair.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Lipstick.Extensions;
@@ -18,12 +20,14 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 
 		return services
+			.AddScoped<CharacterAppearanceItemHistoryRepository, CharacterAppearanceItemHistoryPersistence>()
 			.AddBeard()
 			.AddBlush()
 			.AddEyebrow()
 			.AddHair()
 			.AddLipstick()
 			.AddMakeup()
-			.AddTattoo();
+			.AddTattoo()
+			.AddScoped<CharacterAppearanceItemsResolver>();
 	}
 }

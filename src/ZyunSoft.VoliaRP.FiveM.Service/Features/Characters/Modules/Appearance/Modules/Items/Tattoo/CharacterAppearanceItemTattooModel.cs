@@ -4,6 +4,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Common.Factor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Common.HairColor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
 
@@ -16,8 +17,6 @@ public sealed class CharacterAppearanceItemTattooModel
 {
 	[JsonIgnore]
 	public required long ItemDefinitionId { get; init; }
-	[JsonIgnore]
-	public required string Name { get; init; }
 	public required string CollectionCode { get; init; }
 	public required short Zone { get; init; }
 	public required int OverlayId { get; init; }
@@ -25,14 +24,14 @@ public sealed class CharacterAppearanceItemTattooModel
 	public required short Color { get; init; }
 	public required double Opacity { get; init; }
 
-	internal CharacterAppearanceItemTattoo ToDomain()
+	internal CharacterAppearanceItemTattoo ToDomain(InventoryItem item)
 	{
 		CharacterAppearanceItemCollectionCode collectionCode = new(CollectionCode);
 
 		return new CharacterAppearanceItemTattoo(
+			item,
 			new CharacterAppearanceItemTattooDefinition(
 				new InventoryItemDefinitionId(ItemDefinitionId),
-				Name,
 				collectionCode,
 				new CharacterAppearanceItemTattooZoneId(Zone),
 				new CharacterAppearanceItemIndex(OverlayId)),
@@ -49,7 +48,6 @@ public sealed class CharacterAppearanceItemTattooModel
 		return new CharacterAppearanceItemTattooModel
 		{
 			ItemDefinitionId = item.Definition.ItemDefinitionId.Value,
-			Name = item.Definition.Name,
 			CollectionCode = item.Definition.CollectionCode.Value,
 			Zone = item.Definition.Zone.Value,
 			OverlayId = item.Definition.OverlayId.Value,

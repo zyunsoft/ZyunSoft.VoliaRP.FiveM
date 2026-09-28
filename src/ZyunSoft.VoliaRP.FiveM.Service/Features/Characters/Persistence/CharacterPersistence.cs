@@ -4,17 +4,19 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
 
 /// <summary>
-/// PostgreSQL persistence typed-даних персонажа.
+/// Зберігає дані персонажа в PostgreSQL разом з ідентичністю його предмета.
 /// </summary>
 internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	CharacterCache characterCache,
+	InventoryItemRepository inventoryItemRepository,
 	PostgreSqlTransaction postgreSqlTransaction) : CharacterRepository
 {
 	private const string SelectSql = """
@@ -76,8 +78,10 @@ internal sealed class CharacterPersistence(
 			created_at AS CreatedAt,
 			updated_at AS UpdatedAt
 		FROM characters
-		WHERE item_instance_id = @ItemInstanceId;
+		WHERE item_instance_id = @ItemInstanceId
 		""";
+
+	private const string SelectForUpdateSql = SelectSql + "\nFOR UPDATE;";
 
 	private const string UpsertSql = """
 		INSERT INTO characters (
@@ -262,7 +266,8 @@ internal sealed class CharacterPersistence(
 			CharacterModel? cachedModel = await characterCache.FindAsync(itemInstanceId, cancellationToken);
 			if (cachedModel is not null)
 			{
-				return cachedModel.ToDomain();
+				InventoryItem cachedItem = await inventoryItemRepository.GetAsync(itemInstanceId, cancellationToken);
+				return cachedModel.ToDomain(cachedItem);
 			}
 		}
 
@@ -289,8 +294,31 @@ internal sealed class CharacterPersistence(
 			await characterCache.StoreAsync(model, cancellationToken);
 		}
 
-		return model?.ToDomain()
-			?? throw new CharacterRequiredException();
+		if (model is null)
+		{
+			throw new CharacterRequiredException();
+		}
+
+		InventoryItem item = await inventoryItemRepository.GetAsync(itemInstanceId, cancellationToken);
+		return model.ToDomain(item);
+	}
+
+	public override async Task<Character> GetForUpdateAsync(
+		ItemInstanceId itemInstanceId,
+		CancellationToken cancellationToken = default)
+	{
+		NpgsqlConnection connection = postgreSqlTransaction.Connection
+			?? throw new InvalidOperationException("Пошук персонажа з блокуванням має виконуватися в PostgreSQL-транзакції.");
+
+		CharacterModel? model = await connection.QuerySingleOrDefaultAsync<CharacterModel>(new CommandDefinition(
+			SelectForUpdateSql,
+			new { ItemInstanceId = itemInstanceId.Value },
+			postgreSqlTransaction.Transaction,
+			cancellationToken: cancellationToken)) ?? throw new CharacterRequiredException();
+		InventoryItem item = await inventoryItemRepository.GetForUpdateAsync(
+			itemInstanceId,
+			cancellationToken);
+		return model.ToDomain(item);
 	}
 
 	public override async Task<Character> SaveAsync(

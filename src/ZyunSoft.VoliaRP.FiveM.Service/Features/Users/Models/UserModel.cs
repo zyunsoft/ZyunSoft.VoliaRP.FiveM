@@ -1,6 +1,4 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.ExternalIdentifiers;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identity;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 
@@ -26,37 +24,25 @@ public class UserModel
 		return new User(
 			new UserId(Id),
 			new UserData(
-				new UserExternalIdentifiers(FiveM, License, Discord),
+				FiveM,
+				License,
+				Discord,
 				CreatedAt,
 				UpdatedAt));
 	}
 
-	internal static UserModel FromDomain(UserData data, long id)
+	internal static UserModel FromDomain(User user)
 	{
-		ArgumentNullException.ThrowIfNull(data);
+		ArgumentNullException.ThrowIfNull(user);
 
 		return new UserModel
 		{
-			Id = id,
-			FiveM = data.ExternalIdentifiers.FiveM,
-			License = data.ExternalIdentifiers.License,
-			Discord = data.ExternalIdentifiers.Discord,
-			CreatedAt = data.CreatedAt,
-			UpdatedAt = data.UpdatedAt
-		};
-	}
-
-	internal static UserModel FromData(UserData data)
-	{
-		ArgumentNullException.ThrowIfNull(data);
-
-		return new UserModel
-		{
-			FiveM = data.ExternalIdentifiers.FiveM,
-			License = data.ExternalIdentifiers.License,
-			Discord = data.ExternalIdentifiers.Discord,
-			CreatedAt = data.CreatedAt,
-			UpdatedAt = data.UpdatedAt
+			Id = user.Id.Value,
+			FiveM = user.Data.FiveM,
+			License = user.Data.License,
+			Discord = user.Data.Discord,
+			CreatedAt = user.Data.CreatedAt,
+			UpdatedAt = user.Data.UpdatedAt
 		};
 	}
 }

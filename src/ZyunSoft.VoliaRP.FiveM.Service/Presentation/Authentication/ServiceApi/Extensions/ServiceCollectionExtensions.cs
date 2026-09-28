@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.ServiceApi.Extensions;
 
 /// <summary>
@@ -17,8 +15,11 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		_ = authenticationBuilder.Services.AddOptions<ServiceApiAuthenticationOptions>()
-			.Configure(options => options.AccessToken = configuration.GetRequiredString(
-				ServiceApiAuthenticationOptions.AccessTokenConfigurationKey));
+			.Bind(configuration.GetSection(ServiceApiAuthenticationOptions.SectionName))
+			.Validate(
+				options => !string.IsNullOrWhiteSpace(options.AccessToken),
+				$"Налаштування '{ServiceApiAuthenticationOptions.AccessTokenConfigurationKey}' не може бути порожнім.")
+			.ValidateOnStart();
 
 		return authenticationBuilder.AddScheme<AuthenticationSchemeOptions, ServiceApiAuthenticationHandler>(
 			ServiceApiAuthenticationDefaults.SchemeName,

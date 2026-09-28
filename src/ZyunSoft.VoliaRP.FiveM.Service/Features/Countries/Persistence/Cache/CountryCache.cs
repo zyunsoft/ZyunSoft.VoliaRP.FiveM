@@ -8,7 +8,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence.Cache;
 
 /// <summary>
 /// Redis-кеш довідника країн.
@@ -16,11 +16,11 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence;
 internal sealed class CountryCache(
 	IConnectionMultiplexer connectionMultiplexer,
 	JsonSerializerOptions jsonSerializerOptions,
-	IOptions<CacheOptions> cacheOptions)
+	IOptions<CacheOptions> cacheOptions,
+	IOptions<CountryCacheOptions> countryCacheOptions)
 	: RedisCache<CountryCacheModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
 	private const string KeyPrefix = "countries:country:";
-	private static readonly TimeSpan CacheTimeToLive = TimeSpan.FromHours(1);
 
 	internal Task<CountryCacheModel?> FindAsync(
 		CountryCode countryCode,
@@ -35,13 +35,8 @@ internal sealed class CountryCache(
 		CancellationToken cancellationToken = default)
 	{
 		return StoreModelAsync(
-			new CountryCacheModel
-			{
-				CountryCode = countryCode.Value,
-				IsFound = country is not null,
-				CountryId = country?.Id.Value
-			},
-			CacheTimeToLive,
+			CountryCacheModel.FromDomain(countryCode, country),
+			countryCacheOptions.Value.TimeToLive,
 			cancellationToken);
 	}
 

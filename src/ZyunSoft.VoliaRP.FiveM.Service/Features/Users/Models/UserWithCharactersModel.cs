@@ -17,7 +17,7 @@ public sealed class UserWithCharactersModel : UserModel
 		ArgumentNullException.ThrowIfNull(user);
 		ArgumentNullException.ThrowIfNull(characters);
 
-		UserModel userModel = FromDomain(user.Data, user.Id.Value);
+		UserModel userModel = FromDomain(user);
 
 		return new UserWithCharactersModel
 		{

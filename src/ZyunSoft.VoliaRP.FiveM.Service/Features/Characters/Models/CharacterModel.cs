@@ -20,7 +20,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.AppearanceSettings
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.AppearanceSettings.Skin.Complexion.Style;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.AppearanceSettings.Skin.SunDamage;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.AppearanceSettings.Skin.SunDamage.Style;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 
@@ -90,8 +90,14 @@ public class CharacterModel
 	{
 	}
 
-	internal Character ToDomain()
+	internal Character ToDomain(InventoryItem item)
 	{
+		ArgumentNullException.ThrowIfNull(item);
+		if (item.Id.Value != ItemInstanceId)
+		{
+			throw new ArgumentException("The character item does not match the character data.", nameof(item));
+		}
+
 		CharacterAppearanceSettingHeadBlend headBlend = new(
 			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendShapeFirst),
 			new CharacterAppearanceSettingHeadBlendHeritage((short)HeadBlendShapeSecond),
@@ -177,7 +183,7 @@ public class CharacterModel
 			CreatedAt,
 			UpdatedAt);
 
-		return new Character(new ItemInstanceId(ItemInstanceId), data);
+		return new Character(item, data);
 	}
 
 	[SetsRequiredMembers]
@@ -185,7 +191,7 @@ public class CharacterModel
 	{
 		ArgumentNullException.ThrowIfNull(character);
 
-		CharacterData data = character.Data;
+		CharacterData data = character.CharacterData;
 		CharacterName name = data.Name;
 		CharacterAppearanceSettings settings = data.AppearanceSettings;
 		CharacterAppearanceSettingHeadBlend headBlend = settings.HeadBlend;

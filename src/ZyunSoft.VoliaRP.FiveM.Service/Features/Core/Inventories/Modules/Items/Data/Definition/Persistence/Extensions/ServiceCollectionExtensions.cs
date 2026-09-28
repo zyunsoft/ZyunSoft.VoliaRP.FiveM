@@ -11,6 +11,8 @@ internal static class ServiceCollectionExtensions
 
 		_ = services.AddSingleton<InventoryItemDefinitionCache>();
 		_ = services.AddScoped<InventoryItemDefinitionStore>();
+		_ = services.AddScoped<InventoryItemDefinitionRepository>(
+			static provider => provider.GetRequiredService<InventoryItemDefinitionStore>());
 
 		return services;
 	}

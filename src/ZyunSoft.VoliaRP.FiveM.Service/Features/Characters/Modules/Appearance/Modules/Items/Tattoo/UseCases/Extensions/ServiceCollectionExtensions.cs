@@ -8,7 +8,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddTattoo(this IServiceCollection services)
+	internal static IServiceCollection AddUseCases(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 

@@ -15,13 +15,26 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		JsonSerializerOptions serializerOptions = new(JsonSerializerDefaults.Web)
+		_ = services.AddSingleton<JsonConverter>(new IpAddressJsonConverter());
+		_ = services.AddSingleton(serviceProvider =>
 		{
-			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-		};
-		_ = services.AddSingleton(serializerOptions);
-		_ = services.Configure<HttpJsonOptions>(options => Copy(serializerOptions, options.SerializerOptions));
-		_ = services.Configure<MvcJsonOptions>(options => Copy(serializerOptions, options.JsonSerializerOptions));
+			JsonSerializerOptions options = new(JsonSerializerDefaults.Web)
+			{
+				DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+			};
+			foreach (JsonConverter converter in serviceProvider.GetServices<JsonConverter>())
+			{
+				options.Converters.Add(converter);
+			}
+
+			return options;
+		});
+		_ = services.AddOptions<HttpJsonOptions>()
+			.Configure<JsonSerializerOptions>((options, serializerOptions) =>
+				Copy(serializerOptions, options.SerializerOptions));
+		_ = services.AddOptions<MvcJsonOptions>()
+			.Configure<JsonSerializerOptions>((options, serializerOptions) =>
+				Copy(serializerOptions, options.JsonSerializerOptions));
 
 		return services;
 	}

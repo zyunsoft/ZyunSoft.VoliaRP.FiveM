@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Common.HairColor;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Hair.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
 
@@ -15,8 +16,6 @@ public sealed class CharacterAppearanceItemHairModel
 {
 	[JsonIgnore]
 	public required long ItemDefinitionId { get; init; }
-	[JsonIgnore]
-	public required string Name { get; init; }
 	public required string CollectionCode { get; init; }
 	public required int DrawableId { get; init; }
 	public required int TextureId { get; init; }
@@ -24,14 +23,14 @@ public sealed class CharacterAppearanceItemHairModel
 	public required short PrimaryColor { get; init; }
 	public required short HighlightColor { get; init; }
 
-	internal CharacterAppearanceItemHair ToDomain()
+	internal CharacterAppearanceItemHair ToDomain(InventoryItem item)
 	{
 		CharacterAppearanceItemCollectionCode collectionCode = new(CollectionCode);
 
 		return new CharacterAppearanceItemHair(
+			item,
 			new CharacterAppearanceItemHairDefinition(
 				new InventoryItemDefinitionId(ItemDefinitionId),
-				Name,
 				collectionCode,
 				new CharacterAppearanceItemIndex(DrawableId),
 				new CharacterAppearanceItemIndex(TextureId)),
@@ -48,7 +47,6 @@ public sealed class CharacterAppearanceItemHairModel
 		return new CharacterAppearanceItemHairModel
 		{
 			ItemDefinitionId = item.Definition.ItemDefinitionId.Value,
-			Name = item.Definition.Name,
 			CollectionCode = item.Definition.CollectionCode.Value,
 			DrawableId = item.Definition.DrawableId.Value,
 			TextureId = item.Definition.TextureId.Value,

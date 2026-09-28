@@ -7,11 +7,11 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items
 /// <summary>
 /// Конкретний екземпляр предмета.
 /// </summary>
-public sealed class InventoryItem
+public class InventoryItem
 {
 	public const long RemovedQuantity = 0;
 
-	internal InventoryItem(
+	protected internal InventoryItem(
 		ItemInstanceId id,
 		InventoryItemData data)
 	{
@@ -35,6 +35,14 @@ public sealed class InventoryItem
 	/// Дані екземпляра предмета.
 	/// </summary>
 	public InventoryItemData Data { get; }
+
+	/// <summary>
+	/// Зберігає конкретний тип предмета після зміни його спільного стану.
+	/// </summary>
+	protected virtual InventoryItem WithData(InventoryItemData data)
+	{
+		return new(Id, data);
+	}
 
 	internal bool IsRemoved => Data.Quantity == RemovedQuantity;
 
@@ -122,8 +130,7 @@ public sealed class InventoryItem
 			throw new InventoryItemStackLimitExceededException();
 		}
 
-		return new InventoryItem(
-			Id,
+		return WithData(
 			Data with
 			{
 				Quantity = newQuantity,
@@ -145,8 +152,7 @@ public sealed class InventoryItem
 			throw new InventoryItemQuantityInvalidException();
 		}
 
-		return new InventoryItem(
-			Id,
+		return WithData(
 			Data with
 			{
 				Quantity = quantity,
@@ -161,8 +167,7 @@ public sealed class InventoryItem
 			throw new InventoryItemQuantityInvalidException();
 		}
 
-		return new InventoryItem(
-			Id,
+		return WithData(
 			Data with
 			{
 				Quantity = Data.Quantity == quantity
@@ -179,8 +184,7 @@ public sealed class InventoryItem
 			throw new InventoryItemRemovedException();
 		}
 
-		return new InventoryItem(
-			Id,
+		return WithData(
 			Data with
 			{
 				Quantity = RemovedQuantity,
@@ -195,8 +199,7 @@ public sealed class InventoryItem
 			throw new InventoryItemRemovedException();
 		}
 
-		return new InventoryItem(
-			Id,
+		return WithData(
 			Data with
 			{
 				UpdatedAt = DateTimeOffset.UtcNow

@@ -1,7 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Content;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Content.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
@@ -12,26 +11,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 /// <summary>
 /// Агрегат конкретного інвентаря.
 /// </summary>
-public sealed class Inventory
+public abstract class Inventory
 {
-	public static Inventory Create(
-		InventoryId id,
-		InventoryTemplate template)
-	{
-		ArgumentNullException.ThrowIfNull(template);
-
-		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return new Inventory(
-			id,
-			new InventoryData(
-				template,
-				0,
-				[],
-				now,
-				now));
-	}
-
-	internal Inventory(InventoryId id, InventoryData data)
+	protected Inventory(InventoryId id, InventoryData data)
 	{
 		ArgumentNullException.ThrowIfNull(data);
 		ArgumentNullException.ThrowIfNull(data.Template);
@@ -76,6 +58,11 @@ public sealed class Inventory
 
 	public InventoryData Data { get; }
 
+	/// <summary>
+	/// Зберігає конкретний тип інвентаря після зміни його стану.
+	/// </summary>
+	protected abstract Inventory WithData(InventoryData data);
+
 	internal InventoryContent? GetContentAt(int slotIndex)
 	{
 		EnsureSlotIndex(slotIndex);
@@ -83,7 +70,7 @@ public sealed class Inventory
 	}
 
 	/// <summary>
-	/// Повертає інвентарь із доданим предметом.
+	/// Повертає інвентар із доданим предметом.
 	/// </summary>
 	internal Inventory PlaceItem(InventoryItem item)
 	{
@@ -109,8 +96,7 @@ public sealed class Inventory
 		}
 
 		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return new Inventory(
-			Id,
+		return WithData(
 			Data with
 			{
 				CurrentWeightGrams = newWeight,
@@ -145,8 +131,7 @@ public sealed class Inventory
 			UpdatedAt = now
 		};
 
-		return new Inventory(
-			Id,
+		return WithData(
 			Data with
 			{
 				Contents = [.. Data.Contents.Select(current => current == content ? movedContent : current)],
@@ -187,8 +172,7 @@ public sealed class Inventory
 			throw new InventoryWeightLimitExceededException();
 		}
 
-		return new Inventory(
-			Id,
+		return WithData(
 			Data with
 			{
 				CurrentWeightGrams = newWeight,
@@ -209,7 +193,7 @@ public sealed class Inventory
 	}
 
 	/// <summary>
-	/// Повертає інвентарь без предмета.
+	/// Повертає інвентар без предмета.
 	/// </summary>
 	internal Inventory RemoveItem(InventoryItem item)
 	{
@@ -226,8 +210,7 @@ public sealed class Inventory
 		}
 
 		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return new Inventory(
-			Id,
+		return WithData(
 			Data with
 			{
 				CurrentWeightGrams = newWeight,

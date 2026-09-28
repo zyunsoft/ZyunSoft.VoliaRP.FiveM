@@ -1,5 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Operations.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.UseCases.Remove;
 
@@ -9,5 +9,4 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 public sealed record CharacterAppearanceItemTattooRemoveParameters(
 	ItemInstanceId CharacterId,
 	ItemInstanceId ItemInstanceId,
-	InventoryOperationContext OperationContext,
-	bool SaveHistory);
+	InventoryOperationContext OperationContext);

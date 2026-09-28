@@ -7,6 +7,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modu
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
@@ -19,12 +20,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 internal sealed class CharacterAppearanceItemTattooPersistence(
 	NpgsqlDataSource dataSource,
+	InventoryItemRepository inventoryItemRepository,
 	PostgreSqlTransaction postgreSqlTransaction) : CharacterAppearanceItemTattooRepository
 {
 	private const string SelectSql = """
 		SELECT
 			definition.item_definition_id AS ItemDefinitionId,
-			definition.name AS Name,
 			definition.collection_code AS CollectionCode,
 			definition.zone AS Zone,
 			definition.overlay_id AS OverlayId,
@@ -42,7 +43,6 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 	private const string SelectDefinitionSql = """
 		SELECT
 			item_definition_id AS ItemDefinitionId,
-			name AS Name,
 			collection_code AS CollectionCode,
 			zone AS Zone,
 			overlay_id AS OverlayId
@@ -53,7 +53,6 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 	private const string SelectDefinitionsSql = """
 		SELECT
 			item_definition_id AS ItemDefinitionId,
-			name AS Name,
 			collection_code AS CollectionCode,
 			zone AS Zone,
 			overlay_id AS OverlayId
@@ -67,20 +66,17 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 	private const string UpsertDefinitionSql = """
 		INSERT INTO character_tattoo_definitions (
 			item_definition_id,
-			name,
 			collection_code,
 			zone,
 			overlay_id
 		)
 		VALUES (
 			@ItemDefinitionId,
-			@Name,
 			@CollectionCode,
 			@Zone,
 			@OverlayId
 		)
 		ON CONFLICT (item_definition_id) DO UPDATE SET
-			name = EXCLUDED.name,
 			collection_code = EXCLUDED.collection_code,
 			zone = EXCLUDED.zone,
 			overlay_id = EXCLUDED.overlay_id;
@@ -112,7 +108,6 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 			cancellationToken)).SingleOrDefault() ?? throw new CharacterAppearanceItemRequiredException();
 		return new CharacterAppearanceItemTattooDefinition(
 			new InventoryItemDefinitionId(model.ItemDefinitionId),
-			model.Name,
 			new CharacterAppearanceItemCollectionCode(model.CollectionCode),
 			new CharacterAppearanceItemTattooZoneId(model.Zone),
 			new CharacterAppearanceItemIndex(model.OverlayId));
@@ -144,7 +139,6 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemTattooDefinition>(
 			[.. models.Select(static model => new CharacterAppearanceItemTattooDefinition(
 				new InventoryItemDefinitionId(model.ItemDefinitionId),
-				model.Name,
 				new CharacterAppearanceItemCollectionCode(model.CollectionCode),
 				new CharacterAppearanceItemTattooZoneId(model.Zone),
 				new CharacterAppearanceItemIndex(model.OverlayId)))],
@@ -173,7 +167,13 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain() ?? throw new CharacterAppearanceItemTattooNotFoundException();
+		if (model is null)
+		{
+			throw new CharacterAppearanceItemTattooNotFoundException();
+		}
+
+		InventoryItem item = await inventoryItemRepository.GetAsync(itemInstanceId, cancellationToken);
+		return model.ToDomain(item);
 	}
 
 	public override async Task<CharacterAppearanceItemTattoo> SaveAsync(
@@ -196,7 +196,6 @@ internal sealed class CharacterAppearanceItemTattooPersistence(
 					new
 					{
 						ItemDefinitionId = data.Definition.ItemDefinitionId.Value,
-						data.Definition.Name,
 						CollectionCode = data.Definition.CollectionCode.Value,
 						Zone = data.Definition.Zone.Value,
 						OverlayId = data.Definition.OverlayId.Value

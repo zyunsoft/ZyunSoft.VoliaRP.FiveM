@@ -9,7 +9,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence.Cache;
 
 /// <summary>
 /// Redis-кеш обмежень країн.
@@ -17,11 +17,11 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions
 internal sealed class CountryRestrictionCache(
 	IConnectionMultiplexer connectionMultiplexer,
 	JsonSerializerOptions jsonSerializerOptions,
-	IOptions<CacheOptions> cacheOptions)
+	IOptions<CacheOptions> cacheOptions,
+	IOptions<CountryRestrictionCacheOptions> countryRestrictionCacheOptions)
 	: RedisCache<CountryRestrictionCacheModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
 	private const string KeyPrefix = "countries:restrictions:";
-	private static readonly TimeSpan CacheTimeToLive = TimeSpan.FromMinutes(5);
 
 	internal Task<CountryRestrictionCacheModel?> FindAsync(
 		CountryId countryId,
@@ -36,13 +36,8 @@ internal sealed class CountryRestrictionCache(
 		CancellationToken cancellationToken = default)
 	{
 		return StoreModelAsync(
-			new CountryRestrictionCacheModel
-			{
-				CountryId = countryId.Value,
-				IsRestricted = restriction is not null,
-				Reason = restriction?.Reason
-			},
-			CacheTimeToLive,
+			CountryRestrictionCacheModel.FromDomain(countryId, restriction),
+			countryRestrictionCacheOptions.Value.TimeToLive,
 			cancellationToken);
 	}
 

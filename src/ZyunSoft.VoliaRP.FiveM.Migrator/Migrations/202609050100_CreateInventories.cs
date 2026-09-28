@@ -47,7 +47,7 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 
 		_ = Create.Table(InventoryTableNames.InventoryTemplates)
 			.WithColumn("owner_type").AsInt16().NotNullable()
-			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("type").AsCustom("smallint CHECK (type > 0)").NotNullable()
 			.WithColumn("slot_count")
 				.AsCustom("integer CHECK (slot_count IS NULL OR slot_count > 0)")
 				.Nullable()
@@ -103,8 +103,7 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 
 		_ = Create.Table(InventoryTableNames.InventoryItemDefinitions)
 			.WithColumn("id").AsInt64().NotNullable().PrimaryKey().Identity()
-			.WithColumn("code").AsString(256).NotNullable()
-			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("type").AsCustom("smallint CHECK (type > 0)").NotNullable()
 			.WithColumn("unit_weight_grams")
 				.AsCustom("bigint CHECK (unit_weight_grams >= 0)")
 				.NotNullable()
@@ -120,10 +119,9 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime);
 
-		_ = Create.Index("ux_inventory_item_definitions_code")
+		_ = Create.Index("ix_inventory_item_definitions_type")
 			.OnTable(InventoryTableNames.InventoryItemDefinitions)
-			.OnColumn("code").Ascending()
-			.WithOptions().Unique();
+			.OnColumn("type").Ascending();
 	}
 
 	private void CreateInventoryItemInstances()
@@ -229,6 +227,9 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 		_ = Create.Table(InventoryTableNames.InventoryOperationEntries)
 			.WithColumn("operation_id").AsGuid().NotNullable()
 			.WithColumn("item_instance_id").AsInt64().NotNullable()
+			.WithColumn("owner_type").AsInt16().NotNullable()
+			.WithColumn("owner_id").AsInt64().NotNullable()
+			.WithColumn("inventory_type").AsInt16().NotNullable()
 			.WithColumn("direction").AsInt16().NotNullable()
 			.WithColumn("reason").AsInt16().NotNullable()
 			.WithColumn("quantity")
@@ -248,6 +249,13 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 		_ = Create.Index("ix_inventory_operation_entries_operation_created_at")
 			.OnTable(InventoryTableNames.InventoryOperationEntries)
 			.OnColumn("operation_id").Ascending()
+			.OnColumn("created_at").Ascending();
+
+		_ = Create.Index("ix_inventory_operation_entries_inventory_created_at")
+			.OnTable(InventoryTableNames.InventoryOperationEntries)
+			.OnColumn("owner_type").Ascending()
+			.OnColumn("owner_id").Ascending()
+			.OnColumn("inventory_type").Ascending()
 			.OnColumn("created_at").Ascending();
 	}
 
@@ -354,6 +362,13 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 			["item_instance_id"],
 			InventoryTableNames.InventoryItemInstances,
 			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_inventory_operation_entries_inventory",
+			InventoryTableNames.InventoryOperationEntries,
+			["owner_type", "owner_id", "inventory_type"],
+			InventoryTableNames.Inventories,
+			["owner_type", "owner_id", "type"]);
 
 		CreateForeignKeyIfMissing(
 			"fk_inventory_item_transfers_operation",

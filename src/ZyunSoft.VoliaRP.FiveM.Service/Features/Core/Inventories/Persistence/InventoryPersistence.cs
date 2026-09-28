@@ -19,6 +19,7 @@ internal sealed class InventoryPersistence(
 	NpgsqlDataSource dataSource,
 	InventoryCache cache,
 	InventoryContentStore contentStore,
+	InventoryFactory inventoryFactory,
 	PostgreSqlTransaction postgreSqlTransaction) : InventoryRepository
 {
 	private const string SelectSql = """
@@ -87,7 +88,7 @@ internal sealed class InventoryPersistence(
 				cancellationToken);
 		}
 
-		return model?.ToDomain()
+		return model?.ToDomain(inventoryFactory)
 			?? throw new InventoryRequiredException();
 	}
 
@@ -108,7 +109,7 @@ internal sealed class InventoryPersistence(
 			cancellationToken,
 			forUpdate: true);
 
-		return model?.ToDomain()
+		return model?.ToDomain(inventoryFactory)
 			?? throw new InventoryRequiredException();
 	}
 

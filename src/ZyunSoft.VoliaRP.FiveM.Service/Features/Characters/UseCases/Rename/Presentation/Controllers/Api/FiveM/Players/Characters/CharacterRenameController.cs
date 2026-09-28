@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Policies.Ownership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
@@ -11,12 +12,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Rename.Pre
 /// </summary>
 public sealed class CharacterRenameController(
 	UserRepository userRepository,
-	CharacterRepository characterRepository,
 	InventoryItemOwnershipValidator inventoryItemOwnershipValidator,
 	CharacterRenameUseCase characterRenameUseCase)
 	: CharacterControllerBase(
 		userRepository,
-		characterRepository,
 		inventoryItemOwnershipValidator)
 {
 	[HttpPatch("name")]
@@ -28,13 +27,13 @@ public sealed class CharacterRenameController(
 	{
 		ArgumentNullException.ThrowIfNull(request);
 
-		PlayerCharacterContext context = await ResolveCharacterAsync(
+		ItemInstanceId resolvedCharacterId = await ResolveCharacterIdAsync(
 			playerId,
 			characterId,
 			cancellationToken);
 
 		_ = await characterRenameUseCase.ExecuteAsync(
-			new CharacterRenameParameters(context.Character, request.ToDomain()),
+			new CharacterRenameParameters(resolvedCharacterId, request.ToDomain()),
 			cancellationToken);
 
 		return NoContent();

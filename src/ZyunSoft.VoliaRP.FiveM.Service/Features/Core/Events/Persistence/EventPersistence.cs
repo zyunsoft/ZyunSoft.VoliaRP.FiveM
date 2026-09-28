@@ -4,16 +4,14 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Models;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence.Serialization;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence;
 
 /// <summary>
-/// PostgreSQL persistence для events.
+/// Реалізує збереження та видачу подій із PostgreSQL.
 /// </summary>
 internal sealed class EventPersistence(
 	NpgsqlDataSource dataSource,
@@ -21,14 +19,13 @@ internal sealed class EventPersistence(
 	EventSerializer serializer,
 	IOptions<EventOptions> eventOptions) : IEventRepository
 {
-	private readonly EventSerializer eventSerializer = serializer;
-	private readonly TimeSpan notificationWindow = eventOptions.Value.Retention;
+	private readonly TimeSpan retention = eventOptions.Value.Retention;
 
 	public async Task CreateAsync(Event @event, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(@event);
 
-		await CreateAsyncCore(@event, eventSerializer.Serialize(@event.Payload), cancellationToken);
+		await CreateAsyncCore(@event, serializer.Serialize(@event.Payload), cancellationToken);
 	}
 
 	private async Task CreateAsyncCore(
@@ -43,7 +40,6 @@ internal sealed class EventPersistence(
 				id,
 				type,
 				payload,
-				context,
 				created_at,
 				lease_until,
 				attempt_count
@@ -52,7 +48,6 @@ internal sealed class EventPersistence(
 				@Id,
 				@Type,
 				CAST(@Payload AS jsonb),
-				CAST(@Context AS jsonb),
 				@CreatedAt,
 				@LeaseUntil,
 				@AttemptCount
@@ -67,7 +62,6 @@ internal sealed class EventPersistence(
 				@event.Id,
 				@event.Type,
 				Payload = serializedPayload,
-				Context = eventSerializer.SerializeContext(@event.Context),
 				@event.CreatedAt,
 				@event.LeaseUntil,
 				@event.AttemptCount
@@ -87,22 +81,12 @@ internal sealed class EventPersistence(
 		@event.AssignSequence(createdSequence);
 	}
 
-	public async Task<IReadOnlyList<Event>> PollAsync(
+	public async Task<IReadOnlyList<Event>> LeaseAvailableAsync(
 		int take,
 		DateTimeOffset now,
 		TimeSpan leaseDuration,
 		CancellationToken cancellationToken = default)
 	{
-		if (take <= 0)
-		{
-			throw new EventPollTakeMustBeGreaterThanZeroException();
-		}
-
-		if (leaseDuration <= TimeSpan.Zero)
-		{
-			throw new EventLeaseDurationMustBeGreaterThanZeroException();
-		}
-
 		const string sql = """
 			WITH candidates AS (
 				SELECT id
@@ -112,21 +96,24 @@ internal sealed class EventPersistence(
 				ORDER BY sequence
 				LIMIT @Take
 				FOR UPDATE SKIP LOCKED
+			), leased AS (
+				UPDATE events AS events
+				SET lease_until = @LeaseUntil,
+					attempt_count = events.attempt_count + 1
+				FROM candidates
+				WHERE events.id = candidates.id
+				RETURNING
+					events.id,
+					events.sequence,
+					events.type,
+					events.payload::text AS payload,
+					events.created_at AS CreatedAt,
+					events.lease_until AS LeaseUntil,
+					events.attempt_count AS AttemptCount
 			)
-			UPDATE events AS events
-			SET lease_until = @LeaseUntil,
-				attempt_count = events.attempt_count + 1
-			FROM candidates
-			WHERE events.id = candidates.id
-			RETURNING
-				events.id,
-				events.sequence,
-				events.type,
-				events.payload::text AS payload,
-				events.context::text AS Context,
-				events.created_at AS CreatedAt,
-				events.lease_until AS LeaseUntil,
-				events.attempt_count AS AttemptCount;
+			SELECT *
+			FROM leased
+			ORDER BY sequence;
 			""";
 
 		CommandDefinition command = new(
@@ -135,7 +122,7 @@ internal sealed class EventPersistence(
 			{
 				Take = take,
 				Now = now,
-				MinimumCreatedAt = now.Subtract(notificationWindow),
+				MinimumCreatedAt = now.Subtract(retention),
 				LeaseUntil = now.Add(leaseDuration)
 			},
 			transaction: transaction.Transaction,
@@ -144,12 +131,12 @@ internal sealed class EventPersistence(
 		if (transaction.Connection is not null)
 		{
 			IEnumerable<EventModel> rows = await transaction.Connection.QueryAsync<EventModel>(command);
-			return [.. rows.Select(row => row.ToDomain(eventSerializer))];
+			return [.. rows.Select(row => row.ToDomain(serializer))];
 		}
 
 		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
 		IEnumerable<EventModel> persistedRows = await connection.QueryAsync<EventModel>(command);
-		return [.. persistedRows.Select(row => row.ToDomain(eventSerializer))];
+		return [.. persistedRows.Select(row => row.ToDomain(serializer))];
 	}
 
 	public async Task AcknowledgeAsync(
@@ -180,14 +167,13 @@ internal sealed class EventPersistence(
 		_ = await connection.ExecuteAsync(command);
 	}
 
-	public async Task DeleteOlderThanAsync(
-		DateTimeOffset threshold,
+	public async Task DeleteExpiredAsync(
 		DateTimeOffset now,
 		CancellationToken cancellationToken = default)
 	{
 		const string sql = """
 			DELETE FROM events
-			WHERE created_at < @Threshold
+			WHERE created_at < @MinimumCreatedAt
 				AND (
 					lease_until IS NULL
 					OR lease_until <= @Now
@@ -198,7 +184,7 @@ internal sealed class EventPersistence(
 			commandText: sql,
 			parameters: new
 			{
-				Threshold = threshold,
+				MinimumCreatedAt = now.Subtract(retention),
 				Now = now
 			},
 			transaction: transaction.Transaction,

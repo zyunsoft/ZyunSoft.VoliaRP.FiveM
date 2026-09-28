@@ -7,8 +7,6 @@ internal sealed class InventoryItemDefinitionModel
 {
 	public required long Id { get; init; }
 
-	public required string Code { get; init; }
-
 	public required short Type { get; init; }
 
 	public required long UnitWeightGrams { get; init; }
@@ -25,7 +23,6 @@ internal sealed class InventoryItemDefinitionModel
 	{
 		return new InventoryItemDefinition(
 			new InventoryItemDefinitionId(Id),
-			Code,
 			new InventoryItemType(Type),
 			UnitWeightGrams,
 			IsStackable,

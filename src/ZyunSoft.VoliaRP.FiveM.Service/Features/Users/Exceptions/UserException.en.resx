@@ -6,5 +6,9 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="User" xml:space="preserve"><value>User error.</value></data>
   <data name="UserRequired" xml:space="preserve"><value>The user was not found.</value></data>
+  <data name="UserAccessDenied" xml:space="preserve"><value>You do not have access to this user's resources.</value></data>
   <data name="UserIdInvalid" xml:space="preserve"><value>The user identifier must be greater than zero.</value></data>
+  <data name="UserIdentifierRequired" xml:space="preserve"><value>A user identifier is required.</value></data>
+  <data name="UserIdentifierTooLong" xml:space="preserve"><value>The user identifier has an invalid length.</value></data>
+  <data name="UserIdentifierAlreadyAssigned" xml:space="preserve"><value>You are signed in with Cfx.re, Discord, or Rockstar Games accounts that do not match the registered user. Check your accounts and try again.</value></data>
 </root>

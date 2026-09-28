@@ -7,4 +7,6 @@
   <data name="CharacterRequired" xml:space="preserve"><value>The character was not found.</value></data>
   <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>The character's gender can only be changed during creation.</value></data>
   <data name="CharacterPositionInvalid" xml:space="preserve"><value>The character position has an invalid value.</value></data>
+  <data name="CharacterInventoryTransferNotAllowed" xml:space="preserve"><value>A character cannot be moved to another inventory.</value></data>
+  <data name="CharacterItemInvalid" xml:space="preserve"><value>The character item has an invalid type or quantity.</value></data>
 </root>

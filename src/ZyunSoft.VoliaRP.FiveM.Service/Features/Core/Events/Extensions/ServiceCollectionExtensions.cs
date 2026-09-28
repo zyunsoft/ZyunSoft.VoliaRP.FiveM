@@ -1,6 +1,6 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.PayloadRegistration.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Payload.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Presentation.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.UseCases.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Extensions;
 
@@ -19,8 +19,8 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddScoped<EventPublisher>()
-			.AddPayloadRegistration()
-			.AddPresentation(configuration)
-			.AddPersistence(configuration);
+			.AddPayload()
+			.AddPersistence(configuration)
+			.AddUseCases(configuration);
 	}
 }

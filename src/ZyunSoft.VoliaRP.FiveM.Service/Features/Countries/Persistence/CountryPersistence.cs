@@ -3,6 +3,7 @@ using Dapper;
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence.Cache;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence;
 
@@ -11,7 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence;
 /// </summary>
 internal sealed class CountryPersistence(
 	NpgsqlDataSource dataSource,
-	CountryCache cache) : CountryRepository
+	CountryCache cache) : ICountryRepository
 {
 	private const string SelectSql = """
 		SELECT id AS CountryId, code AS CountryCode
@@ -19,7 +20,7 @@ internal sealed class CountryPersistence(
 		WHERE code = @CountryCode;
 		""";
 
-	public override async Task<Country?> GetAsync(
+	public async Task<Country?> GetAsync(
 		CountryCode countryCode,
 		CancellationToken cancellationToken = default)
 	{

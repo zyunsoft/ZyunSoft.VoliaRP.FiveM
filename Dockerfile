@@ -131,6 +131,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
 FROM migrator-restore AS migrator-publish
 
 COPY src/ZyunSoft.VoliaRP.FiveM.Migrator/ src/ZyunSoft.VoliaRP.FiveM.Migrator/
+COPY src/ZyunSoft.VoliaRP.FiveM.Service/Common/InventoryCodeValues.cs src/ZyunSoft.VoliaRP.FiveM.Service/Common/
 
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj \

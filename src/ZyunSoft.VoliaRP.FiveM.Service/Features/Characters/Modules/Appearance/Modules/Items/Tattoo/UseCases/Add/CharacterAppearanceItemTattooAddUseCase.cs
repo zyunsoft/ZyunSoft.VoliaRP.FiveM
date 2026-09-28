@@ -1,12 +1,11 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Resolvers.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Inventories.Modules.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.UseCases.Create;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Operations.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Operations.Create;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Tattoo.UseCases.Add;
 
@@ -15,8 +14,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 public sealed class CharacterAppearanceItemTattooAddUseCase(
 	CharacterAppearanceInventoryResolver appearanceInventoryResolver,
-	InventoryItemCreateUseCase inventoryItemCreateUseCase,
+	InventoryItemCreateOperation inventoryItemCreateUseCase,
 	CharacterAppearanceItemTattooRepository tattooRepository,
+	CharacterAppearanceItemHistoryRepository historyRepository,
 	IUnitOfWork unitOfWork)
 {
 	public Task<InventoryOperationResult<CharacterAppearanceItemTattoo>> ExecuteAsync(
@@ -36,7 +36,7 @@ public sealed class CharacterAppearanceItemTattooAddUseCase(
 		CharacterAppearanceItemTattooAddParameters parameters,
 		CancellationToken cancellationToken)
 	{
-		Inventory inventory = await appearanceInventoryResolver.ResolveAsync(
+		CharacterAppearanceInventory inventory = await appearanceInventoryResolver.ResolveAsync(
 			parameters.CharacterId,
 			createIfMissing: true,
 			cancellationToken);
@@ -50,14 +50,14 @@ public sealed class CharacterAppearanceItemTattooAddUseCase(
 
 		InventoryOperationResult<InventoryItem> result = await inventoryItemCreateUseCase.ExecuteAsync(
 			new InventoryItemCreateParameters(
-				inventory,
-				parameters.DefinitionCode,
+				inventory.Id,
+				parameters.Definition.ItemDefinitionId,
 				1,
 				parameters.OperationContext),
 			cancellationToken);
 
 		InventoryItem item = result.Value;
-		if (item.Data.Definition.Type != CharacterAppearanceItemTypes.Tattoo)
+		if (item.Data.Definition.Type != CharacterAppearanceItemTattoo.ItemType)
 		{
 			throw new CharacterAppearanceItemTattooDefinitionInvalidException();
 		}
@@ -71,13 +71,21 @@ public sealed class CharacterAppearanceItemTattooAddUseCase(
 			ItemInstanceId = item.Id
 		};
 		CharacterAppearanceItemTattoo tattoo = new(
+			item,
 			definition,
 			instance);
 
-		_ = await tattooRepository.SaveAsync(tattoo, cancellationToken);
+		CharacterAppearanceItemTattoo savedTattoo = await tattooRepository.SaveAsync(
+			tattoo,
+			cancellationToken);
+		await historyRepository.AppendAsync(
+			result.OperationId ?? throw new InvalidOperationException("Операція створення не повернула ідентифікатор."),
+			null,
+			savedTattoo,
+			cancellationToken);
 
 		return new InventoryOperationResult<CharacterAppearanceItemTattoo>(
-			tattoo,
+			savedTattoo,
 			result.OperationId);
 	}
 }

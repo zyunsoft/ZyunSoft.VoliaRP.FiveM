@@ -6,6 +6,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modu
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Common.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Eyebrow.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
@@ -17,12 +18,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 internal sealed class CharacterAppearanceItemEyebrowPersistence(
 	NpgsqlDataSource dataSource,
+	InventoryItemRepository inventoryItemRepository,
 	PostgreSqlTransaction postgreSqlTransaction) : CharacterAppearanceItemEyebrowRepository
 {
 	private const string SelectSql = """
 		SELECT
 			definition.item_definition_id AS ItemDefinitionId,
-			definition.name AS Name,
 			definition.collection_code AS CollectionCode,
 			definition.style_id AS StyleId,
 			appearance_instance.item_instance_id AS InstanceId,
@@ -39,7 +40,6 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 	private const string SelectDefinitionSql = """
 		SELECT
 			item_definition_id AS ItemDefinitionId,
-			name AS Name,
 			collection_code AS CollectionCode,
 			style_id AS StyleId
 		FROM character_eyebrow_definitions
@@ -49,7 +49,6 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 	private const string SelectDefinitionsSql = """
 		SELECT
 			item_definition_id AS ItemDefinitionId,
-			name AS Name,
 			collection_code AS CollectionCode,
 			style_id AS StyleId
 		FROM character_eyebrow_definitions
@@ -62,18 +61,15 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 	private const string UpsertDefinitionSql = """
 		INSERT INTO character_eyebrow_definitions (
 			item_definition_id,
-			name,
 			collection_code,
 			style_id
 		)
 		VALUES (
 			@ItemDefinitionId,
-			@Name,
 			@CollectionCode,
 			@StyleId
 		)
 		ON CONFLICT (item_definition_id) DO UPDATE SET
-			name = EXCLUDED.name,
 			collection_code = EXCLUDED.collection_code,
 			style_id = EXCLUDED.style_id;
 		""";
@@ -104,7 +100,6 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 			cancellationToken)).SingleOrDefault() ?? throw new CharacterAppearanceItemRequiredException();
 		return new CharacterAppearanceItemEyebrowDefinition(
 			new InventoryItemDefinitionId(model.ItemDefinitionId),
-			model.Name,
 			new CharacterAppearanceItemCollectionCode(model.CollectionCode),
 			new CharacterAppearanceItemIndex(model.StyleId));
 	}
@@ -135,7 +130,6 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 		return new CharacterAppearanceItemDefinitionPage<CharacterAppearanceItemEyebrowDefinition>(
 			[.. models.Select(static model => new CharacterAppearanceItemEyebrowDefinition(
 				new InventoryItemDefinitionId(model.ItemDefinitionId),
-				model.Name,
 				new CharacterAppearanceItemCollectionCode(model.CollectionCode),
 				new CharacterAppearanceItemIndex(model.StyleId)))],
 			hasNextPage ? new InventoryItemDefinitionId(models[^1].ItemDefinitionId) : null);
@@ -163,7 +157,13 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 				cancellationToken: cancellationToken));
 		}
 
-		return model?.ToDomain() ?? throw new CharacterAppearanceItemRequiredException();
+		if (model is null)
+		{
+			throw new CharacterAppearanceItemRequiredException();
+		}
+
+		InventoryItem item = await inventoryItemRepository.GetAsync(itemInstanceId, cancellationToken);
+		return model.ToDomain(item);
 	}
 
 	public override async Task<CharacterAppearanceItemEyebrow> SaveAsync(
@@ -186,7 +186,6 @@ internal sealed class CharacterAppearanceItemEyebrowPersistence(
 					new
 					{
 						ItemDefinitionId = data.Definition.ItemDefinitionId.Value,
-						data.Definition.Name,
 						CollectionCode = data.Definition.CollectionCode.Value,
 						StyleId = data.Definition.StyleId.Value
 					},

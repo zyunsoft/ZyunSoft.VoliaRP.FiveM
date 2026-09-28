@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Policies.Ownership;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Players.Characters;
@@ -11,12 +12,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGend
 /// </summary>
 public sealed class CharacterChangeGenderController(
 	UserRepository userRepository,
-	CharacterRepository characterRepository,
 	InventoryItemOwnershipValidator inventoryItemOwnershipValidator,
 	CharacterChangeGenderUseCase characterChangeGenderUseCase)
 	: CharacterControllerBase(
 		userRepository,
-		characterRepository,
 		inventoryItemOwnershipValidator)
 {
 	[HttpPatch]
@@ -28,13 +27,13 @@ public sealed class CharacterChangeGenderController(
 	{
 		ArgumentNullException.ThrowIfNull(request);
 
-		PlayerCharacterContext context = await ResolveCharacterAsync(
+		ItemInstanceId resolvedCharacterId = await ResolveCharacterIdAsync(
 			playerId,
 			characterId,
 			cancellationToken);
 
 		_ = await characterChangeGenderUseCase.ExecuteAsync(
-			new CharacterChangeGenderParameters(context.Character, request.Gender),
+			new CharacterChangeGenderParameters(resolvedCharacterId, request.Gender),
 			cancellationToken);
 
 		return NoContent();

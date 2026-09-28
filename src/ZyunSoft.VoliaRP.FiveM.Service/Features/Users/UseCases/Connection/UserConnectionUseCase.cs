@@ -1,4 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Resolvers.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Resolvers.Details;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Policies.Access;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 
@@ -9,7 +10,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Connection;
 /// </summary>
 public sealed class UserConnectionUseCase(
 	UserResolver userResolver,
-	CharactersResolver charactersResolver,
+	CharacterDetailsResolver characterDetailsResolver,
 	CountryAccessPolicy countryAccessPolicy)
 {
 	public async Task<UserWithCharactersModel> ExecuteAsync(
@@ -17,14 +18,15 @@ public sealed class UserConnectionUseCase(
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(parameters);
-		ArgumentNullException.ThrowIfNull(parameters.Identifiers);
 
 		await countryAccessPolicy.EnsureAsync(parameters.Ip, cancellationToken);
 
 		User user = await userResolver.ResolveAsync(
-			parameters.Identifiers,
+			parameters.FiveM,
+			parameters.License,
+			parameters.Discord,
 			cancellationToken);
-		IReadOnlyList<CharacterDetails> characters = await charactersResolver.ResolveAsync(
+		IReadOnlyList<CharacterDetails> characters = await characterDetailsResolver.ResolveAsync(
 			user.Id,
 			cancellationToken);
 

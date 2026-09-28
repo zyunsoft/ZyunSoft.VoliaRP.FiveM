@@ -6,12 +6,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries;
 /// <summary>
 /// Репозиторій довідника країн.
 /// </summary>
-public abstract class CountryRepository
+public interface ICountryRepository
 {
 	/// <summary>
 	/// Повертає країну за ISO-кодом.
 	/// </summary>
-	public abstract Task<Country?> GetAsync(
+	Task<Country?> GetAsync(
 		CountryCode countryCode,
 		CancellationToken cancellationToken = default);
 }

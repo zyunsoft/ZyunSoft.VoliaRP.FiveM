@@ -18,6 +18,7 @@ internal static class ServiceCollectionExtensions
 		_ = services.Configure<InventoryItemOwnershipOptions>(options =>
 			options.AddOwnerType(InventoryItemOwnerCodes.Item));
 		_ = services.AddScoped<InventoryResolver>();
+		_ = services.AddSingleton<InventoryFactory>();
 
 		return services
 			.AddPolicies()

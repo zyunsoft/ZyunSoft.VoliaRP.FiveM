@@ -12,28 +12,19 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
-		WeatherOptions options = new();
-		configuration.GetSection(WeatherOptions.SectionName).Bind(options);
-		Validate(options);
-
 		_ = services.AddOptions<WeatherOptions>()
-			.Bind(configuration.GetSection(WeatherOptions.SectionName));
+			.Bind(configuration.GetSection(WeatherOptions.SectionName))
+			.Validate(
+				options => !string.IsNullOrWhiteSpace(options.ApiKey),
+				$"Значення налаштування '{WeatherOptions.SectionName}:ApiKey' не може бути порожнім.")
+			.Validate(
+				options => !string.IsNullOrWhiteSpace(options.Location),
+				$"Значення налаштування '{WeatherOptions.SectionName}:Location' не може бути порожнім.")
+			.Validate(
+				options => options.RequestTimeoutMilliseconds > 0,
+				$"Значення налаштування '{WeatherOptions.SectionName}:RequestTimeoutMilliseconds' має бути більшим за нуль.")
+			.ValidateOnStart();
 
 		return services;
-	}
-
-	private static void Validate(WeatherOptions options)
-	{
-		if (string.IsNullOrWhiteSpace(options.Location))
-		{
-			throw new InvalidOperationException(
-				$"Значення налаштування '{WeatherOptions.SectionName}:Location' не може бути порожнім.");
-		}
-
-		if (options.RequestTimeoutMilliseconds <= 0)
-		{
-			throw new InvalidOperationException(
-				$"Значення налаштування '{WeatherOptions.SectionName}:RequestTimeoutMilliseconds' має бути більшим за нуль.");
-		}
 	}
 }

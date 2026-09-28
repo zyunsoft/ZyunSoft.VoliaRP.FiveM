@@ -115,7 +115,7 @@ function PlayerCharacter.spawnAt(position, gender, isCurrent)
 	if not spawnAttempt.completed then
 		print('[volia] spawnmanager не підтвердив спавн персонажа протягом 10 секунд.')
 	end
-	return spawnAttempt.completed and isCurrent()
+	return spawnAttempt.completed == true and isCurrent()
 end
 
 ---@param position table

@@ -8,8 +8,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.
 /// </summary>
 public sealed record CharacterAppearanceItemTattooDefinition(
 	InventoryItemDefinitionId ItemDefinitionId,
-	string Name,
 	CharacterAppearanceItemCollectionCode CollectionCode,
 	CharacterAppearanceItemTattooZoneId Zone,
 	CharacterAppearanceItemIndex OverlayId
-) : CharacterAppearanceItemDefinition(Name);
+);

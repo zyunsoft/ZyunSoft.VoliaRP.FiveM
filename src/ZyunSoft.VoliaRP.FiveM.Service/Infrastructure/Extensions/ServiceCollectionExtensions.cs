@@ -13,6 +13,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(configuration);
 
 		return services
+			.AddSingleton(TimeProvider.System)
 			.AddCache(configuration)
 			.AddDatabase(configuration)
 			.AddSecurity()

@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Beard.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Beard.UseCases.Apply.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Appearance.Modules.Items.Beard.Extensions;
 
@@ -8,7 +9,10 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<CharacterAppearanceItemBeardRepository, CharacterAppearanceItemBeardPersistence>();
+		_ = services
+			.AddScoped<CharacterAppearanceItemBeardRepository, CharacterAppearanceItemBeardPersistence>()
+			.AddScoped<CharacterAppearanceItemBeardResolver>()
+			.AddApplyBeard();
 
 		return services;
 	}

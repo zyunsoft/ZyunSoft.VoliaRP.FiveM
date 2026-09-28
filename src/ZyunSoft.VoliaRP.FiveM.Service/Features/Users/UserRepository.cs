@@ -1,5 +1,4 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.Identity;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
@@ -59,6 +58,13 @@ public abstract class UserRepository
 	public abstract Task<UserId> SaveAsync(
 		UserData data,
 		UserId? id = null,
+		CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Створює користувача або повертає ідентифікатор користувача, створеного паралельним запитом.
+	/// </summary>
+	public abstract Task<(User User, bool Created)> CreateOrFindAsync(
+		UserData data,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>

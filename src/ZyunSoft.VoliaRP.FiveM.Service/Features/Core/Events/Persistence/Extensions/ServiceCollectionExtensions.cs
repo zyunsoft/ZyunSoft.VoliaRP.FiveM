@@ -1,5 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence.Serialization;
-using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence.Serialization.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Persistence.Extensions;
 
@@ -16,19 +15,15 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
 
-		TimeSpan retention = configuration.GetRequiredTimeSpan(
-			EventOptions.RetentionConfigurationKey);
-		if (retention <= TimeSpan.Zero)
-		{
-			throw new InvalidOperationException(
-				$"Значення налаштування '{EventOptions.RetentionConfigurationKey}' має бути більшим за нуль.");
-		}
-
-		_ = services.AddSingleton<EventSerializer>();
 		_ = services.AddOptions<EventOptions>()
-			.Configure(options => options.Retention = retention);
-		_ = services.AddScoped<IEventRepository, EventPersistence>();
+			.Bind(configuration.GetSection(EventOptions.SectionName))
+			.Validate(
+				options => options.Retention > TimeSpan.Zero,
+				$"Значення налаштування '{EventOptions.RetentionConfigurationKey}' має бути більшим за нуль.")
+			.ValidateOnStart();
 
-		return services;
+		return services
+			.AddSerialization()
+			.AddScoped<IEventRepository, EventPersistence>();
 	}
 }

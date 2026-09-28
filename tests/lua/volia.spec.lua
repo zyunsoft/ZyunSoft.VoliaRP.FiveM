@@ -117,9 +117,15 @@ local function sessionRuntime(transition)
 	local r = Runtime.new()
 	local client = service(r)
 	r.players[7] = 'test'
-	r.env.Volia.Player.Phase = { INITIAL = 'initial' }
+	r.env.Volia.Player.Phase = {
+		INITIAL = 'initial',
+		SELECTING_CHARACTER = 'selecting_character',
+	}
 	r.env.Volia.Player.PhaseManager = { transition = transition }
-	client.Server.PlayerConnection = { bind = function() return true end }
+	client.Server.PlayerConnection = {
+		bind = function() return true end,
+		get = function() return { characters = {} } end,
+	}
 	r.drops = 0
 	r.env.DropPlayer = function() r.drops = r.drops + 1 end
 	r.load('server/workflows/player/session.lua')
@@ -128,9 +134,12 @@ end
 
 test('Сесія: тимчасова помилка повторюється до успіху', function()
 	local calls = 0
-	local r = sessionRuntime(function()
-		calls = calls + 1
-		return calls >= 3
+	local r = sessionRuntime(function(_, phase)
+		if phase == 'initial' then
+			calls = calls + 1
+			return calls >= 3
+		end
+		return true
 	end)
 	r.emit('playerJoining', 7, '100')
 	r.advance(12000)
@@ -139,7 +148,13 @@ end)
 
 test('Сесія: постійна помилка завершується контрольованим відключенням', function()
 	local calls = 0
-	local r = sessionRuntime(function() calls = calls + 1 return false end)
+	local r = sessionRuntime(function(_, phase)
+		if phase == 'initial' then
+			calls = calls + 1
+			return false
+		end
+		return true
+	end)
 	r.emit('playerJoining', 7, '100')
 	r.advance(12000)
 	assert(calls == 10 and r.drops == 1)
@@ -157,9 +172,9 @@ test('Сесія: після виходу старі спроби скасову
 	r.emit('playerDropped', 7)
 	r.advance(12000)
 	assert(calls == 1 and r.drops == 0)
-	r.emit('onServerResourceStart', 0, 'volia')
+	r.emit('onResourceStart', 0, 'volia')
 	r.advance(0)
-	assert(calls == 2)
+	assert(calls == 2, ('Очікувалося дві спроби переходу INITIAL, отримано %s'):format(tostring(calls)))
 end)
 
 local function snapshot(revision, bucket, channels, epoch)
@@ -243,142 +258,136 @@ test('Shared dimension: час і погода налаштовані разом
 	assert(channels.time.mode == 'kyiv' and channels.weather.mode == 'live')
 end)
 
-local function initialRuntime()
-	local r, environment = environmentRuntime()
-	local state = { phase = 'initial', ticket = 'ticket-1' }
-	r.env.Volia.Player.StateKey = { PHASE = 'phase', INITIAL_TRANSITION = 'ticket' }
+test('Початкова фаза: призначає персональний вимір і скидає його стани', function()
+	local r = Runtime.new()
+	local enterPhase
+	local assignedDimension
+	local resetKeys
+	local dimension = { bucket = 1000 }
+	r.env.Volia.Dimensions = {
+		StateKey = {
+			TARGET = 'dimension-target',
+			MANAGED = 'dimension-managed',
+			BUCKET = 'dimension-bucket',
+			TYPE = 'dimension-type',
+			KEY = 'dimension-key',
+		},
+		assignPlayer = function(playerSource, assigned)
+			assert(playerSource == 7)
+			assignedDimension = assigned
+			return assigned
+		end,
+	}
+	r.env.Volia.PersonalDimensions = {
+		create = function(playerSource)
+			assert(playerSource == 7)
+			return dimension
+		end,
+	}
 	r.env.Volia.Player.Phase = { INITIAL = 'initial' }
-	r.env.Volia.Player.LocalState = { get = function(key) return state[key] end }
-	r.env.NetworkIsPlayerActive = function() return true end
-	r.env.PlayerId = function() return 1 end
-	r.modelCalls, r.spawnCalls = 0, 0
-	r.env.Volia.Player.Spawn = {
-		applyInitialModel = function() r.modelCalls = r.modelCalls + 1 return r.modelCalls > 1 end,
-		reportInitialState = function() end,
-		startAirport = function(current)
-			assert(current() and environment.isReady(snapshot(1), { 'time', 'weather' }))
-			r.spawnCalls = r.spawnCalls + 1
+	r.env.Volia.Player.PhaseManager = {
+		registerEnterHandler = function(phase, handler)
+			assert(phase == 'initial')
+			enterPhase = handler
+		end,
+	}
+	r.env.Volia.Player.State = {
+		resetPlayer = function(playerSource, keys)
+			assert(playerSource == 7)
+			resetKeys = keys
 			return true
 		end,
 	}
-	r.load('client/features/player/phase/initial.lua')
-	return r, state
-end
-
-test('Спавн: модель повторюється, підтвердження після 15 секунд не втрачається', function()
-	local r = initialRuntime()
-	r.advance(20000)
-	assert(r.modelCalls == 2 and #r.sent > 15 and r.spawnCalls == 0)
-	r.emit('volia:player:initial:confirmed', 65535, 'ticket-1', snapshot(1, 1000, { weather = {} }))
-	r.advance(1000)
-	assert(r.spawnCalls == 0)
-	r.emit('volia:player:initial:confirmed', 65535, 'ticket-1', snapshot(2))
-	r.advance(1000)
-	assert(r.spawnCalls == 1)
-	r.advance(5000)
-	assert(r.spawnCalls == 1)
+	r.load('server/features/player/phase/initial.lua')
+	assert(enterPhase(7))
+	assert(assignedDimension == dimension)
+	assert(resetKeys['dimension-target'] and resetKeys['dimension-managed'])
+	assert(resetKeys['dimension-bucket'] and resetKeys['dimension-type'] and resetKeys['dimension-key'])
 end)
 
-test('Спавн: підтвердження скасованого переходу ігнорується', function()
-	local r, state = initialRuntime()
-	r.advance(3000)
-	state.ticket = 'ticket-2'
-	r.emit('volia:player:initial:confirmed', 65535, 'ticket-1', snapshot(1))
-	r.advance(1000)
-	assert(r.spawnCalls == 0)
-	state.phase = 'playing'
-	local requests = #r.sent
-	r.advance(5000)
-	assert(#r.sent == requests and r.spawnCalls == 0)
+test('Початкова фаза: завершується помилкою, якщо персональний вимір не створився', function()
+	local r = Runtime.new()
+	local enterPhase
+	r.env.Volia.Dimensions = {
+		StateKey = { TARGET = 'target', MANAGED = 'managed', BUCKET = 'bucket', TYPE = 'type', KEY = 'key' },
+		assignPlayer = function() error('призначення не має викликатися') end,
+	}
+	r.env.Volia.PersonalDimensions = { create = function() return nil end }
+	r.env.Volia.Player.Phase = { INITIAL = 'initial' }
+	r.env.Volia.Player.PhaseManager = {
+		registerEnterHandler = function(_, handler) enterPhase = handler end,
+	}
+	r.env.Volia.Player.State = { resetPlayer = function() error('скидання не має викликатися') end }
+	r.load('server/features/player/phase/initial.lua')
+	assert(not enterPhase(7))
 end)
 
 local function spawnRuntime()
 	local r = Runtime.new()
-	r.env.vector4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end
+	local currentModel = 2
 	r.env.GetHashKey = function() return 1 end
 	r.env.PlayerId = function() return 7 end
 	r.env.PlayerPedId = function() return 70 end
-	r.env.GetEntityModel = function() return 2 end
+	r.env.GetEntityModel = function() return currentModel end
 	r.env.IsModelInCdimage = function() return true end
 	r.env.IsModelValid = function() return true end
 	r.env.RequestModel = function() end
 	r.env.SetModelAsNoLongerNeeded = function() end
 	r.env.HasModelLoaded = function() return false end
-	r.modelChanges, r.closed = 0, 0
-	r.env.SetPlayerModel = function() r.modelChanges = r.modelChanges + 1 end
-	r.env.ShutdownLoadingScreenNui = function() r.closed = r.closed + 1 end
-	for _, name in ipairs({ 'SetEntityHealth', 'SetPedArmour', 'ClearPedBloodDamage', 'ResetPedVisibleDamage',
-		'ClearPedLastWeaponDamage', 'ClearPlayerWantedLevel', 'SetPlayerWantedLevel', 'SetPlayerWantedLevelNow' }) do
-		r.env[name] = function() end
-	end
-	r.env.GetEntityMaxHealth = function() return 200 end
-	r.callbacks = {}
-	r.env.exports = { spawnmanager = { spawnPlayer = function(_, _, callback)
-		r.callbacks[#r.callbacks + 1] = callback
-	end } }
+	r.modelChanges, r.spawnCalls = 0, 0
+	r.env.SetPlayerModel = function(_, model) r.modelChanges = r.modelChanges + 1 currentModel = model end
+	r.env.SetPedDefaultComponentVariation = function() end
+	r.env.GetResourceState = function() return 'started' end
+	r.env.exports = { spawnmanager = {
+		forceRespawn = function() end,
+		spawnPlayer = function(_, options)
+			r.spawnCalls = r.spawnCalls + 1
+			r.spawnOptions = options
+		end,
+	} }
 	r.load('client/features/player/spawn.lua')
-	return r, r.env.Volia.Player.Spawn
+	return r, r.env.Volia.Player.Character
 end
 
 test('Модель: скасування під час завантаження не змінює ped', function()
-	local r, spawn = spawnRuntime()
+	local r, character = spawnRuntime()
 	local current, result = true, nil
-	r.call(function() result = spawn.applyInitialModel(function() return current end) end)
+	r.call(function() result = character.applyModel(1, function() return current end) end)
 	r.advance(10)
 	current = false
 	r.env.HasModelLoaded = function() return true end
-	r.advance(10)
+	r.advance(1)
 	assert(result == false and r.modelChanges == 0)
 end)
 
-test('Spawnmanager: таймаут і запізнілий callback не закривають лоадскрін', function()
-	local r, spawn = spawnRuntime()
+test('Spawnmanager: таймаут і запізніла подія не завершують старий спавн', function()
+	local r, character = spawnRuntime()
 	local result
-	r.call(function() result = spawn.startAirport(function() return true end) end)
-	r.advance(10000)
+	local position = { x = 1, y = 2, z = 3, heading = 90 }
+	r.call(function() result = character.spawnAt(position, 1, function() return true end) end)
+	r.advance(1)
+	assert(r.spawnCalls == 1 and r.spawnOptions.x == 1)
+	r.advance(10100)
 	assert(result == false)
-	r.callbacks[1]()
-	assert(r.closed == 0)
-	r.call(function() result = spawn.startAirport(function() return true end) end)
-	r.callbacks[2]()
-	r.advance(100)
-	assert(result == true and r.closed == 1)
-end)
-
-test('Spawnmanager: скасована спроба не завершується чужою подією playerSpawned', function()
-	local r, spawn = spawnRuntime()
-	local current, result = true, nil
-	r.call(function() result = spawn.startAirport(function() return current end) end)
 	r.emit('playerSpawned', 0)
-	assert(r.closed == 0)
-	current = false
-	r.callbacks[1]()
+	assert(result == false)
+	r.call(function() result = character.spawnAt(position, 1, function() return true end) end)
+	r.advance(1)
+	r.emit('playerSpawned', 0)
 	r.advance(100)
-	assert(result == false and r.closed == 0)
+	assert(result == true and r.spawnCalls == 2)
 end)
 
-test('Сервер: підтвердження містить snapshot тільки після перевірки bucket і ped', function()
-	local r = Runtime.new()
-	local state = { phase = 'initial', ticket = 'ticket-1', target = 1000 }
-	r.env.Volia.Player.Phase = { INITIAL = 'initial' }
-	r.env.Volia.Player.StateKey = { PHASE = 'phase', INITIAL_TRANSITION = 'ticket' }
-	r.env.Volia.Player.State = { get = function(_, key) return state[key] end }
-	r.env.Volia.Player.PhaseManager = { registerEnterHandler = function() end }
-	r.env.Volia.Dimensions = {
-		BaseBucket = 0,
-		StateKey = { TARGET = 'target', MANAGED = 'managed', BUCKET = 'bucket', TYPE = 'type', KEY = 'key' },
-		getPlayer = function() return { type = 'personal', bucket = 1000 } end,
-	}
-	r.env.Volia.DimensionEnvironment = { createSnapshot = function(bucket) return snapshot(1, bucket) end }
-	r.env.GetPlayerPed = function() return 70 end
-	r.env.DoesEntityExist = function() return true end
-	r.env.GetEntityRoutingBucket = function() return 0 end
-	r.load('server/features/player/phase/initial.lua')
-	r.emit('volia:player:initial:confirm', 7, 'ticket-1')
-	assert(#r.sent == 0)
-	r.env.GetEntityRoutingBucket = function() return 1000 end
-	r.emit('volia:player:initial:confirm', 7, 'ticket-1')
-	assert(#r.sent == 1 and r.sent[1].args[2].bucket == 1000)
+test('Spawnmanager: скасована спроба повертає неуспіх навіть після playerSpawned', function()
+	local r, character = spawnRuntime()
+	local current, result = true, nil
+	local position = { x = 1, y = 2, z = 3, heading = 90 }
+	r.call(function() result = character.spawnAt(position, 1, function() return current end) end)
+	r.advance(1)
+	r.emit('playerSpawned', 0)
+	current = false
+	r.advance(100)
+	assert(result == false)
 end)
 
 print(('Успішно: %s перевірок'):format(count))

@@ -1,5 +1,6 @@
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Rename;
 
@@ -7,5 +8,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Rename;
 /// Параметри перейменування персонажа.
 /// </summary>
 public sealed record CharacterRenameParameters(
-	Character Character,
+	ItemInstanceId CharacterId,
 	CharacterName Name);

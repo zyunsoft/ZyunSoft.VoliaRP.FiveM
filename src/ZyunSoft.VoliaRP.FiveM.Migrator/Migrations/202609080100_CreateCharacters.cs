@@ -2,7 +2,7 @@ using FluentMigrator;
 
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Characters;
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Users;
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
@@ -18,6 +18,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 		SeedInventoryFoundation();
 		CreateCharacters();
 		CreateCharacterAppearanceTables();
+		CreateCharacterAppearanceItemChanges();
 		CreateCharacterForeignKey();
 		CreateCharacterAppearanceForeignKeys();
 	}
@@ -28,71 +29,63 @@ public sealed class CreateCharactersMigration : InventoryMigration
 		DeleteCharacterAppearanceTables();
 		DeleteTableIfExists(CharacterTableNames.Characters);
 
-		RemoveInventoryItemDefinitions(new InventoryItemDefinitionKey("character"));
+		RemoveInventoryItemDefinitions(
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.ItemType),
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Hair),
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Beard),
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Eyebrow),
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Makeup),
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Blush),
+			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Lipstick));
 
 		RemoveInventoryTemplates(
 			new InventoryTemplateKey(
-				UserInventorySeedValues.OwnerType,
-				UserInventorySeedValues.PrimaryInventoryType),
-			new InventoryTemplateKey(
-				CharacterInventorySeedValues.OwnerType,
-				CharacterInventorySeedValues.AppearanceInventoryType));
+				InventoryCodeValues.Character.OwnerType,
+				InventoryCodeValues.Character.Inventories.Appearance));
 	}
 
 	private void SeedInventoryFoundation()
 	{
 		SeedInventoryTemplates(
 			new InventoryTemplateSeed(
-				UserInventorySeedValues.OwnerType,
-				UserInventorySeedValues.PrimaryInventoryType,
-				64,
-				null),
-			new InventoryTemplateSeed(
-				CharacterInventorySeedValues.OwnerType,
-				CharacterInventorySeedValues.AppearanceInventoryType,
+				InventoryCodeValues.Character.OwnerType,
+				InventoryCodeValues.Character.Inventories.Appearance,
 				64,
 				null));
 
 		SeedInventoryItemDefinitions(
 			new InventoryItemDefinitionSeed(
-				"character",
-				CharacterInventorySeedValues.CharacterItemType,
+				InventoryCodeValues.Character.ItemType,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.hair",
-				CharacterInventorySeedValues.HairItemType,
+				InventoryCodeValues.Character.Appearance.ItemTypes.Hair,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.beard",
-				CharacterInventorySeedValues.BeardItemType,
+				InventoryCodeValues.Character.Appearance.ItemTypes.Beard,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.eyebrows",
-				CharacterInventorySeedValues.EyebrowItemType,
+				InventoryCodeValues.Character.Appearance.ItemTypes.Eyebrow,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.makeup",
-				CharacterInventorySeedValues.MakeupItemType,
+				InventoryCodeValues.Character.Appearance.ItemTypes.Makeup,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.blush",
-				CharacterInventorySeedValues.BlushItemType,
+				InventoryCodeValues.Character.Appearance.ItemTypes.Blush,
 				0,
 				false,
 				1),
 			new InventoryItemDefinitionSeed(
-				"character.appearance.lipstick",
-				CharacterInventorySeedValues.LipstickItemType,
+				InventoryCodeValues.Character.Appearance.ItemTypes.Lipstick,
 				0,
 				false,
 				1));
@@ -367,6 +360,32 @@ public sealed class CreateCharactersMigration : InventoryMigration
 			"color_id smallint NOT NULL CHECK (color_id BETWEEN 0 AND 63), opacity double precision NOT NULL CHECK (opacity BETWEEN 0 AND 1)");
 	}
 
+	private void CreateCharacterAppearanceItemChanges()
+	{
+		if (Schema.Table(CharacterTableNames.AppearanceItemChanges).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(CharacterTableNames.AppearanceItemChanges)
+			.WithColumn("operation_id").AsGuid().NotNullable()
+			.WithColumn("item_instance_id").AsInt64().NotNullable()
+			.WithColumn("item_type").AsCustom("smallint CHECK (item_type > 0)").NotNullable()
+			.WithColumn("previous_data").AsCustom("jsonb").Nullable()
+			.WithColumn("current_data").AsCustom("jsonb").Nullable()
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
+				.WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		_ = Create.PrimaryKey("pk_character_appearance_item_changes")
+			.OnTable(CharacterTableNames.AppearanceItemChanges)
+			.Columns("operation_id", "item_instance_id");
+
+		_ = Create.Index("ix_character_appearance_item_changes_item_created_at")
+			.OnTable(CharacterTableNames.AppearanceItemChanges)
+			.OnColumn("item_instance_id").Ascending()
+			.OnColumn("created_at").Ascending();
+	}
+
 	private void CreateAppearanceTables(
 		string definitionTable,
 		string definitionColumns,
@@ -376,7 +395,6 @@ public sealed class CreateCharactersMigration : InventoryMigration
 		ExecuteSql($"""
 			CREATE TABLE IF NOT EXISTS "{definitionTable}" (
 				item_definition_id bigint NOT NULL PRIMARY KEY,
-				name varchar(128) NOT NULL CHECK (length(trim(name)) > 0),
 				collection_code varchar(100) NOT NULL DEFAULT 'base' CHECK (length(trim(collection_code)) > 0),
 				{definitionColumns}
 			);
@@ -397,6 +415,20 @@ public sealed class CreateCharactersMigration : InventoryMigration
 
 	private void CreateCharacterAppearanceForeignKeys()
 	{
+		CreateForeignKeyIfMissing(
+			"fk_character_appearance_item_changes_operation",
+			CharacterTableNames.AppearanceItemChanges,
+			["operation_id"],
+			InventoryTableNames.InventoryOperations,
+			["id"]);
+
+		CreateForeignKeyIfMissing(
+			"fk_character_appearance_item_changes_item",
+			CharacterTableNames.AppearanceItemChanges,
+			["item_instance_id"],
+			InventoryTableNames.InventoryItemInstances,
+			["id"]);
+
 		CreateAppearanceForeignKeys("hair", CharacterTableNames.HairDefinitions, CharacterTableNames.HairInstances);
 		CreateAppearanceForeignKeys("beard", CharacterTableNames.BeardDefinitions, CharacterTableNames.BeardInstances);
 		CreateAppearanceForeignKeys("eyebrow", CharacterTableNames.EyebrowDefinitions, CharacterTableNames.EyebrowInstances);
@@ -428,6 +460,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 
 	private void DeleteCharacterAppearanceTables()
 	{
+		DeleteTableIfExists(CharacterTableNames.AppearanceItemChanges);
 		DeleteTableIfExists(CharacterTableNames.LipstickInstances);
 		DeleteTableIfExists(CharacterTableNames.LipstickDefinitions);
 		DeleteTableIfExists(CharacterTableNames.BlushInstances);

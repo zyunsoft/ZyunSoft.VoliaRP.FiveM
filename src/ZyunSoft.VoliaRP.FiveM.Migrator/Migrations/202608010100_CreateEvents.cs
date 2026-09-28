@@ -28,7 +28,6 @@ public sealed class CreateEventsMigration : DatabaseMigration
 				.AsCustom("varchar(256) CHECK (char_length(type) <= 256)")
 				.NotNullable()
 			.WithColumn("payload").AsCustom("jsonb").NotNullable()
-			.WithColumn("context").AsCustom("jsonb").Nullable()
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 			.WithColumn("lease_until").AsDateTimeOffset().Nullable()
 			.WithColumn("attempt_count")

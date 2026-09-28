@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
@@ -7,5 +8,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items
 /// </summary>
 public static class InventoryItemOwnerCodes
 {
-	public static readonly InventoryOwnerType Item = new(3);
+	public static readonly InventoryOwnerType Item = new(InventoryCodeValues.Item.OwnerType);
 }

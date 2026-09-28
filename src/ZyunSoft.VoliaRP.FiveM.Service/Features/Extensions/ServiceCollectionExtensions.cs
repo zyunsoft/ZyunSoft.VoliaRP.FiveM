@@ -21,7 +21,7 @@ internal static class ServiceCollectionExtensions
 
 		return services
 			.AddCore(configuration)
-			.AddCountries()
+			.AddCountries(configuration)
 			.AddCharacters()
 			.AddUsers()
 			.AddWeather(configuration);

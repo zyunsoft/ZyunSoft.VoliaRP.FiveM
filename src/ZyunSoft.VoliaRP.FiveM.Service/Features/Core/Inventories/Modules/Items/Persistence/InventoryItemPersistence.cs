@@ -8,7 +8,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -19,7 +18,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items
 /// </summary>
 internal sealed class InventoryItemPersistence(
 	NpgsqlDataSource dataSource,
-	InventoryItemDefinitionStore definitionStore,
+	InventoryItemDefinitionRepository definitionRepository,
 	PostgreSqlTransaction postgreSqlTransaction,
 	IOptions<InventoryItemOwnershipOptions> ownershipOptions) : InventoryItemRepository
 {
@@ -49,11 +48,12 @@ internal sealed class InventoryItemPersistence(
 		""";
 
 	private const string ExistsForOwnerSql = """
-		WITH RECURSIVE item_owners(item_instance_id, owner_type, owner_id, path) AS (
+		WITH RECURSIVE item_owners(item_instance_id, owner_type, owner_id, inventory_type, path) AS (
 			SELECT
 				item_instance_id,
 				owner_type,
 				owner_id,
+				inventory_type,
 				ARRAY[item_instance_id]::bigint[]
 			FROM inventory_contents
 			WHERE item_instance_id = @ItemInstanceId
@@ -64,6 +64,7 @@ internal sealed class InventoryItemPersistence(
 				item_owners.item_instance_id,
 				parent.owner_type,
 				parent.owner_id,
+				parent.inventory_type,
 				item_owners.path || parent.item_instance_id
 			FROM item_owners
 			INNER JOIN inventory_contents parent
@@ -75,7 +76,8 @@ internal sealed class InventoryItemPersistence(
 			SELECT 1
 			FROM item_owners
 			WHERE owner_type = @OwnerType
-				AND owner_id = @OwnerId);
+				AND owner_id = @OwnerId
+				AND inventory_type = @InventoryType);
 		""";
 
 	private const string SelectByInventoryAndTypeSql = """
@@ -86,7 +88,6 @@ internal sealed class InventoryItemPersistence(
 			item.created_by_operation_id AS CreatedByOperationId,
 			item.created_at AS CreatedAt,
 			item.updated_at AS UpdatedAt,
-			definition.code AS DefinitionCode,
 			definition.type AS DefinitionType,
 			definition.unit_weight_grams AS DefinitionUnitWeightGrams,
 			definition.is_stackable AS DefinitionIsStackable,
@@ -167,27 +168,15 @@ internal sealed class InventoryItemPersistence(
 		InventoryId inventoryId,
 		InventoryItemType type,
 		bool includeRemoved,
-		IReadOnlyCollection<string> definitionCodes,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(definitionCodes);
-
 		DynamicParameters parameters = new();
 		parameters.Add("OwnerType", inventoryId.OwnerType.Value);
 		parameters.Add("OwnerId", inventoryId.OwnerId);
 		parameters.Add("InventoryType", inventoryId.Type.Value);
 		parameters.Add("ItemType", type.Value);
 		parameters.Add("IncludeRemoved", includeRemoved);
-		string[] definitionCodeArray = [.. definitionCodes];
-
-		var sql = definitionCodeArray.Length == 0
-			? $"{SelectByInventoryAndTypeSql}\nORDER BY content.slot_index;"
-			: $"{SelectByInventoryAndTypeSql}\n\t\t\tAND definition.code IN ({string.Join(", ", definitionCodeArray.Select((_, index) => $"@DefinitionCode{index}"))})\n\t\tORDER BY content.slot_index;";
-
-		for (var index = 0; index < definitionCodeArray.Length; index++)
-		{
-			parameters.Add($"DefinitionCode{index}", definitionCodeArray[index]);
-		}
+		var sql = $"{SelectByInventoryAndTypeSql}\nORDER BY content.slot_index;";
 
 		IReadOnlyList<InventoryItemWithDefinitionModel> models;
 		if (postgreSqlTransaction.Connection is { } transactionConnection)
@@ -236,6 +225,7 @@ internal sealed class InventoryItemPersistence(
 			ItemInstanceId = itemInstanceId.Value,
 			OwnerType = inventoryId.OwnerType.Value,
 			inventoryId.OwnerId,
+			InventoryType = inventoryId.Type.Value,
 			ItemOwnerTypes = itemOwnerTypes
 		};
 
@@ -311,8 +301,8 @@ internal sealed class InventoryItemPersistence(
 		InventoryItemModel model,
 		CancellationToken cancellationToken)
 	{
-		InventoryItemDefinition definition = await definitionStore.GetByIdAsync(
-			model.DefinitionId,
+		InventoryItemDefinition definition = await definitionRepository.GetAsync(
+			new InventoryItemDefinitionId(model.DefinitionId),
 			cancellationToken);
 
 		return model.ToDomain(definition);

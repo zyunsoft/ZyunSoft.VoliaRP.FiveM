@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.UpdatePosition;
 
@@ -6,5 +7,5 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.UpdatePosi
 /// Параметри оновлення поточної позиції персонажа.
 /// </summary>
 public sealed record CharacterUpdatePositionParameters(
-	Character Character,
+	ItemInstanceId CharacterId,
 	CharacterPosition Position);

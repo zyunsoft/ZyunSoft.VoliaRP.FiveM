@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data.ExternalIdentifiers;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
@@ -7,18 +7,50 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 /// </summary>
 public sealed class UserData
 {
-	internal static UserData Create(UserExternalIdentifiers identifiers)
-	{
-		ArgumentNullException.ThrowIfNull(identifiers);
+	private const int IdentifierMaxLength = 256;
 
+	internal static UserData Create(string fivem, string license, string discord)
+	{
 		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return new UserData(identifiers, now, now);
+		return new UserData(fivem, license, discord, now, now);
+	}
+
+	internal static string NormalizeRequiredIdentifier(string value)
+	{
+		return NormalizeOptionalIdentifier(value)
+			?? throw new UserIdentifierRequiredException();
+	}
+
+	internal static string? NormalizeOptionalIdentifier(string? value)
+	{
+		if (string.IsNullOrWhiteSpace(value))
+		{
+			return null;
+		}
+
+		var normalized = value.Trim();
+		if (normalized.Length > IdentifierMaxLength)
+		{
+			throw new UserIdentifierTooLongException();
+		}
+
+		return normalized;
 	}
 
 	/// <summary>
-	/// Зовнішні ідентифікатори користувача.
+	/// Ідентифікатор Cfx.re/FiveM.
 	/// </summary>
-	public UserExternalIdentifiers ExternalIdentifiers { get; }
+	public string FiveM { get; }
+
+	/// <summary>
+	/// Ліцензійний ідентифікатор FiveM.
+	/// </summary>
+	public string License { get; }
+
+	/// <summary>
+	/// Ідентифікатор Discord.
+	/// </summary>
+	public string Discord { get; }
 
 	/// <summary>
 	/// Час створення користувача.
@@ -31,13 +63,15 @@ public sealed class UserData
 	public DateTimeOffset UpdatedAt { get; internal set; }
 
 	internal UserData(
-		UserExternalIdentifiers identifiers,
+		string fivem,
+		string license,
+		string discord,
 		DateTimeOffset createdAt,
 		DateTimeOffset updatedAt)
 	{
-		ArgumentNullException.ThrowIfNull(identifiers);
-
-		ExternalIdentifiers = identifiers;
+		FiveM = NormalizeRequiredIdentifier(fivem);
+		License = NormalizeRequiredIdentifier(license);
+		Discord = NormalizeRequiredIdentifier(discord);
 		CreatedAt = createdAt;
 		UpdatedAt = updatedAt < createdAt ? createdAt : updatedAt;
 	}

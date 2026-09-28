@@ -14,22 +14,16 @@ internal sealed class InventoryItemDefinitionStore(
 	NpgsqlDataSource dataSource,
 	InventoryItemDefinitionCache cache,
 	PostgreSqlTransaction postgreSqlTransaction)
+	: InventoryItemDefinitionRepository
 {
 	private const string SelectFields = """
 		id AS Id,
-			code AS Code,
-			type AS Type,
-			unit_weight_grams AS UnitWeightGrams,
+		type AS Type,
+		unit_weight_grams AS UnitWeightGrams,
 		is_stackable AS IsStackable,
 		max_stack_quantity AS MaxStackQuantity,
 		created_at AS CreatedAt,
 		updated_at AS UpdatedAt
-		""";
-
-	private const string SelectByCodeSql = $"""
-		SELECT {SelectFields}
-		FROM inventory_item_definitions
-		WHERE code = @Code;
 		""";
 
 	private const string SelectByIdSql = $"""
@@ -38,30 +32,19 @@ internal sealed class InventoryItemDefinitionStore(
 		WHERE id = @Id;
 		""";
 
-	internal async Task<InventoryItemDefinition> GetByCodeAsync(
-		string code,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(code);
+	private const string SelectByTypeSql = $"""
+		SELECT {SelectFields}
+		FROM inventory_item_definitions
+		WHERE type = @Type
+		ORDER BY id;
+		""";
 
-		InventoryItemDefinitionModel? model = await GetCachedByCodeAsync(
-			code,
-			cancellationToken);
-
-		model ??= await QueryAsync(
-			SelectByCodeSql,
-			new { Code = code },
-			cancellationToken);
-
-		return await HydrateAsync(model, cancellationToken);
-	}
-
-	internal async Task<InventoryItemDefinition> GetByIdAsync(
-		long id,
+	public override async Task<InventoryItemDefinition> GetAsync(
+		InventoryItemDefinitionId id,
 		CancellationToken cancellationToken = default)
 	{
 		InventoryItemDefinitionModel? model = await GetCachedByIdAsync(
-			id,
+			id.Value,
 			cancellationToken);
 
 		model ??= await QueryAsync(
@@ -72,13 +55,26 @@ internal sealed class InventoryItemDefinitionStore(
 		return await HydrateAsync(model, cancellationToken);
 	}
 
-	private Task<InventoryItemDefinitionModel?> GetCachedByCodeAsync(
-		string code,
-		CancellationToken cancellationToken)
+	public override async Task<InventoryItemDefinition> GetUniqueByTypeAsync(
+		InventoryItemType type,
+		CancellationToken cancellationToken = default)
 	{
-		return postgreSqlTransaction.Connection is null
-			? cache.FindByCodeAsync(code, cancellationToken)
-			: Task.FromResult<InventoryItemDefinitionModel?>(null);
+		List<InventoryItemDefinitionModel> models = await QueryManyAsync(
+			SelectByTypeSql,
+			new { Type = type.Value },
+			cancellationToken);
+
+		if (models.Count == 0)
+		{
+			throw new InventoryItemDefinitionRequiredException();
+		}
+
+		if (models.Count > 1)
+		{
+			throw new InventoryItemDefinitionAmbiguousException();
+		}
+
+		return await HydrateAsync(models[0], cancellationToken);
 	}
 
 	private Task<InventoryItemDefinitionModel?> GetCachedByIdAsync(
@@ -109,6 +105,27 @@ internal sealed class InventoryItemDefinitionStore(
 			sql,
 			parameters,
 			cancellationToken: cancellationToken));
+	}
+
+	private async Task<List<InventoryItemDefinitionModel>> QueryManyAsync(
+		string sql,
+		object parameters,
+		CancellationToken cancellationToken)
+	{
+		if (postgreSqlTransaction.Connection is { } transactionConnection)
+		{
+			return [.. await transactionConnection.QueryAsync<InventoryItemDefinitionModel>(new CommandDefinition(
+				sql,
+				parameters,
+				postgreSqlTransaction.Transaction,
+				cancellationToken: cancellationToken))];
+		}
+
+		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+		return [.. await connection.QueryAsync<InventoryItemDefinitionModel>(new CommandDefinition(
+			sql,
+			parameters,
+			cancellationToken: cancellationToken))];
 	}
 
 	private async Task<InventoryItemDefinition> HydrateAsync(
