@@ -10,8 +10,4 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Npgsql" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\ZyunSoft.VoliaRP.FiveM.Service\Common\InventoryCodeValues.cs" Link="Common\InventoryCodeValues.cs" />
-  </ItemGroup>
 </Project>

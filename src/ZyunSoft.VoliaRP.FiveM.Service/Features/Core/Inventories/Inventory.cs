@@ -1,244 +1,276 @@
+using System.Collections.ObjectModel;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Content;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Content.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 
 /// <summary>
-/// Агрегат конкретного інвентаря.
+/// Базова реалізація інвентаря. Конкретна фіча задає слоти й місткість та може перевизначити правила.
 /// </summary>
 public abstract class Inventory
 {
-	protected Inventory(InventoryId id, InventoryData data)
-	{
-		ArgumentNullException.ThrowIfNull(data);
-		ArgumentNullException.ThrowIfNull(data.Template);
-		ArgumentNullException.ThrowIfNull(data.Contents);
+	private readonly Dictionary<InventorySlot, InventorySlotDefinition> slotsByNumber;
+	private readonly List<InventoryItemPlacement> items = [];
 
-		if (data.Template.OwnerType != id.OwnerType ||
-			data.Template.Type != id.Type)
-		{
-			throw new InventoryTemplateIdentityMismatchException();
-		}
-
-		if (data.CurrentWeightGrams < 0)
-		{
-			throw new InventoryWeightInvalidException();
-		}
-
-		HashSet<int> occupiedSlots = [];
-		HashSet<ItemInstanceId> assignedItems = [];
-		foreach (InventoryContent content in data.Contents)
-		{
-			if (content.SlotIndex < 0)
-			{
-				throw new InventoryContentSlotInvalidException();
-			}
-
-			if (!occupiedSlots.Add(content.SlotIndex))
-			{
-				throw new InventoryContentSlotAlreadyOccupiedException();
-			}
-
-			if (!assignedItems.Add(content.ItemInstanceId))
-			{
-				throw new InventoryContentAlreadyAssignedException();
-			}
-		}
-
-		Id = id;
-		Data = data;
-	}
-
-	public InventoryId Id { get; }
-
-	public InventoryData Data { get; }
+	internal bool HasLoadedItems { get; private set; }
 
 	/// <summary>
-	/// Зберігає конкретний тип інвентаря після зміни його стану.
+	/// Створює інвентар із власною адресою, слотами та обмеженнями місткості.
 	/// </summary>
-	protected abstract Inventory WithData(InventoryData data);
-
-	internal InventoryContent? GetContentAt(int slotIndex)
+	/// <param name="address">Адреса екземпляра інвентаря.</param>
+	/// <param name="slots">Слоти інвентаря.</param>
+	/// <param name="maximumItemCount">Максимальна кількість предметів; <see langword="null"/> означає відсутність обмеження.</param>
+	/// <param name="maximumWeight">Максимальна вага; <see langword="null"/> означає відсутність обмеження.</param>
+	protected Inventory(
+		InventoryAddress address,
+		IEnumerable<InventorySlotDefinition>? slots = null,
+		int? maximumItemCount = null,
+		InventoryWeight? maximumWeight = null)
 	{
-		EnsureSlotIndex(slotIndex);
-		return Data.Contents.FirstOrDefault(content => content.SlotIndex == slotIndex);
-	}
-
-	/// <summary>
-	/// Повертає інвентар із доданим предметом.
-	/// </summary>
-	internal Inventory PlaceItem(InventoryItem item)
-	{
-		ArgumentNullException.ThrowIfNull(item);
-
-		return PlaceItem(item, GetFirstAvailableSlot());
-	}
-
-	internal Inventory PlaceItem(InventoryItem item, int slotIndex)
-	{
-		ArgumentNullException.ThrowIfNull(item);
-		EnsureSlotIndex(slotIndex);
-
-		if (GetContentAt(slotIndex) is not null)
+		if (address.OwnerType.Value <= 0)
 		{
-			throw new InventorySlotOccupiedException();
+			throw new InventoryOwnerTypeInvalidException();
 		}
 
-		var newWeight = Data.CurrentWeightGrams + item.GetWeightGrams();
-		if (Data.Template.MaxWeightGrams is { } maxWeight && newWeight > maxWeight)
+		if (!address.OwnerKey.IsValid)
 		{
-			throw new InventoryWeightLimitExceededException();
+			throw new InventoryEntityKeyInvalidException();
 		}
 
-		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return WithData(
-			Data with
+		if (address.InventoryType.Value <= 0)
+		{
+			throw new InventoryTypeInvalidException();
+		}
+
+		InventorySlotDefinition[] slotDefinitions = slots?.ToArray() ?? [];
+		if (slotDefinitions.Any(static slot => slot is null))
+		{
+			throw new InventorySlotDefinitionRequiredException();
+		}
+
+		slotsByNumber = [];
+		foreach (InventorySlotDefinition slot in slotDefinitions)
+		{
+			if (!slotsByNumber.TryAdd(slot.Slot, slot))
 			{
-				CurrentWeightGrams = newWeight,
-				Contents = [.. Data.Contents, new InventoryContent(item.Id, slotIndex, now, now)],
-				UpdatedAt = now
-			});
+				throw new InventorySlotAlreadyDefinedException();
+			}
+		}
+
+		if (maximumItemCount is <= 0)
+		{
+			throw new InventoryMaximumItemCountInvalidException();
+		}
+
+		if (slotDefinitions.Length > 0 && maximumItemCount is > 0 && maximumItemCount > slotDefinitions.Length)
+		{
+			throw new InventoryMaximumItemCountExceedsSlotCountException();
+		}
+
+		Address = address;
+		Slots = new ReadOnlyCollection<InventorySlotDefinition>(slotDefinitions);
+		MaximumItemCount = maximumItemCount ?? (slotDefinitions.Length > 0 ? slotDefinitions.Length : null);
+		MaximumWeight = maximumWeight;
 	}
 
-	internal Inventory MoveItem(InventoryItem item, int targetSlotIndex)
+	/// <summary>Адреса цього інвентаря.</summary>
+	public InventoryAddress Address { get; }
+
+	/// <summary>Слоти, які задає конкретний тип інвентаря.</summary>
+	public IReadOnlyCollection<InventorySlotDefinition> Slots { get; }
+
+	/// <summary>Максимальна кількість предметів у цьому інвентарі.</summary>
+	public int? MaximumItemCount { get; }
+
+	/// <summary>Максимальна вага предметів у цьому інвентарі.</summary>
+	public InventoryWeight? MaximumWeight { get; }
+
+	/// <summary>Предмети, які зараз містить цей інвентар.</summary>
+	public IReadOnlyList<InventoryItemPlacement> Items { get; private set; } = [];
+
+	/// <summary>Поточна вага предметів цього інвентаря.</summary>
+	public virtual InventoryWeight CurrentWeight
 	{
-		ArgumentNullException.ThrowIfNull(item);
-		EnsureSlotIndex(targetSlotIndex);
-
-		InventoryContent content = Data.Contents.FirstOrDefault(
-			current => current.ItemInstanceId == item.Id)
-			?? throw new InventoryItemNotFoundException();
-
-		if (content.SlotIndex == targetSlotIndex)
+		get
 		{
-			return this;
+			InventoryWeight weight = InventoryWeight.Zero;
+			foreach (InventoryItemPlacement item in items)
+			{
+				weight += item.Weight;
+			}
+
+			return weight;
+		}
+	}
+
+	/// <summary>Перевіряє, чи приймає інвентар предмет у вказаному слоті.</summary>
+	public virtual bool CanPlace(InventoryItemType itemType, InventorySlot? slot)
+	{
+		if (Slots.Count == 0)
+		{
+			return slot is null;
 		}
 
-		if (GetContentAt(targetSlotIndex) is not null)
+		return slot is { } value
+			&& slotsByNumber.TryGetValue(value, out InventorySlotDefinition? definition)
+			&& definition.Accepts(itemType);
+	}
+
+	/// <summary>Перевіряє правила фічі та кидає помилку, якщо предмет не можна розмістити.</summary>
+	public virtual void EnsureCanPlace(InventoryItemType itemType, InventorySlot? slot)
+	{
+		if (itemType.Value <= 0)
 		{
-			throw new InventorySlotOccupiedException();
+			throw new InventoryItemTypeInvalidException();
 		}
 
-		DateTimeOffset now = DateTimeOffset.UtcNow;
-		InventoryContent movedContent = content with
+		if (slot is { } value && value.Value <= 0)
 		{
-			SlotIndex = targetSlotIndex,
-			UpdatedAt = now
+			throw new InventorySlotInvalidException();
+		}
+
+		if (!CanPlace(itemType, slot))
+		{
+			throw new InventoryItemNotAllowedInSlotException();
+		}
+	}
+
+	/// <summary>Знаходить єдиний слот, який приймає тип предмета.</summary>
+	public virtual InventorySlot GetSlotFor(InventoryItemType itemType)
+	{
+		if (itemType.Value <= 0)
+		{
+			throw new InventoryItemTypeInvalidException();
+		}
+
+		InventorySlotDefinition[] matchingSlots = [.. Slots
+			.Where(slot => slot.Accepts(itemType))
+			.Take(2)];
+
+		return matchingSlots.Length switch
+		{
+			0 => throw new InventoryItemNotAllowedInSlotException(),
+			1 => matchingSlots[0].Slot,
+			_ => throw new InventoryItemSlotAmbiguousException()
 		};
-
-		return WithData(
-			Data with
-			{
-				Contents = [.. Data.Contents.Select(current => current == content ? movedContent : current)],
-				UpdatedAt = now
-			});
 	}
 
-	internal Inventory ReplaceItem(
-		InventoryItem item,
-		InventoryItem replacement)
+	/// <summary>Повертає перший вільний слот із тих, що задає цей інвентар.</summary>
+	public virtual InventorySlot GetFirstFreeSlot()
+	{
+		foreach (InventorySlotDefinition slot in Slots)
+		{
+			if (!items.Any(item => item.Slot == slot.Slot))
+			{
+				return slot.Slot;
+			}
+		}
+
+		throw new InventoryFullException();
+	}
+
+	/// <summary>Перевіряє, чи містить інвентар предмет із таким ідентифікатором.</summary>
+	public bool ContainsItem(InventoryItemId itemId)
+	{
+		return items.Any(item => item.ItemId == itemId);
+	}
+
+	/// <summary>Додає предмет до поточного стану агрегату після успішного збереження.</summary>
+	public virtual void AddItem(InventoryItemPlacement item)
 	{
 		ArgumentNullException.ThrowIfNull(item);
-		ArgumentNullException.ThrowIfNull(replacement);
-
-		if (item.Id != replacement.Id)
+		if (item.Inventory != Address)
 		{
-			throw new InventoryItemNotFoundException();
+			throw new InventoryItemAddressMismatchException();
 		}
 
-		if (Data.Contents.All(content => content.ItemInstanceId != item.Id))
+		EnsureCanPlace(item.ItemType, item.Slot);
+		if (items.Any(existing => existing.ItemId == item.ItemId))
 		{
-			throw new InventoryItemNotFoundException();
+			throw new InventoryItemAlreadyInInventoryException();
 		}
 
-		var newWeight = checked(
-			Data.CurrentWeightGrams
-			- item.GetWeightGrams()
-			+ replacement.GetWeightGrams());
-		if (newWeight < 0)
+		if (item.Slot is { } slot && items.Any(existing => existing.Slot == slot))
 		{
-			throw new InventoryWeightInvalidException();
+			throw new InventorySlotOccupiedException();
 		}
 
-		if (newWeight > Data.CurrentWeightGrams &&
-			Data.Template.MaxWeightGrams is { } maxWeight &&
-			newWeight > maxWeight)
+		if (MaximumItemCount is { } maximumItemCount && items.Count >= maximumItemCount)
+		{
+			throw new InventoryFullException();
+		}
+
+		if (MaximumWeight is { } maximumWeight && (CurrentWeight + item.Weight).Grams > maximumWeight.Grams)
 		{
 			throw new InventoryWeightLimitExceededException();
 		}
 
-		return WithData(
-			Data with
-			{
-				CurrentWeightGrams = newWeight,
-				UpdatedAt = DateTimeOffset.UtcNow
-			});
+		items.Add(item);
+		RefreshReadOnlyItems();
 	}
 
-	internal Inventory UpdateItem(
-		InventoryItem item,
-		InventoryItem updatedItem)
+	/// <summary>Заміщує предмети агрегату станом, прочитаним із постійного сховища.</summary>
+	internal void LoadItems(IEnumerable<InventoryItemPlacement> loadedItems)
 	{
-		ArgumentNullException.ThrowIfNull(item);
-		ArgumentNullException.ThrowIfNull(updatedItem);
-
-		return updatedItem.IsRemoved
-			? RemoveItem(item)
-			: ReplaceItem(item, updatedItem);
-	}
-
-	/// <summary>
-	/// Повертає інвентар без предмета.
-	/// </summary>
-	internal Inventory RemoveItem(InventoryItem item)
-	{
-		ArgumentNullException.ThrowIfNull(item);
-
-		InventoryContent content = Data.Contents.FirstOrDefault(
-			content => content.ItemInstanceId == item.Id)
-			?? throw new InventoryItemNotFoundException();
-
-		var newWeight = Data.CurrentWeightGrams - item.GetWeightGrams();
-		if (newWeight < 0)
+		ArgumentNullException.ThrowIfNull(loadedItems);
+		InventoryItemPlacement[] snapshot = [.. loadedItems];
+		if (snapshot.Any(item => item.Inventory != Address))
 		{
-			throw new InventoryWeightInvalidException();
+			throw new InventoryItemAddressMismatchException();
 		}
 
-		DateTimeOffset now = DateTimeOffset.UtcNow;
-		return WithData(
-			Data with
-			{
-				CurrentWeightGrams = newWeight,
-				Contents = [.. Data.Contents.Where(current => current != content)],
-				UpdatedAt = now
-			});
+		items.Clear();
+		items.AddRange(snapshot);
+		HasLoadedItems = true;
+		RefreshReadOnlyItems();
 	}
 
-	private int GetFirstAvailableSlot()
+	/// <summary>Змінює слот предмета в уже завантаженому стані агрегату.</summary>
+	internal void SwapItems(InventoryItemId firstItemId, InventoryItemId secondItemId)
 	{
-		HashSet<int> occupiedSlots = [.. Data.Contents.Select(static content => content.SlotIndex)];
-		for (var index = 0; Data.Template.SlotCount is null || index < Data.Template.SlotCount; index++)
+		var firstIndex = items.FindIndex(item => item.ItemId == firstItemId);
+		var secondIndex = items.FindIndex(item => item.ItemId == secondItemId);
+		if (firstIndex < 0 || secondIndex < 0)
 		{
-			if (!occupiedSlots.Contains(index))
-			{
-				return index;
-			}
+			throw new InventoryItemNotPlacedException();
 		}
 
-		throw new InventorySlotUnavailableException();
+		InventoryItemPlacement first = items[firstIndex];
+		InventoryItemPlacement second = items[secondIndex];
+		items[firstIndex] = first with { Slot = second.Slot };
+		items[secondIndex] = second with { Slot = first.Slot };
+		RefreshReadOnlyItems();
 	}
 
-	private void EnsureSlotIndex(int slotIndex)
+	/// <summary>Переміщує предмет з цього агрегату до цільового інвентаря після успішного збереження.</summary>
+	internal void MoveItemTo(
+		InventoryItemPlacement item,
+		Inventory destination,
+		InventorySlot? destinationSlot)
 	{
-		if (slotIndex < 0 ||
-			(Data.Template.SlotCount is { } slotCount && slotIndex >= slotCount))
+		var sourceIndex = items.FindIndex(existing => existing.ItemId == item.ItemId);
+		if (sourceIndex < 0)
 		{
-			throw new InventoryContentSlotInvalidException();
+			throw new InventoryItemNotPlacedException();
 		}
+
+		if (ReferenceEquals(this, destination))
+		{
+			items[sourceIndex] = item with { Slot = destinationSlot };
+			RefreshReadOnlyItems();
+			return;
+		}
+
+		items.RemoveAt(sourceIndex);
+		RefreshReadOnlyItems();
+		destination.AddItem(item with { Inventory = destination.Address, Slot = destinationSlot });
+	}
+
+	private void RefreshReadOnlyItems()
+	{
+		Items = Array.AsReadOnly(items.ToArray());
 	}
 }

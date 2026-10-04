@@ -1,7 +1,7 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Persistence.Extensions;
 
 /// <summary>
-/// Реєструє persistence-залежності предметів.
+/// Реєструє PostgreSQL-збереження предметів інвентаря.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
@@ -9,8 +9,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.AddScoped<InventoryItemRepository, InventoryItemPersistence>();
-
-		return services;
+		return services.AddScoped<IInventoryItemRepository, InventoryItemPersistence>();
 	}
 }

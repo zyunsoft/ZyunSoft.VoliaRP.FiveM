@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="CharacterNameInvalid" xml:space="preserve"><value>Ім’я та прізвище персонажа мають містити від 1 до 64 символів.</value></data>
+  <data name="CharacterGenderInvalid" xml:space="preserve"><value>Стать персонажа не підтримується.</value></data>
+  <data name="CharacterAppearanceInvalid" xml:space="preserve"><value>Параметри зовнішності персонажа виходять за допустимі межі.</value></data>
+  <data name="CharacterAppearanceTattooAlreadyAdded" xml:space="preserve"><value>Це татуювання вже встановлене на персонажі.</value></data>
+  <data name="CharacterStatusInvalid" xml:space="preserve"><value>Стан персонажа не підтримується.</value></data>
+  <data name="CharacterPositionInvalid" xml:space="preserve"><value>Позиція персонажа має некоректне значення.</value></data>
+  <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>Стать персонажа можна змінювати лише під час його створення.</value></data>
+  <data name="CharacterSlotInvalid" xml:space="preserve"><value>Позиція персонажа має бути від 1 до 3.</value></data>
+  <data name="CharacterSlotOccupied" xml:space="preserve"><value>У вибраній позиції вже є персонаж.</value></data>
+  <data name="CharacterNotFound" xml:space="preserve"><value>Персонажа не знайдено.</value></data>
+</root>

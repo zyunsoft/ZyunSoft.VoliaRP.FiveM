@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Forecast.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Forecast.UseCases.Synchronize;
 

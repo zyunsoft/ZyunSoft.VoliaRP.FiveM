@@ -1,5 +1,3 @@
-using Dapper;
-
 using Microsoft.Extensions.Options;
 
 using Npgsql;
@@ -17,7 +15,8 @@ internal sealed class EventPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
 	EventSerializer serializer,
-	IOptions<EventOptions> eventOptions) : IEventRepository
+	IOptions<EventOptions> eventOptions)
+	: PostgreSqlPersistenceBase(dataSource, transaction), IEventRepository
 {
 	private readonly TimeSpan retention = eventOptions.Value.Retention;
 
@@ -55,9 +54,9 @@ internal sealed class EventPersistence(
 			RETURNING sequence;
 			""";
 
-		CommandDefinition command = new(
-			commandText: sql,
-			parameters: new
+		var sequence = await QuerySingleAsync<long>(
+			sql,
+			new
 			{
 				@event.Id,
 				@event.Type,
@@ -66,19 +65,8 @@ internal sealed class EventPersistence(
 				@event.LeaseUntil,
 				@event.AttemptCount
 			},
-			transaction: transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			var sequence = await transaction.Connection.ExecuteScalarAsync<long>(command);
-			@event.AssignSequence(sequence);
-			return;
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		var createdSequence = await connection.ExecuteScalarAsync<long>(command);
-		@event.AssignSequence(createdSequence);
+			cancellationToken);
+		@event.AssignSequence(sequence);
 	}
 
 	public async Task<IReadOnlyList<Event>> LeaseAvailableAsync(
@@ -116,27 +104,17 @@ internal sealed class EventPersistence(
 			ORDER BY sequence;
 			""";
 
-		CommandDefinition command = new(
-			commandText: sql,
-			parameters: new
+		IReadOnlyList<EventModel> rows = await QueryManyAsync<EventModel>(
+			sql,
+			new
 			{
 				Take = take,
 				Now = now,
 				MinimumCreatedAt = now.Subtract(retention),
 				LeaseUntil = now.Add(leaseDuration)
 			},
-			transaction: transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			IEnumerable<EventModel> rows = await transaction.Connection.QueryAsync<EventModel>(command);
-			return [.. rows.Select(row => row.ToDomain(serializer))];
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		IEnumerable<EventModel> persistedRows = await connection.QueryAsync<EventModel>(command);
-		return [.. persistedRows.Select(row => row.ToDomain(serializer))];
+			cancellationToken);
+		return [.. rows.Select(row => row.ToDomain(serializer))];
 	}
 
 	public async Task AcknowledgeAsync(
@@ -148,23 +126,7 @@ internal sealed class EventPersistence(
 			WHERE id = @EventId;
 			""";
 
-		CommandDefinition command = new(
-			commandText: sql,
-			parameters: new
-			{
-				EventId = eventId
-			},
-			transaction: transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			_ = await transaction.Connection.ExecuteAsync(command);
-			return;
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		_ = await connection.ExecuteAsync(command);
+		_ = await ExecuteAsync(sql, new { EventId = eventId }, cancellationToken);
 	}
 
 	public async Task DeleteExpiredAsync(
@@ -180,23 +142,13 @@ internal sealed class EventPersistence(
 				);
 			""";
 
-		CommandDefinition command = new(
-			commandText: sql,
-			parameters: new
+		_ = await ExecuteAsync(
+			sql,
+			new
 			{
 				MinimumCreatedAt = now.Subtract(retention),
 				Now = now
 			},
-			transaction: transaction.Transaction,
-			cancellationToken: cancellationToken);
-
-		if (transaction.Connection is not null)
-		{
-			_ = await transaction.Connection.ExecuteAsync(command);
-			return;
-		}
-
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		_ = await connection.ExecuteAsync(command);
+			cancellationToken);
 	}
 }

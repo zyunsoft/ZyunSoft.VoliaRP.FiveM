@@ -1,0 +1,499 @@
+using Npgsql;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
+
+/// <summary>
+/// PostgreSQL-збереження персонажів за складеним ключем «користувач + слот».
+/// </summary>
+internal sealed class CharacterPersistence(
+	NpgsqlDataSource dataSource,
+	PostgreSqlTransaction transaction,
+	CharacterCache characterCache)
+	: PostgreSqlPersistenceBase(dataSource, transaction), ICharacterRepository
+{
+	private const string SelectFields = """
+		user_id AS UserId,
+		slot AS Slot,
+		first_name AS FirstName,
+		last_name AS LastName,
+		gender AS Gender,
+		status AS Status,
+		position_x AS PositionX,
+		position_y AS PositionY,
+		position_z AS PositionZ,
+		position_heading AS PositionHeading,
+		appearance_head_shape_first_id AS AppearanceHeadShapeFirstId,
+		appearance_head_shape_second_id AS AppearanceHeadShapeSecondId,
+		appearance_head_shape_third_id AS AppearanceHeadShapeThirdId,
+		appearance_head_skin_first_id AS AppearanceHeadSkinFirstId,
+		appearance_head_skin_second_id AS AppearanceHeadSkinSecondId,
+		appearance_head_skin_third_id AS AppearanceHeadSkinThirdId,
+		appearance_head_shape_mix AS AppearanceHeadShapeMix,
+		appearance_head_skin_mix AS AppearanceHeadSkinMix,
+		appearance_head_third_mix AS AppearanceHeadThirdMix,
+		appearance_nose_width AS AppearanceNoseWidth,
+		appearance_nose_peak_height AS AppearanceNosePeakHeight,
+		appearance_nose_peak_length AS AppearanceNosePeakLength,
+		appearance_nose_bone_height AS AppearanceNoseBoneHeight,
+		appearance_nose_peak_lowering AS AppearanceNosePeakLowering,
+		appearance_nose_bone_twist AS AppearanceNoseBoneTwist,
+		appearance_eyebrow_height AS AppearanceEyebrowHeight,
+		appearance_eyebrow_depth AS AppearanceEyebrowDepth,
+		appearance_cheekbone_height AS AppearanceCheekboneHeight,
+		appearance_cheekbone_width AS AppearanceCheekboneWidth,
+		appearance_cheeks_width AS AppearanceCheeksWidth,
+		appearance_eyes AS AppearanceEyes,
+		appearance_lips AS AppearanceLips,
+		appearance_jaw_width AS AppearanceJawWidth,
+		appearance_jaw_height AS AppearanceJawHeight,
+		appearance_chin_length AS AppearanceChinLength,
+		appearance_chin_position AS AppearanceChinPosition,
+		appearance_chin_width AS AppearanceChinWidth,
+		appearance_chin_shape AS AppearanceChinShape,
+		appearance_neck_thickness AS AppearanceNeckThickness,
+		appearance_eye_color_code AS AppearanceEyeColorCode,
+		appearance_hair_code AS AppearanceHairCode,
+		appearance_hair_primary_color_code AS AppearanceHairPrimaryColorCode,
+		appearance_hair_highlight_color_code AS AppearanceHairHighlightColorCode,
+		appearance_beard_code AS AppearanceBeardCode,
+		appearance_beard_color_code AS AppearanceBeardColorCode,
+		appearance_beard_secondary_color_code AS AppearanceBeardSecondaryColorCode,
+		appearance_beard_opacity AS AppearanceBeardOpacity,
+		appearance_eyebrows_code AS AppearanceEyebrowsCode,
+		appearance_eyebrows_color_code AS AppearanceEyebrowsColorCode,
+		appearance_eyebrows_secondary_color_code AS AppearanceEyebrowsSecondaryColorCode,
+		appearance_eyebrows_opacity AS AppearanceEyebrowsOpacity,
+		appearance_makeup_code AS AppearanceMakeupCode,
+		appearance_makeup_color_code AS AppearanceMakeupColorCode,
+		appearance_makeup_secondary_color_code AS AppearanceMakeupSecondaryColorCode,
+		appearance_makeup_opacity AS AppearanceMakeupOpacity,
+		appearance_blush_code AS AppearanceBlushCode,
+		appearance_blush_color_code AS AppearanceBlushColorCode,
+		appearance_blush_secondary_color_code AS AppearanceBlushSecondaryColorCode,
+		appearance_blush_opacity AS AppearanceBlushOpacity,
+		appearance_lipstick_code AS AppearanceLipstickCode,
+		appearance_lipstick_color_code AS AppearanceLipstickColorCode,
+		appearance_lipstick_secondary_color_code AS AppearanceLipstickSecondaryColorCode,
+		appearance_lipstick_opacity AS AppearanceLipstickOpacity,
+		appearance_skin_ageing_code AS AppearanceSkinAgeingCode,
+		appearance_skin_ageing_opacity AS AppearanceSkinAgeingOpacity,
+		appearance_skin_blemish_code AS AppearanceSkinBlemishCode,
+		appearance_skin_blemish_opacity AS AppearanceSkinBlemishOpacity,
+		appearance_skin_body_blemish_code AS AppearanceSkinBodyBlemishCode,
+		appearance_skin_body_blemish_opacity AS AppearanceSkinBodyBlemishOpacity,
+		appearance_skin_add_body_blemishes_code AS AppearanceSkinAddBodyBlemishesCode,
+		appearance_skin_add_body_blemishes_opacity AS AppearanceSkinAddBodyBlemishesOpacity,
+		appearance_skin_complexion_code AS AppearanceSkinComplexionCode,
+		appearance_skin_complexion_opacity AS AppearanceSkinComplexionOpacity,
+		appearance_skin_sun_damage_code AS AppearanceSkinSunDamageCode,
+		appearance_skin_sun_damage_opacity AS AppearanceSkinSunDamageOpacity,
+		appearance_skin_mole_code AS AppearanceSkinMoleCode,
+		appearance_skin_mole_opacity AS AppearanceSkinMoleOpacity,
+		appearance_chest_hair_code AS AppearanceChestHairCode,
+		appearance_chest_hair_color_code AS AppearanceChestHairColorCode,
+		appearance_chest_hair_secondary_color_code AS AppearanceChestHairSecondaryColorCode,
+		appearance_chest_hair_opacity AS AppearanceChestHairOpacity,
+		appearance_tattoo_codes AS AppearanceTattooCodes,
+		created_at AS CreatedAt,
+		updated_at AS UpdatedAt
+		""";
+
+	private const string FindSql = $"""
+		SELECT {SelectFields}
+		FROM characters
+		WHERE user_id = @UserId AND slot = @Slot;
+		""";
+
+	private const string GetByUserSql = $"""
+		SELECT {SelectFields}
+		FROM characters
+		WHERE user_id = @UserId
+		ORDER BY slot;
+		""";
+
+	private const string InsertSql = """
+		INSERT INTO characters (
+			user_id,
+			slot,
+			first_name,
+			last_name,
+			gender,
+			status,
+			position_x,
+			position_y,
+			position_z,
+			position_heading,
+			appearance_head_shape_first_id,
+			appearance_head_shape_second_id,
+			appearance_head_shape_third_id,
+			appearance_head_skin_first_id,
+			appearance_head_skin_second_id,
+			appearance_head_skin_third_id,
+			appearance_head_shape_mix,
+			appearance_head_skin_mix,
+			appearance_head_third_mix,
+			appearance_nose_width,
+			appearance_nose_peak_height,
+			appearance_nose_peak_length,
+			appearance_nose_bone_height,
+			appearance_nose_peak_lowering,
+			appearance_nose_bone_twist,
+			appearance_eyebrow_height,
+			appearance_eyebrow_depth,
+			appearance_cheekbone_height,
+			appearance_cheekbone_width,
+			appearance_cheeks_width,
+			appearance_eyes,
+			appearance_lips,
+			appearance_jaw_width,
+			appearance_jaw_height,
+			appearance_chin_length,
+			appearance_chin_position,
+			appearance_chin_width,
+			appearance_chin_shape,
+			appearance_neck_thickness,
+			appearance_eye_color_code,
+			appearance_hair_code,
+			appearance_hair_primary_color_code,
+			appearance_hair_highlight_color_code,
+			appearance_beard_code,
+			appearance_beard_color_code,
+			appearance_beard_secondary_color_code,
+			appearance_beard_opacity,
+			appearance_eyebrows_code,
+			appearance_eyebrows_color_code,
+			appearance_eyebrows_secondary_color_code,
+			appearance_eyebrows_opacity,
+			appearance_makeup_code,
+			appearance_makeup_color_code,
+			appearance_makeup_secondary_color_code,
+			appearance_makeup_opacity,
+			appearance_blush_code,
+			appearance_blush_color_code,
+			appearance_blush_secondary_color_code,
+			appearance_blush_opacity,
+			appearance_lipstick_code,
+			appearance_lipstick_color_code,
+			appearance_lipstick_secondary_color_code,
+			appearance_lipstick_opacity,
+			appearance_skin_ageing_code,
+			appearance_skin_ageing_opacity,
+			appearance_skin_blemish_code,
+			appearance_skin_blemish_opacity,
+			appearance_skin_body_blemish_code,
+			appearance_skin_body_blemish_opacity,
+			appearance_skin_add_body_blemishes_code,
+			appearance_skin_add_body_blemishes_opacity,
+			appearance_skin_complexion_code,
+			appearance_skin_complexion_opacity,
+			appearance_skin_sun_damage_code,
+			appearance_skin_sun_damage_opacity,
+			appearance_skin_mole_code,
+			appearance_skin_mole_opacity,
+			appearance_chest_hair_code,
+			appearance_chest_hair_color_code,
+			appearance_chest_hair_secondary_color_code,
+			appearance_chest_hair_opacity,
+			appearance_tattoo_codes,
+			created_at,
+			updated_at
+		)
+		VALUES (
+			@UserId,
+			@Slot,
+			@FirstName,
+			@LastName,
+			@Gender,
+			@Status,
+			@PositionX,
+			@PositionY,
+			@PositionZ,
+			@PositionHeading,
+			@AppearanceHeadShapeFirstId,
+			@AppearanceHeadShapeSecondId,
+			@AppearanceHeadShapeThirdId,
+			@AppearanceHeadSkinFirstId,
+			@AppearanceHeadSkinSecondId,
+			@AppearanceHeadSkinThirdId,
+			@AppearanceHeadShapeMix,
+			@AppearanceHeadSkinMix,
+			@AppearanceHeadThirdMix,
+			@AppearanceNoseWidth,
+			@AppearanceNosePeakHeight,
+			@AppearanceNosePeakLength,
+			@AppearanceNoseBoneHeight,
+			@AppearanceNosePeakLowering,
+			@AppearanceNoseBoneTwist,
+			@AppearanceEyebrowHeight,
+			@AppearanceEyebrowDepth,
+			@AppearanceCheekboneHeight,
+			@AppearanceCheekboneWidth,
+			@AppearanceCheeksWidth,
+			@AppearanceEyes,
+			@AppearanceLips,
+			@AppearanceJawWidth,
+			@AppearanceJawHeight,
+			@AppearanceChinLength,
+			@AppearanceChinPosition,
+			@AppearanceChinWidth,
+			@AppearanceChinShape,
+			@AppearanceNeckThickness,
+			@AppearanceEyeColorCode,
+			@AppearanceHairCode,
+			@AppearanceHairPrimaryColorCode,
+			@AppearanceHairHighlightColorCode,
+			@AppearanceBeardCode,
+			@AppearanceBeardColorCode,
+			@AppearanceBeardSecondaryColorCode,
+			@AppearanceBeardOpacity,
+			@AppearanceEyebrowsCode,
+			@AppearanceEyebrowsColorCode,
+			@AppearanceEyebrowsSecondaryColorCode,
+			@AppearanceEyebrowsOpacity,
+			@AppearanceMakeupCode,
+			@AppearanceMakeupColorCode,
+			@AppearanceMakeupSecondaryColorCode,
+			@AppearanceMakeupOpacity,
+			@AppearanceBlushCode,
+			@AppearanceBlushColorCode,
+			@AppearanceBlushSecondaryColorCode,
+			@AppearanceBlushOpacity,
+			@AppearanceLipstickCode,
+			@AppearanceLipstickColorCode,
+			@AppearanceLipstickSecondaryColorCode,
+			@AppearanceLipstickOpacity,
+			@AppearanceSkinAgeingCode,
+			@AppearanceSkinAgeingOpacity,
+			@AppearanceSkinBlemishCode,
+			@AppearanceSkinBlemishOpacity,
+			@AppearanceSkinBodyBlemishCode,
+			@AppearanceSkinBodyBlemishOpacity,
+			@AppearanceSkinAddBodyBlemishesCode,
+			@AppearanceSkinAddBodyBlemishesOpacity,
+			@AppearanceSkinComplexionCode,
+			@AppearanceSkinComplexionOpacity,
+			@AppearanceSkinSunDamageCode,
+			@AppearanceSkinSunDamageOpacity,
+			@AppearanceSkinMoleCode,
+			@AppearanceSkinMoleOpacity,
+			@AppearanceChestHairCode,
+			@AppearanceChestHairColorCode,
+			@AppearanceChestHairSecondaryColorCode,
+			@AppearanceChestHairOpacity,
+			@AppearanceTattooCodes,
+			@CreatedAt,
+			@UpdatedAt
+		);
+		""";
+
+	private const string UpdateSql = """
+		UPDATE characters
+		SET
+			first_name = @FirstName,
+			last_name = @LastName,
+			gender = @Gender,
+			status = @Status,
+			position_x = @PositionX,
+			position_y = @PositionY,
+			position_z = @PositionZ,
+			position_heading = @PositionHeading,
+			appearance_head_shape_first_id = @AppearanceHeadShapeFirstId,
+			appearance_head_shape_second_id = @AppearanceHeadShapeSecondId,
+			appearance_head_shape_third_id = @AppearanceHeadShapeThirdId,
+			appearance_head_skin_first_id = @AppearanceHeadSkinFirstId,
+			appearance_head_skin_second_id = @AppearanceHeadSkinSecondId,
+			appearance_head_skin_third_id = @AppearanceHeadSkinThirdId,
+			appearance_head_shape_mix = @AppearanceHeadShapeMix,
+			appearance_head_skin_mix = @AppearanceHeadSkinMix,
+			appearance_head_third_mix = @AppearanceHeadThirdMix,
+			appearance_nose_width = @AppearanceNoseWidth,
+			appearance_nose_peak_height = @AppearanceNosePeakHeight,
+			appearance_nose_peak_length = @AppearanceNosePeakLength,
+			appearance_nose_bone_height = @AppearanceNoseBoneHeight,
+			appearance_nose_peak_lowering = @AppearanceNosePeakLowering,
+			appearance_nose_bone_twist = @AppearanceNoseBoneTwist,
+			appearance_eyebrow_height = @AppearanceEyebrowHeight,
+			appearance_eyebrow_depth = @AppearanceEyebrowDepth,
+			appearance_cheekbone_height = @AppearanceCheekboneHeight,
+			appearance_cheekbone_width = @AppearanceCheekboneWidth,
+			appearance_cheeks_width = @AppearanceCheeksWidth,
+			appearance_eyes = @AppearanceEyes,
+			appearance_lips = @AppearanceLips,
+			appearance_jaw_width = @AppearanceJawWidth,
+			appearance_jaw_height = @AppearanceJawHeight,
+			appearance_chin_length = @AppearanceChinLength,
+			appearance_chin_position = @AppearanceChinPosition,
+			appearance_chin_width = @AppearanceChinWidth,
+			appearance_chin_shape = @AppearanceChinShape,
+			appearance_neck_thickness = @AppearanceNeckThickness,
+			appearance_eye_color_code = @AppearanceEyeColorCode,
+			appearance_hair_code = @AppearanceHairCode,
+			appearance_hair_primary_color_code = @AppearanceHairPrimaryColorCode,
+			appearance_hair_highlight_color_code = @AppearanceHairHighlightColorCode,
+			appearance_beard_code = @AppearanceBeardCode,
+			appearance_beard_color_code = @AppearanceBeardColorCode,
+			appearance_beard_secondary_color_code = @AppearanceBeardSecondaryColorCode,
+			appearance_beard_opacity = @AppearanceBeardOpacity,
+			appearance_eyebrows_code = @AppearanceEyebrowsCode,
+			appearance_eyebrows_color_code = @AppearanceEyebrowsColorCode,
+			appearance_eyebrows_secondary_color_code = @AppearanceEyebrowsSecondaryColorCode,
+			appearance_eyebrows_opacity = @AppearanceEyebrowsOpacity,
+			appearance_makeup_code = @AppearanceMakeupCode,
+			appearance_makeup_color_code = @AppearanceMakeupColorCode,
+			appearance_makeup_secondary_color_code = @AppearanceMakeupSecondaryColorCode,
+			appearance_makeup_opacity = @AppearanceMakeupOpacity,
+			appearance_blush_code = @AppearanceBlushCode,
+			appearance_blush_color_code = @AppearanceBlushColorCode,
+			appearance_blush_secondary_color_code = @AppearanceBlushSecondaryColorCode,
+			appearance_blush_opacity = @AppearanceBlushOpacity,
+			appearance_lipstick_code = @AppearanceLipstickCode,
+			appearance_lipstick_color_code = @AppearanceLipstickColorCode,
+			appearance_lipstick_secondary_color_code = @AppearanceLipstickSecondaryColorCode,
+			appearance_lipstick_opacity = @AppearanceLipstickOpacity,
+			appearance_skin_ageing_code = @AppearanceSkinAgeingCode,
+			appearance_skin_ageing_opacity = @AppearanceSkinAgeingOpacity,
+			appearance_skin_blemish_code = @AppearanceSkinBlemishCode,
+			appearance_skin_blemish_opacity = @AppearanceSkinBlemishOpacity,
+			appearance_skin_body_blemish_code = @AppearanceSkinBodyBlemishCode,
+			appearance_skin_body_blemish_opacity = @AppearanceSkinBodyBlemishOpacity,
+			appearance_skin_add_body_blemishes_code = @AppearanceSkinAddBodyBlemishesCode,
+			appearance_skin_add_body_blemishes_opacity = @AppearanceSkinAddBodyBlemishesOpacity,
+			appearance_skin_complexion_code = @AppearanceSkinComplexionCode,
+			appearance_skin_complexion_opacity = @AppearanceSkinComplexionOpacity,
+			appearance_skin_sun_damage_code = @AppearanceSkinSunDamageCode,
+			appearance_skin_sun_damage_opacity = @AppearanceSkinSunDamageOpacity,
+			appearance_skin_mole_code = @AppearanceSkinMoleCode,
+			appearance_skin_mole_opacity = @AppearanceSkinMoleOpacity,
+			appearance_chest_hair_code = @AppearanceChestHairCode,
+			appearance_chest_hair_color_code = @AppearanceChestHairColorCode,
+			appearance_chest_hair_secondary_color_code = @AppearanceChestHairSecondaryColorCode,
+			appearance_chest_hair_opacity = @AppearanceChestHairOpacity,
+			appearance_tattoo_codes = @AppearanceTattooCodes,
+			updated_at = @UpdatedAt
+		WHERE user_id = @UserId AND slot = @Slot;
+		""";
+
+	private const string LockForInventoryOperationSql = """
+		SELECT user_id
+		FROM characters
+		WHERE user_id = @UserId AND slot = @Slot
+		FOR UPDATE;
+		""";
+
+	public async Task<Character?> FindAsync(
+		UserId userId,
+		CharacterSlot slot,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(userId);
+		ArgumentNullException.ThrowIfNull(slot);
+		if (UnitOfWork.Connection is null)
+		{
+			CharacterModel? cachedModel = await characterCache.FindAsync(
+				userId.Value,
+				slot.Value,
+				cancellationToken);
+			if (cachedModel is not null)
+			{
+				return cachedModel.ToDomain();
+			}
+		}
+
+		CharacterModel? model = await QuerySingleOrDefaultAsync<CharacterModel>(
+			FindSql,
+			new { UserId = userId.Value, Slot = slot.Value },
+			cancellationToken);
+		if (model is not null)
+		{
+			if (UnitOfWork.Connection is null)
+			{
+				await characterCache.StoreAsync(model, cancellationToken);
+			}
+		}
+
+		return model?.ToDomain();
+	}
+
+	public async Task<IReadOnlyList<Character>> GetByUserAsync(
+		UserId userId,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(userId);
+		IReadOnlyList<CharacterModel> models = await QueryManyAsync<CharacterModel>(
+			GetByUserSql,
+			new { UserId = userId.Value },
+			cancellationToken);
+		if (models.Count == 0)
+		{
+			return [];
+		}
+
+		return [.. models.Select(static model => model.ToDomain())];
+	}
+
+	public Task CreateAsync(
+		Character character,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(character);
+		return ExecuteInTransactionAsync(async (connection, databaseTransaction, transactionCancellationToken) =>
+		{
+			CharacterModel model = CharacterModel.FromDomain(character);
+			try
+			{
+				_ = await ExecuteAsync(
+					InsertSql,
+					model,
+					transactionCancellationToken);
+				UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
+			}
+			catch (PostgresException exception) when (
+				exception.SqlState == PostgresErrorCodes.UniqueViolation
+				&& exception.ConstraintName == "pk_characters")
+			{
+				throw new CharacterSlotOccupiedException();
+			}
+		}, cancellationToken);
+	}
+
+	public Task SaveAsync(
+		Character character,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(character);
+		return ExecuteInTransactionAsync(async (connection, databaseTransaction, transactionCancellationToken) =>
+		{
+			CharacterModel model = CharacterModel.FromDomain(character);
+			var affectedRows = await ExecuteAsync(
+				UpdateSql,
+				model,
+				transactionCancellationToken);
+			if (affectedRows > 0)
+			{
+				UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
+			}
+		}, cancellationToken);
+	}
+
+	public Task LockForInventoryOperationAsync(
+		UserId userId,
+		CharacterSlot slot,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(userId);
+		ArgumentNullException.ThrowIfNull(slot);
+		return ExecuteInTransactionAsync(async (_, _, transactionCancellationToken) =>
+		{
+			long? lockedUserId = await QuerySingleOrDefaultAsync<long?>(
+				LockForInventoryOperationSql,
+				new { UserId = userId.Value, Slot = slot.Value },
+				transactionCancellationToken) ?? throw new CharacterNotFoundException();
+		}, cancellationToken);
+	}
+
+}

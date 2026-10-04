@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Payload.Registration.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Payload.Registration;
 
@@ -17,7 +17,7 @@ public sealed class EventPayloadTypeRegistry(
 	{
 		if (string.IsNullOrWhiteSpace(eventType))
 		{
-			throw new EventTypeRequiredException();
+			throw new EventPayloadTypeRequiredException();
 		}
 
 		if (!payloadTypes.TryGetValue(eventType, out Type? payloadType))

@@ -9,4 +9,19 @@
   <data name="CharacterPositionInvalid" xml:space="preserve"><value>Позиція персонажа має некоректне значення.</value></data>
   <data name="CharacterInventoryTransferNotAllowed" xml:space="preserve"><value>Персонажа не можна переносити в інший інвентар.</value></data>
   <data name="CharacterItemInvalid" xml:space="preserve"><value>Предмет персонажа має некоректний тип або кількість.</value></data>
+
+    <data name="CharacterAppearanceValueInvalid" xml:space="preserve"><value>Значення компонента зовнішності є некоректним.</value></data>
+    <data name="CharacterAppearanceTattooAlreadyAdded" xml:space="preserve"><value>Це татуювання вже встановлене на персонажі.</value></data>
+    <data name="CharacterAppearanceCatalogOptionInvalid" xml:space="preserve"><value>Варіант каталогу зовнішності має некоректні дані.</value></data>
+    <data name="CharacterAppearanceFactorInvalid" xml:space="preserve"><value>Коефіцієнт зовнішності має бути в діапазоні від 0 до 1.</value></data>
+    <data name="CharacterAppearanceFaceFeatureValueInvalid" xml:space="preserve"><value>Значення параметра обличчя має бути в діапазоні від -1 до 1.</value></data>
+    <data name="CharacterAppearanceHeritageInvalid" xml:space="preserve"><value>Значення походження head blend є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingChestHairStyleInvalid" xml:space="preserve"><value>Стиль волосся на грудях є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingEyeColorValueInvalid" xml:space="preserve"><value>Значення налаштування кольору очей є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingSkinMoleStyleInvalid" xml:space="preserve"><value>Стиль родимок і веснянок зовнішності персонажа є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingSkinAgeingStyleInvalid" xml:space="preserve"><value>Стиль старіння шкіри зовнішності персонажа є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingSkinBlemishStyleInvalid" xml:space="preserve"><value>Стиль шкірних blemish зовнішності персонажа є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingSkinBodyBlemishStyleInvalid" xml:space="preserve"><value>Стиль body blemish зовнішності персонажа є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingSkinComplexionStyleInvalid" xml:space="preserve"><value>Стиль complexion шкіри зовнішності персонажа є некоректним.</value></data>
+    <data name="CharacterAppearanceSettingSkinSunDamageStyleInvalid" xml:space="preserve"><value>Стиль пошкодження шкіри сонцем зовнішності персонажа є некоректним.</value></data>
 </root>

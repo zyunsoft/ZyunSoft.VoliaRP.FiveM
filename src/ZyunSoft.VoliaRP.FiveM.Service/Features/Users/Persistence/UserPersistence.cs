@@ -1,5 +1,3 @@
-using Dapper;
-
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
@@ -15,7 +13,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 internal sealed class UserPersistence(
 	NpgsqlDataSource dataSource,
 	UserCache userCache,
-	PostgreSqlTransaction postgreSqlTransaction) : UserRepository
+	PostgreSqlTransaction postgreSqlTransaction)
+	: PostgreSqlPersistenceBase(dataSource, postgreSqlTransaction), IUserRepository
 {
 	private const string SelectFields = """
 		id AS Id,
@@ -46,14 +45,6 @@ internal sealed class UserPersistence(
 			OR (@Discord IS NOT NULL AND discord = @Discord);
 		""";
 
-	private const string SelectByAllIdentifiersSql = $"""
-		SELECT {SelectFields}
-		FROM users
-		WHERE fivem = @FiveM
-			AND license = @License
-			AND discord = @Discord;
-		""";
-
 	private const string InsertSql = """
 		INSERT INTO users (
 			fivem,
@@ -69,7 +60,6 @@ internal sealed class UserPersistence(
 			@CreatedAt,
 			@UpdatedAt
 		)
-		ON CONFLICT DO NOTHING
 		RETURNING id;
 		""";
 
@@ -89,7 +79,7 @@ internal sealed class UserPersistence(
 		WHERE id = @Id;
 		""";
 
-	public override async Task<User?> FindByIdAsync(
+	public async Task<User?> FindByIdAsync(
 		UserId id,
 		CancellationToken cancellationToken = default)
 	{
@@ -98,22 +88,22 @@ internal sealed class UserPersistence(
 		UserModel? cachedModel = await userCache.FindByIdAsync(id.Value, cancellationToken);
 		return cachedModel is not null
 			? cachedModel.ToDomain()
-			: await FindBySqlAsync(SelectByIdSql, new { Id = id.Value }, cancellationToken);
+			: await FindAndCacheAsync(SelectByIdSql, new { Id = id.Value }, cancellationToken);
 	}
 
-	public override async Task<User?> FindByLicenseAsync(
+	public Task<User?> FindByLicenseAsync(
 		string license,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(license);
 
-		return await FindBySqlAsync(
+		return FindAndCacheAsync(
 			SelectByLicenseSql,
 			new { License = license },
 			cancellationToken);
 	}
 
-	public override async Task<IReadOnlyList<User>> FindByAnyIdentifierAsync(
+	public async Task<IReadOnlyList<User>> FindByAnyIdentifierAsync(
 		string? fivem,
 		string license,
 		string? discord,
@@ -121,7 +111,7 @@ internal sealed class UserPersistence(
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(license);
 
-		return await FindManyBySqlAsync(
+		IReadOnlyList<UserModel> models = await QueryManyAsync<UserModel>(
 			SelectByAnyIdentifierSql,
 			new
 			{
@@ -130,64 +120,74 @@ internal sealed class UserPersistence(
 				Discord = discord
 			},
 			cancellationToken);
+
+		foreach (UserModel model in models)
+		{
+			await userCache.StoreAsync(model, cancellationToken);
+		}
+
+		return [.. models.Select(static model => model.ToDomain())];
 	}
 
-	public override async Task<UserId> SaveAsync(
-		UserData data,
-		UserId? id = null,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(data);
-
-		(User User, bool Created) result = await postgreSqlTransaction.ExecuteAsync(
-			transactionCancellationToken => SaveInTransactionAsync(data, id, transactionCancellationToken),
-			cancellationToken);
-		return result.User.Id;
-	}
-
-	public override Task<(User User, bool Created)> CreateOrFindAsync(
+	public Task<User> CreateAsync(
 		UserData data,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(data);
 
-		return postgreSqlTransaction.ExecuteAsync(
-			transactionCancellationToken => SaveInTransactionAsync(data, null, transactionCancellationToken),
+		return ExecuteInTransactionAsync(
+			(_, _, transactionCancellationToken) => CreateInTransactionAsync(data, transactionCancellationToken),
 			cancellationToken);
 	}
 
-	public override async Task DeleteAsync(
+	public Task SaveAsync(
+		User user,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(user);
+		UserModel model = UserModel.FromDomain(user);
+
+		return ExecuteInTransactionAsync(async (_, _, transactionCancellationToken) =>
+		{
+			try
+			{
+				_ = await QuerySingleAsync<long>(
+					UpdateSql,
+					model,
+					transactionCancellationToken);
+			}
+			catch (PostgresException exception) when (
+				exception.SqlState == PostgresErrorCodes.UniqueViolation
+				&& exception.ConstraintName is "ux_users_fivem" or "ux_users_license" or "ux_users_discord")
+			{
+				throw new UserIdentifierAlreadyAssignedException();
+			}
+
+			UnitOfWork.RegisterPostCommit(() => userCache.StoreAsync(model, CancellationToken.None));
+		}, cancellationToken);
+	}
+
+	public Task DeleteAsync(
 		UserId id,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(id);
 
-		_ = await postgreSqlTransaction.ExecuteAsync(async transactionCancellationToken =>
+		return ExecuteInTransactionAsync(async (_, _, transactionCancellationToken) =>
 		{
-			NpgsqlConnection connection = postgreSqlTransaction.Connection
-				?? throw new InvalidOperationException("Видалення користувача має виконуватися в PostgreSQL-транзакції.");
-
-			_ = await connection.ExecuteAsync(new CommandDefinition(
+			_ = await ExecuteAsync(
 				DeleteSql,
 				new { Id = id.Value },
-				postgreSqlTransaction.Transaction,
-				cancellationToken: transactionCancellationToken));
+				transactionCancellationToken);
 
-			postgreSqlTransaction.RegisterPostCommit(() => userCache.RemoveByIdAsync(id.Value, CancellationToken.None));
-			return true;
+			UnitOfWork.RegisterPostCommit(() => userCache.RemoveByIdAsync(id.Value, CancellationToken.None));
 		}, cancellationToken);
 	}
 
-	private async Task<(User User, bool Created)> SaveInTransactionAsync(
+	private async Task<User> CreateInTransactionAsync(
 		UserData data,
-		UserId? id,
 		CancellationToken cancellationToken)
 	{
-		NpgsqlConnection connection = postgreSqlTransaction.Connection
-			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
-		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
-			?? throw new InvalidOperationException("Збереження користувача має виконуватися в PostgreSQL-транзакції.");
-
 		var parameters = new
 		{
 			data.FiveM,
@@ -197,54 +197,13 @@ internal sealed class UserPersistence(
 			data.UpdatedAt
 		};
 
-		UserModel savedModel;
-		var created = false;
+		long insertedId;
 		try
 		{
-			if (id is null)
-			{
-				var insertedId = await connection.QuerySingleOrDefaultAsync<long?>(new CommandDefinition(
-					InsertSql,
-					parameters,
-					transaction,
-					cancellationToken: cancellationToken));
-
-				if (insertedId is not null)
-				{
-					savedModel = UserModel.FromDomain(new User(new UserId(insertedId.Value), data));
-					created = true;
-				}
-				else
-				{
-					savedModel = await connection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
-						SelectByAllIdentifiersSql,
-						new
-						{
-							parameters.FiveM,
-							parameters.License,
-							parameters.Discord
-						},
-						transaction,
-						cancellationToken: cancellationToken))
-						?? throw new UserIdentifierAlreadyAssignedException();
-				}
-			}
-			else
-			{
-				var savedId = await connection.QuerySingleAsync<long>(new CommandDefinition(
-					UpdateSql,
-					new
-					{
-						Id = id.Value,
-						parameters.FiveM,
-						parameters.License,
-						parameters.Discord,
-						parameters.UpdatedAt
-					},
-					transaction,
-					cancellationToken: cancellationToken));
-				savedModel = UserModel.FromDomain(new User(new UserId(savedId), data));
-			}
+			insertedId = await QuerySingleAsync<long>(
+				InsertSql,
+				parameters,
+				cancellationToken);
 		}
 		catch (PostgresException exception) when (
 			exception.SqlState == PostgresErrorCodes.UniqueViolation
@@ -253,32 +212,17 @@ internal sealed class UserPersistence(
 			throw new UserIdentifierAlreadyAssignedException();
 		}
 
-		postgreSqlTransaction.RegisterPostCommit(() => userCache.StoreAsync(savedModel, CancellationToken.None));
-		return (savedModel.ToDomain(), created);
+		UserModel savedModel = UserModel.FromDomain(new User(new UserId(insertedId), data));
+		UnitOfWork.RegisterPostCommit(() => userCache.StoreAsync(savedModel, CancellationToken.None));
+		return savedModel.ToDomain();
 	}
 
-	private async Task<User?> FindBySqlAsync(
+	private async Task<User?> FindAndCacheAsync(
 		string sql,
 		object parameters,
 		CancellationToken cancellationToken)
 	{
-		UserModel? model;
-		if (postgreSqlTransaction.Connection is { } transactionConnection)
-		{
-			model = await transactionConnection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
-				sql,
-				parameters,
-				postgreSqlTransaction.Transaction,
-				cancellationToken: cancellationToken));
-		}
-		else
-		{
-			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await connection.QuerySingleOrDefaultAsync<UserModel>(new CommandDefinition(
-				sql,
-				parameters,
-				cancellationToken: cancellationToken));
-		}
+		UserModel? model = await QuerySingleOrDefaultAsync<UserModel>(sql, parameters, cancellationToken);
 
 		if (model is null)
 		{
@@ -287,36 +231,5 @@ internal sealed class UserPersistence(
 
 		await userCache.StoreAsync(model, cancellationToken);
 		return model.ToDomain();
-	}
-
-	private async Task<IReadOnlyList<User>> FindManyBySqlAsync(
-		string sql,
-		object parameters,
-		CancellationToken cancellationToken)
-	{
-		IReadOnlyList<UserModel> models;
-		if (postgreSqlTransaction.Connection is { } transactionConnection)
-		{
-			models = [.. await transactionConnection.QueryAsync<UserModel>(new CommandDefinition(
-				sql,
-				parameters,
-				postgreSqlTransaction.Transaction,
-				cancellationToken: cancellationToken))];
-		}
-		else
-		{
-			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			models = [.. await connection.QueryAsync<UserModel>(new CommandDefinition(
-				sql,
-				parameters,
-				cancellationToken: cancellationToken))];
-		}
-
-		foreach (UserModel model in models)
-		{
-			await userCache.StoreAsync(model, cancellationToken);
-		}
-
-		return [.. models.Select(static model => model.ToDomain())];
 	}
 }

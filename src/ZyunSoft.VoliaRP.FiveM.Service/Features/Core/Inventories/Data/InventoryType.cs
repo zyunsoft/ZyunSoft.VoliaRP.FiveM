@@ -3,11 +3,16 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
 /// <summary>
-/// Тип інвентаря власника.
+/// Числовий тип інвентаря в межах типу власника.
 /// </summary>
-public readonly record struct InventoryType : IComparable<InventoryType>
+public readonly record struct InventoryType
 {
-	public InventoryType(short value)
+	/// <summary>
+	/// Створює тип інвентаря.
+	/// </summary>
+	/// <param name="value">Унікальний додатний код інвентаря для відповідного власника.</param>
+	/// <exception cref="InventoryTypeInvalidException">Код не є додатним.</exception>
+	public InventoryType(int value)
 	{
 		if (value <= 0)
 		{
@@ -17,30 +22,8 @@ public readonly record struct InventoryType : IComparable<InventoryType>
 		Value = value;
 	}
 
-	public short Value { get; }
-
-	public int CompareTo(InventoryType other)
-	{
-		return Value.CompareTo(other.Value);
-	}
-
-	public static bool operator <(InventoryType left, InventoryType right)
-	{
-		return left.CompareTo(right) < 0;
-	}
-
-	public static bool operator <=(InventoryType left, InventoryType right)
-	{
-		return left.CompareTo(right) <= 0;
-	}
-
-	public static bool operator >(InventoryType left, InventoryType right)
-	{
-		return left.CompareTo(right) > 0;
-	}
-
-	public static bool operator >=(InventoryType left, InventoryType right)
-	{
-		return left.CompareTo(right) >= 0;
-	}
+	/// <summary>
+	/// Числове значення типу інвентаря.
+	/// </summary>
+	public int Value { get; }
 }

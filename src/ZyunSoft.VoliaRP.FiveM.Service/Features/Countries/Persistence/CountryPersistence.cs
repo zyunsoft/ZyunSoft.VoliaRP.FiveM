@@ -1,9 +1,8 @@
-using Dapper;
-
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence.Cache;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence;
 
@@ -12,7 +11,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Persistence;
 /// </summary>
 internal sealed class CountryPersistence(
 	NpgsqlDataSource dataSource,
-	CountryCache cache) : ICountryRepository
+	CountryCache cache)
+	: PostgreSqlPersistenceBase(dataSource), ICountryRepository
 {
 	private const string SelectSql = """
 		SELECT id AS CountryId, code AS CountryCode
@@ -32,11 +32,10 @@ internal sealed class CountryPersistence(
 				: null;
 		}
 
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		CountryModel? model = await connection.QuerySingleOrDefaultAsync<CountryModel>(new CommandDefinition(
+		CountryModel? model = await QuerySingleOrDefaultAsync<CountryModel>(
 			SelectSql,
 			new { CountryCode = countryCode.Value },
-			cancellationToken: cancellationToken));
+			cancellationToken);
 
 		Country? country = model?.ToDomain();
 

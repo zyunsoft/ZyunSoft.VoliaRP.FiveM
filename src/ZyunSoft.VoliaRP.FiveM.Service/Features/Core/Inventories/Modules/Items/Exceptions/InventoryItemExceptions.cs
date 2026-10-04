@@ -3,105 +3,140 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Exceptions;
 
 /// <summary>
-/// Базовий виняток модуля екземплярів предметів.
+/// Базовий доменний виняток модуля предметів інвентаря.
 /// </summary>
 public abstract class InventoryItemException(
 	string code,
 	string messageKey,
 	string defaultMessage,
-	int statusCode = 400) : InventoryException(
-	code,
-	messageKey,
-	defaultMessage,
-	statusCode,
-	typeof(InventoryItemException))
+	int statusCode = 400,
+	Type? resourceType = null)
+	: InventoryException(
+		code,
+		messageKey,
+		defaultMessage,
+		statusCode,
+		resourceType ?? typeof(InventoryItemException))
 {
 }
 
-public sealed class InventoryItemTypeInvalidException : InventoryItemException
+/// <summary>
+/// Ідентифікатор предмета має бути більшим за нуль.
+/// </summary>
+public sealed class InventoryItemIdInvalidException()
+	: InventoryItemException(
+		"inventory_item_id_invalid",
+		"InventoryItemIdInvalid",
+		"Ідентифікатор предмета має бути більшим за нуль.")
 {
-	public InventoryItemTypeInvalidException()
-		: base(
-			"inventory_item_type_invalid",
-			"InventoryItemTypeInvalid",
-			"Простір імен або локальний код типу предмета є некоректним.")
-	{
-	}
 }
 
-public sealed class InventoryItemQuantityInvalidException : InventoryItemException
+/// <summary>
+/// Предмет не має поточного розміщення в інвентарі.
+/// </summary>
+public sealed class InventoryItemNotPlacedException()
+	: InventoryItemException(
+		"inventory_item_not_placed",
+		"InventoryItemNotPlaced",
+		"Предмет не розміщено в жодному інвентарі.")
 {
-	public InventoryItemQuantityInvalidException()
-		: base(
-			"inventory_item_quantity_invalid",
-			"InventoryItemQuantityInvalid",
-			"Кількість предмета є некоректною.")
-	{
-	}
 }
 
-public sealed class InventoryItemRemovedException : InventoryItemException
+/// <summary>
+/// Предмет не перебуває у очікуваному вихідному інвентарі.
+/// </summary>
+public sealed class InventoryItemSourceMismatchException()
+	: InventoryItemException(
+		"inventory_item_source_mismatch",
+		"InventoryItemSourceMismatch",
+		"Предмет не перебуває у вихідному інвентарі для цієї операції.",
+		409)
 {
-	public InventoryItemRemovedException()
-		: base(
-			"inventory_item_removed",
-			"InventoryItemRemoved",
-			"Предмет уже вилучений з інвентаря.")
-	{
-	}
 }
 
-public sealed class InventoryItemAlreadyActiveException : InventoryItemException
+/// <summary>Предмет уже міститься в цьому агрегаті інвентаря.</summary>
+public sealed class InventoryItemAlreadyInInventoryException()
+	: InventoryItemException(
+		"inventory_item_already_in_inventory",
+		"InventoryItemAlreadyInInventory",
+		"Предмет уже міститься в цьому інвентарі.")
 {
-	public InventoryItemAlreadyActiveException()
-		: base(
-			"inventory_item_already_active",
-			"InventoryItemAlreadyActive",
-			"Предмет уже є активним і не потребує відновлення.")
-	{
-	}
 }
 
-public sealed class InventoryItemStackLimitExceededException : InventoryItemException
+/// <summary>Позиція предмета не відповідає адресі цього інвентаря.</summary>
+public sealed class InventoryItemAddressMismatchException()
+	: InventoryItemException(
+		"inventory_item_address_mismatch",
+		"InventoryItemAddressMismatch",
+		"Позиція предмета не відповідає адресі цього інвентаря.",
+		500)
 {
-	public InventoryItemStackLimitExceededException()
-		: base(
-			"inventory_item_stack_limit_exceeded",
-			"InventoryItemStackLimitExceeded",
-			"Кількість предметів у стосі перевищує допустимий ліміт.")
-	{
-	}
 }
 
-public sealed class InventoryItemSplitNotStackableException : InventoryItemException
+/// <summary>
+/// Два предмети не можна поміняти місцями, якщо вони не займають різні слоти одного інвентаря.
+/// </summary>
+public sealed class InventoryItemsCannotBeSwappedException()
+	: InventoryItemException(
+		"inventory_items_cannot_be_swapped",
+		"InventoryItemsCannotBeSwapped",
+		"Предмети можна міняти місцями лише між різними слотами одного інвентаря.")
 {
-	public InventoryItemSplitNotStackableException()
-		: base(
-			"inventory_item_split_not_stackable",
-			"InventoryItemSplitNotStackable",
-			"Цей предмет не можна розділити на стоси.")
-	{
-	}
 }
 
-public sealed class InventoryItemSplitQuantityInvalidException : InventoryItemException
+/// <summary>
+/// Предмет не можна перемістити у власний вкладений інвентар.
+/// </summary>
+public sealed class InventoryItemContainerCycleException()
+	: InventoryItemException(
+		"inventory_item_container_cycle",
+		"InventoryItemContainerCycle",
+		"Предмет не можна перемістити у власний вкладений інвентар.")
 {
-	public InventoryItemSplitQuantityInvalidException()
-		: base(
-			"inventory_item_split_quantity_invalid",
-			"InventoryItemSplitQuantityInvalid",
-			"Кількість предметів для нового стосу має бути меншою за поточну кількість.")
-	{
-	}
 }
 
-public sealed class ItemInstanceIdInvalidException : InventoryItemException
+/// <summary>
+/// Ключ інвентаря предмета-контейнера має бути додатним числовим ідентифікатором.
+/// </summary>
+public sealed class InventoryItemContainerOwnerKeyInvalidException()
+	: InventoryItemException(
+		"inventory_item_container_owner_key_invalid",
+		"InventoryItemContainerOwnerKeyInvalid",
+		"Ключ власника інвентаря предмета має бути додатним числовим ідентифікатором.")
 {
-	public ItemInstanceIdInvalidException()
-		: base(
-			"item_instance_id_invalid",
-			"ItemInstanceIdInvalid",
-			"Ідентифікатор екземпляра предмета має бути більшим за нуль.")
-	{
-	}
+}
+
+/// <summary>
+/// Предмет-контейнер не знайдено.
+/// </summary>
+public sealed class InventoryItemContainerNotFoundException()
+	: InventoryItemException(
+		"inventory_item_container_not_found",
+		"InventoryItemContainerNotFound",
+		"Предмет-контейнер для цього інвентаря не знайдено.",
+		404)
+{
+}
+
+/// <summary>
+/// Вкладений інвентар предмета-контейнера не створено.
+/// </summary>
+public sealed class InventoryItemContainerInventoryNotFoundException()
+	: InventoryItemException(
+		"inventory_item_container_inventory_not_found",
+		"InventoryItemContainerInventoryNotFound",
+		"Вкладений інвентар предмета-контейнера не створено.",
+		404)
+{
+}
+
+/// <summary>
+/// Слот інвентаря вже зайнятий.
+/// </summary>
+public sealed class InventorySlotOccupiedException()
+	: InventoryItemException(
+		"inventory_slot_occupied",
+		"InventorySlotOccupied",
+		"Вказаний слот інвентаря вже зайнятий.")
+{
 }

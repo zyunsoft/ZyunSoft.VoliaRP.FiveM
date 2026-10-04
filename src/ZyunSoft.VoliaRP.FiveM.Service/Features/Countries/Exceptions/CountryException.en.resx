@@ -6,6 +6,4 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="CountryIdInvalid" xml:space="preserve"><value>The country identifier must be greater than zero.</value></data>
   <data name="CountryCodeInvalid" xml:space="preserve"><value>The country code must be a two-letter ISO code.</value></data>
-  <data name="CountryAccessDenied" xml:space="preserve"><value>Access to the server from your region is restricted.</value></data>
-  <data name="CountryRestrictionIpRequired" xml:space="preserve"><value>An IP address is required to check country restrictions.</value></data>
 </root>

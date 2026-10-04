@@ -8,7 +8,8 @@ public abstract class DomainException(
 	string messageKey,
 	string defaultMessage,
 	int statusCode = 400,
-	Type? resourceType = null) : Exception(defaultMessage)
+	Type? resourceType = null,
+	Exception? innerException = null) : Exception(defaultMessage, innerException)
 {
 	protected DomainException()
 		: this(

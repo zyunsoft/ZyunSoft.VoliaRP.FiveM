@@ -1,93 +1,54 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data.Definition;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Data.Entries;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Operations.Create;
 
 /// <summary>
-/// Створює новий екземпляр предмета та записує операцію його створення.
+/// Перевіряє правила інвентаря та створює предмет у ньому.
 /// </summary>
-public sealed class InventoryItemCreateOperation : InventoryItemOperation
+public sealed class InventoryItemCreateOperation(
+	IInventoryItemRepository inventoryItemRepository,
+	IUnitOfWork unitOfWork)
 {
-	private readonly InventoryItemRepository inventoryItemRepository;
-	private readonly InventoryItemDefinitionRepository inventoryItemDefinitionRepository;
-	private readonly InventoryRepository inventoryRepository;
-	private readonly InventoryResolver inventoryResolver;
-	private readonly IUnitOfWork unitOfWork;
-
-	internal InventoryItemCreateOperation(
-		InventoryItemRepository inventoryItemRepository,
-		InventoryItemDefinitionRepository inventoryItemDefinitionRepository,
-		InventoryRepository inventoryRepository,
-		InventoryResolver inventoryResolver,
-		IUnitOfWork unitOfWork,
-		InventoryOperationRepository inventoryOperationRepository)
-		: base(inventoryOperationRepository)
-	{
-		this.inventoryItemRepository = inventoryItemRepository;
-		this.inventoryItemDefinitionRepository = inventoryItemDefinitionRepository;
-		this.inventoryRepository = inventoryRepository;
-		this.inventoryResolver = inventoryResolver;
-		this.unitOfWork = unitOfWork;
-	}
-
-	public Task<InventoryOperationResult<InventoryItem>> ExecuteAsync(
-		InventoryItemCreateParameters parameters,
+	/// <summary>
+	/// Створює предмет і розміщує його у вказаному інвентарі.
+	/// </summary>
+	/// <param name="itemType">Тип предмета.</param>
+	/// <param name="ownWeight">Власна вага предмета без вмісту його контейнерів.</param>
+	/// <param name="destination">Інвентар, який перевіряє власні правила розміщення.</param>
+	/// <param name="slot">Слот або <see langword="null"/> для інвентаря без слотів.</param>
+	/// <param name="context">Джерело та актор операції.</param>
+	/// <param name="cancellationToken">Токен скасування.</param>
+	/// <returns>Ідентифікатор створеного предмета.</returns>
+	public Task<InventoryItemId> ExecuteAsync(
+		InventoryItemType itemType,
+		InventoryWeight ownWeight,
+		Inventory destination,
+		InventorySlot? slot,
+		InventoryOperationContext context,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(parameters);
+		ArgumentNullException.ThrowIfNull(destination);
+		context.EnsureValid();
 
-		return unitOfWork.ExecuteAsync(
-			transactionCancellationToken => CreateAsync(
-				parameters,
-				transactionCancellationToken),
-			cancellationToken);
-	}
-
-	private async Task<InventoryOperationResult<InventoryItem>> CreateAsync(
-		InventoryItemCreateParameters parameters,
-		CancellationToken cancellationToken)
-	{
-		InventoryOperation operation = InventoryOperation.Create(
-			InventoryOperationType.Creation,
-			parameters.OperationContext);
-
-		OperationId operationId = await SaveOperationHistoryAsync(
-			operation,
-			cancellationToken);
-
-		InventoryItemDefinition definition = await inventoryItemDefinitionRepository.GetAsync(
-			parameters.DefinitionId,
-			cancellationToken);
-		InventoryItem item = await inventoryItemRepository.SaveAsync(
-			InventoryItemData.CreateFromOperation(
-				definition,
-				parameters.Quantity,
-				operation),
-			cancellationToken: cancellationToken);
-
-		Inventory inventory = await inventoryResolver.ResolveAsync(
-			parameters.InventoryId,
-			createIfMissing: false,
-			cancellationToken);
-		_ = await inventoryRepository.SaveAsync(
-			inventory.PlaceItem(item),
-			cancellationToken);
-
-		InventoryOperationEntry entry = operation.CreateEntry(
-			item,
-			inventory.Id,
-			InventoryOperationEntryDirection.Increase,
-			InventoryOperationEntryReason.Creation);
-		operation.AddEntry(entry);
-
-		await AppendOperationEntryHistoryAsync(
-			entry,
-			cancellationToken);
-
-		return new InventoryOperationResult<InventoryItem>(item, operationId);
+		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
+		{
+			if (!destination.HasLoadedItems)
+			{
+				await inventoryItemRepository.LoadItemsAsync(destination, transactionCancellationToken);
+			}
+			destination.EnsureCanPlace(itemType, slot);
+			InventoryItemPlacement item = await inventoryItemRepository.CreateAsync(
+				itemType,
+				ownWeight,
+				destination,
+				slot,
+				context,
+				transactionCancellationToken);
+			destination.AddItem(item);
+			return item.ItemId;
+		}, cancellationToken);
 	}
 }

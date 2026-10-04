@@ -1,234 +1,171 @@
-using Dapper;
-
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Content;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Content.Persistence;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Template.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
 
-/// <summary>
-/// Координує читання та збереження інвентаря разом із його вкладеними частинами.
-/// </summary>
+/// <summary>Зберігає властивості інвентаря та журналює його створення.</summary>
 internal sealed class InventoryPersistence(
 	NpgsqlDataSource dataSource,
-	InventoryCache cache,
-	InventoryContentStore contentStore,
-	InventoryFactory inventoryFactory,
-	PostgreSqlTransaction postgreSqlTransaction) : InventoryRepository
+	PostgreSqlTransaction transaction)
+	: PostgreSqlPersistenceBase(dataSource, transaction), IInventoryRepository
 {
-	private const string SelectSql = """
-		SELECT
-			owner_type AS OwnerType,
-			owner_id AS OwnerId,
-			type AS Type,
-			current_weight_grams AS CurrentWeightGrams,
-			created_at AS CreatedAt,
-			updated_at AS UpdatedAt
-		FROM inventories
-		WHERE owner_type = @OwnerType
-			AND owner_id = @OwnerId
-			AND type = @Type;
-		""";
-
-	private const string SelectForUpdateSql = """
-		SELECT
-			owner_type AS OwnerType,
-			owner_id AS OwnerId,
-			type AS Type,
-			current_weight_grams AS CurrentWeightGrams,
-			created_at AS CreatedAt,
-			updated_at AS UpdatedAt
-		FROM inventories
-		WHERE owner_type = @OwnerType
-			AND owner_id = @OwnerId
-			AND type = @Type
-		FOR UPDATE;
-		""";
-
-	private const string UpsertSql = """
+	private const string InsertInventorySql = """
 		INSERT INTO inventories (
 			owner_type,
-			owner_id,
+			owner_key_primary,
+			owner_key_secondary,
 			type,
-			current_weight_grams,
+			maximum_item_count,
+			maximum_weight_grams,
 			created_at,
 			updated_at
 		)
 		VALUES (
 			@OwnerType,
-			@OwnerId,
-			@Type,
-			@CurrentWeightGrams,
-			@CreatedAt,
-			@UpdatedAt
+			@OwnerKeyPrimary,
+			@OwnerKeySecondary,
+			@InventoryType,
+			@MaximumItemCount,
+			@MaximumWeightGrams,
+			@Now,
+			@Now
 		)
-		ON CONFLICT (owner_type, owner_id, type) DO UPDATE SET
-			current_weight_grams = EXCLUDED.current_weight_grams,
-			updated_at = EXCLUDED.updated_at;
+		ON CONFLICT (owner_type, owner_key_primary, owner_key_secondary, type) DO NOTHING
+		RETURNING id;
 		""";
 
-	public override async Task<Inventory> GetAsync(
-		InventoryId id,
-		CancellationToken cancellationToken = default)
-	{
-		InventoryModel? model = await cache.FindAsync(id, cancellationToken);
-		if (model is null)
-		{
-			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await FindModelAsync(
-				connection,
-				null,
-				id,
-				cancellationToken);
-		}
+	private const string ItemContainerExistsSql = """
+		SELECT EXISTS (
+			SELECT 1
+			FROM inventory_items
+			WHERE id = @ItemId
+		);
+		""";
 
-		return model?.ToDomain(inventoryFactory)
-			?? throw new InventoryRequiredException();
-	}
+	private const string InsertOperationSql = """
+		INSERT INTO inventory_operations (
+			type,
+			source_type,
+			source_key_primary,
+			source_key_secondary,
+			actor_type,
+			actor_key_primary,
+			actor_key_secondary,
+			created_at
+		)
+		VALUES (
+			@OperationType,
+			@SourceType,
+			@SourceKeyPrimary,
+			@SourceKeySecondary,
+			@ActorType,
+			@ActorKeyPrimary,
+			@ActorKeySecondary,
+			@Now
+		)
+		RETURNING id;
+		""";
 
-	public override async Task<Inventory> GetForUpdateAsync(
-		InventoryId id,
-		CancellationToken cancellationToken = default)
-	{
-		NpgsqlConnection connection = postgreSqlTransaction.Connection
-			?? throw new InvalidOperationException("Пошук інвентаря з блокуванням має виконуватися в PostgreSQL-транзакції.");
+	private const string InsertInventoryChangeSql = """
+		INSERT INTO inventory_operation_inventory_changes (
+			operation_id,
+			inventory_id,
+			from_maximum_item_count,
+			to_maximum_item_count,
+			from_maximum_weight_grams,
+			to_maximum_weight_grams
+		)
+		VALUES (
+			@OperationId,
+			@InventoryId,
+			NULL,
+			@MaximumItemCount,
+			NULL,
+			@MaximumWeightGrams);
+		""";
 
-		postgreSqlTransaction.RegisterPostCommit(
-			() => cache.RemoveAsync(id, CancellationToken.None));
-
-		InventoryModel? model = await FindModelAsync(
-			connection,
-			postgreSqlTransaction.Transaction,
-			id,
-			cancellationToken,
-			forUpdate: true);
-
-		return model?.ToDomain(inventoryFactory)
-			?? throw new InventoryRequiredException();
-	}
-
-	public override async Task<InventoryTemplate> GetTemplateAsync(
-		InventoryId id,
-		CancellationToken cancellationToken = default)
-	{
-		InventoryTemplateModel model;
-		if (postgreSqlTransaction.Connection is { } transactionConnection)
-		{
-			model = await InventoryTemplateStore.GetAsync(
-				transactionConnection,
-				postgreSqlTransaction.Transaction,
-				id,
-				forUpdate: true,
-				cancellationToken: cancellationToken);
-		}
-		else
-		{
-			await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-			model = await InventoryTemplateStore.GetAsync(
-				connection,
-				null,
-				id,
-				cancellationToken: cancellationToken);
-		}
-
-		return model.ToDomain();
-	}
-
-	public override Task<Inventory> SaveAsync(
+	public Task CreateAsync(
 		Inventory inventory,
+		InventoryOperationContext context,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(inventory);
+		context.EnsureValid();
+		return ExecuteInTransactionAsync(async (_, _, transactionCancellationToken) =>
+		{
+			await EnsureItemContainerExistsAsync(
+				inventory.Address,
+				transactionCancellationToken);
 
-		return postgreSqlTransaction.ExecuteAsync(
-			transactionCancellationToken => SaveInTransactionAsync(inventory, transactionCancellationToken),
-			cancellationToken);
+			DateTimeOffset now = DateTimeOffset.UtcNow;
+			long? inventoryId = await QuerySingleOrDefaultAsync<long?>(
+				InsertInventorySql,
+				new
+				{
+					OwnerType = inventory.Address.OwnerType.Value,
+					OwnerKeyPrimary = inventory.Address.OwnerKey.PrimaryValue,
+					OwnerKeySecondary = inventory.Address.OwnerKey.SecondaryValue,
+					InventoryType = inventory.Address.InventoryType.Value,
+					inventory.MaximumItemCount,
+					MaximumWeightGrams = inventory.MaximumWeight?.Grams,
+					Now = now
+				},
+				transactionCancellationToken) ?? throw new InventoryAlreadyExistsException();
+
+			var operationId = await QuerySingleAsync<long>(
+				InsertOperationSql,
+				new
+				{
+					OperationType = InventoryOperationTypeCodes.InventoryCreation,
+					context.SourceType,
+					SourceKeyPrimary = context.SourceKey.PrimaryValue,
+					SourceKeySecondary = context.SourceKey.SecondaryValue,
+					context.ActorType,
+					ActorKeyPrimary = context.ActorKey.PrimaryValue,
+					ActorKeySecondary = context.ActorKey.SecondaryValue,
+					Now = now
+				},
+				transactionCancellationToken);
+			_ = await ExecuteAsync(
+				InsertInventoryChangeSql,
+				new
+				{
+					OperationId = operationId,
+					InventoryId = inventoryId.Value,
+					inventory.MaximumItemCount,
+					MaximumWeightGrams = inventory.MaximumWeight?.Grams
+				},
+				transactionCancellationToken);
+		}, cancellationToken);
 	}
 
-	private async Task<Inventory> SaveInTransactionAsync(
-		Inventory inventory,
+	private async Task EnsureItemContainerExistsAsync(
+		InventoryAddress address,
 		CancellationToken cancellationToken)
 	{
-		NpgsqlConnection connection = postgreSqlTransaction.Connection
-			?? throw new InvalidOperationException("Збереження інвентаря має виконуватися в PostgreSQL-транзакції.");
-		NpgsqlTransaction transaction = postgreSqlTransaction.Transaction
-			?? throw new InvalidOperationException("Збереження інвентаря має виконуватися в PostgreSQL-транзакції.");
-
-		InventoryModel model = InventoryModel.FromDomain(inventory);
-		_ = await connection.ExecuteAsync(new CommandDefinition(
-			UpsertSql,
-			new
-			{
-				model.OwnerType,
-				model.OwnerId,
-				model.Type,
-				model.CurrentWeightGrams,
-				model.CreatedAt,
-				model.UpdatedAt
-			},
-			transaction,
-			cancellationToken: cancellationToken));
-
-		await contentStore.UpdateAsync(
-			inventory.Id,
-			model.Contents,
-			cancellationToken);
-
-		postgreSqlTransaction.RegisterPostCommit(
-			() => cache.RemoveAsync(inventory.Id, CancellationToken.None));
-
-		return inventory;
-	}
-
-	private async Task<InventoryModel?> FindModelAsync(
-		NpgsqlConnection connection,
-		NpgsqlTransaction? transaction,
-		InventoryId id,
-		CancellationToken cancellationToken,
-		bool forUpdate = false)
-	{
-		InventoryModel? inventory = await connection.QuerySingleOrDefaultAsync<InventoryModel>(new CommandDefinition(
-			forUpdate ? SelectForUpdateSql : SelectSql,
-			new
-			{
-				OwnerType = id.OwnerType.Value,
-				id.OwnerId,
-				Type = id.Type.Value
-			},
-			transaction,
-			cancellationToken: cancellationToken));
-
-		if (inventory is null)
+		if (address.OwnerType.Value != InventoryCodeValues.OwnerTypes.Item)
 		{
-			return null;
+			return;
 		}
 
-		InventoryTemplateModel template = await InventoryTemplateStore.GetAsync(
-			connection,
-			transaction,
-			id,
-			cancellationToken: cancellationToken);
-
-		IReadOnlyList<InventoryContentModel> contents = await contentStore.FindAsync(
-			id,
-			cancellationToken);
-
-		return new InventoryModel
+		if (!address.OwnerKey.TryGetSingleId(out var ownerItemId))
 		{
-			OwnerType = id.OwnerType.Value,
-			OwnerId = id.OwnerId,
-			Type = id.Type.Value,
-			CurrentWeightGrams = inventory.CurrentWeightGrams,
-			CreatedAt = inventory.CreatedAt,
-			UpdatedAt = inventory.UpdatedAt,
-			Template = template,
-			Contents = contents
-		};
+			throw new InventoryItemContainerOwnerKeyInvalidException();
+		}
+
+		var itemExists = await QuerySingleAsync<bool>(
+			ItemContainerExistsSql,
+			new { ItemId = ownerItemId },
+			cancellationToken);
+		if (!itemExists)
+		{
+			throw new InventoryItemContainerNotFoundException();
+		}
 	}
 }

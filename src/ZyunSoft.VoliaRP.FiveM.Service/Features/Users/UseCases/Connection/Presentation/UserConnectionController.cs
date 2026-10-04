@@ -1,0 +1,32 @@
+using Microsoft.AspNetCore.Mvc;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Presentation;
+
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Connection.Presentation;
+
+/// <summary>
+/// Підключає користувача до FiveM сервера.
+/// </summary>
+[Route("connection")]
+public sealed class UserConnectionController(UserConnectionUseCase userConnectionUseCase) : UserControllerBase
+{
+	/// <summary>
+	/// Знаходить або створює користувача за зовнішніми ідентифікаторами.
+	/// </summary>
+	[HttpPost]
+	public async Task<ActionResult<UserModel>> ConnectAsync(
+		[FromBody] UserConnectionRequest request,
+		CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+
+		User user = await userConnectionUseCase.ExecuteAsync(
+			request.FiveM,
+			request.License,
+			request.Discord,
+			cancellationToken);
+
+		return Ok(UserModel.FromDomain(user));
+	}
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="CharacterNameInvalid" xml:space="preserve"><value>Character first and last names must contain between 1 and 64 characters.</value></data>
+  <data name="CharacterGenderInvalid" xml:space="preserve"><value>The character gender is not supported.</value></data>
+  <data name="CharacterAppearanceInvalid" xml:space="preserve"><value>The character appearance parameters are outside their allowed ranges.</value></data>
+  <data name="CharacterAppearanceTattooAlreadyAdded" xml:space="preserve"><value>This tattoo is already applied to the character.</value></data>
+  <data name="CharacterStatusInvalid" xml:space="preserve"><value>The character status is not supported.</value></data>
+  <data name="CharacterPositionInvalid" xml:space="preserve"><value>The character position is invalid.</value></data>
+  <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>The character gender can only be changed during creation.</value></data>
+  <data name="CharacterSlotInvalid" xml:space="preserve"><value>The character position must be between 1 and 3.</value></data>
+  <data name="CharacterSlotOccupied" xml:space="preserve"><value>The selected position already contains a character.</value></data>
+  <data name="CharacterNotFound" xml:space="preserve"><value>The character was not found.</value></data>
+</root>

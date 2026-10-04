@@ -2,14 +2,17 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="InventoryItemTypeInvalid" xml:space="preserve"><value>Код типу предмета є некоректним.</value></data>
-  <data name="InventoryItemQuantityInvalid" xml:space="preserve"><value>Кількість предмета є некоректною.</value></data>
-  <data name="InventoryItemRemoved" xml:space="preserve"><value>Предмет уже вилучений з інвентаря.</value></data>
-  <data name="InventoryItemAlreadyActive" xml:space="preserve"><value>Предмет уже є активним і не потребує відновлення.</value></data>
-  <data name="InventoryItemStackLimitExceeded" xml:space="preserve"><value>Кількість предметів у стосі перевищує допустимий ліміт.</value></data>
-  <data name="InventoryItemSplitNotStackable" xml:space="preserve"><value>Цей предмет не можна розділити на стоси.</value></data>
-  <data name="InventoryItemSplitQuantityInvalid" xml:space="preserve"><value>Кількість предметів для нового стосу має бути меншою за поточну кількість.</value></data>
-  <data name="ItemInstanceIdInvalid" xml:space="preserve"><value>Ідентифікатор екземпляра предмета має бути більшим за нуль.</value></data>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="InventoryItemIdInvalid" xml:space="preserve"><value>Ідентифікатор предмета має бути більшим за нуль.</value></data>
+  <data name="InventoryItemContainerCycle" xml:space="preserve"><value>Предмет не можна перемістити у власний вкладений інвентар.</value></data>
+  <data name="InventoryItemContainerOwnerKeyInvalid" xml:space="preserve"><value>Ключ власника інвентаря предмета має бути додатним числовим ідентифікатором.</value></data>
+  <data name="InventoryItemContainerNotFound" xml:space="preserve"><value>Предмет-контейнер для цього інвентаря не знайдено.</value></data>
+  <data name="InventoryItemContainerInventoryNotFound" xml:space="preserve"><value>Вкладений інвентар предмета-контейнера не створено.</value></data>
+  <data name="InventoryItemNotPlaced" xml:space="preserve"><value>Предмет не розміщено в жодному інвентарі.</value></data>
+  <data name="InventoryItemSourceMismatch" xml:space="preserve"><value>Предмет не перебуває у вихідному інвентарі для цієї операції.</value></data>
+  <data name="InventoryItemAlreadyInInventory" xml:space="preserve"><value>Предмет уже міститься в цьому інвентарі.</value></data>
+  <data name="InventoryItemAddressMismatch" xml:space="preserve"><value>Позиція предмета не відповідає адресі цього інвентаря.</value></data>
+  <data name="InventoryItemsCannotBeSwapped" xml:space="preserve"><value>Предмети можна міняти місцями лише між різними слотами одного інвентаря.</value></data>
+  <data name="InventorySlotOccupied" xml:space="preserve"><value>Вказаний слот інвентаря вже зайнятий.</value></data>
 </root>

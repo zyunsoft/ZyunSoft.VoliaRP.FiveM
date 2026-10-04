@@ -44,7 +44,7 @@ internal sealed class ServiceErrorHandler(
 		var message = domainError is not null
 			? GetLocalizedMessage(domainError.ResourceType, domainError.MessageKey, domainError.DefaultMessage)
 			: GetLocalizedMessage(typeof(ServiceErrorsException), "Internal", "Внутрішня помилка Service.");
-		if (domainError is not null)
+		if (domainError is not null && domainError.StatusCode < StatusCodes.Status500InternalServerError)
 		{
 			DomainOperationRejected(logger, httpContext.Request.Path.ToString(), exception);
 		}

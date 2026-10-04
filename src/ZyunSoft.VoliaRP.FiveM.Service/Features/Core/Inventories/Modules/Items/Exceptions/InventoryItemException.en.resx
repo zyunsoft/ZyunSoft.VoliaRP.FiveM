@@ -2,14 +2,17 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3600.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="InventoryItemTypeInvalid" xml:space="preserve"><value>The item type code is invalid.</value></data>
-  <data name="InventoryItemQuantityInvalid" xml:space="preserve"><value>The item quantity is invalid.</value></data>
-  <data name="InventoryItemRemoved" xml:space="preserve"><value>The item has already been removed from the inventory.</value></data>
-  <data name="InventoryItemAlreadyActive" xml:space="preserve"><value>The item is already active and does not need to be restored.</value></data>
-  <data name="InventoryItemStackLimitExceeded" xml:space="preserve"><value>The item stack quantity exceeds the allowed limit.</value></data>
-  <data name="InventoryItemSplitNotStackable" xml:space="preserve"><value>This item cannot be split into stacks.</value></data>
-  <data name="InventoryItemSplitQuantityInvalid" xml:space="preserve"><value>The quantity for the new stack must be less than the current quantity.</value></data>
-  <data name="ItemInstanceIdInvalid" xml:space="preserve"><value>The item instance identifier must be greater than zero.</value></data>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="InventoryItemIdInvalid" xml:space="preserve"><value>Item identifier must be greater than zero.</value></data>
+  <data name="InventoryItemContainerCycle" xml:space="preserve"><value>An item cannot be moved into one of its own nested inventories.</value></data>
+  <data name="InventoryItemContainerOwnerKeyInvalid" xml:space="preserve"><value>The owner key for an item inventory must be a positive numeric identifier.</value></data>
+  <data name="InventoryItemContainerNotFound" xml:space="preserve"><value>The item container for this inventory was not found.</value></data>
+  <data name="InventoryItemContainerInventoryNotFound" xml:space="preserve"><value>The nested inventory for this item container has not been created.</value></data>
+  <data name="InventoryItemNotPlaced" xml:space="preserve"><value>The item is not placed in any inventory.</value></data>
+  <data name="InventoryItemSourceMismatch" xml:space="preserve"><value>The item is not in the expected source inventory for this operation.</value></data>
+  <data name="InventoryItemAlreadyInInventory" xml:space="preserve"><value>The item is already in this inventory.</value></data>
+  <data name="InventoryItemAddressMismatch" xml:space="preserve"><value>The item placement does not match this inventory address.</value></data>
+  <data name="InventoryItemsCannotBeSwapped" xml:space="preserve"><value>Items can only be swapped between different slots of the same inventory.</value></data>
+  <data name="InventorySlotOccupied" xml:space="preserve"><value>The specified inventory slot is already occupied.</value></data>
 </root>

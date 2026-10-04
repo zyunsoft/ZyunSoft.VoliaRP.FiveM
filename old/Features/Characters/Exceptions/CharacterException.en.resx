@@ -9,4 +9,19 @@
   <data name="CharacterPositionInvalid" xml:space="preserve"><value>The character position has an invalid value.</value></data>
   <data name="CharacterInventoryTransferNotAllowed" xml:space="preserve"><value>A character cannot be moved to another inventory.</value></data>
   <data name="CharacterItemInvalid" xml:space="preserve"><value>The character item has an invalid type or quantity.</value></data>
+
+    <data name="CharacterAppearanceValueInvalid" xml:space="preserve"><value>The appearance component value is invalid.</value></data>
+    <data name="CharacterAppearanceTattooAlreadyAdded" xml:space="preserve"><value>This tattoo is already applied to the character.</value></data>
+    <data name="CharacterAppearanceCatalogOptionInvalid" xml:space="preserve"><value>The appearance catalog option is invalid.</value></data>
+    <data name="CharacterAppearanceFactorInvalid" xml:space="preserve"><value>An appearance factor must be between 0 and 1.</value></data>
+    <data name="CharacterAppearanceFaceFeatureValueInvalid" xml:space="preserve"><value>A face feature value must be between -1 and 1.</value></data>
+    <data name="CharacterAppearanceHeritageInvalid" xml:space="preserve"><value>The head blend heritage value is invalid.</value></data>
+    <data name="CharacterAppearanceSettingChestHairStyleInvalid" xml:space="preserve"><value>The chest hair style is invalid.</value></data>
+    <data name="CharacterAppearanceSettingEyeColorValueInvalid" xml:space="preserve"><value>The eye color setting value is invalid.</value></data>
+    <data name="CharacterAppearanceSettingSkinMoleStyleInvalid" xml:space="preserve"><value>The skin mole style is invalid.</value></data>
+    <data name="CharacterAppearanceSettingSkinAgeingStyleInvalid" xml:space="preserve"><value>The skin ageing style is invalid.</value></data>
+    <data name="CharacterAppearanceSettingSkinBlemishStyleInvalid" xml:space="preserve"><value>The skin blemish style is invalid.</value></data>
+    <data name="CharacterAppearanceSettingSkinBodyBlemishStyleInvalid" xml:space="preserve"><value>The body blemish style is invalid.</value></data>
+    <data name="CharacterAppearanceSettingSkinComplexionStyleInvalid" xml:space="preserve"><value>The skin complexion style is invalid.</value></data>
+    <data name="CharacterAppearanceSettingSkinSunDamageStyleInvalid" xml:space="preserve"><value>The sun damage style is invalid.</value></data>
 </root>

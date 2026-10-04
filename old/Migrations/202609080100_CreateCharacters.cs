@@ -1,21 +1,23 @@
 using FluentMigrator;
 
+using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables;
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Characters;
-using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Common;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
 /// <summary>
-/// Створює типізовані дані персонажа та базові seed-дані для його інвентарів.
+/// Створює таблиці даних персонажа та його зовнішності.
 /// </summary>
 [Migration(202609080100)]
-public sealed class CreateCharactersMigration : InventoryMigration
+public sealed class CreateCharactersMigration : DatabaseMigration
 {
+	private const string ItemDefinitionsTableName = "inventory_item_definitions";
+	private const string ItemInstancesTableName = "inventory_item_instances";
+	private const string OperationsTableName = "inventory_operations";
+
 	/// <inheritdoc />
 	public override void Up()
 	{
-		SeedInventoryFoundation();
 		CreateCharacters();
 		CreateCharacterAppearanceTables();
 		CreateCharacterAppearanceItemChanges();
@@ -28,67 +30,6 @@ public sealed class CreateCharactersMigration : InventoryMigration
 	{
 		DeleteCharacterAppearanceTables();
 		DeleteTableIfExists(CharacterTableNames.Characters);
-
-		RemoveInventoryItemDefinitions(
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.ItemType),
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Hair),
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Beard),
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Eyebrow),
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Makeup),
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Blush),
-			new InventoryItemDefinitionKey(InventoryCodeValues.Character.Appearance.ItemTypes.Lipstick));
-
-		RemoveInventoryTemplates(
-			new InventoryTemplateKey(
-				InventoryCodeValues.Character.OwnerType,
-				InventoryCodeValues.Character.Inventories.Appearance));
-	}
-
-	private void SeedInventoryFoundation()
-	{
-		SeedInventoryTemplates(
-			new InventoryTemplateSeed(
-				InventoryCodeValues.Character.OwnerType,
-				InventoryCodeValues.Character.Inventories.Appearance,
-				64,
-				null));
-
-		SeedInventoryItemDefinitions(
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.ItemType,
-				0,
-				false,
-				1),
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.Appearance.ItemTypes.Hair,
-				0,
-				false,
-				1),
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.Appearance.ItemTypes.Beard,
-				0,
-				false,
-				1),
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.Appearance.ItemTypes.Eyebrow,
-				0,
-				false,
-				1),
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.Appearance.ItemTypes.Makeup,
-				0,
-				false,
-				1),
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.Appearance.ItemTypes.Blush,
-				0,
-				false,
-				1),
-			new InventoryItemDefinitionSeed(
-				InventoryCodeValues.Character.Appearance.ItemTypes.Lipstick,
-				0,
-				false,
-				1));
 	}
 
 	private void CreateCharacters()
@@ -317,7 +258,7 @@ public sealed class CreateCharactersMigration : InventoryMigration
 			"fk_characters_item_instance",
 			CharacterTableNames.Characters,
 			["item_instance_id"],
-			InventoryTableNames.InventoryItemInstances,
+		ItemInstancesTableName,
 			["id"]);
 	}
 
@@ -419,14 +360,14 @@ public sealed class CreateCharactersMigration : InventoryMigration
 			"fk_character_appearance_item_changes_operation",
 			CharacterTableNames.AppearanceItemChanges,
 			["operation_id"],
-			InventoryTableNames.InventoryOperations,
+			OperationsTableName,
 			["id"]);
 
 		CreateForeignKeyIfMissing(
 			"fk_character_appearance_item_changes_item",
 			CharacterTableNames.AppearanceItemChanges,
 			["item_instance_id"],
-			InventoryTableNames.InventoryItemInstances,
+			ItemInstancesTableName,
 			["id"]);
 
 		CreateAppearanceForeignKeys("hair", CharacterTableNames.HairDefinitions, CharacterTableNames.HairInstances);
@@ -447,14 +388,14 @@ public sealed class CreateCharactersMigration : InventoryMigration
 			$"fk_character_{name}_definition",
 			definitionTable,
 			["item_definition_id"],
-			InventoryTableNames.InventoryItemDefinitions,
+			ItemDefinitionsTableName,
 			["id"]);
 
 		CreateForeignKeyIfMissing(
 			$"fk_character_{name}_instance",
 			instanceTable,
 			["item_instance_id"],
-			InventoryTableNames.InventoryItemInstances,
+			ItemInstancesTableName,
 			["id"]);
 	}
 

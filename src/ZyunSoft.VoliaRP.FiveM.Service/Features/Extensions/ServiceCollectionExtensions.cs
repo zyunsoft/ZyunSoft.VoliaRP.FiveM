@@ -1,4 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
@@ -22,6 +23,7 @@ internal static class ServiceCollectionExtensions
 		return services
 			.AddCore(configuration)
 			.AddCountries(configuration)
+			.AddClothing()
 			.AddCharacters()
 			.AddUsers()
 			.AddWeather(configuration);

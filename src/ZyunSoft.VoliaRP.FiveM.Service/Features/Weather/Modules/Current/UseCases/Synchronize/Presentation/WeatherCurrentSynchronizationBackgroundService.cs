@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.BackgroundServices;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.UseCases.Synchronize.Presentation;

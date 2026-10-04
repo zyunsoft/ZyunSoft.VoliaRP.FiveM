@@ -2,6 +2,8 @@ using System.Text.Json;
 
 using Microsoft.Extensions.Options;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence.Exceptions;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence;
 
 /// <summary>
@@ -90,16 +92,4 @@ internal abstract class WeatherApiClient(
 
 		return null;
 	}
-}
-
-internal sealed class WeatherApiException(
-	string message,
-	bool isTransient = false,
-	TimeSpan? retryAfter = null,
-	Exception? innerException = null)
-	: Exception(message, innerException)
-{
-	public bool IsTransient { get; } = isTransient;
-
-	public TimeSpan? RetryAfter { get; } = retryAfter;
 }

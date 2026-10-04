@@ -1,9 +1,8 @@
-using Dapper;
-
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence.Cache;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Persistence;
 
@@ -12,7 +11,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions
 /// </summary>
 internal sealed class CountryRestrictionPersistence(
 	NpgsqlDataSource dataSource,
-	CountryRestrictionCache cache) : ICountryRestrictionRepository
+	CountryRestrictionCache cache)
+	: PostgreSqlPersistenceBase(dataSource), ICountryRestrictionRepository
 {
 	private const string SelectSql = """
 		SELECT country_id AS CountryId, reason AS Reason
@@ -32,11 +32,10 @@ internal sealed class CountryRestrictionPersistence(
 				: null;
 		}
 
-		await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
-		CountryRestrictionModel? model = await connection.QuerySingleOrDefaultAsync<CountryRestrictionModel>(new CommandDefinition(
+		CountryRestrictionModel? model = await QuerySingleOrDefaultAsync<CountryRestrictionModel>(
 			SelectSql,
 			new { CountryId = countryId.Value },
-			cancellationToken: cancellationToken));
+			cancellationToken);
 
 		CountryRestriction? restriction = model?.ToDomain();
 

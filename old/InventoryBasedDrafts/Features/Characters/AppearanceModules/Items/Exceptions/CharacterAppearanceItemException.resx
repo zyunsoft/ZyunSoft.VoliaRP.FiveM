@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="CharacterAppearanceItemValueInvalid" xml:space="preserve"><value>Значення предмета зовнішності некоректне.</value></data>
+  <data name="CharacterAppearanceItemDataTypeInvalid" xml:space="preserve"><value>Дані зовнішності не відповідають типу предмета.</value></data>
+  <data name="CharacterAppearanceItemDataRequired" xml:space="preserve"><value>Дані предмета зовнішності є обов’язковими.</value></data>
+  <data name="CharacterAppearanceItemSlotRequired" xml:space="preserve"><value>Для активного предмета зовнішності потрібно вказати слот.</value></data>
+  <data name="CharacterAppearanceItemInventoryLocationInvalid" xml:space="preserve"><value>Предмет зовнішності не перебуває у відповідному інвентарі цього персонажа.</value></data>
+</root>

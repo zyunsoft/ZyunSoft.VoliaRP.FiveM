@@ -14,7 +14,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Play
 /// </summary>
 [Route("players/{playerId:long}")]
 public abstract class PlayerControllerBase(
-	UserRepository userRepository) : FiveMControllerBase
+	IUserRepository userRepository) : FiveMControllerBase
 {
 	/// <summary>
 	/// Отримує агрегат користувача за ідентифікатором маршруту.

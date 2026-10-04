@@ -14,7 +14,7 @@ internal static class ServiceCollectionExtensions
 		_ = services
 			.AddSerialization()
 			.AddSingleton<UserCache>();
-		_ = services.AddScoped<UserRepository, UserPersistence>();
+		_ = services.AddScoped<IUserRepository, UserPersistence>();
 
 		return services;
 	}

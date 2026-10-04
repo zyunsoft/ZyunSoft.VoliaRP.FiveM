@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Persistence.Cache;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Persistence.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Persistence;
 

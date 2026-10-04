@@ -1,6 +1,6 @@
 using System.Net;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Modules.Restrictions.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Policies.Access;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Presentation.Middleware;

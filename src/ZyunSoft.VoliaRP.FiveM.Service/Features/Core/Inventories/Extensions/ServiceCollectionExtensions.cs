@@ -1,13 +1,11 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Operations.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Policies.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Extensions;
 
 /// <summary>
-/// Реєструє залежності фічі інвентарів.
+/// Реєструє залежності ядра інвентаря.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
@@ -15,14 +13,8 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		_ = services.Configure<InventoryItemOwnershipOptions>(options =>
-			options.AddOwnerType(InventoryItemOwnerCodes.Item));
-		_ = services.AddScoped<InventoryResolver>();
-		_ = services.AddSingleton<InventoryFactory>();
-
 		return services
-			.AddPolicies()
-			.AddData()
+			.AddOperations()
 			.AddPersistence()
 			.AddModules();
 	}

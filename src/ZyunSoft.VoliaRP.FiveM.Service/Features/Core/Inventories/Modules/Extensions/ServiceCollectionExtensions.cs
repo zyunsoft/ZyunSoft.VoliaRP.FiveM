@@ -1,10 +1,9 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.OperationHistory.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Extensions;
 
 /// <summary>
-/// Прокидає залежності модулів інвентарів.
+/// Реєструє модулі ядра інвентаря.
 /// </summary>
 internal static class ServiceCollectionExtensions
 {
@@ -12,8 +11,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 
-		return services
-			.AddItems()
-			.AddOperationHistory();
+		return services.AddItems();
 	}
 }
