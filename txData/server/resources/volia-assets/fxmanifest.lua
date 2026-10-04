@@ -2,8 +2,34 @@ fx_version 'cerulean'
 game 'gta5'
 
 author 'ZyunSoft'
-description 'Статичні стрімінгові асети Volia RP'
+description 'Світові асети й профілі мапи Volia RP'
 version '0.1.0'
+
+dependencies {
+    'bob74_ipl',
+    'cayo-perico-ultimate',
+}
+
+client_scripts {
+    'client/core/map.lua',
+    'client/features/world/map/los-santos.lua',
+    'client/features/world/map/cayo-perico.lua',
+    'client/features/world/map/casino-roof.lua',
+    'client/features/world/map/prison.lua',
+    'client/features/world/map/terminal-boat.lua',
+    'client/features/world/map/cargo-ship.lua',
+    'client/features/world/map/port-cargo-ship.lua',
+    'client/features/world/map/port-turquoise-ship.lua',
+    'client/features/world/map/terminal-container-ship.lua',
+    'client/features/world/map/elysian-island-freighter.lua',
+    'client/features/world/map/elysian-island-port.lua',
+    'client/features/world/map/palmer-taylor-power-station.lua',
+    'client/features/world/map/heist-yacht.lua',
+    'client/features/world/map/paleto-bay-yacht.lua',
+    'client/features/world/map/kortz-center.lua',
+    'client/features/world/map/aircraft-carrier.lua',
+    'client/features/world/map/aircraft-carrier-zancudo.lua',
+}
 
 files {
     'stream_enhanced/**/*.ytyp'
