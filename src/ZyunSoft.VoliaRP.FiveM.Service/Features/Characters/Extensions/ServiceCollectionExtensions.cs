@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence.Extensions;
 
@@ -14,7 +13,6 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		return services
 			.AddPersistence()
-			.AddModules()
 			.AddOperations();
 	}
 }

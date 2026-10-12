@@ -3,7 +3,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
 /// <summary>
-/// Вага в грамах, яку ядро інвентаря використовує для підрахунків.
+/// Вага в грамах.
 /// </summary>
 public readonly record struct InventoryWeight
 {
@@ -33,30 +33,6 @@ public readonly record struct InventoryWeight
 	public static InventoryWeight Zero => default;
 
 	/// <summary>
-	/// Повертає вагу, помножену на коефіцієнт.
-	/// </summary>
-	/// <param name="factor">Невід'ємний коефіцієнт.</param>
-	/// <returns>Округлене до цілого грама значення.</returns>
-	/// <exception cref="InventoryWeightInvalidException">Коефіцієнт від'ємний або результат завеликий.</exception>
-	public InventoryWeight ScaleBy(decimal factor)
-	{
-		if (factor < 0)
-		{
-			throw new InventoryWeightInvalidException();
-		}
-
-		try
-		{
-			var scaledGrams = decimal.Round(Grams * factor, 0, MidpointRounding.AwayFromZero);
-			return new InventoryWeight(decimal.ToInt64(scaledGrams));
-		}
-		catch (OverflowException)
-		{
-			throw new InventoryWeightInvalidException();
-		}
-	}
-
-	/// <summary>
 	/// Додає дві ваги.
 	/// </summary>
 	public static InventoryWeight operator +(InventoryWeight left, InventoryWeight right)
@@ -72,16 +48,33 @@ public readonly record struct InventoryWeight
 	}
 
 	/// <summary>
-	/// Віднімає меншу або рівну вагу від більшої.
+	/// Віднімає одну вагу від іншої.
 	/// </summary>
-	/// <exception cref="InventoryWeightInvalidException">Результат був би від'ємним.</exception>
 	public static InventoryWeight operator -(InventoryWeight left, InventoryWeight right)
 	{
-		if (left.Grams < right.Grams)
+		if (right.Grams > left.Grams)
 		{
 			throw new InventoryWeightInvalidException();
 		}
 
 		return new InventoryWeight(left.Grams - right.Grams);
+	}
+
+	/// <summary>Множить вагу одиничного предмета на кількість.</summary>
+	public static InventoryWeight operator *(InventoryWeight weight, int quantity)
+	{
+		if (quantity < 0)
+		{
+			throw new InventoryWeightInvalidException();
+		}
+
+		try
+		{
+			return new InventoryWeight(checked(weight.Grams * quantity));
+		}
+		catch (OverflowException)
+		{
+			throw new InventoryWeightInvalidException();
+		}
 	}
 }

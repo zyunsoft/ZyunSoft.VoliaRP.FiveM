@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 using Microsoft.Extensions.Options;
@@ -11,7 +10,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Cache.Redis;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
 
 /// <summary>
-/// Redis-кеш персонажів за складеним ключем «користувач + позиція».
+/// Redis-кеш персонажів за ідентифікатором предмета.
 /// </summary>
 internal sealed class CharacterCache(
 	IConnectionMultiplexer connectionMultiplexer,
@@ -19,14 +18,13 @@ internal sealed class CharacterCache(
 	IOptions<CacheOptions> cacheOptions)
 	: RedisCache<CharacterModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
-	private const string KeyPrefix = "characters:v6:slot:";
+	private const string KeyPrefix = "characters:v7:item:";
 
 	internal Task<CharacterModel?> FindAsync(
-		long userId,
-		short slot,
+		Guid id,
 		CancellationToken cancellationToken = default)
 	{
-		return GetAsync(ComposeCharacterKey(userId, slot), cancellationToken);
+		return GetAsync(ComposeCharacterKey(id), cancellationToken);
 	}
 
 	internal Task StoreAsync(
@@ -40,7 +38,7 @@ internal sealed class CharacterCache(
 	protected override string GetModelKey(CharacterModel model)
 	{
 		ArgumentNullException.ThrowIfNull(model);
-		return ComposeCharacterKey(model.UserId, model.Slot);
+		return ComposeCharacterKey(model.Id);
 	}
 
 	protected override string GetModelKeyPrefix()
@@ -48,9 +46,8 @@ internal sealed class CharacterCache(
 		return KeyPrefix;
 	}
 
-	private string ComposeCharacterKey(long userId, short slot)
+	private string ComposeCharacterKey(Guid id)
 	{
-		return ComposeKey(
-			$"{KeyPrefix}{userId.ToString(CultureInfo.InvariantCulture)}:{slot.ToString(CultureInfo.InvariantCulture)}");
+		return ComposeKey($"{KeyPrefix}{id:N}");
 	}
 }

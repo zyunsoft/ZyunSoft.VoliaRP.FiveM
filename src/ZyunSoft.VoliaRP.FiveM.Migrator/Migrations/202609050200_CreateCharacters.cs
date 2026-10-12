@@ -4,14 +4,12 @@ using FluentMigrator;
 
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables;
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Characters;
-using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Clothing;
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations;
 
 /// <summary>
-/// Створює персонажів із ключем «користувач + позиція» та таблиці одягу.
+/// Створює специфічні дані персонажів, ідентифікованих предметами інвентаря.
 /// </summary>
 [Migration(202609050200)]
 public sealed class CreateCharactersMigration : DatabaseMigration
@@ -20,22 +18,11 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 	public override void Up()
 	{
 		CreateCharacters();
-		CreateClothingCatalogOptions();
-		CreateWearableItems();
-		CreateOutfits();
 	}
 
 	/// <inheritdoc />
 	public override void Down()
 	{
-		DeleteTableIfExists(CharacterTableNames.LegacyTattoos);
-		DeleteTableIfExists(ClothingTableNames.Items);
-		DeleteTableIfExists(ClothingTableNames.Outfits);
-		DeleteTableIfExists(ClothingTableNames.CatalogOptions);
-		DeleteTableIfExists("character_wearable_items");
-		DeleteTableIfExists("character_outfits");
-		DeleteTableIfExists("character_clothing_catalog_options");
-		DeleteTableIfExists("character_appearance_catalog_options");
 		DeleteTableIfExists(CharacterTableNames.Characters);
 	}
 
@@ -47,8 +34,7 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 		}
 
 		_ = Create.Table(CharacterTableNames.Characters)
-			.WithColumn("user_id").AsInt64().NotNullable()
-			.WithColumn("slot").AsInt16().NotNullable()
+			.WithColumn("item_id").AsGuid().NotNullable()
 			.WithColumn("first_name").AsString(64).NotNullable()
 			.WithColumn("last_name").AsString(64).NotNullable()
 			.WithColumn("gender").AsInt16().NotNullable()
@@ -134,11 +120,11 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 
 		_ = Create.PrimaryKey("pk_characters")
 			.OnTable(CharacterTableNames.Characters)
-			.Columns("user_id", "slot");
+			.Column("item_id");
 
-		_ = Create.ForeignKey("fk_characters_user")
-			.FromTable(CharacterTableNames.Characters).ForeignColumn("user_id")
-			.ToTable(UserTableNames.Users).PrimaryColumn("id").OnDelete(Rule.Cascade);
+		_ = Create.ForeignKey("fk_characters_inventory_item")
+			.FromTable(CharacterTableNames.Characters).ForeignColumn("item_id")
+			.ToTable(InventoryTableNames.Items).PrimaryColumn("id").OnDelete(Rule.Cascade);
 
 		_ = Create.Index("ix_characters_status")
 			.OnTable(CharacterTableNames.Characters)
@@ -146,7 +132,6 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 
 		ExecuteSql($"""
 			ALTER TABLE {CharacterTableNames.Characters}
-			ADD CONSTRAINT ck_characters_slot CHECK (slot IN (1, 2, 3)),
 			ADD CONSTRAINT ck_characters_gender CHECK (gender IN (1, 2)),
 			ADD CONSTRAINT ck_characters_status CHECK (status IN (1, 2)),
 			ADD CONSTRAINT ck_characters_heading CHECK (position_heading >= 0 AND position_heading < 360),
@@ -246,103 +231,6 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 					OR appearance_skin_mole_code IS NOT NULL AND length(trim(appearance_skin_mole_code)) BETWEEN 1 AND 128
 					AND appearance_skin_mole_opacity IS NOT NULL AND appearance_skin_mole_opacity BETWEEN 0 AND 1)
 			);
-			""");
-	}
-
-	private void CreateClothingCatalogOptions()
-	{
-		if (Schema.Table(ClothingTableNames.CatalogOptions).Exists())
-		{
-			return;
-		}
-
-		_ = Create.Table(ClothingTableNames.CatalogOptions)
-			.WithColumn("id").AsInt64().PrimaryKey().Identity()
-			.WithColumn("type").AsInt16().NotNullable()
-			.WithColumn("code").AsString(128).NotNullable()
-			.WithColumn("name").AsString(128).NotNullable()
-			.WithColumn("collection_code").AsString(100).NotNullable()
-			.WithColumn("data").AsCustom("jsonb").NotNullable()
-			.WithColumn("is_enabled").AsBoolean().NotNullable().WithDefaultValue(true);
-
-		_ = Create.Index("ux_clothing_catalog_options_type_collection_code")
-			.OnTable(ClothingTableNames.CatalogOptions)
-			.OnColumn("type").Ascending()
-			.OnColumn("collection_code").Ascending()
-			.OnColumn("code").Ascending()
-			.WithOptions().Unique();
-
-		_ = Create.Index("ix_clothing_catalog_options_type_id")
-			.OnTable(ClothingTableNames.CatalogOptions)
-			.OnColumn("type").Ascending()
-			.OnColumn("id").Ascending();
-
-		ExecuteSql($"""
-			ALTER TABLE {ClothingTableNames.CatalogOptions}
-			ADD CONSTRAINT ck_clothing_catalog_options_type CHECK (type BETWEEN 1 AND 15),
-			ADD CONSTRAINT ck_clothing_catalog_options_code CHECK (length(trim(code)) > 0),
-			ADD CONSTRAINT ck_clothing_catalog_options_name CHECK (length(trim(name)) > 0),
-			ADD CONSTRAINT ck_clothing_catalog_options_data_object CHECK (jsonb_typeof(data) = 'object');
-			""");
-	}
-
-	private void CreateOutfits()
-	{
-		if (Schema.Table(ClothingTableNames.Outfits).Exists())
-		{
-			return;
-		}
-
-		_ = Create.Table(ClothingTableNames.Outfits)
-			.WithColumn("item_id").AsInt64().NotNullable().PrimaryKey()
-			.WithColumn("name").AsString(64).NotNullable();
-
-		CreateForeignKeyIfMissing(
-			"fk_clothing_outfits_inventory_item",
-			ClothingTableNames.Outfits,
-			["item_id"],
-			InventoryTableNames.Items,
-			["id"]);
-
-		ExecuteSql($"""
-			ALTER TABLE {ClothingTableNames.Outfits}
-			ADD CONSTRAINT ck_clothing_outfits_name CHECK (length(trim(name)) BETWEEN 1 AND 64);
-			""");
-	}
-
-	private void CreateWearableItems()
-	{
-		if (Schema.Table(ClothingTableNames.Items).Exists())
-		{
-			return;
-		}
-
-		_ = Create.Table(ClothingTableNames.Items)
-			.WithColumn("item_id").AsInt64().NotNullable().PrimaryKey()
-			.WithColumn("catalog_type").AsInt16().NotNullable()
-			.WithColumn("collection_code").AsString(100).NotNullable()
-			.WithColumn("catalog_code").AsString(128).NotNullable()
-			.WithColumn("variation_code").AsString(64).Nullable();
-
-		CreateForeignKeyIfMissing(
-			"fk_clothing_items_inventory_item",
-			ClothingTableNames.Items,
-			["item_id"],
-			InventoryTableNames.Items,
-			["id"]);
-
-		CreateForeignKeyIfMissing(
-			"fk_clothing_items_catalog_option",
-			ClothingTableNames.Items,
-			["catalog_type", "collection_code", "catalog_code"],
-			ClothingTableNames.CatalogOptions,
-			["type", "collection_code", "code"]);
-
-		ExecuteSql($"""
-			ALTER TABLE {ClothingTableNames.Items}
-			ADD CONSTRAINT ck_clothing_items_catalog_type CHECK (catalog_type BETWEEN 1 AND 15),
-			ADD CONSTRAINT ck_clothing_items_variation
-				CHECK (variation_code IS NULL OR length(trim(variation_code)) BETWEEN 1 AND 64);
 			""");
 	}
 }

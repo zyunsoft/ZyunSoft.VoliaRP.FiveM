@@ -1,13 +1,13 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 /// <summary>
-/// Повна модель користувача у форматі persistence-рівня.
+/// Модель користувача для API та відновлення з персісту.
 /// </summary>
 public class UserModel
 {
-	public long Id { get; init; }
+	public Guid UserId { get; init; }
 
 	public string FiveM { get; init; } = string.Empty;
 
@@ -22,13 +22,8 @@ public class UserModel
 	internal User ToDomain()
 	{
 		return new User(
-			new UserId(Id),
-			new UserData(
-				FiveM,
-				License,
-				Discord,
-				CreatedAt,
-				UpdatedAt));
+			UserId,
+			new UserData(FiveM, License, Discord, CreatedAt, UpdatedAt));
 	}
 
 	internal static UserModel FromDomain(User user)
@@ -37,7 +32,7 @@ public class UserModel
 
 		return new UserModel
 		{
-			Id = user.Id.Value,
+			UserId = user.Id,
 			FiveM = user.Data.FiveM,
 			License = user.Data.License,
 			Discord = user.Data.Discord,

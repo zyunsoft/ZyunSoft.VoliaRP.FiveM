@@ -1,48 +1,44 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Modules.Catalogs.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Modules.Catalogs.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
 
-/// <summary>Предмет одягу з посиланням на запис каталогу та вибраною варіацією.</summary>
+/// <summary>
+/// Предмет одягу, який займає унікальний типізований слот аутфіта.
+/// </summary>
 public sealed class ClothingItem : InventoryItem
 {
-	/// <summary>Створює предмет за зареєстрованою позицією каталогу.</summary>
-	public ClothingItem(
-		InventoryItemId id,
-		ClothingCatalogOption catalogOption,
-		string? variationCode = null)
-		: this(id, CreateKey(catalogOption), variationCode)
+	private readonly InventoryItemTemplate template;
+
+	/// <summary>Створює новий предмет одягу за його визначенням.</summary>
+	public ClothingItem(ClothingItemDefinition definition)
+		: this(Guid.NewGuid(), definition)
 	{
-		if (variationCode is not null
-			&& catalogOption.Definition.FindVariation(variationCode) is null)
-		{
-			throw new ClothingCatalogVariationNotFoundException();
-		}
 	}
 
-	internal ClothingItem(
-		InventoryItemId id,
-		ClothingCatalogKey catalogKey,
-		string? variationCode)
-		: base(id, catalogKey.Type.ItemType)
+	/// <summary>Відновлює предмет одягу зі збереженим визначенням і кількістю.</summary>
+	internal ClothingItem(Guid id, ClothingItemDefinition definition, int quantity = 1)
+		: base(
+			id,
+			(definition ?? throw new ArgumentNullException(nameof(definition))).InventoryTemplate,
+			quantity)
 	{
-		CatalogKey = catalogKey;
-		VariationCode = string.IsNullOrWhiteSpace(variationCode) ? null : variationCode.Trim();
+		Type = definition.Type;
+		template = definition.InventoryTemplate;
 	}
 
-	/// <summary>Ключ зареєстрованої речі у відповідному каталозі одягу.</summary>
-	public ClothingCatalogKey CatalogKey { get; }
+	/// <summary>Тип одягу та слот, у якому його можна розмістити.</summary>
+	public ClothingType Type { get; }
 
-	/// <summary>Обрана варіація або <see langword="null"/> для базового стану.</summary>
-	public string? VariationCode { get; }
+	/// <summary>Глобально унікальний код шаблону з каталогу FiveM.</summary>
+	public CatalogCode Code => template.Code;
 
-	private static ClothingCatalogKey CreateKey(ClothingCatalogOption catalogOption)
+	/// <inheritdoc />
+	protected override InventoryWeight CalculateWeight(int quantity)
 	{
-		ArgumentNullException.ThrowIfNull(catalogOption);
-		return new ClothingCatalogKey(
-			catalogOption.Type,
-			catalogOption.CollectionCode,
-			catalogOption.Code);
+		return template.Weight * quantity;
 	}
 }

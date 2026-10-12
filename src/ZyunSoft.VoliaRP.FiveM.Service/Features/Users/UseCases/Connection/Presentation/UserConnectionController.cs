@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Presentation;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Connection.Presentation;

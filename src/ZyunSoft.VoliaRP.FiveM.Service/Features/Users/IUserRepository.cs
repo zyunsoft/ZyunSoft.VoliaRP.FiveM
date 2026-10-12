@@ -1,3 +1,5 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
@@ -11,7 +13,7 @@ public interface IUserRepository
 	/// Знаходить користувача за внутрішнім ідентифікатором.
 	/// </summary>
 	Task<User?> FindByIdAsync(
-		UserId id,
+		Guid id,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>
@@ -47,10 +49,18 @@ public interface IUserRepository
 		User user,
 		CancellationToken cancellationToken = default);
 
+	/// <summary>Зберігає змінене дерево інвентаря користувача та запис операції.</summary>
+	Task SaveInventoryAsync(
+		User user,
+		IReadOnlyCollection<Inventory> changedInventories,
+		InventoryOperationContext context,
+		IReadOnlyCollection<InventoryOperationItemChange> changes,
+		CancellationToken cancellationToken = default);
+
 	/// <summary>
 	/// Видаляє користувача.
 	/// </summary>
 	Task DeleteAsync(
-		UserId id,
+		Guid id,
 		CancellationToken cancellationToken = default);
 }

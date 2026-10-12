@@ -1,17 +1,26 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Modules.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 
 /// <summary>
-/// Агрегат персонажа з ідентичністю «користувач + позиція».
+/// Агрегат персонажа, який є предметом і водночас інвентарем.
 /// </summary>
-public sealed class Character
+public sealed class Character : Inventory
 {
+	public const int OutfitSlot = 1;
+	public const int FirstPocketSlot = 2;
+	public const int PocketSlotCount = 10;
+	public const int LastPocketSlot = FirstPocketSlot + PocketSlotCount - 1;
+
 	private Character(
-		UserId userId,
-		CharacterSlot slot,
+		Guid id,
+		long inventoryRevision,
 		CharacterName name,
 		CharacterGender gender,
 		CharacterStatus status,
@@ -19,9 +28,8 @@ public sealed class Character
 		CharacterAppearances appearances,
 		DateTimeOffset createdAt,
 		DateTimeOffset updatedAt)
+		: base(id, InventoryOwnerTypeCodes.Character, inventoryRevision)
 	{
-		ArgumentNullException.ThrowIfNull(userId);
-		ArgumentNullException.ThrowIfNull(slot);
 		ArgumentNullException.ThrowIfNull(name);
 		ArgumentNullException.ThrowIfNull(appearances);
 
@@ -35,9 +43,6 @@ public sealed class Character
 			throw new CharacterStatusInvalidException();
 		}
 
-		UserId = userId;
-		Slot = slot;
-		Inventory = new CharacterInventory(userId, slot);
 		Name = name;
 		Gender = gender;
 		Status = status;
@@ -46,21 +51,6 @@ public sealed class Character
 		CreatedAt = createdAt;
 		UpdatedAt = updatedAt;
 	}
-
-	/// <summary>
-	/// Ідентифікатор користувача-власника персонажа.
-	/// </summary>
-	public UserId UserId { get; }
-
-	/// <summary>
-	/// Позиція персонажа у списку користувача.
-	/// </summary>
-	public CharacterSlot Slot { get; }
-
-	/// <summary>
-	/// Єдиний інвентар персонажа з комплектом одягу та кишенями.
-	/// </summary>
-	public CharacterInventory Inventory { get; }
 
 	/// <summary>
 	/// Ім’я та прізвище персонажа.
@@ -97,19 +87,57 @@ public sealed class Character
 	/// </summary>
 	public DateTimeOffset UpdatedAt { get; private set; }
 
+	/// <summary>Повертає вдягнений аутфіт або <see langword="null"/>, якщо слот порожній.</summary>
+	public Outfit? GetOutfit()
+	{
+		return GetItem(OutfitSlot) as Outfit;
+	}
+
+	/// <summary>Розміщує аутфіт у слоті активного комплекту.</summary>
+	public InventoryOperationItemChange SetOutfit(Outfit outfit)
+	{
+		ArgumentNullException.ThrowIfNull(outfit);
+		return PlaceItem(OutfitSlot, outfit);
+	}
+
+	/// <summary>Екіпірує аутфіт із кишені, поклавши попередній активний аутфіт на його місце.</summary>
+	public IReadOnlyList<InventoryOperationItemChange> EquipOutfitFromPocket(int pocketSlot)
+	{
+		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not Outfit)
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		return GetOutfit() is null
+			? [MoveItemTo(this, pocketSlot, OutfitSlot)]
+			: SwapItemsWith(this, pocketSlot, OutfitSlot);
+	}
+
+	/// <summary>Повертає перший вільний слот кишені.</summary>
+	public int GetFreePocketSlot()
+	{
+		for (var slot = FirstPocketSlot; slot <= LastPocketSlot; slot++)
+		{
+			if (GetItem(slot) is null)
+			{
+				return slot;
+			}
+		}
+
+		throw new InventoryFullException();
+	}
+
 	/// <summary>
 	/// Створює персонажа у початковому стані.
 	/// </summary>
 	public static Character Create(
-		UserId userId,
-		CharacterSlot slot,
 		CharacterName name,
 		CharacterGender gender,
 		DateTimeOffset now)
 	{
 		return new Character(
-			userId,
-			slot,
+			Guid.NewGuid(),
+			0,
 			name,
 			gender,
 			CharacterStatus.Creating,
@@ -123,8 +151,8 @@ public sealed class Character
 	/// Відновлює персонажа зі збережених даних.
 	/// </summary>
 	internal static Character Restore(
-		UserId userId,
-		CharacterSlot slot,
+		Guid id,
+		long inventoryRevision,
 		CharacterName name,
 		CharacterGender gender,
 		CharacterStatus status,
@@ -134,8 +162,8 @@ public sealed class Character
 		DateTimeOffset updatedAt)
 	{
 		return new Character(
-			userId,
-			slot,
+			id,
+			inventoryRevision,
 			name,
 			gender,
 			status,
@@ -222,5 +250,16 @@ public sealed class Character
 
 		Status = CharacterStatus.Ready;
 		UpdatedAt = now;
+	}
+
+	/// <inheritdoc />
+	protected override int? MaximumSlotCount => LastPocketSlot;
+
+	/// <inheritdoc />
+	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
+	{
+		return slot == OutfitSlot
+			? item is Outfit
+			: slot is >= FirstPocketSlot and <= LastPocketSlot;
 	}
 }

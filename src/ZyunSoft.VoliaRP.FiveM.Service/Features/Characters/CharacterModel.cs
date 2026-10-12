@@ -2,7 +2,6 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 
@@ -11,8 +10,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 /// </summary>
 internal sealed class CharacterModel
 {
-	public long UserId { get; init; }
-	public short Slot { get; init; }
+	public Guid Id { get; init; }
 	public string FirstName { get; init; } = string.Empty;
 	public string LastName { get; init; } = string.Empty;
 	public short Gender { get; init; }
@@ -98,14 +96,6 @@ internal sealed class CharacterModel
 
 	internal Character ToDomain()
 	{
-		CharacterSlot slot = Slot switch
-		{
-			1 => CharacterSlot.First,
-			2 => CharacterSlot.Second,
-			3 => CharacterSlot.Third,
-			_ => throw new CharacterSlotInvalidException()
-		};
-
 		CharacterAppearances appearances = CharacterAppearances.Create(
 			new CharacterAppearanceHeritage(AppearanceHeadShapeFirstId),
 			new CharacterAppearanceHeritage(AppearanceHeadShapeSecondId),
@@ -181,8 +171,8 @@ internal sealed class CharacterModel
 			CreateSkinLayer(AppearanceSkinAddBodyBlemishesCode, AppearanceSkinAddBodyBlemishesOpacity));
 
 		return Character.Restore(
-			new UserId(UserId),
-			slot,
+			Id,
+			0,
 			new CharacterName(FirstName, LastName),
 			(CharacterGender)Gender,
 			(CharacterStatus)Status,
@@ -197,8 +187,7 @@ internal sealed class CharacterModel
 		ArgumentNullException.ThrowIfNull(character);
 		return new CharacterModel
 		{
-			UserId = character.UserId.Value,
-			Slot = character.Slot.Value,
+			Id = character.Id,
 			FirstName = character.Name.FirstName,
 			LastName = character.Name.LastName,
 			Gender = (short)character.Gender,

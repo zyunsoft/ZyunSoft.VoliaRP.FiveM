@@ -1,9 +1,6 @@
-using System.Globalization;
-
 using Microsoft.AspNetCore.Mvc;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Presentation.Authentication.ServiceApi;
 
@@ -12,7 +9,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.Play
 /// <summary>
 /// Базовий контролер API-ресурсів конкретного гравця.
 /// </summary>
-[Route("players/{playerId:long}")]
+[Route("players/{playerId:guid}")]
 public abstract class PlayerControllerBase(
 	IUserRepository userRepository) : FiveMControllerBase
 {
@@ -20,21 +17,18 @@ public abstract class PlayerControllerBase(
 	/// Отримує агрегат користувача за ідентифікатором маршруту.
 	/// </summary>
 	protected async Task<User> ResolvePlayerAsync(
-		long playerId,
+		Guid playerId,
 		CancellationToken cancellationToken = default)
 	{
-		if (!long.TryParse(
+		if (!Guid.TryParse(
 			User.FindFirst(ServiceApiAuthenticationDefaults.UserIdClaimType)?.Value,
-			NumberStyles.None,
-			CultureInfo.InvariantCulture,
-			out var authenticatedUserId)
+			out Guid authenticatedUserId)
 			|| authenticatedUserId != playerId)
 		{
 			throw new UserAccessDeniedException();
 		}
 
-		UserId id = new(playerId);
-		return await userRepository.FindByIdAsync(id, cancellationToken)
+		return await userRepository.FindByIdAsync(playerId, cancellationToken)
 			?? throw new UserRequiredException();
 	}
 }

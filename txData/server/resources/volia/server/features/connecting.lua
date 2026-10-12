@@ -6,7 +6,7 @@ local connections = {}
 local pendingConnections = {}
 
 ---@class PlayerConnectionResponse
----@field userId integer
+---@field userId string
 ---@field characters table[]
 
 ---@param identifiers VoliaPlayerIdentifierMap

@@ -1,8 +1,11 @@
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
@@ -13,11 +16,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 internal sealed class UserPersistence(
 	NpgsqlDataSource dataSource,
 	UserCache userCache,
+	ICharacterRepository characterRepository,
 	PostgreSqlTransaction postgreSqlTransaction)
-	: PostgreSqlPersistenceBase(dataSource, postgreSqlTransaction), IUserRepository
+	: InventoryPersistenceBase(dataSource, postgreSqlTransaction), IUserRepository
 {
 	private const string SelectFields = """
-		id AS Id,
+		inventory_id AS UserId,
 		fivem AS FiveM,
 		license AS License,
 		discord AS Discord,
@@ -28,7 +32,7 @@ internal sealed class UserPersistence(
 	private const string SelectByIdSql = $"""
 		SELECT {SelectFields}
 		FROM users
-		WHERE id = @Id;
+		WHERE inventory_id = @Id;
 		""";
 
 	private const string SelectByLicenseSql = $"""
@@ -47,6 +51,7 @@ internal sealed class UserPersistence(
 
 	private const string InsertSql = """
 		INSERT INTO users (
+			inventory_id,
 			fivem,
 			license,
 			discord,
@@ -54,13 +59,14 @@ internal sealed class UserPersistence(
 			updated_at
 		)
 		VALUES (
+			@InventoryId,
 			@FiveM,
 			@License,
 			@Discord,
 			@CreatedAt,
 			@UpdatedAt
 		)
-		RETURNING id;
+		RETURNING inventory_id;
 		""";
 
 	private const string UpdateSql = """
@@ -70,25 +76,28 @@ internal sealed class UserPersistence(
 			license = @License,
 			discord = @Discord,
 			updated_at = @UpdatedAt
-		WHERE id = @Id
-		RETURNING id;
+		WHERE inventory_id = @UserId
+		RETURNING inventory_id;
 		""";
 
 	private const string DeleteSql = """
 		DELETE FROM users
+		WHERE inventory_id = @Id;
+		""";
+
+	private const string DeleteInventoryRootSql = """
+		DELETE FROM inventory_items
 		WHERE id = @Id;
 		""";
 
 	public async Task<User?> FindByIdAsync(
-		UserId id,
+		Guid id,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(id);
-
-		UserModel? cachedModel = await userCache.FindByIdAsync(id.Value, cancellationToken);
+		UserModel? cachedModel = await userCache.FindByIdAsync(id, cancellationToken);
 		return cachedModel is not null
-			? cachedModel.ToDomain()
-			: await FindAndCacheAsync(SelectByIdSql, new { Id = id.Value }, cancellationToken);
+			? await RestoreUserAsync(cachedModel, cancellationToken)
+			: await FindAndCacheAsync(SelectByIdSql, new { Id = id }, cancellationToken);
 	}
 
 	public Task<User?> FindByLicenseAsync(
@@ -126,7 +135,13 @@ internal sealed class UserPersistence(
 			await userCache.StoreAsync(model, cancellationToken);
 		}
 
-		return [.. models.Select(static model => model.ToDomain())];
+		List<User> users = new(models.Count);
+		foreach (UserModel model in models)
+		{
+			users.Add(await RestoreUserAsync(model, cancellationToken));
+		}
+
+		return users;
 	}
 
 	public Task<User> CreateAsync(
@@ -151,7 +166,7 @@ internal sealed class UserPersistence(
 		{
 			try
 			{
-				_ = await QuerySingleAsync<long>(
+				_ = await QuerySingleAsync<Guid>(
 					UpdateSql,
 					model,
 					transactionCancellationToken);
@@ -167,20 +182,50 @@ internal sealed class UserPersistence(
 		}, cancellationToken);
 	}
 
-	public Task DeleteAsync(
-		UserId id,
+	public Task SaveInventoryAsync(
+		User user,
+		IReadOnlyCollection<Inventory> changedInventories,
+		InventoryOperationContext context,
+		IReadOnlyCollection<InventoryOperationItemChange> changes,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(id);
+		ArgumentNullException.ThrowIfNull(user);
+		ArgumentNullException.ThrowIfNull(changedInventories);
+		ArgumentNullException.ThrowIfNull(changes);
+		if (changedInventories.Any(inventory => inventory.RootInventory.Id != user.Id))
+		{
+			throw new ArgumentException(
+				"Зберігати через репозиторій користувача можна лише його дерево інвентаря.",
+				nameof(changedInventories));
+		}
 
+		return ExecuteInTransactionAsync(
+			(_, _, transactionCancellationToken) => SaveInventoriesAndOperationAsync(
+				changedInventories,
+				context,
+				changes,
+				transactionCancellationToken),
+			cancellationToken);
+	}
+
+	public Task DeleteAsync(
+		Guid id,
+		CancellationToken cancellationToken = default)
+	{
 		return ExecuteInTransactionAsync(async (_, _, transactionCancellationToken) =>
 		{
+			await DeleteInventoryTreeItemsAsync(id, transactionCancellationToken);
+
 			_ = await ExecuteAsync(
 				DeleteSql,
-				new { Id = id.Value },
+				new { Id = id },
+				transactionCancellationToken);
+			_ = await ExecuteAsync(
+				DeleteInventoryRootSql,
+				new { Id = id },
 				transactionCancellationToken);
 
-			UnitOfWork.RegisterPostCommit(() => userCache.RemoveByIdAsync(id.Value, CancellationToken.None));
+			UnitOfWork.RegisterPostCommit(() => userCache.RemoveByIdAsync(id, CancellationToken.None));
 		}, cancellationToken);
 	}
 
@@ -188,8 +233,11 @@ internal sealed class UserPersistence(
 		UserData data,
 		CancellationToken cancellationToken)
 	{
+		User user = new(data);
+		await SaveInventoryAsync(user, cancellationToken);
 		var parameters = new
 		{
+			InventoryId = user.Id,
 			data.FiveM,
 			data.License,
 			data.Discord,
@@ -197,10 +245,9 @@ internal sealed class UserPersistence(
 			data.UpdatedAt
 		};
 
-		long insertedId;
 		try
 		{
-			insertedId = await QuerySingleAsync<long>(
+			_ = await QuerySingleAsync<Guid>(
 				InsertSql,
 				parameters,
 				cancellationToken);
@@ -212,9 +259,9 @@ internal sealed class UserPersistence(
 			throw new UserIdentifierAlreadyAssignedException();
 		}
 
-		UserModel savedModel = UserModel.FromDomain(new User(new UserId(insertedId), data));
+		UserModel savedModel = UserModel.FromDomain(user);
 		UnitOfWork.RegisterPostCommit(() => userCache.StoreAsync(savedModel, CancellationToken.None));
-		return savedModel.ToDomain();
+		return user;
 	}
 
 	private async Task<User?> FindAndCacheAsync(
@@ -222,7 +269,10 @@ internal sealed class UserPersistence(
 		object parameters,
 		CancellationToken cancellationToken)
 	{
-		UserModel? model = await QuerySingleOrDefaultAsync<UserModel>(sql, parameters, cancellationToken);
+		UserModel? model = await QuerySingleOrDefaultAsync<UserModel>(
+			sql,
+			parameters,
+			cancellationToken);
 
 		if (model is null)
 		{
@@ -230,6 +280,18 @@ internal sealed class UserPersistence(
 		}
 
 		await userCache.StoreAsync(model, cancellationToken);
-		return model.ToDomain();
+		return await RestoreUserAsync(model, cancellationToken);
+	}
+
+	private async Task<User> RestoreUserAsync(
+		UserModel model,
+		CancellationToken cancellationToken)
+	{
+		User user = model.ToDomain();
+		await LoadInventoryTreeAsync(user, async (itemId, _, token) =>
+			await characterRepository.FindByIdAsync(itemId, token)
+				?? throw new InvalidOperationException($"Персонаж-предмет {itemId} не знайдений."),
+			cancellationToken);
+		return user;
 	}
 }

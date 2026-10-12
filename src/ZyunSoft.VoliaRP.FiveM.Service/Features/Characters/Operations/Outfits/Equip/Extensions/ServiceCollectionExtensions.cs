@@ -1,8 +1,6 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Outfits.Equip.Extensions;
 
-/// <summary>
-/// Реєструє операцію екіпірування outfit персонажа.
-/// </summary>
+/// <summary>Реєструє операцію екіпірування аутфіта персонажа.</summary>
 internal static class ServiceCollectionExtensions
 {
 	internal static IServiceCollection AddEquip(this IServiceCollection services)

@@ -4,4 +4,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="ClothingTypeInvalid" xml:space="preserve"><value>Тип одягу не підтримується.</value></data>
+  <data name="ClothingItemDefinitionNotFound" xml:space="preserve"><value>Для коду предмета не знайдено визначення одягу.</value></data>
+  <data name="OutfitNameInvalid" xml:space="preserve"><value>Назва аутфіта має містити від 1 до 64 символів.</value></data>
 </root>

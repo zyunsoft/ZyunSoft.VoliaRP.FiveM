@@ -1,24 +1,25 @@
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
 
 /// <summary>
-/// PostgreSQL-збереження персонажів за складеним ключем «користувач + слот».
+/// PostgreSQL-збереження даних персонажа за ідентифікатором предмета.
 /// </summary>
 internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
-	CharacterCache characterCache)
-	: PostgreSqlPersistenceBase(dataSource, transaction), ICharacterRepository
+	CharacterCache characterCache,
+	IOutfitRepository outfitRepository,
+	IClothingItemRepository clothingItemRepository)
+	: InventoryPersistenceBase(dataSource, transaction), ICharacterRepository
 {
 	private const string SelectFields = """
-		user_id AS UserId,
-		slot AS Slot,
+		item_id AS Id,
 		first_name AS FirstName,
 		last_name AS LastName,
 		gender AS Gender,
@@ -106,20 +107,12 @@ internal sealed class CharacterPersistence(
 	private const string FindSql = $"""
 		SELECT {SelectFields}
 		FROM characters
-		WHERE user_id = @UserId AND slot = @Slot;
-		""";
-
-	private const string GetByUserSql = $"""
-		SELECT {SelectFields}
-		FROM characters
-		WHERE user_id = @UserId
-		ORDER BY slot;
+		WHERE item_id = @Id;
 		""";
 
 	private const string InsertSql = """
 		INSERT INTO characters (
-			user_id,
-			slot,
+			item_id,
 			first_name,
 			last_name,
 			gender,
@@ -204,8 +197,7 @@ internal sealed class CharacterPersistence(
 			updated_at
 		)
 		VALUES (
-			@UserId,
-			@Slot,
+			@Id,
 			@FirstName,
 			@LastName,
 			@Gender,
@@ -375,38 +367,30 @@ internal sealed class CharacterPersistence(
 			appearance_chest_hair_opacity = @AppearanceChestHairOpacity,
 			appearance_tattoo_codes = @AppearanceTattooCodes,
 			updated_at = @UpdatedAt
-		WHERE user_id = @UserId AND slot = @Slot;
+		WHERE item_id = @Id;
 		""";
 
-	private const string LockForInventoryOperationSql = """
-		SELECT user_id
-		FROM characters
-		WHERE user_id = @UserId AND slot = @Slot
-		FOR UPDATE;
-		""";
-
-	public async Task<Character?> FindAsync(
-		UserId userId,
-		CharacterSlot slot,
+	public async Task<Character?> FindByIdAsync(
+		Guid id,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(userId);
-		ArgumentNullException.ThrowIfNull(slot);
+		if (id == Guid.Empty)
+		{
+			throw new ArgumentException("Ідентифікатор персонажа не може бути порожнім.", nameof(id));
+		}
+
 		if (UnitOfWork.Connection is null)
 		{
-			CharacterModel? cachedModel = await characterCache.FindAsync(
-				userId.Value,
-				slot.Value,
-				cancellationToken);
+			CharacterModel? cachedModel = await characterCache.FindAsync(id, cancellationToken);
 			if (cachedModel is not null)
 			{
-				return cachedModel.ToDomain();
+				return await RestoreInventoryAsync(cachedModel.ToDomain(), cancellationToken);
 			}
 		}
 
 		CharacterModel? model = await QuerySingleOrDefaultAsync<CharacterModel>(
 			FindSql,
-			new { UserId = userId.Value, Slot = slot.Value },
+			new { Id = id },
 			cancellationToken);
 		if (model is not null)
 		{
@@ -416,24 +400,9 @@ internal sealed class CharacterPersistence(
 			}
 		}
 
-		return model?.ToDomain();
-	}
-
-	public async Task<IReadOnlyList<Character>> GetByUserAsync(
-		UserId userId,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(userId);
-		IReadOnlyList<CharacterModel> models = await QueryManyAsync<CharacterModel>(
-			GetByUserSql,
-			new { UserId = userId.Value },
-			cancellationToken);
-		if (models.Count == 0)
-		{
-			return [];
-		}
-
-		return [.. models.Select(static model => model.ToDomain())];
+		return model is null
+			? null
+			: await RestoreInventoryAsync(model.ToDomain(), cancellationToken);
 	}
 
 	public Task CreateAsync(
@@ -444,21 +413,31 @@ internal sealed class CharacterPersistence(
 		return ExecuteInTransactionAsync(async (connection, databaseTransaction, transactionCancellationToken) =>
 		{
 			CharacterModel model = CharacterModel.FromDomain(character);
-			try
-			{
-				_ = await ExecuteAsync(
-					InsertSql,
-					model,
-					transactionCancellationToken);
-				UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
-			}
-			catch (PostgresException exception) when (
-				exception.SqlState == PostgresErrorCodes.UniqueViolation
-				&& exception.ConstraintName == "pk_characters")
-			{
-				throw new CharacterSlotOccupiedException();
-			}
+			_ = await ExecuteAsync(
+				InsertSql,
+				model,
+				transactionCancellationToken);
+			UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
 		}, cancellationToken);
+	}
+
+	private async Task<Character> RestoreInventoryAsync(Character character, CancellationToken cancellationToken)
+	{
+		await LoadInventoryTreeAsync(
+			character,
+			async (itemId, quantity, token) =>
+			{
+				Outfit? outfit = await outfitRepository.FindByIdAsync(itemId, token);
+				if (outfit is not null)
+				{
+					return outfit;
+				}
+
+				return await clothingItemRepository.FindByIdAsync(itemId, quantity, token)
+					?? throw new InvalidOperationException($"Предмет інвентаря {itemId} не знайдений.");
+			},
+			cancellationToken);
+		return character;
 	}
 
 	public Task SaveAsync(
@@ -479,21 +458,4 @@ internal sealed class CharacterPersistence(
 			}
 		}, cancellationToken);
 	}
-
-	public Task LockForInventoryOperationAsync(
-		UserId userId,
-		CharacterSlot slot,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(userId);
-		ArgumentNullException.ThrowIfNull(slot);
-		return ExecuteInTransactionAsync(async (_, _, transactionCancellationToken) =>
-		{
-			long? lockedUserId = await QuerySingleOrDefaultAsync<long?>(
-				LockForInventoryOperationSql,
-				new { UserId = userId.Value, Slot = slot.Value },
-				transactionCancellationToken) ?? throw new CharacterNotFoundException();
-		}, cancellationToken);
-	}
-
 }

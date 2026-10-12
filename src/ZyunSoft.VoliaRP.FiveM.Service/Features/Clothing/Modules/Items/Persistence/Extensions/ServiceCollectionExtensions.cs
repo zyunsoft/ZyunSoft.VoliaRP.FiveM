@@ -1,10 +1,6 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Repositories;
-
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Persistence.Extensions;
 
-/// <summary>
-/// Реєструє PostgreSQL-збереження окремих предметів одягу.
-/// </summary>
+/// <summary>Реєструє збереження предметів одягу.</summary>
 internal static class ServiceCollectionExtensions
 {
 	internal static IServiceCollection AddPersistence(this IServiceCollection services)

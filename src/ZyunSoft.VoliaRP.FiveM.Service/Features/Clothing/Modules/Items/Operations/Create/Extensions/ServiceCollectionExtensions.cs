@@ -1,8 +1,6 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Operations.Create.Extensions;
 
-/// <summary>
-/// Реєструє створення окремих предметів одягу.
-/// </summary>
+/// <summary>Реєструє операцію створення предмета одягу.</summary>
 internal static class ServiceCollectionExtensions
 {
 	internal static IServiceCollection AddCreate(this IServiceCollection services)

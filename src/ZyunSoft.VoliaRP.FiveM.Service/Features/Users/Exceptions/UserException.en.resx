@@ -7,8 +7,9 @@
   <data name="User" xml:space="preserve"><value>User error.</value></data>
   <data name="UserRequired" xml:space="preserve"><value>The user was not found.</value></data>
   <data name="UserAccessDenied" xml:space="preserve"><value>You do not have access to this user's resources.</value></data>
-  <data name="UserIdInvalid" xml:space="preserve"><value>The user identifier must be greater than zero.</value></data>
   <data name="UserIdentifierRequired" xml:space="preserve"><value>A user identifier is required.</value></data>
   <data name="UserIdentifierTooLong" xml:space="preserve"><value>The user identifier has an invalid length.</value></data>
   <data name="UserIdentifierAlreadyAssigned" xml:space="preserve"><value>You are signed in with Cfx.re, Discord, or Rockstar Games accounts that do not match the registered user. Check your accounts and try again.</value></data>
+  <data name="UserCharacterSlotOccupied" xml:space="preserve"><value>The selected slot already contains a character.</value></data>
+  <data name="UserCharacterSlotInvalid" xml:space="preserve"><value>The character slot must be between 1 and 3.</value></data>
 </root>

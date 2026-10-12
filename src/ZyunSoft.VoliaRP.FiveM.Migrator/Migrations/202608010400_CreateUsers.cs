@@ -20,7 +20,8 @@ public sealed class CreateUsersMigration : DatabaseMigration
 		}
 
 		_ = Create.Table(UserTableNames.Users)
-			.WithColumn("id").AsInt64().PrimaryKey().Identity()
+			.WithColumn("inventory_id").AsGuid().PrimaryKey()
+				.ForeignKey("fk_users_inventory", "inventories", "id").OnDelete(System.Data.Rule.Cascade)
 			.WithColumn("fivem").AsString(256).NotNullable()
 			.WithColumn("license").AsString(256).NotNullable()
 			.WithColumn("discord").AsString(256).NotNullable()

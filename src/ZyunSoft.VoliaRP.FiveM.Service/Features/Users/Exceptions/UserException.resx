@@ -7,8 +7,9 @@
   <data name="User" xml:space="preserve"><value>Помилка користувача.</value></data>
   <data name="UserRequired" xml:space="preserve"><value>Користувача не знайдено.</value></data>
   <data name="UserAccessDenied" xml:space="preserve"><value>Немає доступу до ресурсів цього користувача.</value></data>
-  <data name="UserIdInvalid" xml:space="preserve"><value>Ідентифікатор користувача має бути більшим за нуль.</value></data>
   <data name="UserIdentifierRequired" xml:space="preserve"><value>Необхідний ідентифікатор користувача.</value></data>
   <data name="UserIdentifierTooLong" xml:space="preserve"><value>Ідентифікатор користувача має некоректну довжину.</value></data>
   <data name="UserIdentifierAlreadyAssigned" xml:space="preserve"><value>Ви авторизовані під неправильними обліковими записами Cfx.re, Discord або Rockstar Games. Перевірте авторизацію та повторіть спробу.</value></data>
+  <data name="UserCharacterSlotOccupied" xml:space="preserve"><value>У вибраній позиції вже є персонаж.</value></data>
+  <data name="UserCharacterSlotInvalid" xml:space="preserve"><value>Позиція персонажа має бути від 1 до 3.</value></data>
 </root>

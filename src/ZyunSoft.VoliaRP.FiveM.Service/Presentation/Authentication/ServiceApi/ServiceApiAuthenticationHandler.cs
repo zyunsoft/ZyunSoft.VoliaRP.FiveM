@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -67,12 +66,10 @@ internal sealed class ServiceApiAuthenticationHandler(
 			out StringValues userIdHeaderValues))
 		{
 			var userIdHeader = userIdHeaderValues.FirstOrDefault();
-			if (!long.TryParse(
+			if (!Guid.TryParse(
 				userIdHeader,
-				NumberStyles.None,
-				CultureInfo.InvariantCulture,
-				out var userId)
-				|| userId <= 0)
+				out Guid userId)
+				|| userId == Guid.Empty)
 			{
 				return Task.FromResult(AuthenticateResult.Fail(
 					"Некоректний ідентифікатор користувача."));
@@ -80,7 +77,7 @@ internal sealed class ServiceApiAuthenticationHandler(
 
 			claims.Add(new(
 				ServiceApiAuthenticationDefaults.UserIdClaimType,
-				userId.ToString(CultureInfo.InvariantCulture)));
+				userId.ToString("D")));
 		}
 
 		ClaimsIdentity identity = new(claims, ServiceApiAuthenticationDefaults.SchemeName);

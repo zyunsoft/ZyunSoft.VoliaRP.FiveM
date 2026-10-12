@@ -5,7 +5,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Clothing;
 /// </summary>
 internal static class ClothingTableNames
 {
-	internal const string CatalogOptions = "clothing_catalog_options";
+	internal const string ItemTemplates = "clothing_item_templates";
+
 	internal const string Items = "clothing_items";
+
 	internal const string Outfits = "clothing_outfits";
 }

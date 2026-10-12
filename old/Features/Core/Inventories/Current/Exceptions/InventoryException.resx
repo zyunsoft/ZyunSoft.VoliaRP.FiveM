@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Inventory" xml:space="preserve"><value>Помилка інвентаря.</value></data>
+  <data name="InventoryEntityKeyInvalid" xml:space="preserve"><value>Ключ сутності має містити додатний ID або пару додатних числових значень.</value></data>
+  <data name="InventoryFull" xml:space="preserve"><value>В інвентарі немає вільного місця для предмета.</value></data>
+  <data name="InventoryItemTypeInvalid" xml:space="preserve"><value>Код типу предмета має бути більшим за нуль.</value></data>
+  <data name="InventoryOwnerTypeInvalid" xml:space="preserve"><value>Код типу власника інвентаря має бути більшим за нуль.</value></data>
+  <data name="InventorySlotInvalid" xml:space="preserve"><value>Номер слота має бути більшим за нуль.</value></data>
+  <data name="InventoryTypeInvalid" xml:space="preserve"><value>Код типу інвентаря має бути більшим за нуль.</value></data>
+  <data name="InventoryWeightInvalid" xml:space="preserve"><value>Вага має бути невід'ємною та не перевищувати підтримуваний діапазон.</value></data>
+  <data name="InventoryOperationContextEntityKeyInvalid" xml:space="preserve"><value>Джерело й актор операції мають мати коректні ключі сутностей.</value></data>
+  <data name="InventoryOperationContextTypeInvalid" xml:space="preserve"><value>Тип джерела й тип актора операції мають бути більшими за нуль.</value></data>
+  <data name="InventorySlotDefinitionRequired" xml:space="preserve"><value>Опис слота не може бути відсутнім.</value></data>
+  <data name="InventorySlotAlreadyDefined" xml:space="preserve"><value>Номер слота повторюється в інвентарі.</value></data>
+  <data name="InventorySlotItemTypesRequired" xml:space="preserve"><value>Для слота потрібно вказати хоча б один тип предмета.</value></data>
+  <data name="InventorySlotItemTypeDuplicate" xml:space="preserve"><value>Тип предмета не може повторюватися в описі слота.</value></data>
+  <data name="InventoryMaximumItemCountInvalid" xml:space="preserve"><value>Максимальна кількість предметів має бути більшою за нуль.</value></data>
+  <data name="InventoryMaximumItemCountExceedsSlotCount" xml:space="preserve"><value>Максимальна кількість предметів не може перевищувати кількість слотів.</value></data>
+  <data name="InventoryItemNotAllowedInSlot" xml:space="preserve"><value>Цей тип предмета не дозволено розміщувати у вказаному слоті.</value></data>
+  <data name="InventoryItemSlotAmbiguous" xml:space="preserve"><value>Тип предмета відповідає кільком слотам інвентаря.</value></data>
+  <data name="InventoryWeightLimitExceeded" xml:space="preserve"><value>Додавання предмета перевищить граничну вагу інвентаря.</value></data>
+  <data name="InventoryAlreadyExists" xml:space="preserve"><value>Інвентар із такою адресою вже створений.</value></data>
+</root>

@@ -3,7 +3,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Exceptions;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 
 /// <summary>
-/// Базовий виняток фічі інвентарів.
+/// Базовий доменний виняток фічі інвентарів.
 /// </summary>
 public abstract class InventoryException(
 	string code,
@@ -11,23 +11,84 @@ public abstract class InventoryException(
 	string defaultMessage,
 	int statusCode = 400,
 	Type? resourceType = null)
-	: DomainException(
-		code,
-		messageKey,
-		defaultMessage,
-		statusCode,
-		resourceType ?? typeof(InventoryException))
+	: DomainException(code, messageKey, defaultMessage, statusCode, resourceType ?? typeof(InventoryException))
 {
 }
 
 /// <summary>
-/// Ключ сутності має містити додатний ID або пару додатних числових значень.
+/// Номер слота має бути більшим за нуль.
 /// </summary>
-public sealed class InventoryEntityKeyInvalidException()
+public sealed class InventorySlotInvalidException()
 	: InventoryException(
-		"inventory_entity_key_invalid",
-		"InventoryEntityKeyInvalid",
-		"Ключ сутності має містити додатний ID або пару додатних числових значень.")
+		"inventory_slot_invalid",
+		"InventorySlotInvalid",
+		"Номер слота інвентаря має бути більшим за нуль.")
+{
+}
+
+/// <summary>
+/// Слот недоступний у цьому інвентарі.
+/// </summary>
+public sealed class InventorySlotUnavailableException()
+	: InventoryException(
+		"inventory_slot_unavailable",
+		"InventorySlotUnavailable",
+		"Цей слот недоступний для інвентаря.")
+{
+}
+
+/// <summary>
+/// Слот уже зайнятий.
+/// </summary>
+public sealed class InventorySlotOccupiedException()
+	: InventoryException(
+		"inventory_slot_occupied",
+		"InventorySlotOccupied",
+		"Слот інвентаря вже зайнятий.")
+{
+}
+
+/// <summary>
+/// Немає вільного слота, сумісного з предметом.
+/// </summary>
+public sealed class InventoryFullException()
+	: InventoryException(
+		"inventory_full",
+		"InventoryFull",
+		"В інвентарі немає вільного слота для цього предмета.")
+{
+}
+
+/// <summary>
+/// Вага предмета або сума ваг виходить за підтримуваний діапазон.
+/// </summary>
+public sealed class InventoryWeightInvalidException()
+	: InventoryException(
+		"inventory_weight_invalid",
+		"InventoryWeightInvalid",
+		"Вага має бути невід'ємною та в допустимому діапазоні.")
+{
+}
+
+/// <summary>
+/// Розміщення предмета перевищило максимальну вагу вмісту інвентаря.
+/// </summary>
+public sealed class InventoryWeightLimitExceededException()
+	: InventoryException(
+		"inventory_weight_limit_exceeded",
+		"InventoryWeightLimitExceeded",
+		"Розміщення предмета перевищило максимальну вагу інвентаря.")
+{
+}
+
+/// <summary>
+/// Предмет-контейнер не можна знищити, поки в ньому є предмети.
+/// </summary>
+public sealed class InventoryItemContainerNotEmptyException()
+	: InventoryException(
+		"inventory_item_container_not_empty",
+		"InventoryItemContainerNotEmpty",
+		"Не можна знищити контейнер, поки в ньому залишаються предмети.")
 {
 }
 
@@ -43,170 +104,145 @@ public sealed class InventoryOwnerTypeInvalidException()
 }
 
 /// <summary>
-/// Номер слота має бути більшим за нуль.
+/// Ідентифікатор інвентаря вже збережено з іншим типом власника.
 /// </summary>
-public sealed class InventorySlotInvalidException()
+public sealed class InventoryOwnerTypeConflictException()
 	: InventoryException(
-		"inventory_slot_invalid",
-		"InventorySlotInvalid",
-		"Номер слота має бути більшим за нуль.")
+		"inventory_owner_type_conflict",
+		"InventoryOwnerTypeConflict",
+		"Інвентар уже збережено з іншим типом власника.")
 {
 }
 
 /// <summary>
-/// Код типу інвентаря має бути більшим за нуль.
+/// Інвентар змінився після завантаження і його поточну ревізію вже не можна зберегти.
 /// </summary>
-public sealed class InventoryTypeInvalidException()
+public sealed class InventoryConcurrencyException()
 	: InventoryException(
-		"inventory_type_invalid",
-		"InventoryTypeInvalid",
-		"Код типу інвентаря має бути більшим за нуль.")
+		"inventory_concurrency_conflict",
+		"InventoryConcurrencyConflict",
+		"Інвентар уже змінився. Оновіть його стан і повторіть дію.",
+		statusCode: 409)
 {
 }
 
 /// <summary>
-/// Інвентар не має вільного місця для предмета.
+/// Ревізія інвентаря має бути невід'ємною, а збережена ревізія — більшою за нуль.
 /// </summary>
-public sealed class InventoryFullException()
+public sealed class InventoryRevisionInvalidException()
 	: InventoryException(
-		"inventory_full",
-		"InventoryFull",
-		"В інвентарі немає вільного місця для предмета.")
-{
-}
-
-/// <summary>Додавання предмета перевищує граничну вагу інвентаря.</summary>
-public sealed class InventoryWeightLimitExceededException()
-	: InventoryException(
-		"inventory_weight_limit_exceeded",
-		"InventoryWeightLimitExceeded",
-		"Додавання предмета перевищує граничну вагу інвентаря.")
+		"inventory_revision_invalid",
+		"InventoryRevisionInvalid",
+		"Ревізія інвентаря має некоректне значення.")
 {
 }
 
 /// <summary>
-/// Код глобального типу предмета має бути більшим за нуль.
+/// Ідентифікатор предмета не може бути порожнім.
 /// </summary>
-public sealed class InventoryItemTypeInvalidException()
+public sealed class InventoryItemIdInvalidException()
 	: InventoryException(
-		"inventory_item_type_invalid",
-		"InventoryItemTypeInvalid",
-		"Код типу предмета має бути більшим за нуль.")
+		"inventory_item_id_invalid",
+		"InventoryItemIdInvalid",
+		"Ідентифікатор предмета не може бути порожнім.")
 {
 }
 
 /// <summary>
-/// Вага має бути невід'ємною і вміщатися у підтримуваний числовий діапазон.
+/// Максимальний розмір стека має бути більшим за нуль.
 /// </summary>
-public sealed class InventoryWeightInvalidException()
+public sealed class InventoryItemMaximumStackSizeInvalidException()
 	: InventoryException(
-		"inventory_weight_invalid",
-		"InventoryWeightInvalid",
-		"Вага має бути невід'ємною та не перевищувати підтримуваний діапазон.")
+		"inventory_item_maximum_stack_size_invalid",
+		"InventoryItemMaximumStackSizeInvalid",
+		"Максимальний розмір стека предмета має бути більшим за нуль.")
 {
 }
 
 /// <summary>
-/// Тип джерела або актора операції має бути більшим за нуль.
+/// Кількість предметів має бути в межах дозволеного розміру стека.
 /// </summary>
-public sealed class InventoryOperationContextTypeInvalidException()
+public sealed class InventoryItemQuantityInvalidException()
 	: InventoryException(
-		"inventory_operation_context_type_invalid",
-		"InventoryOperationContextTypeInvalid",
-		"Тип джерела й тип актора операції мають бути більшими за нуль.")
+		"inventory_item_quantity_invalid",
+		"InventoryItemQuantityInvalid",
+		"Кількість предметів має бути більшою за нуль і не перевищувати розмір стека.")
 {
 }
 
 /// <summary>
-/// Джерело або актор операції має мати коректний ключ сутності.
+/// Предмети не можуть об'єднуватися в один стек.
 /// </summary>
-public sealed class InventoryOperationContextEntityKeyInvalidException()
+public sealed class InventoryItemStackIncompatibleException()
 	: InventoryException(
-		"inventory_operation_context_entity_key_invalid",
-		"InventoryOperationContextEntityKeyInvalid",
-		"Джерело й актор операції мають мати коректні ключі сутностей.")
+		"inventory_item_stack_incompatible",
+		"InventoryItemStackIncompatible",
+		"Предмети не сумісні для об'єднання або розділення стека.")
 {
 }
 
-/// <summary>Опис слота не може бути відсутнім.</summary>
-public sealed class InventorySlotDefinitionRequiredException()
+/// <summary>
+/// Предмет не розміщений у жодному слоті інвентаря.
+/// </summary>
+public sealed class InventoryItemNotPlacedException()
 	: InventoryException(
-		"inventory_slot_definition_required",
-		"InventorySlotDefinitionRequired",
-		"Опис слота не може бути відсутнім.")
+		"inventory_item_not_placed",
+		"InventoryItemNotPlaced",
+		"Предмет не розміщений у вказаному слоті інвентаря.")
 {
 }
 
-/// <summary>Номер слота повторюється в інвентарі.</summary>
-public sealed class InventorySlotAlreadyDefinedException()
+/// <summary>
+/// Предмет уже розміщений в інвентарі.
+/// </summary>
+public sealed class InventoryItemAlreadyPlacedException()
 	: InventoryException(
-		"inventory_slot_already_defined",
-		"InventorySlotAlreadyDefined",
-		"Номер слота повторюється в інвентарі.")
+		"inventory_item_already_placed",
+		"InventoryItemAlreadyPlaced",
+		"Предмет уже розміщений в інвентарі.")
 {
 }
 
-/// <summary>Для слота потрібно вказати хоча б один тип предмета.</summary>
-public sealed class InventorySlotItemTypesRequiredException()
+/// <summary>
+/// Знищений предмет не можна повторно розмістити в інвентарі.
+/// </summary>
+public sealed class InventoryItemDestroyedException()
 	: InventoryException(
-		"inventory_slot_item_types_required",
-		"InventorySlotItemTypesRequired",
-		"Для слота потрібно вказати хоча б один тип предмета.")
+		"inventory_item_destroyed",
+		"InventoryItemDestroyed",
+		"Знищений предмет не можна повторно використати або розмістити в інвентарі.")
 {
 }
 
-/// <summary>Тип предмета повторюється в описі слота.</summary>
-public sealed class InventorySlotItemTypeDuplicateException()
+/// <summary>
+/// Вкладення інвентаря створило б цикл.
+/// </summary>
+public sealed class InventoryItemContainerCycleException()
 	: InventoryException(
-		"inventory_slot_item_type_duplicate",
-		"InventorySlotItemTypeDuplicate",
-		"Тип предмета не може повторюватися в описі слота.")
+		"inventory_item_container_cycle",
+		"InventoryItemContainerCycle",
+		"Інвентар не можна помістити всередину самого себе або вкладеного в нього інвентаря.")
 {
 }
 
-/// <summary>Максимальна кількість предметів має бути більшою за нуль.</summary>
-public sealed class InventoryMaximumItemCountInvalidException()
+/// <summary>
+/// Контекст дії інвентаря не містить коректних типів або ідентифікаторів джерела й актора.
+/// </summary>
+public sealed class InventoryOperationContextInvalidException()
 	: InventoryException(
-		"inventory_maximum_item_count_invalid",
-		"InventoryMaximumItemCountInvalid",
-		"Максимальна кількість предметів має бути більшою за нуль.")
+		"inventory_operation_context_invalid",
+		"InventoryOperationContextInvalid",
+		"Контекст дії інвентаря містить некоректне джерело або актора.")
 {
 }
 
-/// <summary>Максимальна кількість предметів перевищує кількість слотів.</summary>
-public sealed class InventoryMaximumItemCountExceedsSlotCountException()
+/// <summary>
+/// Запис зміни предмета для історії має некоректний ідентифікатор або місце розміщення.
+/// </summary>
+public sealed class InventoryOperationItemChangeInvalidException()
 	: InventoryException(
-		"inventory_maximum_item_count_exceeds_slot_count",
-		"InventoryMaximumItemCountExceedsSlotCount",
-		"Максимальна кількість предметів не може перевищувати кількість слотів.")
-{
-}
-
-/// <summary>Тип предмета не дозволено розміщувати у вказаному слоті.</summary>
-public sealed class InventoryItemNotAllowedInSlotException()
-	: InventoryException(
-		"inventory_item_not_allowed_in_slot",
-		"InventoryItemNotAllowedInSlot",
-		"Цей тип предмета не дозволено розміщувати у вказаному слоті.")
-{
-}
-
-/// <summary>Тип предмета відповідає кільком слотам, тому слот не можна визначити автоматично.</summary>
-public sealed class InventoryItemSlotAmbiguousException()
-	: InventoryException(
-		"inventory_item_slot_ambiguous",
-		"InventoryItemSlotAmbiguous",
-		"Тип предмета відповідає кільком слотам інвентаря.",
-		500)
-{
-}
-
-/// <summary>Інвентар із такою адресою вже створений.</summary>
-public sealed class InventoryAlreadyExistsException()
-	: InventoryException(
-		"inventory_already_exists",
-		"InventoryAlreadyExists",
-		"Інвентар із такою адресою вже створений.",
-		409)
+		"inventory_operation_item_change_invalid",
+		"InventoryOperationItemChangeInvalid",
+		"Запис зміни предмета для історії некоректний.")
 {
 }

@@ -1,58 +1,40 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Modules.Catalogs;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Modules.Catalogs.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Modules.Catalogs.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Repositories;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Modules.Items.Operations.Create;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Operations.Create;
 
-/// <summary>
-/// Створює окремий предмет одягу у вказаному інвентарі.
-/// </summary>
+/// <summary>Створює предмет одягу за його кодом спільного каталогу.</summary>
 public sealed class ClothingItemCreateOperation(
-	IClothingCatalogRepository clothingCatalogRepository,
 	IClothingItemRepository clothingItemRepository,
-	InventoryItemCreateOperation inventoryItemCreateOperation,
 	IUnitOfWork unitOfWork)
 {
-	/// <summary>
-	/// Створює предмет за каталогом і розміщує його у вибраному інвентарі.
-	/// </summary>
+	/// <summary>Створює та розміщує предмет одягу за кодом його визначення.</summary>
 	public Task<ClothingItem> ExecuteAsync(
-		ClothingCatalogKey catalogKey,
-		string? variationCode,
-		Inventory destination,
-		InventorySlot? slot,
+		Inventory destinationInventory,
+		int destinationSlot,
+		CatalogCode code,
 		InventoryOperationContext context,
 		CancellationToken cancellationToken = default)
 	{
+		ArgumentNullException.ThrowIfNull(destinationInventory);
+		ArgumentNullException.ThrowIfNull(code);
 		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			ClothingCatalogOption catalogOption = await clothingCatalogRepository.FindByCodeAsync(
-				catalogKey.Type,
-				catalogKey.CollectionCode,
-				catalogKey.Code,
+			ClothingItemDefinition definition = await clothingItemRepository.FindDefinitionAsync(
+				code,
 				transactionCancellationToken)
-				?? throw new ClothingCatalogOptionNotFoundException();
-
-			if (variationCode is not null
-				&& catalogOption.Definition.FindVariation(variationCode) is null)
-			{
-				throw new ClothingCatalogVariationNotFoundException();
-			}
-
-			InventoryItemId itemId = await inventoryItemCreateOperation.ExecuteAsync(
-				catalogKey.Type.ItemType,
-				catalogOption.Definition.Weight,
-				destination,
-				slot,
+				?? throw new ClothingItemDefinitionNotFoundException();
+			ClothingItem item = new(definition);
+			InventoryOperationItemChange change = destinationInventory.PlaceItem(destinationSlot, item);
+			await clothingItemRepository.SaveInventoryAsync(
+				destinationInventory,
 				context,
+				[change],
 				transactionCancellationToken);
-			ClothingItem item = new(itemId, catalogOption, variationCode);
 			await clothingItemRepository.SaveAsync(item, transactionCancellationToken);
 			return item;
 		}, cancellationToken);

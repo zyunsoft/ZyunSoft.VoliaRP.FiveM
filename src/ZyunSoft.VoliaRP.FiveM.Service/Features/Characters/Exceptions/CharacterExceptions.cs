@@ -98,28 +98,6 @@ public sealed class CharacterGenderChangeNotAllowedException()
 }
 
 /// <summary>
-/// Позиція персонажа не належить до доступних слотів.
-/// </summary>
-public sealed class CharacterSlotInvalidException()
-	: CharacterException(
-		"character_slot_invalid",
-		"CharacterSlotInvalid",
-		"Позиція персонажа має бути від 1 до 3.")
-{
-}
-
-/// <summary>
-/// У вибраній позиції користувача вже є персонаж.
-/// </summary>
-public sealed class CharacterSlotOccupiedException()
-	: CharacterException(
-		"character_slot_occupied",
-		"CharacterSlotOccupied",
-		"У вибраній позиції вже є персонаж.")
-{
-}
-
-/// <summary>
 /// Персонажа не знайдено під час операції з його інвентарем.
 /// </summary>
 public sealed class CharacterNotFoundException()

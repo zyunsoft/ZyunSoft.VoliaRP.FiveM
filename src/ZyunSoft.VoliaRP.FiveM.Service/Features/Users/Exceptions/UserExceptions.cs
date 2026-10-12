@@ -58,20 +58,6 @@ public sealed class UserAccessDeniedException : UserException
 }
 
 /// <summary>
-/// Виникає, коли ідентифікатор користувача не є додатним.
-/// </summary>
-public sealed class UserIdInvalidException : UserException
-{
-	public UserIdInvalidException()
-		: base(
-			"user_id_invalid",
-			"UserIdInvalid",
-			"Ідентифікатор користувача має бути більшим за нуль.")
-	{
-	}
-}
-
-/// <summary>
 /// Виникає, коли один з ідентифікаторів користувача відсутній.
 /// </summary>
 public sealed class UserIdentifierRequiredException : UserException
@@ -113,3 +99,17 @@ public sealed class UserIdentifierAlreadyAssignedException : UserException
 	{
 	}
 }
+
+/// <summary>У позиції користувача вже є персонаж.</summary>
+public sealed class UserCharacterSlotOccupiedException()
+	: UserException(
+		"user_character_slot_occupied",
+		"UserCharacterSlotOccupied",
+		"У вибраній позиції вже є персонаж.");
+
+/// <summary>Позиція персонажа користувача має непідтримуване значення.</summary>
+public sealed class UserCharacterSlotInvalidException()
+	: UserException(
+		"user_character_slot_invalid",
+		"UserCharacterSlotInvalid",
+		"Позиція персонажа має бути від 1 до 3.");

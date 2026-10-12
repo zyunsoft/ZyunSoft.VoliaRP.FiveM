@@ -1,12 +1,9 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Outfits.Equip;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Operations.Create;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Create;
 
@@ -15,13 +12,13 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Create;
 /// </summary>
 public sealed class CharacterCreateOperation(
 	ICharacterRepository characterRepository,
-	OutfitCreateOperation characterOutfitCreateOperation,
-	CharacterOutfitEquipOperation characterOutfitEquipOperation,
+	IOutfitRepository outfitRepository,
+	IUserRepository userRepository,
 	IUnitOfWork unitOfWork,
 	TimeProvider timeProvider)
 {
 	/// <summary>
-	/// Створює персонажа та зберігає його під складеним ключем «користувач + слот».
+	/// Створює персонажа-предмета у вибраній позиції інвентаря користувача.
 	/// </summary>
 	public Task<Character> ExecuteAsync(
 		CharacterCreateParameters parameters,
@@ -30,42 +27,27 @@ public sealed class CharacterCreateOperation(
 		ArgumentNullException.ThrowIfNull(parameters);
 		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			Character? existingCharacter = await characterRepository.FindAsync(
-				parameters.UserId,
-				parameters.Slot,
-				transactionCancellationToken);
-			if (existingCharacter is not null)
-			{
-				throw new CharacterSlotOccupiedException();
-			}
+			ArgumentNullException.ThrowIfNull(parameters.User);
 
 			Character character = Character.Create(
-				parameters.UserId,
-				parameters.Slot,
 				CharacterName.DefaultFor(parameters.Gender),
 				parameters.Gender,
 				timeProvider.GetUtcNow());
-			await characterRepository.CreateAsync(character, transactionCancellationToken);
-			InventoryEntityKey characterKey = InventoryEntityKey.FromComposite(
-				character.UserId.Value,
-				character.Slot.Value);
+			Outfit outfit = new(OutfitName.Default);
+			InventoryOperationItemChange characterChange = parameters.User.AddCharacter(parameters.Slot, character);
+			InventoryOperationItemChange outfitChange = character.SetOutfit(outfit);
 			InventoryOperationContext context = new(
-				InventoryOperationSourceTypeCodes.CharacterCreation,
-				characterKey,
-				InventoryOperationActorTypeCodes.User,
-				InventoryEntityKey.FromId(character.UserId.Value));
-			Outfit initialOutfit = await characterOutfitCreateOperation.ExecuteAsync(
-				character.Inventory,
-				character.Inventory.GetFreePocketSlot(),
-				OutfitName.Default,
-				InventoryWeight.Zero,
+				InventoryOperationTypeCodes.ItemCreation,
+				new(InventoryOwnerTypeCodes.User, parameters.User.Id),
+				new(InventoryOwnerTypeCodes.User, parameters.User.Id));
+			await userRepository.SaveInventoryAsync(
+				parameters.User,
+				[parameters.User, character],
 				context,
+				[characterChange, outfitChange],
 				transactionCancellationToken);
-			await characterOutfitEquipOperation.EquipAsync(
-				character,
-				initialOutfit.Id,
-				context,
-				transactionCancellationToken);
+			await characterRepository.CreateAsync(character, transactionCancellationToken);
+			await outfitRepository.SaveAsync(outfit, transactionCancellationToken);
 			return character;
 		}, cancellationToken);
 	}
