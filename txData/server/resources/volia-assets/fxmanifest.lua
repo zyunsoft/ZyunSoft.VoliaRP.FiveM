@@ -12,7 +12,7 @@ dependencies {
 
 client_scripts {
     'client/features/interface/branding.lua',
-    'client/features/interface/tmp/vehicle-weapon-controls.lua',
+    'client/features/interface/controls.lua',
     'client/core/map.lua',
     'client/features/world/map/los-santos.lua',
     'client/features/world/map/cayo-perico.lua',

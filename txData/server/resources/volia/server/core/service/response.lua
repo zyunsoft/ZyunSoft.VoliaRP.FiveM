@@ -41,32 +41,49 @@ end
 ---@param transportError string|nil
 ---@return any, ServiceError|nil
 function Response.parse(status, body, transportError)
+	local responseStatus = tonumber(status)
+	local responseBody = body
+	if transportError ~= nil and transportError ~= '' then
+		local transportResponse = decodeObject(transportError)
+		local transportStatus = transportResponse ~= nil
+			and tonumber(transportResponse.status)
+			or nil
+		if responseStatus == nil or responseStatus <= 0 then
+			if transportStatus ~= nil and transportStatus > 0 then
+				responseStatus = transportStatus
+				responseBody = transportError
+				transportError = nil
+			end
+		elseif responseStatus >= 400 and (responseBody == nil or responseBody == '') then
+			responseBody = transportError
+			transportError = nil
+		end
+	end
+
 	if transportError ~= nil and transportError ~= '' then
 		return nil, ServiceClient.Core.Errors.create(
 			'transport_error',
 			'Не вдалося отримати відповідь від сервісу.',
-			nil,
+			responseStatus,
 			{
 				transportError = transportError,
 			})
 	end
 
-	if status == nil or status <= 0 then
+	if responseStatus == nil or responseStatus <= 0 then
 		return nil, ServiceClient.Core.Errors.create(
 			'transport_error',
 			'Не вдалося отримати відповідь від сервісу.',
 			nil,
-			{
-				transportError = transportError,
-			})
+			nil)
 	end
 
-	if status >= 200 and status < 300 then
-		if body == nil or body == '' then
+	if responseStatus >= 200 and responseStatus < 300 then
+		if responseBody == nil or responseBody == '' then
 			return nil, nil
 		end
 
-		local ok, value = pcall(json.decode, body)
+		local ok, value = pcall(json.decode, responseBody)
 
 		if not ok then
 			return nil, ServiceClient.Core.Errors.create(
@@ -80,16 +97,16 @@ function Response.parse(status, body, transportError)
 	end
 
 	---@type ServiceProblemDetails|nil
-	local details = decodeObject(body)
-	local code = 'http_' .. tostring(status)
-	local message = 'Сервіс повернув помилку HTTP ' .. tostring(status) .. '.'
+	local details = decodeObject(responseBody)
+	local code = 'http_' .. tostring(responseStatus)
+	local message = 'Сервіс повернув помилку HTTP ' .. tostring(responseStatus) .. '.'
 
 	if details ~= nil then
 		code = readString(details.code) or code
 		message = readString(details.title) or readString(details.detail) or message
 	end
 
-	return nil, ServiceClient.Core.Errors.create(code, message, status, details)
+	return nil, ServiceClient.Core.Errors.create(code, message, responseStatus, details)
 end
 
 ServiceClient.Core.Response = Response

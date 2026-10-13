@@ -29,6 +29,10 @@ function Errors.describe(error)
 	if type(transportError) == 'string' and transportError ~= '' then
 		return tostring(error.message) .. ' (' .. transportError .. ')'
 	end
+	local traceId = type(details) == 'table' and details.traceId or nil
+	if type(traceId) == 'string' and traceId ~= '' then
+		return tostring(error.message) .. ' (traceId: ' .. traceId .. ')'
+	end
 	return tostring(error.message)
 end
 
