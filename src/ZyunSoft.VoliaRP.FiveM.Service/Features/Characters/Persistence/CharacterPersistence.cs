@@ -1,5 +1,6 @@
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;

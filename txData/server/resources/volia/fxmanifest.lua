@@ -35,13 +35,14 @@ server_scripts {
 	'server/core/service/events/registry.lua',
 	'server/core/service/events/api/*.lua',
 	'server/core/service/events/runner.lua',
-	'server/features/world/synchronization/time.lua',
-	'server/features/world/synchronization/weather.lua',
+	'server/features/synchronization/time.lua',
+	'server/features/synchronization/weather.lua',
+	'server/features/synchronization/forecast.lua',
 }
 
 client_scripts {
-	'client/features/world/synchronization/time.lua',
-	'client/features/world/synchronization/weather.lua',
+	'client/features/synchronization/time.lua',
+	'client/features/synchronization/weather.lua',
 }
 
 files {

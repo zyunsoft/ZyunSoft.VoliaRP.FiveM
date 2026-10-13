@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Presentation;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Connection.Presentation;
@@ -14,7 +15,7 @@ public sealed class UserConnectionController(UserConnectionUseCase userConnectio
 	/// Знаходить або створює користувача за зовнішніми ідентифікаторами.
 	/// </summary>
 	[HttpPost]
-	public async Task<ActionResult<UserModel>> ConnectAsync(
+	public async Task<ActionResult<UserWithCharactersModel>> ConnectAsync(
 		[FromBody] UserConnectionRequest request,
 		CancellationToken cancellationToken)
 	{
@@ -26,6 +27,6 @@ public sealed class UserConnectionController(UserConnectionUseCase userConnectio
 			request.Discord,
 			cancellationToken);
 
-		return Ok(UserModel.FromDomain(user));
+		return Ok(UserWithCharactersModel.CreateFromDomain(user));
 	}
 }

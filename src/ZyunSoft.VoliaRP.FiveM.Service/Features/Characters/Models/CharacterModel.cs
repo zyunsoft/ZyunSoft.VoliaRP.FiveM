@@ -3,12 +3,12 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 
 /// <summary>
-/// Рядок таблиці персонажів.
+/// Модель персонажа для збереження та відповіді сервісу.
 /// </summary>
-internal sealed class CharacterModel
+public record CharacterModel
 {
 	public Guid Id { get; init; }
 	public string FirstName { get; init; } = string.Empty;

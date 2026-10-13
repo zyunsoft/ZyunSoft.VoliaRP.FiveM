@@ -1,12 +1,27 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 
 /// <summary>
 /// Модель користувача для API та відновлення з персісту.
 /// </summary>
 public class UserModel
 {
+	public UserModel()
+	{
+	}
+
+	protected UserModel(UserModel user)
+	{
+		ArgumentNullException.ThrowIfNull(user);
+		UserId = user.UserId;
+		FiveM = user.FiveM;
+		License = user.License;
+		Discord = user.Discord;
+		CreatedAt = user.CreatedAt;
+		UpdatedAt = user.UpdatedAt;
+	}
+
 	public Guid UserId { get; init; }
 
 	public string FiveM { get; init; } = string.Empty;

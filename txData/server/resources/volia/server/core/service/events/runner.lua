@@ -129,7 +129,8 @@ local function run()
 
 					if eventError ~= nil then
 						Volia.Logger.error(
-							('Не вдалося обробити сервісну подію [%s]: %s'):format(
+							('Не вдалося обробити сервісну подію "%s" [%s]: %s'):format(
+								tostring(event.type),
 								tostring(eventError.code),
 								tostring(eventError.message)))
 					end

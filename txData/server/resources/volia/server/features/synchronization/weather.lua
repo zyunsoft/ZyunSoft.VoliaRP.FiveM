@@ -2,23 +2,6 @@ local ServiceClient = Volia.ServiceClient
 local Events = ServiceClient.Server.Events
 local weather = Volia.World.Weather
 local stateKey = weather.StateKey
-local weatherTypes = {
-	CLEAR = true,
-	EXTRASUNNY = true,
-	CLOUDS = true,
-	OVERCAST = true,
-	RAIN = true,
-	THUNDER = true,
-	SMOG = true,
-	FOGGY = true,
-	SNOW = true,
-	SNOWLIGHT = true,
-	BLIZZARD = true,
-	XMAS = true,
-	HALLOWEEN = true,
-	RAIN_HALLOWEEN = true,
-	SNOW_HALLOWEEN = true,
-}
 local initialRequestInProgress = false
 local hasReceivedUpdateEvent = false
 local lastInitialRequestFailure = nil
@@ -34,7 +17,7 @@ end
 local function isValidCurrent(current)
 	return type(current) == 'table'
 		and type(current.weatherType) == 'string'
-		and weatherTypes[current.weatherType] == true
+		and weather.SupportedTypes[current.weatherType] == true
 		and isFiniteNumber(current.rainLevel)
 		and current.rainLevel >= 0 and current.rainLevel <= 1
 		and isFiniteNumber(current.snowLevel)
