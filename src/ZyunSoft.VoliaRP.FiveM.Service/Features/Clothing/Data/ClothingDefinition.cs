@@ -1,14 +1,15 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Data;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 
 /// <summary>Поєднує спільні правила предмета з його типом у фічі одягу.</summary>
-public sealed class ClothingItemDefinition
+public class ClothingDefinition
 {
 	/// <summary>Створює визначення предмета одягу.</summary>
-	public ClothingItemDefinition(InventoryItemTemplate inventoryTemplate, ClothingType type)
+	public ClothingDefinition(
+		InventoryItemTemplate inventoryTemplate,
+		ClothingType type)
 	{
 		ArgumentNullException.ThrowIfNull(inventoryTemplate);
 		if (!Enum.IsDefined(type))

@@ -136,41 +136,21 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 
 			CREATE TABLE {BackpackTableNames.ItemTemplates} (
 				code varchar(128) PRIMARY KEY,
-				initial_slot_count smallint NOT NULL,
-				CONSTRAINT ck_backpack_item_templates_initial_slot_count CHECK (initial_slot_count IN (10, 20, 30)),
-				CONSTRAINT fk_backpack_item_templates_inventory_template FOREIGN KEY (code)
-					REFERENCES {InventoryTableNames.ItemTemplates} (code)
+				default_type smallint NOT NULL,
+				CONSTRAINT ck_backpack_item_templates_default_type CHECK (default_type BETWEEN 1 AND 3),
+				CONSTRAINT fk_backpack_item_templates_clothing_template FOREIGN KEY (code)
+					REFERENCES {ClothingTableNames.ItemTemplates} (code)
 			);
 
 			CREATE TABLE {BackpackTableNames.Items} (
 				item_id uuid PRIMARY KEY,
 				code varchar(128) NOT NULL,
+				type smallint NOT NULL,
+				CONSTRAINT ck_backpack_items_type CHECK (type BETWEEN 1 AND 3),
 				CONSTRAINT fk_backpack_items_template FOREIGN KEY (code)
 					REFERENCES {BackpackTableNames.ItemTemplates} (code),
 				CONSTRAINT fk_backpack_items_inventory_item FOREIGN KEY (item_id)
-					REFERENCES {InventoryTableNames.Items} (id) ON DELETE CASCADE
-			);
-
-			CREATE TABLE {BackpackTableNames.ExpansionItemTemplates} (
-				code varchar(128) PRIMARY KEY,
-				required_slot_count smallint NOT NULL,
-				resulting_slot_count smallint NOT NULL,
-				price numeric(18, 2) NOT NULL,
-				CONSTRAINT ck_backpack_expansion_item_templates_price_non_negative CHECK (price >= 0),
-				CONSTRAINT ck_backpack_expansion_item_templates_transition CHECK (
-					(required_slot_count = 10 AND resulting_slot_count = 20)
-					OR (required_slot_count = 20 AND resulting_slot_count = 30)),
-				CONSTRAINT fk_backpack_expansion_item_templates_inventory_template FOREIGN KEY (code)
-					REFERENCES {InventoryTableNames.ItemTemplates} (code)
-			);
-
-			CREATE TABLE {BackpackTableNames.ExpansionItems} (
-				item_id uuid PRIMARY KEY,
-				code varchar(128) NOT NULL,
-				CONSTRAINT fk_backpack_expansion_items_template FOREIGN KEY (code)
-					REFERENCES {BackpackTableNames.ExpansionItemTemplates} (code),
-				CONSTRAINT fk_backpack_expansion_items_inventory_item FOREIGN KEY (item_id)
-					REFERENCES {InventoryTableNames.Items} (id) ON DELETE CASCADE
+				REFERENCES {InventoryTableNames.Items} (id) ON DELETE CASCADE
 			);
 
 			CREATE TABLE {ClothingTableNames.Outfits} (
@@ -186,8 +166,6 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 	/// <inheritdoc />
 	public override void Down()
 	{
-		DeleteTableIfExists(BackpackTableNames.ExpansionItems);
-		DeleteTableIfExists(BackpackTableNames.ExpansionItemTemplates);
 		DeleteTableIfExists(BackpackTableNames.Items);
 		DeleteTableIfExists(BackpackTableNames.ItemTemplates);
 		DeleteTableIfExists(ClothingTableNames.Outfits);

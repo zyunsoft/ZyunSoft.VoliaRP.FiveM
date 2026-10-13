@@ -1,26 +1,25 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
 
 /// <summary>
 /// Предмет одягу, який займає унікальний типізований слот аутфіта.
 /// </summary>
-public sealed class ClothingItem : InventoryItem
+public sealed class Clothing : InventoryItem
 {
 	private readonly InventoryItemTemplate template;
 
 	/// <summary>Створює новий предмет одягу за його визначенням.</summary>
-	public ClothingItem(ClothingItemDefinition definition)
+	public Clothing(ClothingDefinition definition)
 		: this(Guid.NewGuid(), definition)
 	{
 	}
 
 	/// <summary>Відновлює предмет одягу зі збереженим визначенням і кількістю.</summary>
-	internal ClothingItem(Guid id, ClothingItemDefinition definition, int quantity = 1)
+	internal Clothing(Guid id, ClothingDefinition definition, int quantity = 1)
 		: base(
 			id,
 			(definition ?? throw new ArgumentNullException(nameof(definition))).InventoryTemplate,

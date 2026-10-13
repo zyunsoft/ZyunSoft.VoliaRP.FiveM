@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 

@@ -6,10 +6,4 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="ClothingTypeInvalid" xml:space="preserve"><value>The clothing type is not supported.</value></data>
   <data name="ClothingItemDefinitionNotFound" xml:space="preserve"><value>No clothing definition was found for the item code.</value></data>
-  <data name="BackpackDefinitionInvalid" xml:space="preserve"><value>The backpack definition has invalid parameters.</value></data>
-  <data name="BackpackDefinitionNotFound" xml:space="preserve"><value>No backpack definition was found for the item code.</value></data>
-  <data name="BackpackExpansionDefinitionInvalid" xml:space="preserve"><value>The backpack expansion definition has invalid parameters.</value></data>
-  <data name="BackpackExpansionDefinitionNotFound" xml:space="preserve"><value>No backpack expansion definition was found for the item code.</value></data>
-  <data name="BackpackExpansionCannotBeRemoved" xml:space="preserve"><value>An installed backpack expansion level cannot be removed.</value></data>
-  <data name="OutfitNameInvalid" xml:space="preserve"><value>An outfit name must contain between 1 and 64 characters.</value></data>
 </root>

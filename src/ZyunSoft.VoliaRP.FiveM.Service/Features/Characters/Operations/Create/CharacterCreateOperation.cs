@@ -29,13 +29,13 @@ public sealed class CharacterCreateOperation(
 		ArgumentNullException.ThrowIfNull(user);
 		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			Character character = Character.Create(
+			ClothingOutfit outfit = new(ClothingOutfitName.Default);
+			(Character character, InventoryOperationItemChange outfitChange) = Character.Create(
 				CharacterName.DefaultFor(gender),
 				gender,
+				outfit,
 				timeProvider.GetUtcNow());
-			ClothingOutfit outfit = new(ClothingOutfitName.Default);
 			InventoryOperationItemChange characterChange = user.AddCharacter(slot, character);
-			InventoryOperationItemChange outfitChange = character.SetOutfit(outfit);
 			InventoryOperationContext context = new(
 				InventoryOperationTypeCodes.ItemCreation,
 				new(InventoryOwnerTypeCodes.User, user.Id),

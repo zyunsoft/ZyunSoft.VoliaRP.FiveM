@@ -1,6 +1,6 @@
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
@@ -12,7 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Persi
 internal sealed class ClothingOutfitPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
-	IClothingItemRepository clothingItemRepository)
+	IClothingRepository clothingRepository)
 	: InventoryPersistenceBase(dataSource, transaction), IClothingOutfitRepository
 {
 	private const string FindSql = """
@@ -43,7 +43,7 @@ internal sealed class ClothingOutfitPersistence(
 		ClothingOutfit outfit = model.ToDomain();
 		await LoadInventoryTreeAsync(
 			outfit,
-			async (itemId, quantity, token) => await clothingItemRepository.FindByIdAsync(itemId, quantity, token)
+			async (itemId, quantity, token) => await clothingRepository.FindByIdAsync(itemId, quantity, token)
 				?? throw new InvalidOperationException($"Предмет одягу {itemId} не знайдений."),
 			cancellationToken);
 		return outfit;
@@ -64,5 +64,22 @@ internal sealed class ClothingOutfitPersistence(
 		ArgumentNullException.ThrowIfNull(inventory);
 		ArgumentNullException.ThrowIfNull(changes);
 		return SaveInventoriesAndOperationAsync([inventory], context, changes, cancellationToken);
+	}
+
+	private sealed class ClothingOutfitPersistenceModel
+	{
+		public Guid Id { get; init; }
+		public string Name { get; init; } = string.Empty;
+
+		internal ClothingOutfit ToDomain()
+		{
+			return new ClothingOutfit(Id, new ClothingOutfitName(Name));
+		}
+
+		internal static ClothingOutfitPersistenceModel FromDomain(ClothingOutfit outfit)
+		{
+			ArgumentNullException.ThrowIfNull(outfit);
+			return new ClothingOutfitPersistenceModel { Id = outfit.Id, Name = outfit.Name.Value };
+		}
 	}
 }

@@ -1,8 +1,8 @@
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
@@ -19,9 +19,9 @@ internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
 	CharacterCache characterCache,
-	IBackpackRepository backpackRepository,
+	IClothingBackpackRepository backpackRepository,
 	IClothingOutfitRepository outfitRepository,
-	IClothingItemRepository clothingItemRepository)
+	IClothingRepository clothingRepository)
 	: InventoryPersistenceBase(dataSource, transaction), ICharacterRepository
 {
 	private const string SelectFields = """
@@ -433,7 +433,7 @@ internal sealed class CharacterPersistence(
 			character,
 			async (itemId, quantity, token) =>
 			{
-				Backpack? backpack = await backpackRepository.FindByIdAsync(itemId, quantity, token);
+				ClothingBackpack? backpack = await backpackRepository.FindByIdAsync(itemId, quantity, token);
 				if (backpack is not null)
 				{
 					return backpack;
@@ -445,10 +445,11 @@ internal sealed class CharacterPersistence(
 					return outfit;
 				}
 
-				return await clothingItemRepository.FindByIdAsync(itemId, quantity, token)
+				return await clothingRepository.FindByIdAsync(itemId, quantity, token)
 					?? throw new InvalidOperationException($"Предмет інвентаря {itemId} не знайдений.");
 			},
 			cancellationToken);
+		_ = character.GetOutfit();
 		return character;
 	}
 

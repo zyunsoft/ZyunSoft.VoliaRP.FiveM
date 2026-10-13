@@ -13,7 +13,7 @@ public sealed class UserWithCharactersModel : UserModel
 	{
 	}
 
-	public IReadOnlyList<CharacterWithOutfitModel> Characters { get; private init; } = [];
+	public IReadOnlyList<CharacterWithInventoryModel> Characters { get; private init; } = [];
 
 	internal static UserWithCharactersModel CreateFromDomain(User user)
 	{
@@ -24,7 +24,7 @@ public sealed class UserWithCharactersModel : UserModel
 			Characters = [.. user.Items
 				.OrderBy(static item => item.Key)
 				.Where(static item => item.Value is Character)
-			.Select(static item => CharacterWithOutfitModel.CreateFromDomain((Character)item.Value))]
+			.Select(static item => CharacterWithInventoryModel.CreateFromDomain((Character)item.Value))]
 		};
 	}
 }

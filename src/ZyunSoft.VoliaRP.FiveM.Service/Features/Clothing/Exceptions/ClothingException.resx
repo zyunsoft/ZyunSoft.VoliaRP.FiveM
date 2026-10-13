@@ -6,10 +6,4 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="ClothingTypeInvalid" xml:space="preserve"><value>Тип одягу не підтримується.</value></data>
   <data name="ClothingItemDefinitionNotFound" xml:space="preserve"><value>Для коду предмета не знайдено визначення одягу.</value></data>
-  <data name="BackpackDefinitionInvalid" xml:space="preserve"><value>Визначення рюкзака має некоректні параметри.</value></data>
-  <data name="BackpackDefinitionNotFound" xml:space="preserve"><value>Для коду предмета не знайдено визначення рюкзака.</value></data>
-  <data name="BackpackExpansionDefinitionInvalid" xml:space="preserve"><value>Визначення розширення рюкзака має некоректні параметри.</value></data>
-  <data name="BackpackExpansionDefinitionNotFound" xml:space="preserve"><value>Для коду предмета не знайдено визначення розширення рюкзака.</value></data>
-  <data name="BackpackExpansionCannotBeRemoved" xml:space="preserve"><value>Установлений рівень розширення рюкзака не можна зняти.</value></data>
-  <data name="OutfitNameInvalid" xml:space="preserve"><value>Назва аутфіта має містити від 1 до 64 символів.</value></data>
 </root>

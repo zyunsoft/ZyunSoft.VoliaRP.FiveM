@@ -2,20 +2,19 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Persistence;
 
 /// <summary>PostgreSQL-збереження типу та Lua-коду предметів одягу.</summary>
-internal sealed class ClothingItemPersistence(
+internal sealed class ClothingPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction)
-	: InventoryPersistenceBase(dataSource, transaction), IClothingItemRepository
+	: InventoryPersistenceBase(dataSource, transaction), IClothingRepository
 {
 	private const string FindSql = """
 		SELECT
@@ -51,12 +50,12 @@ internal sealed class ClothingItemPersistence(
 		WHERE clothing.code = @Code;
 		""";
 
-	public async Task<ClothingItem?> FindByIdAsync(
+	public async Task<Clothing?> FindByIdAsync(
 		Guid id,
 		int quantity,
 		CancellationToken cancellationToken = default)
 	{
-		ClothingItemPersistenceModel? model = await QuerySingleOrDefaultAsync<ClothingItemPersistenceModel>(
+		ClothingPersistenceModel? model = await QuerySingleOrDefaultAsync<ClothingPersistenceModel>(
 			FindSql,
 			new { Id = id },
 			cancellationToken);
@@ -72,22 +71,22 @@ internal sealed class ClothingItemPersistence(
 		return model.ToDomain();
 	}
 
-	public async Task<ClothingItemDefinition?> FindDefinitionAsync(
+	public async Task<ClothingDefinition?> FindDefinitionAsync(
 		CatalogCode code,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(code);
-		ClothingItemDefinitionPersistenceModel? model = await QuerySingleOrDefaultAsync<ClothingItemDefinitionPersistenceModel>(
+		ClothingDefinitionPersistenceModel? model = await QuerySingleOrDefaultAsync<ClothingDefinitionPersistenceModel>(
 			FindDefinitionSql,
 			new { Code = code.Value },
 			cancellationToken);
 		return model?.ToDomain();
 	}
 
-	public Task SaveAsync(ClothingItem item, CancellationToken cancellationToken = default)
+	public Task SaveAsync(Clothing item, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(item);
-		return ExecuteAsync(SaveSql, ClothingItemPersistenceModel.FromDomain(item), cancellationToken);
+		return ExecuteAsync(SaveSql, ClothingPersistenceModel.FromDomain(item), cancellationToken);
 	}
 
 	public Task SaveInventoryAsync(
@@ -101,24 +100,24 @@ internal sealed class ClothingItemPersistence(
 		return SaveInventoriesAndOperationAsync([inventory], context, changes, cancellationToken);
 	}
 
-	private sealed class ClothingItemDefinitionPersistenceModel
+	private sealed class ClothingDefinitionPersistenceModel
 	{
 		public short Type { get; init; }
 		public string Code { get; init; } = string.Empty;
 		public long WeightGrams { get; init; }
 		public int MaximumStackSize { get; init; }
 
-		public ClothingItemDefinition ToDomain()
+		public ClothingDefinition ToDomain()
 		{
 			InventoryItemTemplate inventoryTemplate = new(
 				new CatalogCode(Code),
 				new InventoryWeight(WeightGrams),
 				MaximumStackSize);
-			return new ClothingItemDefinition(inventoryTemplate, (ClothingType)Type);
+			return new ClothingDefinition(inventoryTemplate, (ClothingType)Type);
 		}
 	}
 
-	private sealed class ClothingItemPersistenceModel
+	private sealed class ClothingPersistenceModel
 	{
 		public Guid Id { get; init; }
 		public short Type { get; init; }
@@ -127,22 +126,22 @@ internal sealed class ClothingItemPersistence(
 		public int MaximumStackSize { get; init; }
 		public int Quantity { get; init; }
 
-		public ClothingItem ToDomain()
+		public Clothing ToDomain()
 		{
 			InventoryItemTemplate inventoryTemplate = new(
 				new CatalogCode(Code),
 				new InventoryWeight(WeightGrams),
 				MaximumStackSize);
-			return new ClothingItem(
+			return new Clothing(
 				Id,
-				new ClothingItemDefinition(inventoryTemplate, (ClothingType)Type),
+				new ClothingDefinition(inventoryTemplate, (ClothingType)Type),
 				Quantity);
 		}
 
-		public static ClothingItemPersistenceModel FromDomain(ClothingItem item)
+		public static ClothingPersistenceModel FromDomain(Clothing item)
 		{
 			ArgumentNullException.ThrowIfNull(item);
-			return new ClothingItemPersistenceModel
+			return new ClothingPersistenceModel
 			{
 				Id = item.Id,
 				Code = item.Code.Value

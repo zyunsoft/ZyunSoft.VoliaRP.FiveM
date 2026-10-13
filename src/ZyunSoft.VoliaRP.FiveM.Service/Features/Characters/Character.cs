@@ -4,6 +4,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Contracts;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 
@@ -19,6 +20,12 @@ public sealed class Character : Inventory
 	public const int FirstPocketSlot = 3;
 	public const int PocketSlotCount = 10;
 	public const int LastPocketSlot = FirstPocketSlot + PocketSlotCount - 1;
+	public const int HotSlot1 = LastPocketSlot + 1;
+	public const int HotSlot2 = HotSlot1 + 1;
+	public const int HotSlot3 = HotSlot2 + 1;
+	public const int HotSlot4 = HotSlot3 + 1;
+	public const int HotSlot5 = HotSlot4 + 1;
+	public const int EquippedItemSlot = HotSlot5 + 1;
 
 	private Character(
 		Guid id,
@@ -89,30 +96,23 @@ public sealed class Character : Inventory
 	/// </summary>
 	public DateTimeOffset UpdatedAt { get; private set; }
 
-	/// <summary>Повертає вдягнений аутфіт або <see langword="null"/>, якщо слот порожній.</summary>
-	public ClothingOutfit? GetOutfit()
+	/// <summary>Повертає аутфіт, який обов’язково вдягнений на персонажа.</summary>
+	public ClothingOutfit GetOutfit()
 	{
-		return GetItem(OutfitSlot) as ClothingOutfit;
+		return GetItem(OutfitSlot) as ClothingOutfit
+			?? throw new InventoryItemNotPlacedException();
 	}
 
 	/// <summary>Повертає вдягнений рюкзак або <see langword="null"/>, якщо слот порожній.</summary>
-	public Backpack? GetBackpack()
+	public ClothingBackpack? GetBackpack()
 	{
-		return GetItem(BackpackSlot) as Backpack;
+		return GetItem(BackpackSlot) as ClothingBackpack;
 	}
 
-	/// <summary>Розміщує аутфіт у слоті активного комплекту.</summary>
-	public InventoryOperationItemChange SetOutfit(ClothingOutfit outfit)
+	/// <summary>Повертає екіпірований предмет або <see langword="null"/>, якщо слот порожній.</summary>
+	public InventoryItem? GetEquippedItem()
 	{
-		ArgumentNullException.ThrowIfNull(outfit);
-		return PlaceItem(OutfitSlot, outfit);
-	}
-
-	/// <summary>Розміщує рюкзак у слоті спорядження персонажа.</summary>
-	public InventoryOperationItemChange SetBackpack(Backpack backpack)
-	{
-		ArgumentNullException.ThrowIfNull(backpack);
-		return PlaceItem(BackpackSlot, backpack);
+		return GetItem(EquippedItemSlot);
 	}
 
 	/// <summary>Екіпірує аутфіт із кишені, поклавши попередній активний аутфіт на його місце.</summary>
@@ -123,15 +123,13 @@ public sealed class Character : Inventory
 			throw new InventorySlotUnavailableException();
 		}
 
-		return GetOutfit() is null
-			? [MoveItemTo(this, pocketSlot, OutfitSlot)]
-			: SwapItemsWith(this, pocketSlot, OutfitSlot);
+		return SwapItemsWith(this, pocketSlot, OutfitSlot);
 	}
 
 	/// <summary>Екіпірує рюкзак із кишені, поклавши попередній рюкзак на його місце.</summary>
 	public IReadOnlyList<InventoryOperationItemChange> EquipBackpackFromPocket(int pocketSlot)
 	{
-		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not Backpack)
+		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not ClothingBackpack)
 		{
 			throw new InventorySlotUnavailableException();
 		}
@@ -139,24 +137,6 @@ public sealed class Character : Inventory
 		return GetBackpack() is null
 			? [MoveItemTo(this, pocketSlot, BackpackSlot)]
 			: SwapItemsWith(this, pocketSlot, BackpackSlot);
-	}
-
-	/// <summary>Встановлює куплений предмет розширення з кишені, поглинаючи попередній рівень.</summary>
-	public IReadOnlyList<InventoryOperationItemChange> InstallBackpackExpansionFromPocket(int pocketSlot)
-	{
-		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot
-			|| GetItem(pocketSlot) is not BackpackExpansionItem
-			|| GetBackpack() is not { } backpack)
-		{
-			throw new InventorySlotUnavailableException();
-		}
-
-		if (backpack.GetExpansionItem() is null)
-		{
-			return [MoveItemTo(backpack, pocketSlot, Backpack.ExpansionSlot)];
-		}
-
-		return backpack.ReplaceItemAndDestroy(this, Backpack.ExpansionSlot, pocketSlot);
 	}
 
 	/// <summary>Повертає перший вільний слот кишені.</summary>
@@ -176,12 +156,14 @@ public sealed class Character : Inventory
 	/// <summary>
 	/// Створює персонажа у початковому стані.
 	/// </summary>
-	public static Character Create(
+	public static (Character Character, InventoryOperationItemChange OutfitChange) Create(
 		CharacterName name,
 		CharacterGender gender,
+		ClothingOutfit outfit,
 		DateTimeOffset now)
 	{
-		return new Character(
+		ArgumentNullException.ThrowIfNull(outfit);
+		Character character = new(
 			Guid.NewGuid(),
 			0,
 			name,
@@ -191,6 +173,8 @@ public sealed class Character : Inventory
 			CharacterAppearances.DefaultFor(gender),
 			now,
 			now);
+		InventoryOperationItemChange outfitChange = character.PlaceItem(OutfitSlot, outfit);
+		return (character, outfitChange);
 	}
 
 	/// <summary>
@@ -299,17 +283,52 @@ public sealed class Character : Inventory
 	}
 
 	/// <inheritdoc />
-	protected override int? MaximumSlotCount => LastPocketSlot;
+	protected override int? MaximumSlotCount => EquippedItemSlot;
 
 	/// <inheritdoc />
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
 	{
+		if (item is ClothingBackpack
+			&& Items.Any(entry => entry.Value is ClothingBackpack && !ReferenceEquals(entry.Value, item)))
+		{
+			return false;
+		}
+
 		return slot switch
 		{
 			OutfitSlot => item is ClothingOutfit,
-			BackpackSlot => item is Backpack,
+			BackpackSlot => item is ClothingBackpack,
 			>= FirstPocketSlot and <= LastPocketSlot => true,
+			>= HotSlot1 and <= HotSlot5 => item is IUsableInventoryItem,
+			EquippedItemSlot => item is IEquippableInventoryItem,
 			_ => false
 		};
+	}
+
+	/// <inheritdoc />
+	protected override void EnsureCanRemoveItem(int slot, InventoryItem item)
+	{
+		if (slot == OutfitSlot)
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		base.EnsureCanRemoveItem(slot, item);
+	}
+
+	/// <inheritdoc />
+	protected override void EnsureCanReplaceItem(int slot, InventoryItem item, InventoryItem replacement)
+	{
+		if (slot == OutfitSlot)
+		{
+			if (replacement is not ClothingOutfit)
+			{
+				throw new InventorySlotUnavailableException();
+			}
+
+			return;
+		}
+
+		base.EnsureCanReplaceItem(slot, item, replacement);
 	}
 }

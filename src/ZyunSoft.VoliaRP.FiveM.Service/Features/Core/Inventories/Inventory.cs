@@ -225,8 +225,8 @@ public abstract class Inventory : InventoryItem
 		InventoryItem otherItem = otherInventory.GetItem(otherSlot)
 			?? throw new InventoryItemNotPlacedException();
 
-		EnsureCanRemoveItem(slot, item);
-		otherInventory.EnsureCanRemoveItem(otherSlot, otherItem);
+		EnsureCanReplaceItem(slot, item, otherItem);
+		otherInventory.EnsureCanReplaceItem(otherSlot, otherItem, item);
 		EnsureItemAllowedInSlot(slot, otherItem);
 		otherInventory.EnsureItemAllowedInSlot(otherSlot, item);
 

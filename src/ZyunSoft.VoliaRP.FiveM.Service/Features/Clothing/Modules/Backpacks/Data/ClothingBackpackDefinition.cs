@@ -1,31 +1,26 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Data;
 
-/// <summary>Визначення рюкзака: код каталогу, власна вага та початкова місткість.</summary>
-public sealed class BackpackDefinition
+/// <summary>Визначення рюкзака зі спільними правилами предмета одягу та початковим типом.</summary>
+public sealed class ClothingBackpackDefinition : ClothingDefinition
 {
 	/// <summary>Створює визначення рюкзака.</summary>
-	public BackpackDefinition(InventoryItemTemplate inventoryTemplate, int initialSlotCount)
+	public ClothingBackpackDefinition(
+		InventoryItemTemplate inventoryTemplate,
+		ClothingBackpackType defaultType)
+		: base(inventoryTemplate, ClothingType.Backpack)
 	{
-		ArgumentNullException.ThrowIfNull(inventoryTemplate);
-		if (!Backpack.SupportsCapacity(initialSlotCount) || inventoryTemplate.MaximumStackSize != 1)
+		if (!Enum.IsDefined(defaultType))
 		{
-			throw new BackpackDefinitionInvalidException();
+			throw new ClothingBackpackDefinitionInvalidException();
 		}
 
-		InventoryTemplate = inventoryTemplate;
-		InitialSlotCount = initialSlotCount;
+		DefaultType = defaultType;
 	}
 
-	/// <summary>Код предмета у каталозі сервісу та Lua-ресурсу.</summary>
-	public CatalogCode Code => InventoryTemplate.Code;
-
-	/// <summary>Спільний шаблон власної ваги предмета.</summary>
-	public InventoryItemTemplate InventoryTemplate { get; }
-
-	/// <summary>Початкова місткість без встановленого розширення.</summary>
-	public int InitialSlotCount { get; }
+	/// <summary>Початковий тип рюкзака для коду предмета.</summary>
+	public ClothingBackpackType DefaultType { get; }
 }

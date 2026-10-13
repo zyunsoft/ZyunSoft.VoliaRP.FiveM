@@ -1,53 +1,79 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
 
-/// <summary>Рюкзак є предметом інвентаря з власними слотами та предметом розширення.</summary>
-public sealed class Backpack : Inventory
+/// <summary>Рюкзак є предметом інвентаря з типом, що визначає його місткість.</summary>
+public sealed class ClothingBackpack : Inventory
 {
-	/// <summary>Окремий слот для придбаного предмета розширення.</summary>
-	public const int ExpansionSlot = 31;
+	private readonly ClothingBackpackDefinition definition;
 
-	private readonly BackpackDefinition definition;
-
-	/// <summary>Створює новий порожній рюкзак за визначенням.</summary>
-	public Backpack(BackpackDefinition definition)
-		: this(Guid.NewGuid(), definition)
+	/// <summary>Створює новий порожній рюкзак з початковим типом визначення.</summary>
+	public ClothingBackpack(ClothingBackpackDefinition definition)
+		: this(Guid.NewGuid(), definition, GetDefaultType(definition))
 	{
 	}
 
 	/// <summary>Відновлює рюкзак зі сховища.</summary>
-	internal Backpack(Guid id, BackpackDefinition definition, long revision = 0)
+	internal ClothingBackpack(
+		Guid id,
+		ClothingBackpackDefinition definition,
+		ClothingBackpackType type,
+		long revision = 0)
 		: base(id, InventoryOwnerTypeCodes.Item, revision)
 	{
-		this.definition = definition ?? throw new ArgumentNullException(nameof(definition));
+		ArgumentNullException.ThrowIfNull(definition);
+		if (!Enum.IsDefined(type) || type < definition.DefaultType)
+		{
+			throw new ClothingBackpackDefinitionInvalidException();
+		}
+
+		this.definition = definition;
+		Type = type;
 	}
 
 	/// <summary>Код предмета, за яким FiveM знаходить його модель та вигляд.</summary>
-	public CatalogCode Code => definition.Code;
+	public CatalogCode Code => definition.InventoryTemplate.Code;
 
-	/// <summary>Початкова кількість звичайних слотів.</summary>
-	public int InitialSlotCount => definition.InitialSlotCount;
+	/// <summary>Початковий тип, визначений для коду предмета.</summary>
+	public ClothingBackpackType DefaultType => definition.DefaultType;
 
-	/// <summary>Поточна місткість з урахуванням установленого предмета розширення.</summary>
-	public int SlotCount => GetExpansionItem()?.ResultingSlotCount ?? InitialSlotCount;
+	/// <summary>Поточний тип рюкзака.</summary>
+	public ClothingBackpackType Type { get; private set; }
 
-	/// <summary>Повертає предмет розширення або <see langword="null"/>.</summary>
-	public BackpackExpansionItem? GetExpansionItem()
+	/// <summary>Кількість доступних слотів за поточним типом.</summary>
+	public int SlotCount => Type switch
 	{
-		return Items.GetValueOrDefault(ExpansionSlot) as BackpackExpansionItem;
+		ClothingBackpackType.Pouch => 10,
+		ClothingBackpackType.Backpack => 20,
+		ClothingBackpackType.Bag => 30,
+		_ => throw new ClothingBackpackDefinitionInvalidException()
+	};
+
+	/// <summary>Наступний тип для розширення або <see langword="null"/>, якщо місткість уже найбільша.</summary>
+	public ClothingBackpackType? NextType => Type switch
+	{
+		ClothingBackpackType.Pouch => ClothingBackpackType.Backpack,
+		ClothingBackpackType.Backpack => ClothingBackpackType.Bag,
+		ClothingBackpackType.Bag => throw new NotImplementedException(),
+		_ => null
+	};
+
+	/// <summary>Підвищує тип на один рівень.</summary>
+	public void UpgradeType()
+	{
+		Type = NextType ?? throw new ClothingBackpackTypeUpgradeUnavailableException();
 	}
 
 	/// <inheritdoc />
 	public override InventoryWeight? MaximumWeight => new(SlotCount * 1_000L);
 
 	/// <inheritdoc />
-	protected override int? MaximumSlotCount => ExpansionSlot;
+	protected override int? MaximumSlotCount => SlotCount;
 
 	/// <inheritdoc />
 	protected override InventoryWeight CalculateWeight(InventoryWeight contentsWeight)
@@ -58,48 +84,12 @@ public sealed class Backpack : Inventory
 	/// <inheritdoc />
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
 	{
-		if (slot == ExpansionSlot)
-		{
-			return item is BackpackExpansionItem expansionItem
-				&& expansionItem.RequiredSlotCount == SlotCount;
-		}
-
-		return slot <= SlotCount && item is not BackpackExpansionItem and not Backpack;
+		return slot <= SlotCount && item is not ClothingBackpack;
 	}
 
-	/// <inheritdoc />
-	protected override void EnsureCanRemoveItem(int slot, InventoryItem item)
+	private static ClothingBackpackType GetDefaultType(ClothingBackpackDefinition definition)
 	{
-		if (slot == ExpansionSlot)
-		{
-			throw new BackpackExpansionCannotBeRemovedException();
-		}
+		ArgumentNullException.ThrowIfNull(definition);
+		return definition.DefaultType;
 	}
-
-	/// <inheritdoc />
-	protected override void EnsureCanReplaceItem(int slot, InventoryItem item, InventoryItem replacement)
-	{
-		if (slot == ExpansionSlot
-			&& item is BackpackExpansionItem
-			&& replacement is BackpackExpansionItem nextExpansion
-			&& nextExpansion.RequiredSlotCount == SlotCount)
-		{
-			return;
-		}
-
-		base.EnsureCanReplaceItem(slot, item, replacement);
-	}
-
-	/// <summary>Перевіряє підтримувані базові рівні місткості.</summary>
-	internal static bool SupportsCapacity(int slotCount)
-	{
-		return slotCount is 10 or 20 or 30;
-	}
-
-	/// <summary>Перевіряє послідовне розширення на один рівень.</summary>
-	internal static bool SupportsUpgrade(int requiredSlotCount, int resultingSlotCount)
-	{
-		return (requiredSlotCount, resultingSlotCount) is (10, 20) or (20, 30);
-	}
-
 }

@@ -1,6 +1,5 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
@@ -45,24 +44,24 @@ public sealed class ClothingOutfit : Inventory
 	}
 
 	/// <summary>Предмет одягу у відповідному типізованому слоті.</summary>
-	public ClothingItem? GetItem(ClothingType type)
+	public Clothing? GetItem(ClothingType type)
 	{
 		return Items.TryGetValue((int)type, out InventoryItem? item)
-			? item as ClothingItem
+			? item as Clothing
 			: null;
 	}
 
 	/// <summary>Розміщує предмет у слоті, визначеному його типом.</summary>
-	public InventoryOperationItemChange PlaceItem(ClothingItem item)
+	public InventoryOperationItemChange PlaceItem(Clothing item)
 	{
 		ArgumentNullException.ThrowIfNull(item);
 		return PlaceItem((int)item.Type, item);
 	}
 
 	/// <summary>Усі предмети аутфіта у порядку типізованих слотів.</summary>
-	public IReadOnlyList<ClothingItem> GetItems()
+	public IReadOnlyList<Clothing> GetItems()
 	{
-		return [.. Items.OrderBy(static entry => entry.Key).Select(static entry => (ClothingItem)entry.Value)];
+		return [.. Items.OrderBy(static entry => entry.Key).Select(static entry => (Clothing)entry.Value)];
 	}
 
 	/// <inheritdoc />
@@ -72,7 +71,7 @@ public sealed class ClothingOutfit : Inventory
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
 	{
 		return Enum.IsDefined((ClothingType)slot)
-			&& item is ClothingItem clothingItem
+			&& item is Clothing clothingItem
 			&& (int)clothingItem.Type == slot;
 	}
 }

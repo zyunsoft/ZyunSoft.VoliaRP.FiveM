@@ -6,7 +6,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Ext
 /// <summary>Реєструє залежності підмодуля рюкзаків.</summary>
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddBackpacks(this IServiceCollection services)
+	internal static IServiceCollection AddClothingBackpacks(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		return services
