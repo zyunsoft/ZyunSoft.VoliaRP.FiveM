@@ -1,7 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
@@ -12,7 +12,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Create;
 /// </summary>
 public sealed class CharacterCreateOperation(
 	ICharacterRepository characterRepository,
-	IOutfitRepository outfitRepository,
+	IClothingOutfitRepository outfitRepository,
 	IUserRepository userRepository,
 	IUnitOfWork unitOfWork,
 	TimeProvider timeProvider)
@@ -21,28 +21,28 @@ public sealed class CharacterCreateOperation(
 	/// Створює персонажа-предмета у вибраній позиції інвентаря користувача.
 	/// </summary>
 	public Task<Character> ExecuteAsync(
-		CharacterCreateParameters parameters,
+		User user,
+		int slot,
+		CharacterGender gender,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(parameters);
+		ArgumentNullException.ThrowIfNull(user);
 		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			ArgumentNullException.ThrowIfNull(parameters.User);
-
 			Character character = Character.Create(
-				CharacterName.DefaultFor(parameters.Gender),
-				parameters.Gender,
+				CharacterName.DefaultFor(gender),
+				gender,
 				timeProvider.GetUtcNow());
-			Outfit outfit = new(OutfitName.Default);
-			InventoryOperationItemChange characterChange = parameters.User.AddCharacter(parameters.Slot, character);
+			ClothingOutfit outfit = new(ClothingOutfitName.Default);
+			InventoryOperationItemChange characterChange = user.AddCharacter(slot, character);
 			InventoryOperationItemChange outfitChange = character.SetOutfit(outfit);
 			InventoryOperationContext context = new(
 				InventoryOperationTypeCodes.ItemCreation,
-				new(InventoryOwnerTypeCodes.User, parameters.User.Id),
-				new(InventoryOwnerTypeCodes.User, parameters.User.Id));
+				new(InventoryOwnerTypeCodes.User, user.Id),
+				new(InventoryOwnerTypeCodes.User, user.Id));
 			await userRepository.SaveInventoryAsync(
-				parameters.User,
-				[parameters.User, character],
+				user,
+				[user, character],
 				context,
 				[characterChange, outfitChange],
 				transactionCancellationToken);

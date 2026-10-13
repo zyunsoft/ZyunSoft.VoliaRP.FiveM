@@ -1,24 +1,25 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 
 /// <summary>
 /// Аутфіт є предметом-контейнером із типізованими слотами для одягу.
 /// </summary>
-public sealed class Outfit : Inventory
+public sealed class ClothingOutfit : Inventory
 {
 	/// <summary>Створює новий порожній аутфіт.</summary>
-	public Outfit()
-		: this(OutfitName.Default)
+	public ClothingOutfit()
+		: this(ClothingOutfitName.Default)
 	{
 	}
 
 	/// <summary>Створює новий порожній аутфіт із заданою назвою.</summary>
-	public Outfit(OutfitName name)
+	public ClothingOutfit(ClothingOutfitName name)
 		: base(InventoryOwnerTypeCodes.Item)
 	{
 		ArgumentNullException.ThrowIfNull(name);
@@ -26,7 +27,7 @@ public sealed class Outfit : Inventory
 	}
 
 	/// <summary>Відновлює аутфіт зі збереженого стану.</summary>
-	internal Outfit(Guid id, OutfitName name, long revision = 0)
+	internal ClothingOutfit(Guid id, ClothingOutfitName name, long revision = 0)
 		: base(id, InventoryOwnerTypeCodes.Item, revision)
 	{
 		ArgumentNullException.ThrowIfNull(name);
@@ -34,10 +35,10 @@ public sealed class Outfit : Inventory
 	}
 
 	/// <summary>Назва аутфіта.</summary>
-	public OutfitName Name { get; private set; }
+	public ClothingOutfitName Name { get; private set; }
 
 	/// <summary>Змінює назву аутфіта.</summary>
-	public void Rename(OutfitName name)
+	public void Rename(ClothingOutfitName name)
 	{
 		ArgumentNullException.ThrowIfNull(name);
 		Name = name;

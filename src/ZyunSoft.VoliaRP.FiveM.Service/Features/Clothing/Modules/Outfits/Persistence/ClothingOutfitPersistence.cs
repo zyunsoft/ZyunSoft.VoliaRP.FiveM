@@ -6,14 +6,14 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Persistence;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Persistence;
 
 /// <summary>PostgreSQL-збереження назви аутфіта та його інвентаря.</summary>
-internal sealed class OutfitPersistence(
+internal sealed class ClothingOutfitPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
 	IClothingItemRepository clothingItemRepository)
-	: InventoryPersistenceBase(dataSource, transaction), IOutfitRepository
+	: InventoryPersistenceBase(dataSource, transaction), IClothingOutfitRepository
 {
 	private const string FindSql = """
 		SELECT item_id AS Id, name AS Name
@@ -29,9 +29,9 @@ internal sealed class OutfitPersistence(
 		WHERE clothing_outfits.name IS DISTINCT FROM EXCLUDED.name;
 		""";
 
-	public async Task<Outfit?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
+	public async Task<ClothingOutfit?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default)
 	{
-		OutfitPersistenceModel? model = await QuerySingleOrDefaultAsync<OutfitPersistenceModel>(
+		ClothingOutfitPersistenceModel? model = await QuerySingleOrDefaultAsync<ClothingOutfitPersistenceModel>(
 			FindSql,
 			new { Id = id },
 			cancellationToken);
@@ -40,7 +40,7 @@ internal sealed class OutfitPersistence(
 			return null;
 		}
 
-		Outfit outfit = model.ToDomain();
+		ClothingOutfit outfit = model.ToDomain();
 		await LoadInventoryTreeAsync(
 			outfit,
 			async (itemId, quantity, token) => await clothingItemRepository.FindByIdAsync(itemId, quantity, token)
@@ -49,10 +49,10 @@ internal sealed class OutfitPersistence(
 		return outfit;
 	}
 
-	public Task SaveAsync(Outfit outfit, CancellationToken cancellationToken = default)
+	public Task SaveAsync(ClothingOutfit outfit, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(outfit);
-		return ExecuteAsync(SaveSql, OutfitPersistenceModel.FromDomain(outfit), cancellationToken);
+		return ExecuteAsync(SaveSql, ClothingOutfitPersistenceModel.FromDomain(outfit), cancellationToken);
 	}
 
 	public Task SaveInventoryAsync(

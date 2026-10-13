@@ -1,18 +1,18 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Operations.Outfits;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Operations.Create;
 
 /// <summary>Створює аутфіт у вибраному інвентарі.</summary>
-public sealed class OutfitCreateOperation(IOutfitRepository outfitRepository, IUnitOfWork unitOfWork)
+public sealed class ClothingOutfitCreateOperation(IClothingOutfitRepository outfitRepository, IUnitOfWork unitOfWork)
 {
 	/// <summary>Створює аутфіт і атомарно зберігає його розміщення та назву.</summary>
-	public Task<Outfit> ExecuteAsync(
+	public Task<ClothingOutfit> ExecuteAsync(
 		Inventory destinationInventory,
 		int destinationSlot,
-		OutfitName name,
+		ClothingOutfitName name,
 		InventoryOperationContext context,
 		CancellationToken cancellationToken = default)
 	{
@@ -20,7 +20,7 @@ public sealed class OutfitCreateOperation(IOutfitRepository outfitRepository, IU
 		ArgumentNullException.ThrowIfNull(name);
 		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			Outfit outfit = new(name);
+			ClothingOutfit outfit = new(name);
 			InventoryOperationItemChange change = destinationInventory.PlaceItem(destinationSlot, outfit);
 			await outfitRepository.SaveInventoryAsync(
 				destinationInventory,

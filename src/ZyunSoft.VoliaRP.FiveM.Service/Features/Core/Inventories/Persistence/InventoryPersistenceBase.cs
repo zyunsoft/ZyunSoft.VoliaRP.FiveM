@@ -550,6 +550,10 @@ internal abstract class InventoryPersistenceBase(
 		HashSet<Guid> loadedInventoryIds,
 		CancellationToken cancellationToken)
 	{
+		if (inventory.AreContentsLoaded)
+		{
+			return;
+		}
 		if (!loadedInventoryIds.Add(inventory.Id))
 		{
 			throw new InventoryItemContainerCycleException();
@@ -586,6 +590,7 @@ internal abstract class InventoryPersistenceBase(
 					cancellationToken);
 			}
 		}
+		inventory.MarkContentsLoaded();
 	}
 
 	private async Task DeleteInventoryItemsAsync(

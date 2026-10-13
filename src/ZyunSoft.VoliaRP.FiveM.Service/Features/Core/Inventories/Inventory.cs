@@ -176,6 +176,7 @@ public abstract class Inventory : InventoryItem
 
 		InventoryItem item = GetItem(sourceSlot)
 			?? throw new InventoryItemNotPlacedException();
+		EnsureCanRemoveItem(sourceSlot, item);
 		var quantity = item.Quantity;
 		InventoryWeight weight = item.Weight;
 
@@ -186,7 +187,7 @@ public abstract class Inventory : InventoryItem
 		}
 		catch
 		{
-			_ = PlaceItem(sourceSlot, item);
+			AttachItemWithoutChecks(sourceSlot, item);
 			throw;
 		}
 
@@ -224,6 +225,8 @@ public abstract class Inventory : InventoryItem
 		InventoryItem otherItem = otherInventory.GetItem(otherSlot)
 			?? throw new InventoryItemNotPlacedException();
 
+		EnsureCanRemoveItem(slot, item);
+		otherInventory.EnsureCanRemoveItem(otherSlot, otherItem);
 		EnsureItemAllowedInSlot(slot, otherItem);
 		otherInventory.EnsureItemAllowedInSlot(otherSlot, item);
 
@@ -279,6 +282,92 @@ public abstract class Inventory : InventoryItem
 				Id, slot, otherItem.Quantity, otherItem.Weight)
 		];
 
+		return Array.AsReadOnly(changes);
+	}
+
+	/// <summary>
+	/// Замінює предмет у цьому інвентарі предметом з іншого інвентаря та знищує замінений предмет.
+	/// </summary>
+	public IReadOnlyList<InventoryOperationItemChange> ReplaceItemAndDestroy(
+		Inventory sourceInventory,
+		int destinationSlot,
+		int sourceSlot)
+	{
+		ArgumentNullException.ThrowIfNull(sourceInventory);
+		EnsureValidSlot(destinationSlot);
+		EnsureValidSlot(sourceSlot);
+		if (ReferenceEquals(this, sourceInventory))
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		InventoryItem replacedItem = GetItem(destinationSlot)
+			?? throw new InventoryItemNotPlacedException();
+		InventoryItem replacementItem = sourceInventory.GetItem(sourceSlot)
+			?? throw new InventoryItemNotPlacedException();
+		EnsureCanReplaceItem(destinationSlot, replacedItem, replacementItem);
+		sourceInventory.EnsureCanRemoveItem(sourceSlot, replacementItem);
+		EnsureItemAllowedInSlot(destinationSlot, replacementItem);
+		if (replacedItem is Inventory { Items.Count: > 0 })
+		{
+			throw new InventoryItemContainerNotEmptyException();
+		}
+
+		var replacedQuantity = replacedItem.Quantity;
+		InventoryWeight replacedWeight = replacedItem.Weight;
+		var replacementQuantity = replacementItem.Quantity;
+		InventoryWeight replacementWeight = replacementItem.Weight;
+		_ = RemoveItem(destinationSlot);
+		_ = sourceInventory.RemoveItem(sourceSlot);
+		var replacementPlaced = false;
+		try
+		{
+			AttachItemWithoutChecks(destinationSlot, replacementItem);
+			replacementPlaced = true;
+			if (replacementItem is Inventory itemInventory)
+			{
+				itemInventory.EnsureNoContainmentCycle();
+			}
+
+			EnsureCurrentWeightWithinLimits();
+			sourceInventory.EnsureCurrentWeightWithinLimits();
+		}
+		catch
+		{
+			if (replacementPlaced)
+			{
+				_ = RemoveItem(destinationSlot);
+			}
+
+			AttachItemWithoutChecks(destinationSlot, replacedItem);
+			sourceInventory.AttachItemWithoutChecks(sourceSlot, replacementItem);
+			throw;
+		}
+
+		replacedItem.MarkDestroyed();
+		InventoryOperationItemChange[] changes =
+		[
+			new(
+				replacedItem.Id,
+				Id,
+				destinationSlot,
+				replacedQuantity,
+				replacedWeight,
+				null,
+				null,
+				null,
+				null),
+			new(
+				replacementItem.Id,
+				sourceInventory.Id,
+				sourceSlot,
+				replacementQuantity,
+				replacementWeight,
+				Id,
+				destinationSlot,
+				replacementItem.Quantity,
+				replacementItem.Weight)
+		];
 		return Array.AsReadOnly(changes);
 	}
 
@@ -536,6 +625,7 @@ public abstract class Inventory : InventoryItem
 	public InventoryOperationItemChange DestroyItem(int slot)
 	{
 		InventoryItem item = GetItem(slot) ?? throw new InventoryItemNotPlacedException();
+		EnsureCanRemoveItem(slot, item);
 		if (item is Inventory { Items.Count: > 0 })
 		{
 			throw new InventoryItemContainerNotEmptyException();
@@ -568,6 +658,23 @@ public abstract class Inventory : InventoryItem
 	protected virtual bool IsItemAllowedInSlot(int slot, InventoryItem item)
 	{
 		return true;
+	}
+
+	/// <summary>
+	/// Перевіряє, чи можна забрати предмет зі слота без порушення правил інвентаря.
+	/// Підмодулі можуть заборонити вилучення предмета, який визначає місткість контейнера.
+	/// </summary>
+	protected virtual void EnsureCanRemoveItem(int slot, InventoryItem item)
+	{
+	}
+
+	/// <summary>
+	/// Перевіряє, чи дозволяє фіча поглинути предмет під час заміни іншим.
+	/// За замовчуванням заміна підпорядковується тим самим правилам, що й вилучення.
+	/// </summary>
+	protected virtual void EnsureCanReplaceItem(int slot, InventoryItem item, InventoryItem replacement)
+	{
+		EnsureCanRemoveItem(slot, item);
 	}
 
 	/// <summary>
@@ -684,6 +791,13 @@ public abstract class Inventory : InventoryItem
 		}
 
 		Revision = revision;
+	}
+
+	internal bool AreContentsLoaded { get; private set; }
+
+	internal void MarkContentsLoaded()
+	{
+		AreContentsLoaded = true;
 	}
 
 	private void EnsureCurrentWeightWithinLimits()

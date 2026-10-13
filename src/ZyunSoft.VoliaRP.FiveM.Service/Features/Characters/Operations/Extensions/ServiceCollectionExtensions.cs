@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Backpacks.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Create.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Outfits.Extensions;
 
@@ -13,6 +14,7 @@ internal static class ServiceCollectionExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		return services
 			.AddCreate()
+			.AddBackpacks()
 			.AddOutfits();
 	}
 }

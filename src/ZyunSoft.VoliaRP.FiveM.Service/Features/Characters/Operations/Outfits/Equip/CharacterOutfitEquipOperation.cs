@@ -1,31 +1,26 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Outfits.Equip;
 
 /// <summary>Екіпірує аутфіт персонажа з однієї з його кишень.</summary>
 public sealed class CharacterOutfitEquipOperation(
-	IUserRepository userRepository,
+	ICharacterRepository characterRepository,
 	IUnitOfWork unitOfWork)
 {
 	/// <summary>Міняє місцями активний аутфіт і вибраний аутфіт у кишені.</summary>
 	public Task ExecuteAsync(
-		User user,
-		int characterSlot,
+		Character character,
 		int outfitPocketSlot,
 		InventoryOperationContext context,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(user);
+		ArgumentNullException.ThrowIfNull(character);
 		return unitOfWork.ExecuteAsync(async transactionCancellationToken =>
 		{
-			Character character = user.GetItem(characterSlot) as Character
-				?? throw new CharacterNotFoundException();
 			IReadOnlyList<InventoryOperationItemChange> changes = character.EquipOutfitFromPocket(outfitPocketSlot);
-			await userRepository.SaveInventoryAsync(
-				user,
+			await characterRepository.SaveInventoryAsync(
+				character,
 				[character],
 				context,
 				changes,

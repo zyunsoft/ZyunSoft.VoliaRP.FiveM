@@ -1,7 +1,11 @@
 using Npgsql;
 
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Items;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -14,7 +18,8 @@ internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
 	CharacterCache characterCache,
-	IOutfitRepository outfitRepository,
+	IBackpackRepository backpackRepository,
+	IClothingOutfitRepository outfitRepository,
 	IClothingItemRepository clothingItemRepository)
 	: InventoryPersistenceBase(dataSource, transaction), ICharacterRepository
 {
@@ -427,7 +432,13 @@ internal sealed class CharacterPersistence(
 			character,
 			async (itemId, quantity, token) =>
 			{
-				Outfit? outfit = await outfitRepository.FindByIdAsync(itemId, token);
+				Backpack? backpack = await backpackRepository.FindByIdAsync(itemId, quantity, token);
+				if (backpack is not null)
+				{
+					return backpack;
+				}
+
+				ClothingOutfit? outfit = await outfitRepository.FindByIdAsync(itemId, token);
 				if (outfit is not null)
 				{
 					return outfit;
@@ -457,5 +468,34 @@ internal sealed class CharacterPersistence(
 				UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
 			}
 		}, cancellationToken);
+	}
+
+	public Task SaveInventoryAsync(
+		Character character,
+		IReadOnlyCollection<Inventory> changedInventories,
+		InventoryOperationContext context,
+		IReadOnlyCollection<InventoryOperationItemChange> changes,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(character);
+		ArgumentNullException.ThrowIfNull(changedInventories);
+		ArgumentNullException.ThrowIfNull(changes);
+		Guid rootInventoryId = character.RootInventory.Id;
+		foreach (Inventory inventory in changedInventories)
+		{
+			ArgumentNullException.ThrowIfNull(inventory);
+			if (inventory.RootInventory.Id != rootInventoryId)
+			{
+				throw new InventoryOperationItemChangeInvalidException();
+			}
+		}
+
+		return ExecuteInTransactionAsync(
+			(_, _, transactionCancellationToken) => SaveInventoriesAndOperationAsync(
+				changedInventories,
+				context,
+				changes,
+				transactionCancellationToken),
+			cancellationToken);
 	}
 }

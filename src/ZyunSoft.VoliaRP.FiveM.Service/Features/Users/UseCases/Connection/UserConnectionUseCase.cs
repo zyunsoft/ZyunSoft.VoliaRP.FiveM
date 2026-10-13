@@ -43,10 +43,9 @@ public sealed class UserConnectionUseCase(
 					data,
 					transactionCancellationToken);
 				_ = await characterCreateOperation.ExecuteAsync(
-					new CharacterCreateParameters(
-						createdUser,
-						UserAggregate.FirstCharacterSlot,
-						DefaultCharacterGender),
+					createdUser,
+					UserAggregate.FirstCharacterSlot,
+					DefaultCharacterGender,
 					transactionCancellationToken);
 				return createdUser;
 			}, cancellationToken);
