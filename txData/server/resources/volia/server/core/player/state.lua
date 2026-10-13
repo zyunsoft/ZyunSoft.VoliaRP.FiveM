@@ -4,11 +4,10 @@ Volia.Player = Volia.Player or {}
 local State = Volia.Player.State or {}
 Volia.Player.State = State
 local statePrefix = 'volia:'
-local stateKeys = Volia.Player.StateKey
-local registeredKeys = {}
-for _, key in pairs(stateKeys) do
-	registeredKeys[key] = true
-end
+local stateKeys = {
+	USER_ID = 'userId',
+	SELECTED_CHARACTER_ID = 'player:selectedCharacterId',
+}
 
 local function composeKey(key)
 	if key:sub(1, #statePrefix) == statePrefix then
@@ -23,7 +22,11 @@ end
 ---@return any
 function State.get(playerSource, key)
 	local player = Player(playerSource)
-	return player and player.state[composeKey(key)] or nil
+	if player == nil then
+		return nil
+	end
+
+	return player.state[composeKey(key)]
 end
 
 ---@param playerSource number
@@ -32,8 +35,6 @@ end
 ---@param replicate boolean|nil
 ---@return boolean
 function State.set(playerSource, key, value, replicate)
-	registeredKeys[key] = true
-
 	local player = Player(playerSource)
 	if player == nil then
 		return false
@@ -60,32 +61,6 @@ function State.onChange(key, handler)
 
 		handler(playerSource, value, replicated)
 	end)
-end
-
----@param key string
-function State.registerKey(key)
-	registeredKeys[key] = true
-end
-
----@param playerSource number
----@param excludedKeys table<string, boolean>|nil
----@return boolean
-function State.resetPlayer(playerSource, excludedKeys)
-	local player = Player(playerSource)
-	if player == nil then
-		return false
-	end
-
-	for key in pairs(registeredKeys) do
-		if key ~= stateKeys.USER_ID
-			and (excludedKeys == nil or excludedKeys[key] ~= true) then
-			if not State.set(playerSource, key, nil, false) then
-				return false
-			end
-		end
-	end
-
-	return true
 end
 
 ---@param playerSource number

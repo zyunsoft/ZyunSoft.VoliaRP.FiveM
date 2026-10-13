@@ -7,7 +7,6 @@ version '0.1.0'
 
 shared_scripts {
 	'shared/core/logger.lua',
-	'shared/player/state.lua',
 }
 
 server_scripts {
