@@ -20,6 +20,7 @@ write_convar() {
 mkdir -p "$(dirname "${environment_config}")"
 umask 077
 : > "${environment_config}"
+chmod 600 "${environment_config}"
 
 write_convar Service__BaseAddress
 write_convar Service__AccessToken
@@ -31,15 +32,3 @@ write_convar Service__Events__PollRetryDelayMilliseconds
 write_convar Service__Events__StartupDelayMilliseconds
 write_convar Service__Events__PollTake
 write_convar Service__Events__PollLeaseSeconds
-write_convar World__Halloween__Enabled
-write_convar World__Halloween__PeriodStart
-write_convar World__Halloween__PeriodEnd
-write_convar World__Halloween__NightStartHour
-write_convar World__Halloween__NightEndHour
-write_convar World__Halloween__NightOnly
-write_convar World__Christmas__Enabled
-write_convar World__Christmas__PeriodStart
-write_convar World__Christmas__PeriodEnd
-write_convar World__Christmas__NightStartHour
-write_convar World__Christmas__NightEndHour
-write_convar World__Christmas__NightOnly
