@@ -5,8 +5,16 @@ author 'ZyunSoft'
 description 'Інтеграція із сервісом Volia RP'
 version '0.1.0'
 
+dependencies {
+	'volia-assets',
+	'spawnmanager',
+	'screencapture',
+}
+
 shared_scripts {
 	'shared/core/logger.lua',
+	'shared/world/weather.lua',
+	'shared/world/time.lua',
 }
 
 server_scripts {
@@ -27,6 +35,13 @@ server_scripts {
 	'server/core/service/events/registry.lua',
 	'server/core/service/events/api/*.lua',
 	'server/core/service/events/runner.lua',
+	'server/features/world/synchronization/time.lua',
+	'server/features/world/synchronization/weather.lua',
+}
+
+client_scripts {
+	'client/features/world/synchronization/time.lua',
+	'client/features/world/synchronization/weather.lua',
 }
 
 files {

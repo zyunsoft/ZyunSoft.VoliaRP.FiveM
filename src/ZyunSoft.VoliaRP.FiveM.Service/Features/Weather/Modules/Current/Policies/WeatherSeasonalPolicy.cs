@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Microsoft.Extensions.Options;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.WorldTime;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Data;
 
@@ -12,18 +13,16 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Polici
 /// </summary>
 internal sealed class WeatherSeasonalPolicy(
 	IOptions<WeatherSeasonalOptions> seasonalOptions,
-	TimeProvider timeProvider)
+	WorldTimeProvider worldTimeProvider)
 {
 	private readonly WeatherSeasonalOptions options = seasonalOptions.Value;
-	private readonly TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(
-		seasonalOptions.Value.TimeZoneId);
 
 	public WeatherCurrent Apply(WeatherCurrentObservation observation, WeatherCurrent current)
 	{
 		ArgumentNullException.ThrowIfNull(observation);
 		ArgumentNullException.ThrowIfNull(current);
 
-		DateTime localNow = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeZone).DateTime;
+		DateTime localNow = worldTimeProvider.GetCurrentTime().DateTime;
 
 		if (IsActive(options.Christmas, localNow))
 		{

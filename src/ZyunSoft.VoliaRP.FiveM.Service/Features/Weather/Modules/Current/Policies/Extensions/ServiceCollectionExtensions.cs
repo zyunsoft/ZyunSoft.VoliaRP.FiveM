@@ -17,9 +17,6 @@ internal static class ServiceCollectionExtensions
 		_ = services.AddOptions<WeatherSeasonalOptions>()
 			.Bind(configuration.GetSection(WeatherSeasonalOptions.SectionName))
 			.Validate(
-				options => IsValidTimeZone(options.TimeZoneId),
-				$"Значення налаштування '{WeatherSeasonalOptions.SectionName}:TimeZoneId' має бути чинним ідентифікатором часового поясу.")
-			.Validate(
 				options => IsValidSeason(options.Halloween),
 				$"Налаштування '{WeatherSeasonalOptions.SectionName}:Halloween' мають містити дати у форматі MM-dd і години від 0 до 23.")
 			.Validate(
@@ -28,28 +25,6 @@ internal static class ServiceCollectionExtensions
 			.ValidateOnStart();
 
 		return services.AddSingleton<WeatherSeasonalPolicy>();
-	}
-
-	private static bool IsValidTimeZone(string? timeZoneId)
-	{
-		if (string.IsNullOrWhiteSpace(timeZoneId))
-		{
-			return false;
-		}
-
-		try
-		{
-			_ = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-			return true;
-		}
-		catch (TimeZoneNotFoundException)
-		{
-			return false;
-		}
-		catch (InvalidTimeZoneException)
-		{
-			return false;
-		}
 	}
 
 	private static bool IsValidSeason(WeatherSeasonOptions? season)

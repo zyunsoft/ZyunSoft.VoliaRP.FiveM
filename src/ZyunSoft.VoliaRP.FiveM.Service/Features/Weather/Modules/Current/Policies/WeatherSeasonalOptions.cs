@@ -1,3 +1,5 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.WorldTime;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Policies;
 
 /// <summary>
@@ -5,9 +7,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Modules.Current.Polici
 /// </summary>
 internal sealed class WeatherSeasonalOptions
 {
-	internal const string SectionName = "World";
-
-	public string TimeZoneId { get; set; } = "Etc/UTC";
+	internal const string SectionName = WorldTimeOptions.SectionName;
 
 	public WeatherSeasonOptions Halloween { get; set; } = new()
 	{
