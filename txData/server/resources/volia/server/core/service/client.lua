@@ -41,7 +41,7 @@ function Client.getErrorMessage(serviceError, fallbackMessage)
 end
 
 ---@class ServiceOperation
----@field scope 'server'|'player'
+---@field scope 'server'|'user'|'character'
 ---@field source number|nil
 ---@field operation string
 ---@field path string

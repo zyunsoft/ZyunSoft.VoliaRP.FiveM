@@ -100,3 +100,20 @@ end
 function State.setUserId(playerSource, userId)
 	return State.set(playerSource, stateKeys.USER_ID, tostring(userId), false)
 end
+
+---@param playerSource number
+---@return string|nil
+function State.getSelectedCharacterId(playerSource)
+	return State.get(playerSource, stateKeys.SELECTED_CHARACTER_ID)
+end
+
+---@param playerSource number
+---@param characterId string|nil
+---@return boolean
+function State.setSelectedCharacterId(playerSource, characterId)
+	return State.set(
+		playerSource,
+		stateKeys.SELECTED_CHARACTER_ID,
+		characterId ~= nil and tostring(characterId) or nil,
+		false)
+end

@@ -9,5 +9,9 @@ internal static class ServiceApiAuthenticationDefaults
 
 	internal const string UserIdHeaderName = "X-User-Id";
 
+	internal const string CharacterIdHeaderName = "X-Character-Id";
+
 	internal const string UserIdClaimType = "fivem-user-id";
+
+	internal const string CharacterIdClaimType = "fivem-character-id";
 }

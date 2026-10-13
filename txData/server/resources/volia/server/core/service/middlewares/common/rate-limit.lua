@@ -1,5 +1,5 @@
 local ServiceClient = Volia.ServiceClient
-local PlayerMiddleware = ServiceClient.Core.Middleware.Player or {}
+local CommonMiddleware = ServiceClient.Core.Middleware.Common or {}
 local buckets = {}
 
 local function allow(source)
@@ -36,7 +36,7 @@ end
 
 ---@param context table
 ---@param next fun(error: ServiceError|nil)
-function PlayerMiddleware.rateLimit(context, next)
+function CommonMiddleware.rateLimit(context, next)
 	local allowed, error = allow(context.source)
 
 	if not allowed then
@@ -50,4 +50,4 @@ AddEventHandler('playerDropped', function()
 	buckets[tostring(source)] = nil
 end)
 
-ServiceClient.Core.Middleware.Player = PlayerMiddleware
+ServiceClient.Core.Middleware.Common = CommonMiddleware

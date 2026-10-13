@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 
 author 'ZyunSoft'
-description 'Світові асети й профілі мапи Volia RP'
+description 'Асети, профілі мапи й брендування Volia RP'
 version '0.1.0'
 
 dependencies {
@@ -11,6 +11,8 @@ dependencies {
 }
 
 client_scripts {
+    'client/features/interface/branding.lua',
+    'client/features/interface/tmp/vehicle-weapon-controls.lua',
     'client/core/map.lua',
     'client/features/world/map/los-santos.lua',
     'client/features/world/map/cayo-perico.lua',

@@ -61,9 +61,10 @@ internal sealed class ServiceApiAuthenticationHandler(
 			new(ClaimTypes.Name, "FiveM Server")
 		];
 
-		if (Request.Headers.TryGetValue(
+		var hasUserId = Request.Headers.TryGetValue(
 			ServiceApiAuthenticationDefaults.UserIdHeaderName,
-			out StringValues userIdHeaderValues))
+			out StringValues userIdHeaderValues);
+		if (hasUserId)
 		{
 			var userIdHeader = userIdHeaderValues.FirstOrDefault();
 			if (!Guid.TryParse(
@@ -78,6 +79,24 @@ internal sealed class ServiceApiAuthenticationHandler(
 			claims.Add(new(
 				ServiceApiAuthenticationDefaults.UserIdClaimType,
 				userId.ToString("D")));
+		}
+
+		if (Request.Headers.TryGetValue(
+			ServiceApiAuthenticationDefaults.CharacterIdHeaderName,
+			out StringValues characterIdHeaderValues))
+		{
+			var characterIdHeader = characterIdHeaderValues.FirstOrDefault();
+			if (!hasUserId
+				|| !Guid.TryParse(characterIdHeader, out Guid characterId)
+				|| characterId == Guid.Empty)
+			{
+				return Task.FromResult(AuthenticateResult.Fail(
+					"Некоректний ідентифікатор персонажа."));
+			}
+
+			claims.Add(new(
+				ServiceApiAuthenticationDefaults.CharacterIdClaimType,
+				characterId.ToString("D")));
 		}
 
 		ClaimsIdentity identity = new(claims, ServiceApiAuthenticationDefaults.SchemeName);
