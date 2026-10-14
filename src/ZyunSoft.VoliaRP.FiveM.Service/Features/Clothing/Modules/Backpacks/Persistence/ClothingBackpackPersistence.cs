@@ -4,6 +4,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;

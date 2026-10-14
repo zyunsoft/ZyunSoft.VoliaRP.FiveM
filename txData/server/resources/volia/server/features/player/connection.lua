@@ -7,6 +7,7 @@ local Dimension = Volia.Player.Dimension
 local PlayerConnection = ServiceClient.Server.PlayerConnection or {}
 local connections = {}
 local pendingConnections = {}
+local characterLensRefreshGenerations = {}
 
 ---@class VoliaPlayerIdentifiers
 ---@field fivem string|nil
@@ -105,6 +106,58 @@ function PlayerConnection.get(playerSource)
 end
 
 ---@param playerSource number
+---@param character table
+local function scheduleLensExpirationRefresh(playerSource, character)
+	local playerKey = tostring(playerSource)
+	local generation = (characterLensRefreshGenerations[playerKey] or 0) + 1
+	characterLensRefreshGenerations[playerKey] = generation
+
+	local inventory = type(character.inventory) == 'table' and character.inventory or nil
+	local lensSlot = inventory ~= nil and inventory.lens or nil
+	local lensItem = type(lensSlot) == 'table' and lensSlot.item or nil
+	local expiresAt = type(lensItem) == 'table' and tonumber(lensItem.expiresAtUnixMilliseconds) or nil
+	if expiresAt == nil then return end
+
+	local characterId = tostring(character.id)
+	local function refreshExpiredLens()
+		PlayerConnection.refresh(playerSource, function(success)
+			if success
+				or characterLensRefreshGenerations[playerKey] ~= generation
+				or GetPlayerName(playerSource) == nil
+				or tostring(State.get(playerSource, 'player:selectedCharacterId')) ~= characterId then
+				return
+			end
+
+			Volia.Logger.warn(('Не вдалося оновити колір очей після завершення дії лінзи персонажа %s; повторю спробу.'):format(
+				characterId))
+			SetTimeout(30000, refreshExpiredLens)
+		end)
+	end
+
+	local function refreshWhenExpired()
+		if characterLensRefreshGenerations[playerKey] ~= generation
+			or GetPlayerName(playerSource) == nil
+			or tostring(State.get(playerSource, 'player:selectedCharacterId')) ~= characterId then
+			return
+		end
+
+		local remainingMilliseconds = expiresAt - os.time() * 1000
+		if remainingMilliseconds > 0 then
+			SetTimeout(math.min(math.ceil(remainingMilliseconds), 2147483647), refreshWhenExpired)
+			return
+		end
+
+		Volia.Logger.info(('Завершився термін дії лінзи персонажа %s гравця %s; оновлюю колір очей.'):format(
+			characterId, playerKey))
+		refreshExpiredLens()
+	end
+
+	local delay = expiresAt - os.time() * 1000
+	if delay <= 0 then return end
+	SetTimeout(math.min(math.ceil(delay), 2147483647), refreshWhenExpired)
+end
+
+---@param playerSource number
 ---@param connection VoliaPlayerConnectionResponse
 ---@param characterId string
 ---@return boolean
@@ -121,6 +174,7 @@ local function selectCharacter(playerSource, connection, characterId)
 			}) then
 				return false
 			end
+			scheduleLensExpirationRefresh(playerSource, character)
 			return true
 		end
 	end

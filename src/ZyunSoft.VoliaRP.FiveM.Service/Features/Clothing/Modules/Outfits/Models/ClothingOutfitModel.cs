@@ -1,6 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Models;
 
 /// <summary>
 /// Активний аутфіт персонажа у відповіді сервісу.

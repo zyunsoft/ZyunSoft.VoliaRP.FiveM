@@ -2,7 +2,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Models;
 
 /// <summary>Базова модель слота з предметом, тип якого визначає фіча.</summary>
 /// <typeparam name="TItemModel">Модель предмета, задана фічею.</typeparam>
-public abstract record InventorySlotModel<TItemModel>
+public sealed record InventorySlotModel<TItemModel>
 	where TItemModel : InventoryItemModel
 {
 	/// <summary>Номер слота у батьківському інвентарі.</summary>

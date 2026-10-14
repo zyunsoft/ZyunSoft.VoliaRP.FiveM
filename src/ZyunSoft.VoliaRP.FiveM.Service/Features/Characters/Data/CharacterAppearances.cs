@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
@@ -47,7 +48,7 @@ public sealed record CharacterAppearances
 		CharacterAppearanceFaceFeatureValue chinWidth,
 		CharacterAppearanceFaceFeatureValue chinShape,
 		CharacterAppearanceFaceFeatureValue neckThickness,
-		CharacterAppearanceEyeColor eyeColor,
+		EyeColorCode eyeColor,
 		CharacterAppearanceHair hair,
 		CharacterAppearanceLayer? beard,
 		CharacterAppearanceLayer? eyebrows,
@@ -313,7 +314,7 @@ public sealed record CharacterAppearances
 	public CharacterAppearanceFaceFeatureValue NeckThickness { get; }
 
 	/// <summary>Колір очей персонажа.</summary>
-	public CharacterAppearanceEyeColor EyeColor { get; private init; }
+	public EyeColorCode EyeColor { get; private init; }
 
 	/// <summary>Інстанс зачіски та її кольорів.</summary>
 	public CharacterAppearanceHair Hair { get; private init; } = CharacterAppearanceHair.Default;

@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Models.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Operations.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Persistence.Extensions;
 
@@ -10,6 +11,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		return services
+			.AddModels()
 			.AddPersistence()
 			.AddOperations();
 	}

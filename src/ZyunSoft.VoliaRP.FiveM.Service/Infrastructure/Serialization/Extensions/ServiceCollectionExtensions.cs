@@ -1,5 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Models;
 
 using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
@@ -20,7 +23,8 @@ internal static class ServiceCollectionExtensions
 		{
 			JsonSerializerOptions options = new(JsonSerializerDefaults.Web)
 			{
-				DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+				DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+				TypeInfoResolver = CreateTypeInfoResolver(serviceProvider.GetServices<IInventoryItemModelMapper>())
 			};
 			foreach (JsonConverter converter in serviceProvider.GetServices<JsonConverter>())
 			{
@@ -44,9 +48,40 @@ internal static class ServiceCollectionExtensions
 		target.PropertyNamingPolicy = source.PropertyNamingPolicy;
 		target.PropertyNameCaseInsensitive = source.PropertyNameCaseInsensitive;
 		target.DefaultIgnoreCondition = source.DefaultIgnoreCondition;
+		target.TypeInfoResolver = source.TypeInfoResolver;
 		foreach (JsonConverter converter in source.Converters)
 		{
 			target.Converters.Add(converter);
 		}
+	}
+
+	private static DefaultJsonTypeInfoResolver CreateTypeInfoResolver(
+		IEnumerable<IInventoryItemModelMapper> inventoryItemModelMappers)
+	{
+		DefaultJsonTypeInfoResolver resolver = new();
+		JsonDerivedType[] inventoryItemModels = [..
+			inventoryItemModelMappers.Select(static mapper =>
+				new JsonDerivedType(mapper.ModelType, mapper.Discriminator))];
+
+		resolver.Modifiers.Add(typeInfo =>
+		{
+			if (typeInfo.Type != typeof(InventoryItemModel))
+			{
+				return;
+			}
+
+			JsonPolymorphismOptions polymorphism = new()
+			{
+				TypeDiscriminatorPropertyName = InventoryItemModel.TypeDiscriminatorPropertyName
+			};
+			foreach (JsonDerivedType derivedType in inventoryItemModels)
+			{
+				polymorphism.DerivedTypes.Add(derivedType);
+			}
+
+			typeInfo.PolymorphismOptions = polymorphism;
+		});
+
+		return resolver;
 	}
 }

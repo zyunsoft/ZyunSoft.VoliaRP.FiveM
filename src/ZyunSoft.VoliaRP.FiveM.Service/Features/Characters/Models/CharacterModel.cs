@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Appearance;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.Appearance;
@@ -126,7 +127,7 @@ public record CharacterModel
 			new CharacterAppearanceFaceFeatureValue(AppearanceChinWidth),
 			new CharacterAppearanceFaceFeatureValue(AppearanceChinShape),
 			new CharacterAppearanceFaceFeatureValue(AppearanceNeckThickness),
-			new CharacterAppearanceEyeColor(AppearanceEyeColorCode),
+			new EyeColorCode(AppearanceEyeColorCode),
 			new CharacterAppearanceHair(
 				new CatalogCode(AppearanceHairCode),
 				new CharacterAppearanceColor(AppearanceHairPrimaryColorCode),
@@ -270,6 +271,20 @@ public record CharacterModel
 			AppearanceTattooCodes = [.. character.Appearances.Tattoos.Select(static code => code.Value)],
 			CreatedAt = character.CreatedAt,
 			UpdatedAt = character.UpdatedAt
+		};
+	}
+
+	internal static CharacterModel FromDomain(Character character, DateTimeOffset now)
+	{
+		ArgumentNullException.ThrowIfNull(character);
+
+		var eyeColorCode = character.GetLens() is { } lens && !lens.IsExpired(now)
+			? lens.EyeColor.Value
+			: character.Appearances.EyeColor.Value;
+
+		return FromDomain(character) with
+		{
+			AppearanceEyeColorCode = eyeColorCode
 		};
 	}
 

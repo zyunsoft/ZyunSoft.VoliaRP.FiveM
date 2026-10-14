@@ -8,6 +8,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Persistence;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Lenses;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
@@ -19,6 +20,7 @@ internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
 	CharacterCache characterCache,
+	ILensRepository lensRepository,
 	IClothingBackpackRepository backpackRepository,
 	IClothingOutfitRepository outfitRepository,
 	IClothingRepository clothingRepository)
@@ -433,6 +435,12 @@ internal sealed class CharacterPersistence(
 			character,
 			async (itemId, quantity, token) =>
 			{
+				Lens? lens = await lensRepository.FindByIdAsync(itemId, quantity, token);
+				if (lens is not null)
+				{
+					return lens;
+				}
+
 				ClothingBackpack? backpack = await backpackRepository.FindByIdAsync(itemId, quantity, token);
 				if (backpack is not null)
 				{

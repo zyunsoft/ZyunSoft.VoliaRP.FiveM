@@ -1,5 +1,5 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models.Inventory;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Models;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 
@@ -24,13 +24,17 @@ public sealed record CharacterWithInventoryModel : CharacterModel
 	/// <summary>Усі зайняті слоти персонажа та вкладені предмети.</summary>
 	public CharacterInventoryModel Inventory { get; init; }
 
-	internal static CharacterWithInventoryModel CreateFromDomain(Character character)
+	internal static CharacterWithInventoryModel CreateFromDomain(
+		Character character,
+		DateTimeOffset now,
+		InventoryItemModelFactory inventoryItemModelFactory)
 	{
 		ArgumentNullException.ThrowIfNull(character);
+		ArgumentNullException.ThrowIfNull(inventoryItemModelFactory);
 
 		return new CharacterWithInventoryModel(
-			FromDomain(character),
+			FromDomain(character, now),
 			ClothingOutfitModel.FromDomain(character.GetOutfit()),
-			CharacterInventoryModel.FromDomain(character));
+			CharacterInventoryModel.FromDomain(character, inventoryItemModelFactory));
 	}
 }

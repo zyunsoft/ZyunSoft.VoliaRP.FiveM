@@ -47,6 +47,7 @@ client_scripts {
 	'client/core/player/state.lua',
 	'client/features/player/appearance.lua',
 	'client/features/player/clothing.lua',
+	'client/features/player/clothing/catalog.lua',
 	'client/features/player/character.lua',
 	'client/features/synchronization/time.lua',
 	'client/features/synchronization/weather.lua',

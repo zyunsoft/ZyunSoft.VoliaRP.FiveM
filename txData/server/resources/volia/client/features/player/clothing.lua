@@ -71,6 +71,11 @@ function Clothing.register(slot, code, model, drawable, texture, palette)
 
 	itemCodes[model] = itemCodes[model] or {}
 	itemCodes[model][slot] = itemCodes[model][slot] or {}
+	if itemCodes[model][slot][code] ~= nil then
+		Volia.Logger.error(('Повторний код одягу: слот=%s, код=%s, модель=%s.'):format(slot, code, model))
+		return false
+	end
+
 	itemCodes[model][slot][code] = {
 		drawable = drawable,
 		texture = texture,

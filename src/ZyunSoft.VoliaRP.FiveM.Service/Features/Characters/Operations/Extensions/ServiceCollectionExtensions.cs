@@ -1,5 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Backpacks.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Create.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Lenses.Equip.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Lenses.Unequip.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Outfits.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Operations.Extensions;
@@ -15,6 +17,8 @@ internal static class ServiceCollectionExtensions
 		return services
 			.AddCreate()
 			.AddCharacterBackpacks()
-			.AddOutfits();
+			.AddOutfits()
+			.AddEquipLens()
+			.AddUnequipLens();
 	}
 }

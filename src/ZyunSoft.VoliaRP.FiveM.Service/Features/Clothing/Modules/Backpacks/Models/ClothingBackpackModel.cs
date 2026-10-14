@@ -2,7 +2,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Models;
 
 /// <summary>Дані збереженого рюкзака.</summary>
 internal sealed class ClothingBackpackModel

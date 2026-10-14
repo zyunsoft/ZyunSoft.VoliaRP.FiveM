@@ -17,7 +17,6 @@ local characterModels = {
 	[1] = 'mp_m_freemode_01',
 	[2] = 'mp_f_freemode_01',
 }
-
 local appearanceFaceFields = {
 	'appearanceHeadShapeFirstId',
 	'appearanceHeadShapeSecondId',
@@ -245,7 +244,8 @@ function State.setCharacterVisuals(playerSource, character)
 
 	-- Модель публікується першою: клієнти завантажують її до застосування вигляду.
 	set(stateKeys.CHARACTER_MODEL, model)
-	set(stateKeys.CHARACTER_FACE, copyFields(character, appearanceFaceFields))
+	local face = copyFields(character, appearanceFaceFields)
+	set(stateKeys.CHARACTER_FACE, face)
 	set(stateKeys.CHARACTER_HAIR, copyFields(character, appearanceHairFields))
 	set(stateKeys.CHARACTER_TATTOOS, character.appearanceTattooCodes or {})
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Presentation;
 
@@ -9,7 +10,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.UseCases.Connection.Pres
 /// Підключає користувача до FiveM сервера.
 /// </summary>
 [Route("connection")]
-public sealed class UserConnectionController(UserConnectionUseCase userConnectionUseCase) : UserControllerBase
+public sealed class UserConnectionController(
+	UserConnectionUseCase userConnectionUseCase,
+	TimeProvider timeProvider,
+	InventoryItemModelFactory inventoryItemModelFactory) : UserControllerBase
 {
 	/// <summary>
 	/// Знаходить або створює користувача за зовнішніми ідентифікаторами.
@@ -27,6 +31,9 @@ public sealed class UserConnectionController(UserConnectionUseCase userConnectio
 			request.Discord,
 			cancellationToken);
 
-		return Ok(UserWithCharactersModel.CreateFromDomain(user));
+		return Ok(UserWithCharactersModel.CreateFromDomain(
+			user,
+			timeProvider.GetUtcNow(),
+			inventoryItemModelFactory));
 	}
 }

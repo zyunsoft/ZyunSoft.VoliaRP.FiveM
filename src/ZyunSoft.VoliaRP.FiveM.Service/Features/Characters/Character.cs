@@ -7,6 +7,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Contracts;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Lenses;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 
@@ -26,6 +27,7 @@ public sealed class Character : Inventory
 	public const int HotSlot4 = HotSlot3 + 1;
 	public const int HotSlot5 = HotSlot4 + 1;
 	public const int EquippedItemSlot = HotSlot5 + 1;
+	public const int LensSlot = EquippedItemSlot + 1;
 
 	private Character(
 		Guid id,
@@ -115,6 +117,12 @@ public sealed class Character : Inventory
 		return GetItem(EquippedItemSlot);
 	}
 
+	/// <summary>Повертає вдягнену лінзу або <see langword="null"/>.</summary>
+	public Lens? GetLens()
+	{
+		return GetItem(LensSlot) as Lens;
+	}
+
 	/// <summary>Екіпірує аутфіт із кишені, поклавши попередній активний аутфіт на його місце.</summary>
 	public IReadOnlyList<InventoryOperationItemChange> EquipOutfitFromPocket(int pocketSlot)
 	{
@@ -137,6 +145,30 @@ public sealed class Character : Inventory
 		return GetBackpack() is null
 			? [MoveItemTo(this, pocketSlot, BackpackSlot)]
 			: SwapItemsWith(this, pocketSlot, BackpackSlot);
+	}
+
+	/// <summary>Вдягає лінзу з кишені, повертаючи попередню лінзу в цю кишеню.</summary>
+	public IReadOnlyList<InventoryOperationItemChange> EquipLensFromPocket(int pocketSlot)
+	{
+		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not Lens)
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		return GetLens() is null
+			? [MoveItemTo(this, pocketSlot, LensSlot)]
+			: SwapItemsWith(this, pocketSlot, LensSlot);
+	}
+
+	/// <summary>Знімає лінзу й кладе її у першу вільну кишеню.</summary>
+	public InventoryOperationItemChange UnequipLensToPocket()
+	{
+		if (GetLens() is null)
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		return MoveItemTo(this, LensSlot, GetFreePocketSlot());
 	}
 
 	/// <summary>Повертає перший вільний слот кишені.</summary>
@@ -283,7 +315,7 @@ public sealed class Character : Inventory
 	}
 
 	/// <inheritdoc />
-	protected override int? MaximumSlotCount => EquippedItemSlot;
+	protected override int? MaximumSlotCount => LensSlot;
 
 	/// <inheritdoc />
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
@@ -298,9 +330,10 @@ public sealed class Character : Inventory
 		{
 			OutfitSlot => item is ClothingOutfit,
 			BackpackSlot => item is ClothingBackpack,
-			>= FirstPocketSlot and <= LastPocketSlot => true,
+			>= FirstPocketSlot and <= LastPocketSlot => item is not Character,
 			>= HotSlot1 and <= HotSlot5 => item is IUsableInventoryItem,
 			EquippedItemSlot => item is IEquippableInventoryItem,
+			LensSlot => item is Lens,
 			_ => false
 		};
 	}
