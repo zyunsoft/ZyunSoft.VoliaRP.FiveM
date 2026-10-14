@@ -8,6 +8,9 @@ local PlayerConnection = ServiceClient.Server.PlayerConnection or {}
 local connections = {}
 local pendingConnections = {}
 local characterLensRefreshGenerations = {}
+local selectionSessions = {}
+local previewRequestIntervalMilliseconds = 750
+local characterSpawnPositionTolerance = 25
 
 ---@class VoliaPlayerIdentifiers
 ---@field fivem string|nil
@@ -157,26 +160,61 @@ local function scheduleLensExpirationRefresh(playerSource, character)
 	SetTimeout(math.min(math.ceil(delay), 2147483647), refreshWhenExpired)
 end
 
+---@param connection VoliaPlayerConnectionResponse
+---@param characterId string
+---@return table|nil
+local function findCharacter(connection, characterId)
+	for _, character in ipairs(connection.characters) do
+		if type(character) == 'table' and character.id == characterId then
+			return character
+		end
+	end
+	return nil
+end
+
+---@param playerSource number
+---@param character table
+---@return boolean
+local function isPlayerAtCharacterPosition(playerSource, character)
+	if not Dimension.isPrivate(playerSource) then return false end
+
+	local ped = GetPlayerPed(playerSource)
+	if ped == nil or ped == 0 or not DoesEntityExist(ped) then return false end
+
+	local x = tonumber(character.positionX)
+	local y = tonumber(character.positionY)
+	local z = tonumber(character.positionZ)
+	if x == nil or y == nil or z == nil then return false end
+
+	local position = GetEntityCoords(ped)
+	if position == nil then return false end
+	local offsetX = position.x - x
+	local offsetY = position.y - y
+	local offsetZ = position.z - z
+	return offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ
+		<= characterSpawnPositionTolerance * characterSpawnPositionTolerance
+end
+
 ---@param playerSource number
 ---@param connection VoliaPlayerConnectionResponse
 ---@param characterId string
+---@param previewRequestId number|nil
 ---@return boolean
-local function selectCharacter(playerSource, connection, characterId)
-	for _, character in ipairs(connection.characters) do
-		if type(character) == 'table' and character.id == characterId then
-			if not State.setSelectedCharacterId(playerSource, characterId) then return false end
-			if not State.setCharacterVisuals(playerSource, character) then return false end
-			if not State.setCharacterSpawnPosition(playerSource, {
-				x = character.positionX,
-				y = character.positionY,
-				z = character.positionZ,
-				heading = character.positionHeading,
-			}) then
-				return false
-			end
-			scheduleLensExpirationRefresh(playerSource, character)
-			return true
+local function selectCharacter(playerSource, connection, characterId, previewRequestId)
+	local character = findCharacter(connection, characterId)
+	if character ~= nil then
+		if not State.setSelectedCharacterId(playerSource, characterId) then return false end
+		if not State.setCharacterVisuals(playerSource, character) then return false end
+		if not State.setCharacterSpawnPosition(playerSource, {
+			x = character.positionX,
+			y = character.positionY,
+			z = character.positionZ,
+			heading = character.positionHeading,
+		}, previewRequestId, previewRequestId ~= nil and characterId or nil) then
+			return false
 		end
+		scheduleLensExpirationRefresh(playerSource, character)
+		return true
 	end
 
 	Volia.Logger.warn(('Персонаж %s не належить контексту підключення гравця %s.'):format(
@@ -184,18 +222,117 @@ local function selectCharacter(playerSource, connection, characterId)
 	return false
 end
 
+---@param connection VoliaPlayerConnectionResponse
+---@return table[]
+local function getSelectionCharacters(connection)
+	local characters = {}
+	for _, character in ipairs(connection.characters) do
+		if type(character) == 'table' and type(character.id) == 'string' then
+			local status = tonumber(character.status)
+			characters[#characters + 1] = {
+				id = character.id,
+				itemInstanceId = character.id,
+				firstName = character.firstName,
+				lastName = character.lastName,
+				-- NUI має статус 3 для готового до гри персонажа.
+				status = status == 2 and 3 or status,
+			}
+		end
+	end
+	return characters
+end
+
 ---@param playerSource number
 ---@param connection VoliaPlayerConnectionResponse
 ---@return boolean
-local function selectFirstCharacter(playerSource, connection)
-	local firstCharacter = connection.characters[1]
-	if type(firstCharacter) ~= 'table' or type(firstCharacter.id) ~= 'string' then
-		Volia.Logger.error(('У контексті підключення гравця %s немає коректного першого персонажа.'):format(
-			tostring(playerSource)))
+local function publishCharacterSelection(playerSource, connection)
+	local selection = selectionSessions[tostring(playerSource)]
+	if selection == nil then return false end
+
+	return State.setUiScreen(playerSource, 'character-selection', {
+		characters = getSelectionCharacters(connection),
+		selectedCharacterId = selection.selectedCharacterId,
+		action = selection.action,
+		previewRequestId = selection.previewRequestId,
+		previewPending = selection.previewPending == true,
+		previewError = selection.previewError == true,
+	})
+end
+
+---@param playerSource number
+---@param connection VoliaPlayerConnectionResponse
+---@param characterId string
+---@param requestId number
+---@return boolean
+local function requestCharacterPreview(playerSource, connection, characterId, requestId)
+	local playerKey = tostring(playerSource)
+	local selection = selectionSessions[playerKey]
+	if selection == nil then return false end
+
+	selection.previewRequestId = requestId
+	selection.previewPending = true
+	selection.previewError = false
+	selection.lastPreviewRequestAt = GetGameTimer()
+	local previousCharacterId = selection.selectedCharacterId
+	selection.selectedCharacterId = characterId
+	selection.action = nil
+	if not publishCharacterSelection(playerSource, connection) then return false end
+
+	if not selectCharacter(playerSource, connection, characterId, requestId) then
+		selection.selectedCharacterId = previousCharacterId
+		selection.previewPending = false
+		selection.previewError = true
+		publishCharacterSelection(playerSource, connection)
 		return false
 	end
 
-	return selectCharacter(playerSource, connection, firstCharacter.id)
+	SetTimeout(20000, function()
+		local currentSelection = selectionSessions[playerKey]
+		local currentConnection = PlayerConnection.get(playerSource)
+		if currentSelection ~= selection
+			or currentConnection == nil
+			or currentSelection.previewRequestId ~= requestId
+			or not currentSelection.previewPending then
+			return
+		end
+
+		currentSelection.previewPending = false
+		currentSelection.previewError = true
+		Volia.Logger.warn(('Не завершився спавн персонажа %s гравця %s після вибору.'):format(
+			tostring(characterId), playerKey))
+		publishCharacterSelection(playerSource, currentConnection)
+	end)
+	return true
+end
+
+---@param playerSource number
+---@return boolean
+local function resetCharacterSelection(playerSource)
+	if Dimension.enterPrivate(playerSource) == nil then return false end
+
+	selectionSessions[tostring(playerSource)] = {
+		selectedCharacterId = nil,
+		previewPending = false,
+		previewError = false,
+	}
+	State.setSelectedCharacterId(playerSource, nil)
+	State.setUiScreen(playerSource, nil)
+	return State.clearCharacterVisuals(playerSource)
+end
+
+---@param playerSource number
+---@param connection VoliaPlayerConnectionResponse
+---@return boolean
+local function startCharacterSelection(playerSource, connection)
+	if not resetCharacterSelection(playerSource) then return false end
+	local firstCharacter = connection.characters[1]
+	if type(firstCharacter) == 'table' and type(firstCharacter.id) == 'string' then
+		if not requestCharacterPreview(playerSource, connection, firstCharacter.id, 0) then return false end
+	else
+		return publishCharacterSelection(playerSource, connection)
+	end
+
+	return true
 end
 
 ---@param playerSource number
@@ -258,9 +395,33 @@ function PlayerConnection.refresh(playerSource, callback)
 			and type(response.characters) == 'table'
 			and GetPlayerName(normalizedPlayerSource) ~= nil
 
-		if success and State.setUserId(normalizedPlayerSource, response.userId) then
+		if success and response ~= nil
+			and State.setUserId(normalizedPlayerSource, response.userId) then
 			connections[tostring(normalizedPlayerSource)] = response
-			success = selectFirstCharacter(normalizedPlayerSource, response)
+			local selectedCharacterId = State.getSelectedCharacterId(normalizedPlayerSource)
+			local selectedCharacter = selectedCharacterId ~= nil
+				and findCharacter(response, selectedCharacterId)
+				or nil
+			selectedCharacter = selectedCharacter or response.characters[1]
+			local selection = selectionSessions[tostring(normalizedPlayerSource)]
+			if type(selectedCharacter) == 'table' then
+				if selection ~= nil then
+					success = requestCharacterPreview(
+						normalizedPlayerSource,
+						response,
+						selectedCharacter.id,
+						(selection.previewRequestId or -1) + 1)
+				else
+					success = selectCharacter(normalizedPlayerSource, response, selectedCharacter.id)
+				end
+			else
+				success = true
+			end
+			if success
+				and selection ~= nil
+				and type(selectedCharacter) ~= 'table' then
+				success = publishCharacterSelection(normalizedPlayerSource, response)
+			end
 		elseif success then
 			success = false
 		end
@@ -309,10 +470,6 @@ end)
 
 AddEventHandler('playerJoining', function(oldPlayerSource)
 	local playerSource = source
-	if Dimension.enterPrivate(playerSource) == nil then
-		return DropPlayer(playerSource, 'Не вдалося підготувати ігровий вимір. Спробуйте підключитися повторно.')
-	end
-
 	if not PlayerConnection.bind(playerSource, oldPlayerSource) then
 		return DropPlayer(playerSource, 'Не вдалося підготувати ігрову сесію. Спробуйте підключитися повторно.')
 	end
@@ -323,29 +480,183 @@ AddEventHandler('playerJoining', function(oldPlayerSource)
 			tostring(playerSource)))
 		return DropPlayer(playerSource, 'Не вдалося завантажити персонажа. Спробуйте підключитися повторно.')
 	end
-	if not selectFirstCharacter(playerSource, connection) then
+	if not startCharacterSelection(playerSource, connection) then
 		return DropPlayer(playerSource, 'Не вдалося завантажити персонажа. Спробуйте підключитися повторно.')
 	end
 end)
 
-RegisterNetEvent('volia:player:character:select', function(characterId)
+RegisterNetEvent('volia:player:character:select', function(characterId, requestId)
 	local playerSource = source
 	local connection = PlayerConnection.get(playerSource)
-	if type(characterId) ~= 'string' or connection == nil then return end
-	selectCharacter(playerSource, connection, characterId)
+	local selection = selectionSessions[tostring(playerSource)]
+	if type(characterId) ~= 'string'
+		or type(requestId) ~= 'number'
+		or requestId < 1
+		or requestId > 2147483647
+		or requestId % 1 ~= 0
+		or connection == nil
+		or selection == nil then return end
+
+	local expectedRequestId = (selection.previewRequestId or 0) + 1
+	if requestId ~= expectedRequestId then return end
+	if selection.previewPending then return end
+
+	local now = GetGameTimer()
+	if selection.lastPreviewRequestAt ~= nil
+		and now >= selection.lastPreviewRequestAt
+		and now - selection.lastPreviewRequestAt < previewRequestIntervalMilliseconds then
+		selection.previewRequestId = requestId
+		selection.previewPending = false
+		selection.previewError = true
+		publishCharacterSelection(playerSource, connection)
+		return
+	end
+	selection.lastPreviewRequestAt = now
+
+	if findCharacter(connection, characterId) == nil then
+		Volia.Logger.warn(('Не вдалося знайти персонажа %s для попереднього перегляду гравцем %s.'):format(
+			tostring(characterId), tostring(playerSource)))
+		selection.previewRequestId = requestId
+		selection.previewPending = false
+		selection.previewError = true
+		publishCharacterSelection(playerSource, connection)
+		return
+	end
+
+	requestCharacterPreview(playerSource, connection, characterId, requestId)
+end)
+
+RegisterNetEvent('volia:player:character:preview-ready', function(characterId, requestId)
+	local playerSource = source
+	local connection = PlayerConnection.get(playerSource)
+	local selection = selectionSessions[tostring(playerSource)]
+	if type(characterId) ~= 'string'
+		or type(requestId) ~= 'number'
+		or connection == nil
+		or selection == nil
+		or not selection.previewPending
+		or selection.previewRequestId ~= requestId
+		or selection.selectedCharacterId ~= characterId then
+		return
+	end
+
+	selection.previewPending = false
+	selection.previewError = false
+	Volia.Logger.info(('Персонаж %s готовий до перегляду для гравця %s.'):format(
+		characterId, tostring(playerSource)))
+	publishCharacterSelection(playerSource, connection)
+end)
+
+RegisterNetEvent('volia:player:character:preview-failed', function(characterId, requestId)
+	local playerSource = source
+	local connection = PlayerConnection.get(playerSource)
+	local selection = selectionSessions[tostring(playerSource)]
+	if type(characterId) ~= 'string'
+		or type(requestId) ~= 'number'
+		or connection == nil
+		or selection == nil
+		or not selection.previewPending
+		or selection.previewRequestId ~= requestId
+		or selection.selectedCharacterId ~= characterId then
+		return
+	end
+
+	selection.previewPending = false
+	selection.previewError = true
+	Volia.Logger.warn(('Не вдалося заспавнити персонажа %s для гравця %s.'):format(
+		characterId, tostring(playerSource)))
+	publishCharacterSelection(playerSource, connection)
+end)
+
+RegisterNetEvent('volia:player:character:play', function(characterId)
+	local playerSource = source
+	local connection = PlayerConnection.get(playerSource)
+	local selection = selectionSessions[tostring(playerSource)]
+	if type(characterId) ~= 'string'
+		or connection == nil
+		or selection == nil
+		or selection.previewPending
+		or selection.previewError
+		or selection.selectedCharacterId ~= characterId then return end
+
+	local character = findCharacter(connection, characterId)
+	if character ~= nil then
+		if tonumber(character.status) ~= 2 then return end
+		if not isPlayerAtCharacterPosition(playerSource, character) then
+			selection.previewError = true
+			publishCharacterSelection(playerSource, connection)
+			Volia.Logger.warn(('Не дозволено активувати персонажа %s гравцю %s: спавн не підтверджений серверною позицією.'):format(
+				characterId, tostring(playerSource)))
+			return
+		end
+		if not Dimension.enterShared(playerSource) then return end
+
+		selectionSessions[tostring(playerSource)] = nil
+		State.setUiScreen(playerSource, nil)
+		Volia.Logger.info(('Гравець %s увійшов у гру персонажем %s.'):format(
+			tostring(playerSource), characterId))
+	end
+end)
+
+local function setSelectionAction(playerSource, characterId, action)
+	local connection = PlayerConnection.get(playerSource)
+	local selection = selectionSessions[tostring(playerSource)]
+	if connection == nil or selection == nil or selection.previewPending or selection.previewError then return end
+	if characterId ~= nil and selection.selectedCharacterId ~= characterId then return end
+
+	if characterId ~= nil then
+		local selectedCharacter = findCharacter(connection, characterId)
+		if selectedCharacter == nil then return end
+		local status = tonumber(selectedCharacter.status)
+		if action == 'creating' and status ~= 1 then return end
+		if action == 'editing' and status ~= 2 then return end
+	end
+
+	selection.action = action
+	publishCharacterSelection(playerSource, connection)
+end
+
+RegisterNetEvent('volia:player:character-selection:create', function()
+	setSelectionAction(source, nil, 'creating')
+end)
+
+RegisterNetEvent('volia:player:character-selection:continue', function(characterId)
+	if type(characterId) == 'string' then
+		setSelectionAction(source, characterId, 'creating')
+	end
+end)
+
+RegisterNetEvent('volia:player:character-selection:edit', function(characterId)
+	if type(characterId) == 'string' then
+		setSelectionAction(source, characterId, 'editing')
+	end
 end)
 
 AddEventHandler('playerDropped', function()
 	local playerSource = source
 	connections[tostring(playerSource)] = nil
 	pendingConnections[tostring(playerSource)] = nil
+	selectionSessions[tostring(playerSource)] = nil
 end)
 
 AddEventHandler('onResourceStart', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then return end
 
 	for _, playerSource in ipairs(GetPlayers()) do
-		Dimension.enterPrivate(tonumber(playerSource))
-		PlayerConnection.refresh(playerSource)
+		local normalizedPlayerSource = tonumber(playerSource)
+		if normalizedPlayerSource ~= nil then
+			if not resetCharacterSelection(normalizedPlayerSource) then
+				Volia.Logger.error(('Не вдалося скинути стан вибору персонажа гравця %s після перезапуску ресурсу.'):format(
+					tostring(normalizedPlayerSource)))
+			else
+				PlayerConnection.refresh(normalizedPlayerSource, function(success)
+					local connection = success and PlayerConnection.get(normalizedPlayerSource) or nil
+					if connection == nil then
+						Volia.Logger.error(('Не вдалося повернути гравця %s до вибору персонажа після перезапуску ресурсу.'):format(
+							tostring(normalizedPlayerSource)))
+					end
+				end)
+			end
+		end
 	end
 end)

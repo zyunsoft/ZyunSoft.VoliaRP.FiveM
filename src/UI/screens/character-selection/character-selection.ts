@@ -3,44 +3,36 @@ import Alpine from 'alpinejs';
 import template from './character-selection.njk?template';
 import type { UiModule, UiModuleContext } from '../../core/ui-module';
 
-interface CharacterPosition {
-	positionX: number;
-	positionY: number;
-	positionZ: number;
-}
-
-export interface CharacterSelectionCharacter extends CharacterPosition {
+export interface CharacterSelectionCharacter {
 	itemInstanceId: string | number;
 	status: number;
 	firstName: string;
 	lastName: string;
-	gender: number;
 }
 
 interface CharacterSelectionPayload {
 	characters: CharacterSelectionCharacter[];
 	selectedCharacterId: string | number | null;
+	previewRequestId?: number;
+	previewPending?: boolean;
+	previewError?: boolean;
 }
 
 interface CharacterSelectionController {
 	characters: CharacterSelectionCharacter[];
 	selectedCharacterId: string | number | null;
 	pendingCharacterId: string | number | null;
+	pendingPreviewRequestId: number | null;
+	previewError: boolean;
 
 	fullName(character: CharacterSelectionCharacter): string;
-	entryDescription(character: CharacterSelectionCharacter | null): string;
-	characterTitle(character: CharacterSelectionCharacter | null): string;
-	isCreated(character: CharacterSelectionCharacter | null): boolean;
-	genderLabel(character: CharacterSelectionCharacter | null): string;
 	canPlay(character: CharacterSelectionCharacter): boolean;
 	canEdit(character: CharacterSelectionCharacter): boolean;
 	actionLabel(character: CharacterSelectionCharacter | null): string;
-	slots(): Array<CharacterSelectionCharacter | null>;
-	isSelected(character: CharacterSelectionCharacter | null): boolean;
-	slotClass(character: CharacterSelectionCharacter | null): string;
-	isAvailableSlot(index: number): boolean;
-	slotLabel(character: CharacterSelectionCharacter | null, index: number): string;
-	selectSlot(character: CharacterSelectionCharacter | null, index: number): void;
+	isSelected(character: CharacterSelectionCharacter): boolean;
+	slotClass(character: CharacterSelectionCharacter): string;
+	slotLabel(character: CharacterSelectionCharacter, index: number): string;
+	selectSlot(character: CharacterSelectionCharacter): void;
 	execute(): void;
 	play(): void;
 	edit(): void;
@@ -65,6 +57,11 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 	characters: CharacterSelectionCharacter[] = [];
 	selectedCharacterId: string | number | null = null;
 	pendingCharacterId: string | number | null = null;
+	pendingPreviewRequestId: number | null = null;
+	previewError = false;
+	private nextPreviewRequestId = 0;
+
+	constructor(private readonly notifyAction: (message: string, title: string) => void) {}
 
 	get selectedCharacter(): CharacterSelectionCharacter | null {
 		if (this.selectedCharacterId === null) {
@@ -76,36 +73,6 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 
 	fullName(character: CharacterSelectionCharacter): string {
 		return `${character.firstName} ${character.lastName}`.trim();
-	}
-
-	entryDescription(character: CharacterSelectionCharacter | null): string {
-		if (character === null) {
-			return 'Створіть першого персонажа, щоб почати гру на Volia RP.';
-		}
-
-		if (character.status === 1) {
-			return 'Створіть зовнішність та основні дані, щоб розпочати гру.';
-		}
-
-		return character.status === 2
-			? 'Завершіть редагування персонажа перед входом у гру.'
-			: 'Підтвердіть вибір, щоб увійти на сервер за цим персонажем.';
-	}
-
-	characterTitle(character: CharacterSelectionCharacter | null): string {
-		return this.isCreated(character) && character !== null ? this.fullName(character) : 'Новий персонаж';
-	}
-
-	isCreated(character: CharacterSelectionCharacter | null): boolean {
-		return character?.status === 3;
-	}
-
-	genderLabel(character: CharacterSelectionCharacter | null): string {
-		if (character === null) {
-			return 'Не вказано';
-		}
-
-		return character.gender === 2 ? 'Жіноча' : 'Чоловіча';
 	}
 
 	canPlay(character: CharacterSelectionCharacter): boolean {
@@ -121,62 +88,59 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 			return 'Створити персонажа';
 		}
 
-		if (character?.status === 1) {
-			return 'Створити персонажа';
+		if (character.status === 1) {
+			return 'Почати створення';
 		}
 
-		return character.status === 2 ? 'Продовжити редагування' : 'Почати грати';
+		if (character.status === 2) {
+			return 'Продовжити редагування';
+		}
+
+		return 'Почати грати';
 	}
 
-	slots(): Array<CharacterSelectionCharacter | null> {
-		const slotCount = Math.max(7, this.characters.length + 1);
-		return Array.from({ length: slotCount }, (_, index) => this.characters[index] ?? null);
+	isSelected(character: CharacterSelectionCharacter): boolean {
+		return getCharacterId(character) === String(this.selectedCharacterId);
 	}
 
-	isSelected(character: CharacterSelectionCharacter | null): boolean {
-		return character !== null && getCharacterId(character) === String(this.selectedCharacterId);
-	}
-
-	slotClass(character: CharacterSelectionCharacter | null): string {
+	slotClass(character: CharacterSelectionCharacter): string {
 		if (this.isSelected(character)) {
-			return 'border-t-[#5ee9b5]';
+			return 'border-[#5ee9b5]/70 bg-[#5ee9b5]/10';
 		}
 
-		return character === null ? 'text-[#5ee9b5]' : '';
+		return 'border-white/10 bg-white/[.035] hover:border-white/25 hover:bg-white/[.075]';
 	}
 
-	isAvailableSlot(index: number): boolean {
-		return index <= this.characters.length;
+	slotLabel(character: CharacterSelectionCharacter, index: number): string {
+		return `Персонаж ${index + 1}: ${this.fullName(character)}`;
 	}
 
-	slotLabel(character: CharacterSelectionCharacter | null, index: number): string {
-		if (character !== null) {
-			return `Персонаж ${index + 1}: ${this.characterTitle(character)}`;
-		}
-
-		return this.isAvailableSlot(index) ? 'Створити персонажа' : `Порожній слот ${index + 1}`;
-	}
-
-	selectSlot(character: CharacterSelectionCharacter | null, index: number): void {
-		if (this.pendingCharacterId !== null || !this.isAvailableSlot(index)) {
+	selectSlot(character: CharacterSelectionCharacter): void {
+		if (this.isSelected(character) && !this.previewError) {
 			return;
 		}
 
-		if (character === null) {
-			this.create();
-			return;
-		}
-
-		if (this.isSelected(character)) {
-			return;
-		}
-
+		this.nextPreviewRequestId += 1;
+		this.pendingPreviewRequestId = this.nextPreviewRequestId;
 		this.pendingCharacterId = character.itemInstanceId;
-		postNui('character-selection-preview', { characterId: getCharacterId(character) });
+		this.previewError = false;
+		this.selectedCharacterId = character.itemInstanceId;
+		postNui('character-selection-preview', {
+			characterId: getCharacterId(character),
+			requestId: this.pendingPreviewRequestId,
+		});
 	}
 
 	execute(): void {
-		if (this.characters.length === 0) {
+		if (this.pendingPreviewRequestId !== null || this.pendingCharacterId !== null) {
+			return;
+		}
+		if (this.previewError && this.selectedCharacter !== null) {
+			this.selectSlot(this.selectedCharacter);
+			return;
+		}
+
+		if (this.selectedCharacter === null) {
 			this.create();
 			return;
 		}
@@ -203,79 +167,65 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 		}
 
 		const endpoint = this.selectedCharacter.status === 1 ? 'character-selection-continue' : 'character-selection-edit';
+		const title = this.selectedCharacter.status === 1 ? 'Створення персонажа' : 'Редагування персонажа';
+		this.notifyAction('Редактор персонажа буде доступний у наступному етапі.', title);
 		postNui(endpoint, { characterId: getCharacterId(this.selectedCharacter) });
 	}
 
 	create(): void {
+		this.notifyAction('Редактор персонажа буде доступний у наступному етапі.', 'Створення персонажа');
 		postNui('character-selection-create');
 	}
 
-	open(payload: CharacterSelectionPayload): void {
+	applyState(payload: CharacterSelectionPayload): void {
 		this.characters = payload.characters ?? [];
-		const selectedCharacter = this.characters.find((character) => getCharacterId(character) === String(payload.selectedCharacterId));
-		this.selectedCharacterId = selectedCharacter?.itemInstanceId ?? this.characters[0]?.itemInstanceId ?? null;
-		this.pendingCharacterId = null;
-	}
+		const previewRequestId = Number.isSafeInteger(payload.previewRequestId) ? payload.previewRequestId! : null;
+		if (previewRequestId !== null) {
+			this.nextPreviewRequestId = Math.max(this.nextPreviewRequestId, previewRequestId);
+		}
 
-	previewed(character: CharacterSelectionCharacter): void {
-		this.selectedCharacterId = character.itemInstanceId;
-		this.pendingCharacterId = null;
+		if (this.pendingPreviewRequestId !== null && (previewRequestId === null || previewRequestId < this.pendingPreviewRequestId)) {
+			return;
+		}
+
+		const selectedCharacter =
+			payload.selectedCharacterId === null
+				? undefined
+				: this.characters.find((character) => getCharacterId(character) === String(payload.selectedCharacterId));
+		this.selectedCharacterId = selectedCharacter?.itemInstanceId ?? this.characters[0]?.itemInstanceId ?? null;
+		if (payload.previewPending === true && previewRequestId !== null) {
+			this.pendingCharacterId = selectedCharacter?.itemInstanceId ?? null;
+			this.pendingPreviewRequestId = previewRequestId;
+			this.previewError = false;
+		} else {
+			this.pendingCharacterId = null;
+			this.pendingPreviewRequestId = null;
+			this.previewError = payload.previewError === true;
+		}
+
+		if (payload.previewError === true) {
+			this.notifyAction('Не вдалося вибрати персонажа. Спробуйте ще раз.', 'Вибір персонажа');
+		}
 	}
 }
 
 export const characterSelectionModule: UiModule = {
 	id: 'character-selection',
 	register(context: UiModuleContext): void {
-		const controller = new CharacterSelectionControllerImpl();
+		const controller = Alpine.reactive(
+			new CharacterSelectionControllerImpl((message, title) => {
+				context.notifications.warning(message, { title });
+			}),
+		);
 		context.keyboard.subscribe('Enter', () => controller.execute(), { when: () => context.screens.current?.id === 'character-selection' });
 
 		context.screens.register({
 			id: 'character-selection',
 			template,
+			onState: (state) => controller.applyState(state as CharacterSelectionPayload),
 		});
 
 		Alpine.data('characterSelection', () => controller);
-
-		window.addEventListener('message', (event: MessageEvent<{ type?: string; payload?: unknown }>) => {
-			if (event.data?.type === 'character-selection:open') {
-				controller.open(event.data.payload as CharacterSelectionPayload);
-				context.screens.activate('character-selection');
-				return;
-			}
-
-			if (event.data?.type === 'character-selection:previewed') {
-				controller.previewed(event.data.payload as CharacterSelectionCharacter);
-				return;
-			}
-
-			if (event.data?.type === 'character-selection:error') {
-				controller.pendingCharacterId = null;
-				context.notifications.error((event.data.payload as { message?: string })?.message ?? 'Не вдалося підготувати персонажа.', {
-					title: 'Персонаж',
-				});
-				return;
-			}
-
-			if (event.data?.type === 'character-selection:activated') {
-				context.screens.deactivate();
-				return;
-			}
-
-			if (event.data?.type === 'character-selection:editing') {
-				context.notifications.warning('Редактор персонажа буде доступний у наступному етапі.', {
-					title: 'Редагування персонажа',
-				});
-				return;
-			}
-
-			if (event.data?.type === 'character-selection:creating') {
-				context.notifications.warning('Редактор персонажа буде доступний у наступному етапі.', {
-					title: 'Створення персонажа',
-				});
-			}
-		});
-
-		queueMicrotask(() => postNui('character-selection-ready'));
 	},
 };
 

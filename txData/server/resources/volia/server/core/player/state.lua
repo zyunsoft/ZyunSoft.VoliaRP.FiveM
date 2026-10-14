@@ -4,9 +4,11 @@ Volia.Player = Volia.Player or {}
 local State = Volia.Player.State or {}
 Volia.Player.State = State
 local statePrefix = 'volia:'
+local characterSpawnSequence = 0
 local stateKeys = {
 	USER_ID = 'userId',
 	SELECTED_CHARACTER_ID = 'player:selectedCharacterId',
+	UI_SCREEN = 'player:ui:screen',
 	CHARACTER_MODEL = 'player:character:model',
 	CHARACTER_SPAWN_POSITION = 'player:character:spawnPosition',
 	CHARACTER_FACE = 'player:character:appearance:face',
@@ -191,8 +193,10 @@ end
 
 ---@param playerSource number
 ---@param position table
+---@param previewRequestId number|nil
+---@param previewCharacterId string|nil
 ---@return boolean
-function State.setCharacterSpawnPosition(playerSource, position)
+function State.setCharacterSpawnPosition(playerSource, position, previewRequestId, previewCharacterId)
 	if type(position) ~= 'table'
 		or type(position.x) ~= 'number'
 		or type(position.y) ~= 'number'
@@ -202,12 +206,65 @@ function State.setCharacterSpawnPosition(playerSource, position)
 		return false
 	end
 
-	return State.set(playerSource, stateKeys.CHARACTER_SPAWN_POSITION, {
+	local spawnPosition = {
 		x = position.x,
 		y = position.y,
 		z = position.z,
 		heading = position.heading,
-	}, true)
+	}
+	characterSpawnSequence = characterSpawnSequence + 1
+	spawnPosition.spawnId = ('%s:%s'):format(tostring(GetGameTimer()), tostring(characterSpawnSequence))
+	if type(previewRequestId) == 'number' then
+		spawnPosition.previewRequestId = previewRequestId
+	end
+	if type(previewCharacterId) == 'string' then
+		spawnPosition.previewCharacterId = previewCharacterId
+	end
+
+	return State.set(playerSource, stateKeys.CHARACTER_SPAWN_POSITION, spawnPosition, true)
+end
+
+---@param playerSource number
+---@param screenId string|nil
+---@param data table|nil
+---@return boolean
+function State.setUiScreen(playerSource, screenId, data)
+	if screenId == nil then
+		if not State.set(playerSource, stateKeys.UI_SCREEN, nil, true) then return false end
+		TriggerClientEvent('volia:ui:screen:changed', playerSource, nil)
+		return true
+	end
+
+	if type(screenId) ~= 'string' or screenId:match('%S') == nil or type(data) ~= 'table' then
+		Volia.Logger.error(('Некоректний екран інтерфейсу гравця %s: %s.'):format(
+			tostring(playerSource), tostring(screenId)))
+		return false
+	end
+
+	local screen = {
+		id = screenId,
+		data = data,
+	}
+	if not State.set(playerSource, stateKeys.UI_SCREEN, screen, true) then return false end
+	TriggerClientEvent('volia:ui:screen:changed', playerSource, screen)
+	return true
+end
+
+---@param playerSource number
+---@return boolean
+function State.clearCharacterVisuals(playerSource)
+	local keys = {
+		stateKeys.CHARACTER_MODEL,
+		stateKeys.CHARACTER_SPAWN_POSITION,
+	}
+
+	local success = true
+	for _, key in ipairs(keys) do
+		if not State.set(playerSource, key, nil, true) then
+			success = false
+		end
+	end
+	return success
 end
 
 local function copyFields(source, fields)

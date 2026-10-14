@@ -4,8 +4,6 @@ Volia.Player = Volia.Player or {}
 local State = Volia.Player.State
 local Appearance = Volia.Player.Appearance
 local Clothing = Volia.Player.Clothing
-local Character = Volia.Player.Character or {}
-Volia.Player.Character = Character
 
 local modelGenders = {
 	mp_m_freemode_01 = 1,
@@ -59,6 +57,7 @@ local pending = {}
 local pendingSpawn = nil
 local isSpawning = false
 local hasSpawned = false
+local completedSpawnId
 local spawnAttempt = 0
 local observedState = {}
 local nilState = {}
@@ -67,12 +66,6 @@ local applyCharacter
 pcall(function()
 	exports.spawnmanager:setAutoSpawn(false)
 end)
-
----@param characterId string
-function Character.select(characterId)
-	if type(characterId) ~= 'string' or characterId == '' then return end
-	TriggerServerEvent('volia:player:character:select', characterId)
-end
 
 local function getPed(playerServerId)
 	local playerIndex = GetPlayerFromServerId(playerServerId)
@@ -88,6 +81,33 @@ end
 local function getExpectedModel(modelName)
 	if modelGenders[modelName] == nil then return nil end
 	return GetHashKey(modelName)
+end
+
+local function isSameSpawn(first, second)
+	if type(first) ~= 'table' or type(second) ~= 'table' then return false end
+	if first.spawnId ~= nil or second.spawnId ~= nil then
+		return first.spawnId ~= nil and first.spawnId == second.spawnId
+	end
+
+	return first.x == second.x
+		and first.y == second.y
+		and first.z == second.z
+		and first.heading == second.heading
+		and first.previewRequestId == second.previewRequestId
+		and first.previewCharacterId == second.previewCharacterId
+end
+
+local function reportPreviewSpawnFailure(position)
+	if type(position) ~= 'table'
+		or type(position.previewCharacterId) ~= 'string'
+		or tonumber(position.previewRequestId) == nil then
+		return
+	end
+
+	TriggerServerEvent(
+		'volia:player:character:preview-failed',
+		position.previewCharacterId,
+		tonumber(position.previewRequestId))
 end
 
 local function loadLocalModel(modelName, generation)
@@ -188,11 +208,14 @@ end
 local function applyPendingSpawn()
 	if pendingSpawn == nil or isSpawning then return end
 	local position = pendingSpawn
+	local previewRequestId = tonumber(position.previewRequestId)
+	local previewCharacterId = position.previewCharacterId
 	local x, y, z = tonumber(position.x), tonumber(position.y), tonumber(position.z)
 	local heading = tonumber(position.heading)
 	if x == nil or y == nil or z == nil or heading == nil then
 		pendingSpawn = nil
 		Volia.Logger.error('Сервіс повернув некоректну позицію спавну персонажа.')
+		reportPreviewSpawnFailure(position)
 		return
 	end
 
@@ -206,6 +229,7 @@ local function applyPendingSpawn()
 	if GetResourceState('spawnmanager') ~= 'started' then
 		pendingSpawn = nil
 		Volia.Logger.error('Spawnmanager не запустився протягом 10 секунд очікування спавну.')
+		reportPreviewSpawnFailure(position)
 		return
 	end
 
@@ -228,11 +252,27 @@ local function applyPendingSpawn()
 			hasSpawned = true
 			Volia.Logger.info(('Персонаж заспавнений: x=%.3f, y=%.3f, z=%.3f, напрямок=%.3f.'):format(
 				x, y, z, heading))
-			if pendingSpawn ~= nil then
+			TriggerEvent('volia:player:character:spawned')
+			local nextSpawn = pendingSpawn
+			if nextSpawn ~= nil and not isSameSpawn(nextSpawn, position) then
 				CreateThread(function()
 					Wait(0)
 					applyPendingSpawn()
 				end)
+			else
+				pendingSpawn = nil
+				completedSpawnId = position.spawnId
+			end
+
+			if (nextSpawn == nil or isSameSpawn(nextSpawn, position))
+				and type(previewRequestId) == 'number'
+				and type(previewCharacterId) == 'string' then
+				Volia.Logger.info(('Спавн для попереднього перегляду персонажа %s завершено.'):format(
+					previewCharacterId))
+				TriggerServerEvent(
+					'volia:player:character:preview-ready',
+					previewCharacterId,
+					previewRequestId)
 			end
 		end)
 	end)
@@ -240,6 +280,7 @@ local function applyPendingSpawn()
 		isSpawning = false
 		Volia.Logger.error(('Не вдалося заспавнити персонажа через spawnmanager: %s'):format(
 			tostring(errorMessage)))
+		reportPreviewSpawnFailure(position)
 		return
 	end
 	SetTimeout(15000, function()
@@ -247,6 +288,7 @@ local function applyPendingSpawn()
 		isSpawning = false
 		spawnAttempt = spawnAttempt + 1
 		Volia.Logger.error('Spawnmanager не підтвердив завершення спавну персонажа протягом 15 секунд.')
+		reportPreviewSpawnFailure(position)
 	end)
 end
 
@@ -276,6 +318,7 @@ applyCharacter = function(playerServerId)
 			or (isLocalPlayer and not NetworkIsPlayerActive(PlayerId())) then
 			pending[playerKey] = nil
 			Volia.Logger.error('Не вдалося дочекатися готовності гравця та state зовнішності персонажа.')
+			reportPreviewSpawnFailure(pendingSpawn)
 			return
 		end
 		local ped
@@ -283,6 +326,7 @@ applyCharacter = function(playerServerId)
 			if not loadLocalModel(modelName, generation) then
 				if generations[playerKey] ~= generation then return end
 				pending[playerKey] = nil
+				reportPreviewSpawnFailure(pendingSpawn)
 				return
 			end
 			ped = PlayerPedId()
@@ -295,6 +339,7 @@ applyCharacter = function(playerServerId)
 		if ped == nil then return end
 		Appearance.captureDefaultHair(modelName, ped)
 		if not applyAll(playerServerId, ped, modelName) then
+			if isLocalPlayer then reportPreviewSpawnFailure(pendingSpawn) end
 			return
 		end
 		if isLocalPlayer then applyPendingSpawn() end
@@ -405,6 +450,13 @@ end
 subscribe(stateKeys.spawnPosition, function(playerServerId, position)
 	local playerIndex = GetPlayerFromServerId(playerServerId)
 	if playerIndex == -1 or playerIndex ~= PlayerId() or type(position) ~= 'table' then return end
+	local currentPosition = State.getPlayer(playerServerId, stateKeys.spawnPosition)
+	if type(currentPosition) == 'table'
+		and currentPosition.spawnId ~= nil
+		and currentPosition.spawnId ~= position.spawnId then
+		return
+	end
+	if position.spawnId ~= nil and position.spawnId == completedSpawnId then return end
 	pendingSpawn = position
 
 	local modelName = State.getPlayer(playerServerId, stateKeys.model)
@@ -425,7 +477,8 @@ CreateThread(function()
 		if NetworkIsSessionStarted() and NetworkIsPlayerActive(PlayerId()) then
 			local playerServerId = GetPlayerServerId(PlayerId())
 			local position = State.getPlayer(playerServerId, stateKeys.spawnPosition)
-			if type(position) == 'table' then
+			if type(position) == 'table'
+				and (position.spawnId == nil or position.spawnId ~= completedSpawnId) then
 				pendingSpawn = position
 			end
 			if pendingSpawn ~= nil

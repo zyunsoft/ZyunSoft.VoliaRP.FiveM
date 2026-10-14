@@ -1,6 +1,7 @@
 export interface UiScreenDefinition {
 	id: string;
 	template: string;
+	onState?: (state: unknown) => void;
 }
 
 export interface UiScreenState extends UiScreenDefinition {}
@@ -22,14 +23,28 @@ export class UiScreenManager {
 		this.definitions.set(definition.id, definition);
 	}
 
-	activate(id: string): void {
+	activate(id: string, state?: unknown): void {
 		const definition = this.definitions.get(id);
 		if (definition === undefined) {
 			throw new Error(`UI screen '${id}' is not registered.`);
 		}
 
+		definition.onState?.(state);
 		this.activeScreen = definition;
 		this.notify();
+	}
+
+	applyServerState(state: unknown): void {
+		if (state === null || state === undefined) {
+			this.deactivate();
+			return;
+		}
+
+		if (typeof state !== 'object' || !('id' in state) || typeof state.id !== 'string') {
+			throw new TypeError('Server UI state must contain a screen id.');
+		}
+
+		this.activate(state.id, 'data' in state ? state.data : undefined);
 	}
 
 	deactivate(): void {

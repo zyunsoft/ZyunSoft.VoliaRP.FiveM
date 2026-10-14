@@ -7,7 +7,7 @@ version '0.1.0'
 
 dependencies {
 	'volia-assets',
-	-- 'volia-loadscreen',
+	'volia-loadscreen',
 	'spawnmanager',
 	'screencapture',
 }
@@ -45,10 +45,12 @@ server_scripts {
 
 client_scripts {
 	'client/core/player/state.lua',
+	'client/core/ui/screens.lua',
 	'client/features/player/appearance.lua',
 	'client/features/player/clothing.lua',
 	'client/features/player/clothing/catalog.lua',
 	'client/features/player/character.lua',
+	'client/features/player/character-selection.lua',
 	'client/features/synchronization/time.lua',
 	'client/features/synchronization/weather.lua',
 }
