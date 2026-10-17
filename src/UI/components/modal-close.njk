@@ -1,0 +1,32 @@
+{% macro modalClose(action, label, positioned=false, title='Закрити — Escape') %}
+	<button
+		class='
+			shrink-0
+			cursor-pointer
+			rounded-md
+			border
+			border-white/25
+			bg-white/5
+			px-2.5
+			py-1.5
+			text-xs
+			font-bold
+			tracking-wider
+			text-slate-300
+			transition-colors
+			hover:border-white/50
+			hover:text-white
+			focus-visible:outline-2
+			focus-visible:outline-volia
+			{% if positioned %}
+				absolute
+				right-5
+				top-5
+			{% endif %}
+		'
+		type='button'
+		aria-label='{{ label }}'
+		title='{{ title }}'
+		x-on:click='{{ action }}'
+	>ESC</button>
+{% endmacro %}

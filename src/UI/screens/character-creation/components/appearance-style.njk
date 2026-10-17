@@ -1,0 +1,130 @@
+{% from 'screens/character-creation/components/appearance-style-preview.njk' import appearanceStylePreview %}
+{% from 'screens/character-creation/components/slider-actions.njk' import sliderResetButton, sliderArrowButtons %}
+
+{% macro appearanceStyle() %}
+	<div class='grid gap-3 py-4'>
+		<div class='flex items-center gap-5'>
+			<button
+				class='
+					group
+					relative
+					block
+					size-28
+					shrink-0
+					cursor-pointer
+					overflow-hidden
+					rounded-xl
+					bg-white/5
+					p-2
+					text-slate-100
+					shadow-inner
+					transition-colors
+					hover:bg-white/10
+					disabled:cursor-wait
+					disabled:opacity-50
+					focus-visible:outline-2
+					focus-visible:outline-volia
+				'
+				type='button'
+				aria-haspopup='dialog'
+				:aria-label='`${section.label}: ${catalogLabel(section.styleGroup.variant)}. Обрати варіант`'
+				:title='catalogLabel(section.styleGroup.variant)'
+				:disabled='!catalogOptions(section.styleGroup.variant).length'
+				x-on:click='openStylePicker(section.styleGroup.variant)'
+			>
+				{{ appearanceStylePreview(
+					'section.styleGroup.variant',
+					'catalogValue(section.styleGroup.variant.field)',
+					'styleNumber(section.styleGroup.variant, catalogValue(section.styleGroup.variant.field))'
+				) }}
+				<span
+					class='
+						absolute
+						right-2
+						top-2
+						grid
+						size-6
+						place-items-center
+						rounded-md
+						bg-slate-950/60
+						text-slate-400
+						transition-colors
+						group-hover:text-volia
+					'
+					aria-hidden='true'
+				>
+					<iconify-icon class='block' icon='lucide:grid-2x2' width='14' height='14'></iconify-icon>
+				</span>
+			</button>
+			<div class='flex min-w-0 flex-1 flex-wrap items-center justify-center gap-4'>
+				<template x-for='color in section.styleGroup.colors' :key='color.field'>
+					<button
+						class='
+							group
+							grid
+							min-w-0
+							cursor-pointer
+							justify-items-center
+							gap-2
+							rounded-lg
+							py-1
+							text-center
+							text-base
+							font-semibold
+							text-slate-400
+							transition-colors
+							hover:text-slate-100
+							disabled:cursor-wait
+							disabled:opacity-50
+							focus-visible:outline-2
+							focus-visible:outline-offset-4
+							focus-visible:outline-volia
+						'
+						type='button'
+						:disabled='!colorPalettes[color.colorPalette].length'
+						:aria-label='color.label'
+						:title='color.label'
+						aria-haspopup='dialog'
+						x-on:click='openColorPicker(color)'
+					>
+						<span
+							class='block size-12 rounded-full border-4 border-slate-900 shadow-sm ring-1 ring-white/20 transition-shadow group-hover:ring-volia/70'
+							:style='colorSwatchStyle(color.field)'
+							aria-hidden='true'
+						></span>
+						<span class='max-w-20' x-text='color.shortLabel || color.label'></span>
+					</button>
+				</template>
+			</div>
+		</div>
+		<template x-if='section.styleGroup.intensity'>
+			<div class='grid gap-3 border-t border-white/10 pt-4'>
+				<span class='flex items-center justify-between gap-3 text-base font-semibold text-slate-300'>
+					<span x-text='section.styleGroup.intensity.label'></span>
+					<span class='flex items-center gap-2'>
+						<output
+							class='font-display text-base font-semibold tabular-nums text-volia'
+							x-text='`${Math.round(Number(appearance[section.styleGroup.intensity.field] ?? 1) * 100)}%`'
+						></output>
+						{{ sliderResetButton('section.styleGroup.intensity.field') }}
+					</span>
+				</span>
+				<div class='ui-appearance-slider'>
+					<input
+						class='peer h-1.5 w-full cursor-pointer accent-volia'
+						type='range'
+						:min='section.styleGroup.intensity.min'
+						:max='section.styleGroup.intensity.max'
+						:step='section.styleGroup.intensity.step'
+						:value='appearance[section.styleGroup.intensity.field] ?? 1'
+						:aria-label='`${section.label}: ${section.styleGroup.intensity.label}`'
+						x-on:focus='focusSlider(section.styleGroup.intensity.field)'
+						x-on:blur='blurSlider(section.styleGroup.intensity.field)'
+						x-on:input='setValue(section.styleGroup.intensity.field, $event.target.value)'
+					/>
+					{{ sliderArrowButtons('section.styleGroup.intensity.field') }}
+				</div>
+			</div>
+		</template>
+	</div>
+{% endmacro %}

@@ -6,6 +6,7 @@ local hairCodes = {}
 local overlayCodes = {}
 local tattooCodes = {}
 local defaultHair = {}
+local Catalog = assert(Volia.Player.AppearanceCatalog, 'Не завантажено спільний контракт зовнішності персонажа.')
 
 local overlaySlots = {
 	blemish = 0,
@@ -20,6 +21,7 @@ local overlaySlots = {
 	mole = 9,
 	chestHair = 10,
 	bodyBlemish = 11,
+	addBodyBlemish = 12,
 }
 
 local overlayGroups = {
@@ -34,7 +36,7 @@ local overlayGroups = {
 	skinSunDamage = 'sunDamage',
 	skinMole = 'mole',
 	skinBodyBlemish = 'bodyBlemish',
-	skinAddBodyBlemishes = 'bodyBlemish',
+	skinAddBodyBlemishes = 'addBodyBlemish',
 	chestHair = 'chestHair',
 }
 
@@ -124,7 +126,7 @@ local overlayDefinitions = {
 		group = 'skinAddBodyBlemishes',
 		code = 'appearanceSkinAddBodyBlemishesCode',
 		opacity = 'appearanceSkinAddBodyBlemishesOpacity',
-		overlay = 'bodyBlemish',
+		overlay = 'addBodyBlemish',
 	},
 	{
 		group = 'chestHair',
@@ -179,6 +181,10 @@ local headBlendFieldSet = {}
 for _, field in ipairs(headBlendFields) do
 	headBlendFieldSet[field] = true
 end
+local faceFieldOrder = {}
+for _, field in ipairs(headBlendFields) do faceFieldOrder[#faceFieldOrder + 1] = field end
+for _, field in ipairs(faceFeatureFields) do faceFieldOrder[#faceFieldOrder + 1] = field end
+faceFieldOrder[#faceFieldOrder + 1] = 'appearanceEyeColorCode'
 
 ---@param code string
 ---@param model string
@@ -258,12 +264,14 @@ end
 ---@param appearance table
 ---@param ped number
 ---@param changedField string|nil
+---@param isCurrent function|nil
 ---@return boolean
-function Appearance.applyFace(appearance, ped, changedField)
+function Appearance.applyFace(appearance, ped, changedField, isCurrent)
 	if type(appearance) ~= 'table' or ped == nil or ped == 0 then
 		Volia.Logger.error(('Некоректні параметри застосування рис обличчя: ped=%s.'):format(tostring(ped)))
 		return false
 	end
+	if isCurrent ~= nil and not isCurrent() then return false end
 
 	if changedField == nil or headBlendFieldSet[changedField] then
 		SetPedHeadBlendData(
@@ -278,8 +286,22 @@ function Appearance.applyFace(appearance, ped, changedField)
 			appearance.appearanceHeadSkinMix,
 			appearance.appearanceHeadThirdMix,
 			false)
+		local blendDeadline = GetGameTimer() + 2000
+		while DoesEntityExist(ped)
+			and (isCurrent == nil or isCurrent())
+			and not HasPedHeadBlendFinished(ped)
+			and GetGameTimer() < blendDeadline do
+			Wait(0)
+		end
+		if isCurrent ~= nil and not isCurrent() then return false end
+		if DoesEntityExist(ped) and not HasPedHeadBlendFinished(ped) then
+			Volia.Logger.warn(('Head blend не завершився вчасно для ped=%s; застосовую риси обличчя.'):format(
+				tostring(ped)))
+		end
 	end
 
+	if isCurrent ~= nil and not isCurrent() then return false end
+	if not DoesEntityExist(ped) then return false end
 	if changedField == nil then
 		for index, field in ipairs(faceFeatureFields) do
 			SetPedFaceFeature(ped, index - 1, appearance[field])
@@ -294,6 +316,18 @@ function Appearance.applyFace(appearance, ped, changedField)
 	Volia.Logger.info(('Застосовано риси обличчя: ped=%s, дані=%s.'):format(
 		tostring(ped), json.encode(changedField ~= nil and { [changedField] = appearance[changedField] } or appearance)))
 	return true
+end
+
+---@param values table
+---@return table|nil
+function Appearance.faceFromValues(values)
+	if type(values) ~= 'table' then return nil end
+	local appearance = {}
+	for index, field in ipairs(faceFieldOrder) do
+		local value = values[index]
+		if value ~= false and value ~= nil then appearance[field] = value end
+	end
+	return appearance
 end
 
 
@@ -315,24 +349,37 @@ function Appearance.applyHair(appearance, model, ped, changedField)
 			Volia.Logger.error(('Не задано код зачіски для моделі %s.'):format(model))
 			return false
 		end
-		local hair = hairCode ~= 'base'
-			and hairCodes[model] ~= nil
-			and hairCodes[model][hairCode]
-			or nil
-		if hairCode ~= 'base' and hair == nil then
-			Volia.Logger.error(('Не зареєстровано зачіску %s для моделі %s.'):format(hairCode, model))
-			return false
-		end
-		if hair ~= nil then
-			SetPedComponentVariation(ped, 2, hair.drawable, hair.texture, 0)
-		else
+		local collection, localIndex = Catalog.parseHairCode(hairCode)
+		local nativeDrawable = hairCode:match('^native:(%d+)$')
+		if collection ~= nil then
+			if localIndex >= GetNumberOfPedCollectionDrawableVariations(ped, 2, collection) then
+				Volia.Logger.warn(('Зачіска %s відсутня в колекції моделі %s.'):format(hairCode, model))
+				return false
+			end
+			SetPedCollectionComponentVariation(ped, 2, collection, localIndex, 0, 0)
+		elseif nativeDrawable ~= nil then
+			local drawable = tonumber(nativeDrawable)
+			if drawable >= GetNumberOfPedDrawableVariations(ped, 2) then
+				Volia.Logger.warn(('Зачіска %s поза каталогом моделі %s.'):format(hairCode, model))
+				return false
+			end
+			SetPedComponentVariation(ped, 2, drawable, 0, 0)
+		elseif hairCode == 'base' then
 			local baseHair = defaultHair[model]
 			if baseHair ~= nil then
 				SetPedComponentVariation(ped, 2, baseHair.drawable, baseHair.texture, 0)
 			end
+		else
+			local hair = hairCodes[model] ~= nil and hairCodes[model][hairCode] or nil
+			if hair == nil then
+				Volia.Logger.error(('Не зареєстровано зачіску %s для моделі %s.'):format(hairCode, model))
+				return false
+			end
+			SetPedComponentVariation(ped, 2, hair.drawable, hair.texture, 0)
 		end
 	end
 	if changedField == nil
+		or changedField == 'appearanceHairCode'
 		or changedField == 'appearanceHairPrimaryColorCode'
 		or changedField == 'appearanceHairHighlightColorCode' then
 		SetPedHairColor(
@@ -383,15 +430,20 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 	end
 	local appearanceData = type(appearance) == 'table' and appearance or nil
 	local code = appearanceData ~= nil and appearanceData[definition.code] or nil
-	local style = getOverlayStyle(group, code)
+	local nativeStyle = type(code) == 'string' and code:match('^native:(%d+)$') or nil
+	local style = nativeStyle ~= nil and tonumber(nativeStyle) or getOverlayStyle(group, code)
 	if style == nil then
 		Volia.Logger.error(('Не зареєстровано стиль зовнішності %s для групи %s.'):format(tostring(code), tostring(group)))
 		return false
 	end
 	local overlayId = overlaySlots[definition.overlay]
+	if style ~= 255 and style >= GetNumHeadOverlayValues(overlayId) then
+		Volia.Logger.warn(('Стиль %s поза каталогом шару %s.'):format(tostring(code), group))
+		return false
+	end
 	local opacity = 0
 	if code ~= nil and appearanceData ~= nil then
-		opacity = appearanceData[definition.opacity] or 0
+		opacity = appearanceData[definition.opacity] or 1
 	end
 	SetPedHeadOverlay(
 		ped,
@@ -435,6 +487,86 @@ function Appearance.applyTattoos(codes, ped)
 	end
 	Volia.Logger.info(('Застосовано татуювання: ped=%s, коди=%s.'):format(tostring(ped), json.encode(codes or {})))
 	return true
+end
+
+-- Reused by character creation and future barber editors; counts come from this game build.
+function Appearance.getStandardCatalogs(model, ped, gender)
+	if GetEntityModel(ped) ~= GetHashKey(model) then return nil end
+	local catalogs = {
+		hair = {},
+		colorPalettes = {
+			hair = {},
+			makeup = {},
+		},
+	}
+	local function appendPalette(palette, count, getColor)
+		for index = 0, count - 1 do
+			local red, green, blue = getColor(index)
+			if type(red) == 'number' and type(green) == 'number' and type(blue) == 'number' then
+				palette[#palette + 1] = {
+					value = index,
+					red = red,
+					green = green,
+					blue = blue,
+				}
+			end
+		end
+	end
+	appendPalette(catalogs.colorPalettes.hair, GetNumHairColors(), GetPedHairRgbColor)
+	appendPalette(catalogs.colorPalettes.makeup, GetNumMakeupColors(), GetPedMakeupRgbColor)
+	local capturedDefaultHair = defaultHair[model] or {
+		drawable = GetPedDrawableVariation(ped, 2),
+		texture = GetPedTextureVariation(ped, 2),
+	}
+	local hasBaseHairOption = false
+	local hairByCode = {}
+	for drawable = 0, GetNumberOfPedDrawableVariations(ped, 2) - 1 do
+		local collection = GetPedCollectionNameFromDrawable(ped, 2, drawable)
+		local index = GetPedCollectionLocalIndexFromDrawable(ped, 2, drawable)
+		if collection ~= nil and index >= 0 then
+			local canonicalDrawable = Catalog.canonicalHairDrawable(model, drawable, collection)
+			local canonicalCollection = GetPedCollectionNameFromDrawable(ped, 2, canonicalDrawable)
+			local canonicalIndex = GetPedCollectionLocalIndexFromDrawable(ped, 2, canonicalDrawable)
+			local code = Catalog.hairCode(canonicalCollection, canonicalIndex)
+			local option = hairByCode[code]
+			if option == nil then
+				option = {
+					value = code,
+					legacyValue = ('native:%s'):format(canonicalDrawable),
+					label = tostring(canonicalDrawable + 1),
+					collection = canonicalCollection,
+					aliases = {},
+					isDefault = false,
+				}
+				hairByCode[code] = option
+				catalogs.hair[#catalogs.hair + 1] = option
+			end
+			if canonicalDrawable ~= drawable then
+				option.aliases[#option.aliases + 1] = Catalog.hairCode(collection, index)
+				option.aliases[#option.aliases + 1] = ('native:%s'):format(drawable)
+			end
+			local isDefault = drawable == capturedDefaultHair.drawable and capturedDefaultHair.texture == 0
+			option.isDefault = option.isDefault or isDefault
+			if option.isDefault then option.label = 'Стандартна' end
+			hasBaseHairOption = hasBaseHairOption or isDefault
+		end
+	end
+	if not hasBaseHairOption then
+		table.insert(catalogs.hair, 1, { value = 'base', label = 'Початкова зачіска' })
+	end
+	for _, definition in ipairs(overlayDefinitions) do
+		local options = { { value = 'native:255', label = 'Без стилю' } }
+		local maleOnly = definition.group == 'beard' or definition.group == 'chestHair'
+		if not maleOnly or gender == 1 then
+			for style = 0, GetNumHeadOverlayValues(overlaySlots[definition.overlay]) - 1 do
+				options[#options + 1] = { value = ('native:%s'):format(style), label = tostring(style + 1) }
+			end
+		end
+		catalogs[definition.group] = options
+	end
+	Volia.Logger.info(('Сформовано стандартні каталоги зовнішності: модель=%s, зачісок=%s, палітр волосся=%s, макіяжу=%s.'):format(
+		model, tostring(#catalogs.hair - 1), tostring(#catalogs.colorPalettes.hair), tostring(#catalogs.colorPalettes.makeup)))
+	return catalogs
 end
 
 Volia.Player.Appearance = Appearance

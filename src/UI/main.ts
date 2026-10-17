@@ -9,13 +9,38 @@ import applicationTemplate from './core/application/application.njk?template';
 import { registerUiApplication, UiApplication } from './core/application/ui-application';
 import './styles.css';
 import { characterSelectionModule } from './screens/character-selection/character-selection';
+import { characterCreationModule } from './screens/character-creation/character-creation';
 
 Alpine.plugin(persist);
 
-const application = new UiApplication([characterSelectionModule]);
+const application = new UiApplication([characterSelectionModule, characterCreationModule]);
 document.getElementById('app')!.innerHTML = applicationTemplate;
 registerUiApplication(application);
 Alpine.start();
+
+const screenHost = document.getElementById('active-screen');
+if (screenHost === null) {
+	throw new Error('The active screen host is missing from the UI application template.');
+}
+
+let renderedScreenId: string | null = null;
+let renderedScreenTemplate: string | null = null;
+application.screens.subscribe((screen) => {
+	const nextScreenId = screen?.id ?? null;
+	const nextTemplate = screen?.template ?? null;
+	if (nextScreenId === renderedScreenId && nextTemplate === renderedScreenTemplate) {
+		return;
+	}
+
+	Alpine.destroyTree(screenHost);
+	screenHost.replaceChildren();
+	if (nextTemplate !== null) {
+		screenHost.innerHTML = nextTemplate;
+		Alpine.initTree(screenHost);
+	}
+	renderedScreenId = nextScreenId;
+	renderedScreenTemplate = nextTemplate;
+});
 
 const postNui = (endpoint: string, payload: unknown = {}): void => {
 	if (typeof GetParentResourceName !== 'function') {
@@ -26,7 +51,7 @@ const postNui = (endpoint: string, payload: unknown = {}): void => {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(payload),
-	});
+	}).catch((error: unknown) => console.error(`NUI callback '${endpoint}' failed.`, error));
 };
 
 window.addEventListener('message', (event: MessageEvent<{ type?: string; payload?: unknown }>) => {
@@ -35,10 +60,20 @@ window.addEventListener('message', (event: MessageEvent<{ type?: string; payload
 	}
 
 	const state = event.data.payload;
-	application.screens.applyServerState(state);
-	if (typeof state === 'object' && state !== null && 'id' in state && typeof state.id === 'string') {
-		requestAnimationFrame(() => {
-			requestAnimationFrame(() => postNui('ui-screen-displayed', { screenId: state.id }));
+	const screenId = typeof state === 'object' && state !== null && 'id' in state && typeof state.id === 'string' ? state.id : null;
+
+	try {
+		application.screens.applyServerState(state);
+		if (screenId !== null) {
+			requestAnimationFrame(() => {
+				requestAnimationFrame(() => postNui('ui-screen-displayed', { screenId }));
+			});
+		}
+	} catch (error: unknown) {
+		console.error(`Failed to display server UI screen '${screenId ?? 'none'}'.`, error);
+		postNui('ui-screen-error', {
+			screenId: screenId ?? 'none',
+			error: error instanceof Error ? error.message : String(error),
 		});
 	}
 });

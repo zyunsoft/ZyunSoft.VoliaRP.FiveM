@@ -1,0 +1,13 @@
+{% macro heritagePortrait(option) %}
+	<span class='grid aspect-square w-full place-items-center overflow-hidden' aria-hidden='true'>
+		<span class='relative block overflow-hidden' :style='{{ option }}.frameStyle'>
+			<img
+				class='absolute h-auto max-w-none select-none'
+				:src='{{ option }}.sprite'
+				:style='{{ option }}.imageStyle'
+				alt=''
+				draggable='false'
+			/>
+		</span>
+	</span>
+{% endmacro %}

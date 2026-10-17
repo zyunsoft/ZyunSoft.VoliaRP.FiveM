@@ -14,12 +14,14 @@ dependencies {
 
 shared_scripts {
 	'shared/core/logger.lua',
+	'shared/player/character.lua',
 	'shared/world/weather.lua',
 	'shared/world/time.lua',
 }
 
 server_scripts {
 	'server/core/player/state.lua',
+	'server/core/player/character-appearance.lua',
 	'server/core/player/dimension.lua',
 	'server/core/service/init.lua',
 	'server/core/service/config.lua',
@@ -50,9 +52,10 @@ client_scripts {
 	'client/features/player/clothing.lua',
 	'client/features/player/clothing/catalog.lua',
 	'client/features/player/character.lua',
-	'client/features/player/character-selection.lua',
 	'client/features/synchronization/time.lua',
 	'client/features/synchronization/weather.lua',
+	'client/features/player/character-selection.lua',
+	'client/features/player/character-creation.lua',
 }
 
 files {

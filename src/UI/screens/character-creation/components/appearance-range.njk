@@ -1,0 +1,113 @@
+{% from 'screens/character-creation/components/appearance-heritage.njk' import appearanceHeritage %}
+{% from 'screens/character-creation/components/appearance-shape-color.njk' import appearanceShapeColor %}
+{% from 'screens/character-creation/components/slider-actions.njk' import sliderResetButton, sliderArrowButtons %}
+
+{% macro appearanceRange() %}
+	<div class='border-b border-white/10 last:border-b-0'>
+		<template x-if='control.heritage'>{{ appearanceHeritage() }}</template>
+		<template x-if='control.colorField'>{{ appearanceShapeColor() }}</template>
+		<template x-if='!control.colorField && !control.heritage'>
+			<div class='grid gap-3 py-5' x-show='!control.maleOnly || gender === 1'>
+				<div class='grid gap-2'>
+					<div class='flex items-center justify-between gap-4 text-base font-semibold text-slate-100' x-show='!control.colorPalette'>
+						<span x-text='control.label'></span>
+						<span class='flex shrink-0 items-center gap-2' x-show='!control.catalog && !control.colorPalette'>
+							<output
+								class='min-w-12 text-right font-display text-lg font-semibold text-volia'
+								x-text='Number(appearance[control.field] ?? 0).toFixed(control.step === 1 ? 0 : 2)'
+							></output>
+							{{ sliderResetButton('control.field') }}
+						</span>
+					</div>
+					<select
+						class='
+							min-h-11
+							w-full
+							rounded-lg
+							border
+							border-white/15
+							bg-slate-950/75
+							px-3
+							text-base
+							font-semibold
+							text-slate-100
+							outline-none
+							focus:border-volia/70
+						'
+						x-show='control.catalog'
+						:value='catalogValue(control.field)'
+						:aria-label='control.label'
+						x-on:change='setCatalogValue(control.field, $event.target.value)'
+					>
+						<template x-for='option in catalogOptions(control)' :key='option.value'>
+							<option
+								class='bg-slate-950'
+								:value='option.value'
+								:selected='option.value === catalogValue(control.field)'
+								x-text='option.label'
+							></option>
+						</template>
+					</select>
+					<button
+						class='
+							flex
+							cursor-pointer
+							min-h-11
+							w-full
+							items-center
+							justify-between
+							gap-3
+							rounded-lg
+							border
+							border-white/15
+							bg-slate-950/75
+							px-3
+							py-2
+							text-left
+							text-base
+							font-semibold
+							text-slate-100
+							transition-colors
+							hover:border-volia/60
+							disabled:cursor-wait
+							disabled:opacity-50
+							focus-visible:outline-2
+							focus-visible:outline-volia
+						'
+						type='button'
+						x-show='control.colorPalette'
+						:disabled='!control.colorPalette || !colorPalettes[control.colorPalette].length'
+						:aria-label='`${control.label}: колір ${colorNumber(control.field)}`'
+						x-on:click='openColorPicker(control)'
+					>
+						<span class='min-w-0 font-semibold' x-text='control.label'></span>
+						<span class='flex shrink-0 items-center gap-3'>
+							<span
+								class='block shrink-0 rounded-lg border border-white/30 shadow-inner'
+								:class='control.colorPalette === "eyes" ? "size-14" : "size-8"'
+								:style='colorSwatchStyle(control.field)'
+								aria-hidden='true'
+							></span>
+							<iconify-icon class='block shrink-0' icon='lucide:chevron-down' width='18' height='18' aria-hidden='true'></iconify-icon>
+						</span>
+					</button>
+					<div class='ui-appearance-slider' x-show='!control.catalog && !control.colorPalette'>
+						<input
+							class='peer h-1.5 w-full cursor-pointer accent-volia'
+							type='range'
+							:min='control.min'
+							:max='control.max'
+							:step='control.step'
+							:value='appearance[control.field] ?? 0'
+							:aria-label='control.label'
+							x-on:focus='focusSlider(control.field)'
+							x-on:blur='blurSlider(control.field)'
+							x-on:input='setValue(control.field, $event.target.value)'
+						/>
+						{{ sliderArrowButtons('control.field') }}
+					</div>
+				</div>
+			</div>
+		</template>
+	</div>
+{% endmacro %}

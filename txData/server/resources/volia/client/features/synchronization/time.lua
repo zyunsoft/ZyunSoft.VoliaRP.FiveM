@@ -3,6 +3,42 @@ local millisecondsPerDay = 86400000
 local receivedAt = nil
 local synchronizedTime = nil
 local lastLoggedMinute = nil
+local presentationOverride
+
+local function applyPresentationClock(hour, minute, second)
+	SetClockTime(hour, minute, second)
+	NetworkOverrideClockTime(hour, minute, second)
+end
+
+function Volia.World.Time.setPresentationOverride(owner, hour, minute, second)
+	if type(owner) ~= 'string' or owner == ''
+		or type(hour) ~= 'number' or hour < 0 or hour > 23 or hour % 1 ~= 0
+		or type(minute) ~= 'number' or minute < 0 or minute > 59 or minute % 1 ~= 0
+		or type(second) ~= 'number' or second < 0 or second > 59 or second % 1 ~= 0 then
+		Volia.Logger.error('Некоректні параметри локального режиму часу інтерфейсу.')
+		return false
+	end
+	if presentationOverride ~= nil
+		and presentationOverride.owner == owner
+		and presentationOverride.hour == hour
+		and presentationOverride.minute == minute
+		and presentationOverride.second == second then
+		return true
+	end
+
+	presentationOverride = { owner = owner, hour = hour, minute = minute, second = second }
+	applyPresentationClock(hour, minute, second)
+	Volia.Logger.info(('Увімкнено локальний час для екрана %s: %02d:%02d:%02d.'):format(
+		owner, hour, minute, second))
+	return true
+end
+
+function Volia.World.Time.clearPresentationOverride(owner)
+	if presentationOverride == nil or presentationOverride.owner ~= owner then return false end
+	presentationOverride = nil
+	Volia.Logger.info(('Вимкнено локальний час екрана %s.'):format(owner))
+	return true
+end
 
 local function setTime(value)
 	if value == nil then
@@ -46,7 +82,12 @@ CreateThread(function()
 	setTime(GlobalState[stateKey])
 
 	while true do
-		if synchronizedTime ~= nil then
+		if presentationOverride ~= nil then
+			applyPresentationClock(
+				presentationOverride.hour,
+				presentationOverride.minute,
+				presentationOverride.second)
+		elseif synchronizedTime ~= nil then
 			local elapsedMilliseconds = (GetGameTimer() - receivedAt) % 4294967296
 			local millisecondsSinceMidnight =
 				(synchronizedTime.millisecondsSinceMidnight + elapsedMilliseconds)

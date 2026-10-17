@@ -71,7 +71,7 @@ export class UiKeyboardManager {
 		const normalizedKeys = keys.map((key) => this.normalizeKey(key));
 		const mainKey = normalizedKeys.find((key) => !this.isModifier(key));
 
-		if (mainKey === undefined || this.normalizeKey(event.key) !== mainKey) {
+		if (mainKey === undefined || !this.matchesMainKey(mainKey, event)) {
 			return false;
 		}
 
@@ -103,5 +103,10 @@ export class UiKeyboardManager {
 			default:
 				return key.toLowerCase();
 		}
+	}
+
+	private matchesMainKey(key: string, event: KeyboardEvent): boolean {
+		if (this.normalizeKey(event.key) === key) return true;
+		return /^[a-z]$/.test(key) && event.code.toLowerCase() === `key${key}`;
 	}
 }

@@ -4,11 +4,7 @@ Volia.Player = Volia.Player or {}
 local State = Volia.Player.State
 local Appearance = Volia.Player.Appearance
 local Clothing = Volia.Player.Clothing
-
-local modelGenders = {
-	mp_m_freemode_01 = 1,
-	mp_f_freemode_01 = 2,
-}
+local CharacterModels = Volia.Player.CharacterModels
 
 local overlayGroups = {
 	'beard',
@@ -24,6 +20,22 @@ local overlayGroups = {
 	'skinSunDamage',
 	'skinMole',
 	'chestHair',
+}
+
+local appearanceOverlayPrefixes = {
+	beard = { 'appearanceBeard' },
+	eyebrows = { 'appearanceEyebrows' },
+	makeup = { 'appearanceMakeup' },
+	blush = { 'appearanceBlush' },
+	lipstick = { 'appearanceLipstick' },
+	skinAgeing = { 'appearanceSkinAgeing' },
+	skinBlemish = { 'appearanceSkinBlemish' },
+	skinComplexion = { 'appearanceSkinComplexion' },
+	skinSunDamage = { 'appearanceSkinSunDamage' },
+	skinMole = { 'appearanceSkinMole' },
+	skinBodyBlemish = { 'appearanceSkinBodyBlemish' },
+	skinAddBodyBlemishes = { 'appearanceSkinAddBodyBlemishes' },
+	chestHair = { 'appearanceChestHair' },
 }
 
 local clothingSlots = {
@@ -46,6 +58,8 @@ local clothingSlots = {
 
 local stateKeys = {
 	model = 'player:character:model',
+	visualCore = 'player:character:visualCore',
+	uiScreen = 'player:ui:screen',
 	spawnPosition = 'player:character:spawnPosition',
 	face = 'player:character:appearance:face',
 	hair = 'player:character:appearance:hair',
@@ -53,15 +67,24 @@ local stateKeys = {
 }
 
 local generations = {}
-local pending = {}
+local faceApplyRevisions = {}
+local appearanceStatus = {}
+local pendingReapply = {}
 local pendingSpawn = nil
 local isSpawning = false
 local hasSpawned = false
 local completedSpawnId
 local spawnAttempt = 0
+local activeSpawn
 local observedState = {}
 local nilState = {}
+local appearancePreviewDrafts = {}
+local appearancePreviewFieldRequests = {}
+local appearancePreviewRequestId = 0
+local ownerVisualRevision
+local ownerVisualSnapshot
 local applyCharacter
+local applyOwnerSnapshotChanges
 
 pcall(function()
 	exports.spawnmanager:setAutoSpawn(false)
@@ -75,11 +98,28 @@ local function getPed(playerServerId)
 end
 
 local function getGender(model)
-	return modelGenders[model]
+	return CharacterModels.genderByModel[model]
+end
+
+local function mergeAppearance(base, overrides)
+	if type(overrides) ~= 'table' then return base end
+	local result = {}
+	for field, value in pairs(type(base) == 'table' and base or {}) do result[field] = value end
+	for field, value in pairs(overrides) do result[field] = value end
+	return result
+end
+
+local function getAppearanceState(playerServerId, key)
+	if playerServerId == GetPlayerServerId(PlayerId()) then
+		local base = ownerVisualSnapshot ~= nil and ownerVisualSnapshot.values[key]
+			or State.getPlayer(playerServerId, key)
+		return mergeAppearance(base, appearancePreviewDrafts[key])
+	end
+	return State.getPlayer(playerServerId, key)
 end
 
 local function getExpectedModel(modelName)
-	if modelGenders[modelName] == nil then return nil end
+	if CharacterModels.genderByModel[modelName] == nil then return nil end
 	return GetHashKey(modelName)
 end
 
@@ -98,6 +138,7 @@ local function isSameSpawn(first, second)
 end
 
 local function reportPreviewSpawnFailure(position)
+	TriggerEvent('volia:player:character:failed')
 	if type(position) ~= 'table'
 		or type(position.previewCharacterId) ~= 'string'
 		or tonumber(position.previewRequestId) == nil then
@@ -110,7 +151,7 @@ local function reportPreviewSpawnFailure(position)
 		tonumber(position.previewRequestId))
 end
 
-local function loadLocalModel(modelName, generation)
+local function loadLocalModel(modelName, generation, visualCore)
 	local model = getExpectedModel(modelName)
 	if model == nil or not IsModelInCdimage(model) or not IsModelValid(model) then
 		Volia.Logger.error(('Непідтримувана модель персонажа %s.'):format(tostring(modelName)))
@@ -136,7 +177,7 @@ local function loadLocalModel(modelName, generation)
 	local modelChanged = GetEntityModel(PlayerPedId()) ~= model
 	if modelChanged then
 		SetPlayerModel(PlayerId(), model)
-		SetPedDefaultComponentVariation(PlayerPedId())
+
 	end
 	Appearance.captureDefaultHair(modelName, PlayerPedId(), modelChanged)
 	SetModelAsNoLongerNeeded(model)
@@ -165,48 +206,101 @@ local function waitForRemoteModel(playerServerId, modelName, generation)
 	return ped
 end
 
-local function applyAll(playerServerId, ped, modelName)
+local function applyAll(playerServerId, ped, modelName, visualCore, snapshot, isCurrent)
+	local function read(key)
+		if snapshot ~= nil then return snapshot[key] end
+		return getAppearanceState(playerServerId, key)
+	end
 	local gender = getGender(modelName)
-	local face = State.getPlayer(playerServerId, stateKeys.face)
-	local hair = State.getPlayer(playerServerId, stateKeys.hair)
+	local face = type(visualCore) == 'table'
+		and Appearance.faceFromValues(visualCore.face)
+		or getAppearanceState(playerServerId, stateKeys.face)
+	local hair = read(stateKeys.hair)
 	if type(face) ~= 'table' or type(hair) ~= 'table' then
 		Volia.Logger.error(('Немає state обличчя або зачіски персонажа гравця %s.'):format(tostring(playerServerId)))
 		return false
 	end
 
-	if not Appearance.applyFace(face, ped) or not Appearance.applyHair(hair, modelName, ped) then
-		return false
+	local succeeded = true
+	local function apply(label, callback)
+		local ok, result = xpcall(callback, debug.traceback)
+		if isCurrent ~= nil and not isCurrent() then return end
+		if ok and result == true then return end
+		succeeded = false
+		Volia.Logger.error(('Не застосовано параметр зовнішності %s гравця %s: %s.'):format(
+			label, tostring(playerServerId), ok and 'обробник відхилив значення' or tostring(result)))
 	end
+	apply('обличчя', function() return Appearance.applyFace(face, ped, nil, isCurrent) end)
+	if isCurrent ~= nil and not isCurrent() then return false end
+	apply('волосся', function() return Appearance.applyHair(hair, modelName, ped) end)
 	for _, group in ipairs(overlayGroups) do
-		if not Appearance.applyOverlay(
-			group,
-			State.getPlayer(playerServerId, ('player:character:appearance:%s'):format(group)),
-			gender,
-			ped) then
-			return false
-		end
+		apply(group, function()
+			return Appearance.applyOverlay(
+				group,
+				read(('player:character:appearance:%s'):format(group)),
+				gender,
+				ped)
+		end)
 	end
 
-	if not Appearance.applyTattoos(
-		State.getPlayer(playerServerId, stateKeys.tattoos),
-		ped) then
-		return false
-	end
+	apply('татуювання', function()
+		return Appearance.applyTattoos(read(stateKeys.tattoos), ped)
+	end)
 
 	for _, slot in ipairs(clothingSlots) do
-		if not Clothing.applySlot(
-			slot,
-			State.getPlayer(playerServerId, ('player:character:clothing:%s'):format(slot)),
-			modelName,
-			ped) then
-			return false
+		apply(('одяг:%s'):format(slot), function()
+			return Clothing.applySlot(
+				slot,
+				read(('player:character:clothing:%s'):format(slot)),
+				modelName,
+				ped)
+		end)
+	end
+	return succeeded
+end
+
+local function settleSpawnOnGround(position, attempt)
+	local ped = PlayerPedId()
+	if ped == nil or ped == 0 or not DoesEntityExist(ped) then
+		return false
+	end
+
+	FreezeEntityPosition(ped, true)
+	RequestCollisionAtCoord(position.x, position.y, position.z)
+	local deadline = GetGameTimer() + 5000
+	while activeSpawn == attempt
+		and not attempt.cancelled
+		and DoesEntityExist(ped)
+		and not HasCollisionLoadedAroundEntity(ped)
+		and GetGameTimer() < deadline do
+		Wait(50)
+	end
+
+	local settled = false
+	if activeSpawn == attempt
+		and not attempt.cancelled
+		and DoesEntityExist(ped)
+		and HasCollisionLoadedAroundEntity(ped) then
+		local ok, result = pcall(function()
+			if type(PlaceEntityOnGroundProperly) == 'function' then
+				return PlaceEntityOnGroundProperly(ped, true)
+			end
+			return Citizen.InvokeNative(0x9587913B9E772D29, ped, true)
+		end)
+		settled = ok and result == true
+		if not ok then
+			Volia.Logger.warn(('Не вдалося вирівняти персонажа на поверхні після спавну: %s'):format(
+				tostring(result)))
 		end
 	end
-	return true
+
+	if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
+	return settled
 end
 
 local function applyPendingSpawn()
-	if pendingSpawn == nil or isSpawning then return end
+	local playerKey = tostring(GetPlayerServerId(PlayerId()))
+	if pendingSpawn == nil or isSpawning or appearanceStatus[playerKey] ~= 'ready' then return end
 	local position = pendingSpawn
 	local previewRequestId = tonumber(position.previewRequestId)
 	local previewCharacterId = position.previewCharacterId
@@ -222,10 +316,11 @@ local function applyPendingSpawn()
 	local deadline = GetGameTimer() + 10000
 	while GetResourceState('spawnmanager') ~= 'started'
 		and pendingSpawn == position and not isSpawning
+		and appearanceStatus[playerKey] == 'ready'
 		and GetGameTimer() < deadline do
 		Wait(50)
 	end
-	if pendingSpawn ~= position or isSpawning then return end
+	if pendingSpawn ~= position or isSpawning or appearanceStatus[playerKey] ~= 'ready' then return end
 	if GetResourceState('spawnmanager') ~= 'started' then
 		pendingSpawn = nil
 		Volia.Logger.error('Spawnmanager не запустився протягом 10 секунд очікування спавну.')
@@ -236,7 +331,12 @@ local function applyPendingSpawn()
 	pendingSpawn = nil
 	isSpawning = true
 	spawnAttempt = spawnAttempt + 1
-	local attempt = spawnAttempt
+	local attempt = {
+		id = spawnAttempt,
+		position = position,
+		cancelled = false,
+	}
+	activeSpawn = attempt
 
 	local success, errorMessage = pcall(function()
 		exports.spawnmanager:setAutoSpawn(false)
@@ -247,11 +347,35 @@ local function applyPendingSpawn()
 			heading = heading,
 			skipFade = false,
 		}, function()
-			if spawnAttempt ~= attempt then return end
+			if activeSpawn ~= attempt then return end
+				local settleCallSucceeded, didSettle = pcall(settleSpawnOnGround, position, attempt)
+				if not settleCallSucceeded then
+					local ped = PlayerPedId()
+					if ped ~= nil and ped ~= 0 and DoesEntityExist(ped) then
+						FreezeEntityPosition(ped, false)
+				end
+					Volia.Logger.warn(('Не вдалося завершити вирівнювання персонажа на поверхні: %s'):format(
+						tostring(didSettle)))
+					didSettle = false
+				end
+				if activeSpawn ~= attempt then return end
 			isSpawning = false
+			activeSpawn = nil
+			if attempt.cancelled then
+				local nextSpawn = pendingSpawn
+				if nextSpawn ~= nil then
+					CreateThread(function()
+						Wait(0)
+						applyPendingSpawn()
+					end)
+				end
+				return
+			end
 			hasSpawned = true
-			Volia.Logger.info(('Персонаж заспавнений: x=%.3f, y=%.3f, z=%.3f, напрямок=%.3f.'):format(
-				x, y, z, heading))
+			local ped = PlayerPedId()
+			local spawnedPosition = DoesEntityExist(ped) and GetEntityCoords(ped) or { x = x, y = y, z = z }
+			Volia.Logger.info(('Персонаж заспавнений: x=%.3f, y=%.3f, z=%.3f, напрямок=%.3f, поверхню вирівняно=%s.'):format(
+				spawnedPosition.x, spawnedPosition.y, spawnedPosition.z, heading, tostring(didSettle)))
 			TriggerEvent('volia:player:character:spawned')
 			local nextSpawn = pendingSpawn
 			if nextSpawn ~= nil and not isSameSpawn(nextSpawn, position) then
@@ -278,112 +402,383 @@ local function applyPendingSpawn()
 	end)
 	if not success then
 		isSpawning = false
+		activeSpawn = nil
 		Volia.Logger.error(('Не вдалося заспавнити персонажа через spawnmanager: %s'):format(
 			tostring(errorMessage)))
 		reportPreviewSpawnFailure(position)
 		return
 	end
 	SetTimeout(15000, function()
-		if spawnAttempt ~= attempt or not isSpawning then return end
-		isSpawning = false
-		spawnAttempt = spawnAttempt + 1
+		if activeSpawn ~= attempt or not isSpawning then return end
+		attempt.cancelled = true
 		Volia.Logger.error('Spawnmanager не підтвердив завершення спавну персонажа протягом 15 секунд.')
 		reportPreviewSpawnFailure(position)
 	end)
 end
 
-applyCharacter = function(playerServerId)
+
+local function failAppearance(playerServerId, reason)
 	local playerKey = tostring(playerServerId)
-	local modelName = State.getPlayer(playerServerId, stateKeys.model)
+	appearanceStatus[playerKey] = 'failed'
+	pendingReapply[playerKey] = nil
+	Volia.Logger.error(('Застосування зовнішності гравця %s завершилося помилкою: %s'):format(playerKey, reason))
+	if playerServerId == GetPlayerServerId(PlayerId()) then
+		local position = pendingSpawn
+		pendingSpawn = nil
+		reportPreviewSpawnFailure(position)
+	end
+end
+
+applyCharacter = function(playerServerId, visualCore, snapshot)
+	if snapshot == nil and playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualSnapshot ~= nil then
+		visualCore = ownerVisualSnapshot.core
+		snapshot = ownerVisualSnapshot.values
+	end
+	local playerKey = tostring(playerServerId)
+	local function read(key)
+		if snapshot ~= nil then return snapshot[key] end
+		return State.getPlayer(playerServerId, key)
+	end
+	visualCore = type(visualCore) == 'table' and visualCore or State.getPlayer(playerServerId, stateKeys.visualCore)
+	local modelName = type(visualCore) == 'table' and visualCore.model or State.getPlayer(playerServerId, stateKeys.model)
 	local gender = getGender(modelName)
 	if gender == nil then return end
 
 	local generation = (generations[playerKey] or 0) + 1
 	generations[playerKey] = generation
-	pending[playerKey] = true
+	appearanceStatus[playerKey] = 'loading'
+	if playerServerId == GetPlayerServerId(PlayerId()) then
+		TriggerEvent('volia:player:character:loading')
+	end
 
 	CreateThread(function()
-		local isLocalPlayer = playerServerId == GetPlayerServerId(PlayerId())
-		local deadline = GetGameTimer() + 10000
-		while generations[playerKey] == generation
-			and (type(State.getPlayer(playerServerId, stateKeys.face)) ~= 'table'
-				or type(State.getPlayer(playerServerId, stateKeys.hair)) ~= 'table'
-				or (isLocalPlayer and not NetworkIsPlayerActive(PlayerId())))
-			and GetGameTimer() < deadline do
-			Wait(50)
-		end
-		if generations[playerKey] ~= generation then return end
-		if type(State.getPlayer(playerServerId, stateKeys.face)) ~= 'table'
-			or type(State.getPlayer(playerServerId, stateKeys.hair)) ~= 'table'
-			or (isLocalPlayer and not NetworkIsPlayerActive(PlayerId())) then
-			pending[playerKey] = nil
-			Volia.Logger.error('Не вдалося дочекатися готовності гравця та state зовнішності персонажа.')
-			reportPreviewSpawnFailure(pendingSpawn)
-			return
-		end
-		local ped
-		if isLocalPlayer then
-			if not loadLocalModel(modelName, generation) then
-				if generations[playerKey] ~= generation then return end
-				pending[playerKey] = nil
-				reportPreviewSpawnFailure(pendingSpawn)
+		local ok, failure = xpcall(function()
+			local isLocalPlayer = playerServerId == GetPlayerServerId(PlayerId())
+			local deadline = GetGameTimer() + 10000
+			while generations[playerKey] == generation
+				and (type(read(stateKeys.face)) ~= 'table'
+					or type(read(stateKeys.hair)) ~= 'table'
+					or (isLocalPlayer and not NetworkIsPlayerActive(PlayerId())))
+				and GetGameTimer() < deadline do
+				Wait(50)
+			end
+			if generations[playerKey] ~= generation then return end
+			if type(read(stateKeys.face)) ~= 'table'
+				or type(read(stateKeys.hair)) ~= 'table'
+				or (isLocalPlayer and not NetworkIsPlayerActive(PlayerId())) then
+				failAppearance(playerServerId, 'Не отримано готового гравця та повних даних зовнішності за 10 секунд.')
 				return
 			end
-			ped = PlayerPedId()
-		else
-			ped = waitForRemoteModel(playerServerId, modelName, generation)
-		end
+			local ped
+			if isLocalPlayer then
+				if not loadLocalModel(modelName, generation, visualCore) then
+					if generations[playerKey] ~= generation then return end
+					failAppearance(playerServerId, 'Не вдалося завантажити модель персонажа.')
+					return
+				end
+				ped = PlayerPedId()
+			else
+				ped = waitForRemoteModel(playerServerId, modelName, generation)
+			end
 
-		if generations[playerKey] ~= generation then return end
-		pending[playerKey] = nil
-		if ped == nil then return end
-		Appearance.captureDefaultHair(modelName, ped)
-		if not applyAll(playerServerId, ped, modelName) then
-			if isLocalPlayer then reportPreviewSpawnFailure(pendingSpawn) end
-			return
+			if generations[playerKey] ~= generation then return end
+			if ped == nil then
+				failAppearance(playerServerId, 'Не знайдено ped очікуваної моделі.')
+				return
+			end
+			Appearance.captureDefaultHair(modelName, ped)
+			repeat
+				pendingReapply[playerKey] = nil
+				local applied = applyAll(playerServerId, ped, modelName, visualCore, snapshot, function()
+					return generations[playerKey] == generation
+				end)
+				if generations[playerKey] ~= generation then return end
+				if not applied then
+					failAppearance(playerServerId, 'Один або декілька параметрів зовнішності не застосовано.')
+					return
+				end
+				if not pendingReapply[playerKey] then break end
+			until false
+			appearanceStatus[playerKey] = 'ready'
+			if isLocalPlayer then applyPendingSpawn() end
+		end, debug.traceback)
+		if not ok and generations[playerKey] == generation then
+			failAppearance(playerServerId, tostring(failure))
 		end
-		if isLocalPlayer then applyPendingSpawn() end
 	end)
 end
 
-local function applyChangedState(playerServerId, kind, group, changedField)
+RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
+	if core == nil and snapshot == nil then
+		ownerVisualRevision = nil
+		ownerVisualSnapshot = nil
+		appearancePreviewDrafts = {}
+		appearancePreviewFieldRequests = {}
+		local key = tostring(GetPlayerServerId(PlayerId()))
+		generations[key] = (generations[key] or 0) + 1
+		appearanceStatus[key] = nil
+		pendingReapply[key] = nil
+		pendingSpawn = nil
+		completedSpawnId = nil
+		hasSpawned = false
+		if activeSpawn ~= nil then
+			activeSpawn.cancelled = true
+		else
+			isSpawning = false
+		end
+		return
+	end
+	if type(core) ~= 'table' or type(snapshot) ~= 'table'
+		or type(core.revision) ~= 'number' or getExpectedModel(core.model) == nil then
+		Volia.Logger.error('Отримано некоректну ревізію зовнішності персонажа.')
+		return
+	end
+	if ownerVisualRevision ~= nil and core.revision <= ownerVisualRevision then return end
+	local previousSnapshot = ownerVisualSnapshot
+	ownerVisualRevision = core.revision
+	ownerVisualSnapshot = { core = core, values = snapshot }
+	Volia.Logger.info(('Отримано повну зовнішність: ревізія=%s, модель=%s.'):format(
+		tostring(core.revision), core.model))
+	if previousSnapshot ~= nil
+		and previousSnapshot.core.model == core.model
+		and appearanceStatus[tostring(GetPlayerServerId(PlayerId()))] == 'ready'
+		and applyOwnerSnapshotChanges ~= nil
+	then
+		applyOwnerSnapshotChanges(previousSnapshot, ownerVisualSnapshot)
+	else
+		appearancePreviewDrafts = {}
+		appearancePreviewFieldRequests = {}
+		applyCharacter(GetPlayerServerId(PlayerId()), core, snapshot)
+	end
+end)
+
+local function applyChangedState(playerServerId, kind, group, changedField, appearanceOverride)
 	local playerKey = tostring(playerServerId)
-	if pending[playerKey] then return end
-	local modelName = State.getPlayer(playerServerId, stateKeys.model)
+	local ownerSnapshot = playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualSnapshot or nil
+	if ownerSnapshot ~= nil and appearanceOverride == nil then return end
+	if appearanceStatus[playerKey] == 'loading' then
+		pendingReapply[playerKey] = true
+		return
+	end
+	local visualCore = ownerSnapshot ~= nil and ownerSnapshot.core or State.getPlayer(playerServerId, stateKeys.visualCore)
+	local modelName = type(visualCore) == 'table' and visualCore.model
+		or State.getPlayer(playerServerId, stateKeys.model)
 	local gender = getGender(modelName)
 	local ped = getPed(playerServerId)
 	if gender == nil or ped == nil then return end
 	if GetEntityModel(ped) ~= getExpectedModel(modelName) then
-		applyCharacter(playerServerId)
 		return
 	end
 
+	local generation = generations[playerKey]
 	if kind == 'face' then
+		if appearanceOverride == nil and State.getPlayer(playerServerId, stateKeys.visualCore) ~= nil then return end
+		faceApplyRevisions[playerKey] = (faceApplyRevisions[playerKey] or 0) + 1
+		local faceApplyRevision = faceApplyRevisions[playerKey]
 		Appearance.applyFace(
-			State.getPlayer(playerServerId, stateKeys.face),
+			appearanceOverride or State.getPlayer(playerServerId, stateKeys.face),
 			ped,
-			changedField)
+			changedField,
+			function()
+				return generations[playerKey] == generation
+					and faceApplyRevisions[playerKey] == faceApplyRevision
+			end)
 	elseif kind == 'hair' then
 		Appearance.applyHair(
-			State.getPlayer(playerServerId, stateKeys.hair),
+			appearanceOverride or State.getPlayer(playerServerId, stateKeys.hair),
 			modelName,
 			ped,
 			changedField)
 	elseif kind == 'overlay' then
 		Appearance.applyOverlay(
 			group,
-			State.getPlayer(playerServerId, ('player:character:appearance:%s'):format(group)),
+			appearanceOverride or State.getPlayer(playerServerId, ('player:character:appearance:%s'):format(group)),
 			gender,
 			ped)
 	elseif kind == 'tattoos' then
 		Appearance.applyTattoos(State.getPlayer(playerServerId, stateKeys.tattoos), ped)
 	elseif kind == 'clothing' then
+		local clothingCode = appearanceOverride
+			or State.getPlayer(playerServerId, ('player:character:clothing:%s'):format(group))
 		Clothing.applySlot(
 			group,
-			State.getPlayer(playerServerId, ('player:character:clothing:%s'):format(group)),
+			clothingCode,
 			modelName,
 			ped)
 	end
+end
+
+applyOwnerSnapshotChanges = function(previous, current)
+	local playerServerId = GetPlayerServerId(PlayerId())
+	local ped = getPed(playerServerId)
+	local modelName = current.core.model
+	if ped == nil or GetEntityModel(ped) ~= getExpectedModel(modelName) then
+		appearancePreviewDrafts = {}
+		appearancePreviewFieldRequests = {}
+		applyCharacter(playerServerId, current.core, current.values)
+		return
+	end
+
+	local oldValues, newValues = {}, {}
+	for key, value in pairs(previous.values) do oldValues[key] = value end
+	for key, value in pairs(current.values) do newValues[key] = value end
+	oldValues[stateKeys.face] = Appearance.faceFromValues(previous.core.face)
+	newValues[stateKeys.face] = Appearance.faceFromValues(current.core.face)
+	for key, draft in pairs(appearancePreviewDrafts) do
+		oldValues[key] = mergeAppearance(oldValues[key], draft)
+		local confirmed = newValues[key]
+		local remaining = {}
+		for field, value in pairs(draft) do
+			local requestId = appearancePreviewFieldRequests[field]
+			local acknowledged = type(current.core.appearanceRequestId) == 'number'
+				and requestId ~= nil and current.core.appearanceRequestId >= requestId
+			if not acknowledged or type(confirmed) ~= 'table' or confirmed[field] ~= value then
+				remaining[field] = value
+			else
+				appearancePreviewFieldRequests[field] = nil
+			end
+		end
+		appearancePreviewDrafts[key] = next(remaining) ~= nil and remaining or nil
+		newValues[key] = mergeAppearance(confirmed, appearancePreviewDrafts[key])
+	end
+	local function valuesEqual(first, second)
+		if first == second then return true end
+		if type(first) ~= 'table' or type(second) ~= 'table' then return false end
+		for key, value in pairs(first) do
+			if not valuesEqual(value, second[key]) then return false end
+		end
+		for key, value in pairs(second) do
+			if not valuesEqual(value, first[key]) then return false end
+		end
+		return true
+	end
+	local function changed(key)
+		return not valuesEqual(oldValues[key], newValues[key])
+	end
+	local face = newValues[stateKeys.face]
+	local oldFace, newFace = oldValues[stateKeys.face] or {}, face or {}
+	local changedFaceField
+	local changedFaceCount = 0
+	for field, value in pairs(newFace) do
+		if oldFace[field] ~= value then
+			changedFaceCount = changedFaceCount + 1
+			changedFaceField = changedFaceCount == 1 and field or nil
+		end
+	end
+	for field, value in pairs(oldFace) do
+		if newFace[field] == nil and value ~= nil then
+			changedFaceCount = changedFaceCount + 1
+			changedFaceField = changedFaceCount == 1 and field or nil
+		end
+	end
+	if changedFaceCount > 0 and face ~= nil then
+		applyChangedState(playerServerId, 'face', nil, changedFaceCount == 1 and changedFaceField or nil, face)
+	end
+	if changed(stateKeys.hair) then
+		applyChangedState(playerServerId, 'hair', nil, nil, newValues[stateKeys.hair])
+	end
+	for _, group in ipairs(overlayGroups) do
+		local key = ('player:character:appearance:%s'):format(group)
+		if changed(key) then
+			applyChangedState(playerServerId, 'overlay', group, nil, newValues[key])
+		end
+	end
+	if changed(stateKeys.tattoos) then
+		Appearance.applyTattoos(newValues[stateKeys.tattoos], ped)
+	end
+	for _, slot in ipairs(clothingSlots) do
+		local key = ('player:character:clothing:%s'):format(slot)
+		if changed(key) then
+			applyChangedState(playerServerId, 'clothing', slot, nil, newValues[key])
+		end
+	end
+end
+
+local function getAppearancePreviewDraft(key, appearance, field, value)
+	local draft = appearancePreviewDrafts[key] or {}
+	appearancePreviewDrafts[key] = draft
+	draft[field] = value
+	appearancePreviewFieldRequests[field] = appearancePreviewRequestId
+	return mergeAppearance(appearance, draft)
+end
+
+local function queueLocalAppearancePreview(field, value, pending)
+	if type(field) ~= 'string'
+		or (type(value) ~= 'number' and type(value) ~= 'string')
+		or (type(value) == 'number' and (value ~= value or value == math.huge or value == -math.huge)) then
+		return false
+	end
+	local playerServerId = GetPlayerServerId(PlayerId())
+	if field:match('^appearanceHair') then
+		local appearance = getAppearancePreviewDraft(
+			stateKeys.hair,
+			getAppearanceState(playerServerId, stateKeys.hair),
+			field,
+			value)
+		local previous = pending[stateKeys.hair]
+		pending[stateKeys.hair] = { kind = 'hair', appearance = appearance, changedField = previous == nil and field or nil }
+		return true
+	end
+	for _, group in ipairs(overlayGroups) do
+		local matchesGroup = false
+		for _, prefix in ipairs(appearanceOverlayPrefixes[group] or {}) do
+			if field:sub(1, #prefix) == prefix then
+				matchesGroup = true
+				break
+			end
+		end
+		if matchesGroup then
+			local key = ('player:character:appearance:%s'):format(group)
+			local appearance = getAppearancePreviewDraft(
+				key,
+				getAppearanceState(playerServerId, key),
+				field,
+				value)
+			local previous = pending[key]
+			pending[key] = { kind = 'overlay', group = group, appearance = appearance, changedField = previous == nil and field or nil }
+			return true
+		end
+	end
+	if field:sub(1, 10) == 'appearance' then
+		local appearance = getAppearancePreviewDraft(
+			stateKeys.face,
+			getAppearanceState(playerServerId, stateKeys.face),
+			field,
+			value)
+		local previous = pending[stateKeys.face]
+		pending[stateKeys.face] = { kind = 'face', appearance = appearance, changedField = previous == nil and field or nil }
+		return true
+	end
+	return false
+end
+
+local function applyLocalAppearanceValues(values, onQueued)
+	if type(values) ~= 'table' then return false end
+	appearancePreviewRequestId = appearancePreviewRequestId + 1
+	local requestId = appearancePreviewRequestId
+	local pending = {}
+	for field, value in pairs(values) do
+		if not queueLocalAppearancePreview(field, value, pending) then return false end
+	end
+	if onQueued ~= nil then onQueued(requestId) end
+	local playerServerId = GetPlayerServerId(PlayerId())
+	for _, update in pairs(pending) do
+		applyChangedState(playerServerId, update.kind, update.group, update.changedField, update.appearance)
+	end
+	return true, requestId
+end
+
+local function applyLocalAppearancePreview(field, value)
+	if type(field) ~= 'string' then return false end
+	return applyLocalAppearanceValues({ [field] = value })
+end
+
+Volia.Player.Character = Volia.Player.Character or {}
+Volia.Player.Character.applyAppearancePreview = applyLocalAppearancePreview
+Volia.Player.Character.applyAppearanceValues = applyLocalAppearanceValues
+Volia.Player.Character.clearAppearancePreview = function()
+	appearancePreviewDrafts = {}
+	appearancePreviewFieldRequests = {}
 end
 
 local function subscribe(key, handler)
@@ -399,21 +794,19 @@ local function subscribe(key, handler)
 		if previous == nilState then previous = nil end
 		local changedField
 		if type(previous) == 'table' and type(value) == 'table' then
+			local changedCount = 0
 			for field, currentValue in pairs(value) do
 				if previous[field] ~= currentValue then
-					if changedField ~= nil then changedField = false break end
-					changedField = field
+					changedCount = changedCount + 1
+					changedField = changedCount == 1 and field or nil
 				end
 			end
-			if changedField ~= false then
-				for field, previousValue in pairs(previous) do
-					if value[field] ~= previousValue then
-						if changedField ~= nil then changedField = false break end
-						changedField = field
-					end
+			for field, previousValue in pairs(previous) do
+				if value[field] == nil and previousValue ~= nil then
+					changedCount = changedCount + 1
+					changedField = changedCount == 1 and field or nil
 				end
 			end
-			if changedField == false then changedField = nil end
 		end
 		if type(value) == 'table' then
 			local copy = {}
@@ -426,7 +819,23 @@ local function subscribe(key, handler)
 	end)
 end
 
-subscribe(stateKeys.model, function(playerServerId) applyCharacter(playerServerId) end)
+subscribe(stateKeys.visualCore, function(playerServerId, value)
+	if playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualRevision ~= nil then return end
+	if playerServerId == GetPlayerServerId(PlayerId()) then
+		appearancePreviewDrafts = {}
+		appearancePreviewFieldRequests = {}
+	end
+	if type(value) == 'table' and value.change == 'face' then
+		local ped = getPed(playerServerId)
+		local expectedModel = getExpectedModel(value.model)
+		local face = Appearance.faceFromValues(value.face)
+		if ped ~= nil and expectedModel ~= nil and GetEntityModel(ped) == expectedModel and face ~= nil then
+			Appearance.applyFace(face, ped)
+			return
+		end
+	end
+	applyCharacter(playerServerId, value)
+end)
 subscribe(stateKeys.face, function(playerServerId, _, changedField)
 	applyChangedState(playerServerId, 'face', nil, changedField)
 end)
@@ -447,30 +856,36 @@ for _, slot in ipairs(clothingSlots) do
 	end)
 end
 
-subscribe(stateKeys.spawnPosition, function(playerServerId, position)
-	local playerIndex = GetPlayerFromServerId(playerServerId)
-	if playerIndex == -1 or playerIndex ~= PlayerId() or type(position) ~= 'table' then return end
-	local currentPosition = State.getPlayer(playerServerId, stateKeys.spawnPosition)
-	if type(currentPosition) == 'table'
-		and currentPosition.spawnId ~= nil
-		and currentPosition.spawnId ~= position.spawnId then
-		return
-	end
+local function receiveSpawn(position)
+	if type(position) ~= 'table' then return end
+	local playerServerId = GetPlayerServerId(PlayerId())
 	if position.spawnId ~= nil and position.spawnId == completedSpawnId then return end
 	pendingSpawn = position
 
+	local playerKey = tostring(playerServerId)
+	if appearanceStatus[playerKey] == 'failed' then
+		pendingSpawn = nil
+		reportPreviewSpawnFailure(position)
+		return
+	end
+	if appearanceStatus[playerKey] == 'ready' then
+		applyPendingSpawn()
+		return
+	end
 	local modelName = State.getPlayer(playerServerId, stateKeys.model)
-	if not pending[tostring(playerServerId)]
+	if appearanceStatus[tostring(playerServerId)] ~= 'loading'
 		and getExpectedModel(modelName) ~= nil then
 		applyCharacter(playerServerId)
 	end
-end)
+end
+
+RegisterNetEvent('volia:player:character:spawn', receiveSpawn)
 
 CreateThread(function()
 	local deadline = GetGameTimer() + 30000
 	local initialized = false
 	while GetGameTimer() < deadline do
-		if hasSpawned or isSpawning then
+		if hasSpawned or isSpawning or ownerVisualSnapshot ~= nil or appearanceStatus[tostring(GetPlayerServerId(PlayerId()))] == 'failed' then
 			initialized = true
 			break
 		end
@@ -485,7 +900,7 @@ CreateThread(function()
 				and getExpectedModel(State.getPlayer(playerServerId, stateKeys.model)) ~= nil
 				and type(State.getPlayer(playerServerId, stateKeys.face)) == 'table'
 				and type(State.getPlayer(playerServerId, stateKeys.hair)) == 'table'
-				and not pending[tostring(playerServerId)] then
+				and appearanceStatus[tostring(playerServerId)] ~= 'loading' then
 				applyCharacter(playerServerId)
 				initialized = true
 				break
@@ -494,7 +909,7 @@ CreateThread(function()
 		Wait(50)
 	end
 	if not initialized then
-		Volia.Logger.error('Не вдалося отримати state для першого спавну персонажа протягом 30 секунд.')
+		failAppearance(GetPlayerServerId(PlayerId()), 'Не отримано даних першого спавну протягом 30 секунд.')
 	end
 	for _, playerIndex in ipairs(GetActivePlayers()) do
 		local playerServerId = GetPlayerServerId(playerIndex)

@@ -106,8 +106,20 @@ RegisterNUICallback('character-selection-play', function(data, callback)
 	callback({ ok = true })
 end)
 
-RegisterNUICallback('character-selection-create', function(_, callback)
-	TriggerServerEvent('volia:player:character-selection:create')
+
+RegisterNUICallback('character-selection-create', function(data, callback)
+	if type(data) ~= 'table' or (data.gender ~= 1 and data.gender ~= 2) then
+		Volia.Logger.warn('Відхилено NUI-запит створення персонажа без коректно обраної статі.')
+		callback({ ok = false })
+		return
+	end
+	TriggerServerEvent('volia:player:character-selection:create', data.gender)
+	callback({ ok = true })
+end)
+
+RegisterNUICallback('character-creation-back', function(_, callback)
+	Volia.Logger.info('NUI запросила повернення до вибору персонажа.')
+	TriggerServerEvent('volia:player:character-creation:back')
 	callback({ ok = true })
 end)
 

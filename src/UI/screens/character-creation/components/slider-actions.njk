@@ -1,0 +1,67 @@
+{% macro sliderResetButton(field) %}
+	<button
+		class='
+			grid
+			size-5
+			shrink-0
+			cursor-pointer
+			place-items-center
+			rounded-md
+			text-slate-400
+			transition-colors
+			hover:bg-white/5
+			hover:text-volia
+			focus-visible:outline-2
+			focus-visible:outline-volia
+		'
+		type='button'
+		data-slider-action
+		title='Скинути до початкового значення'
+		aria-label='Скинути повзунок до початкового значення'
+		x-on:click='resetSlider({{ field }})'
+	>
+		<iconify-icon class='block shrink-0' icon='lucide:rotate-ccw' width='16' height='16' aria-hidden='true'></iconify-icon>
+	</button>
+{% endmacro %}
+
+{% macro sliderArrowButtons(field) %}
+	<span
+		class='pointer-events-none absolute inset-0 flex items-center justify-between transition-colors'
+		:class='focusedSliderField === {{ field }} ? "text-volia" : "text-slate-500"'
+	>
+		{% for direction in [-1, 1] %}
+			<button
+				class='
+					pointer-events-auto
+					grid
+					size-5
+					cursor-pointer
+					place-items-center
+					rounded
+					border
+					border-current/30
+					transition-colors
+					hover:bg-volia/10
+					hover:text-volia
+					focus-visible:outline-2
+					focus-visible:outline-volia
+				'
+				type='button'
+				data-slider-action
+				aria-label='{{ "Зменшити значення" if direction == -1 else "Збільшити значення" }}'
+				title='{{ "Зменшити на один крок" if direction == -1 else "Збільшити на один крок" }}'
+				x-on:focus='focusSlider({{ field }})'
+				x-on:blur='blurSlider({{ field }})'
+				x-on:click='stepSlider({{ field }}, {{ direction }})'
+			>
+				<iconify-icon
+					class='block'
+					icon='lucide:arrow-{{ "left" if direction == -1 else "right" }}'
+					width='14'
+					height='14'
+					aria-hidden='true'
+				></iconify-icon>
+			</button>
+		{% endfor %}
+	</span>
+{% endmacro %}

@@ -52,7 +52,7 @@ export class UiApplication {
 }
 
 export class UiApplicationController {
-	activeScreenTemplate = '';
+	screenActionPending = false;
 
 	overlays: ReturnType<UiOverlayManager['snapshot']> = [];
 
@@ -77,7 +77,7 @@ export class UiApplicationController {
 
 	init(): void {
 		this.unsubscribeScreen = this.application.screens.subscribe((screen) => {
-			this.activeScreenTemplate = screen?.template ?? '';
+			this.screenActionPending = screen?.actionPending ?? false;
 		});
 		this.unsubscribeOverlays = this.application.overlays.subscribe((overlays) => {
 			this.overlays = [...overlays];

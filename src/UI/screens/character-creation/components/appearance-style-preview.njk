@@ -1,0 +1,21 @@
+{% macro appearanceStylePreview(control, value, number='null') %}
+	<span class='grid size-full place-items-center overflow-hidden' aria-hidden='true'>
+		<template x-if='stylePreview({{ control }}, {{ value }}) !== null'>
+			<span class='relative block overflow-hidden' :style='stylePreview({{ control }}, {{ value }}).frameStyle'>
+				<img
+					class='absolute max-w-none select-none'
+					:src='stylePreview({{ control }}, {{ value }}).src'
+					:style='stylePreview({{ control }}, {{ value }}).imageStyle'
+					alt=''
+					draggable='false'
+				/>
+			</span>
+		</template>
+		<template x-if='stylePreview({{ control }}, {{ value }}) === null'>
+			<span class='grid place-items-center gap-1 text-slate-400'>
+				<iconify-icon class='block' :icon='styleIcon({{ control }})' width='28' height='28'></iconify-icon>
+				<span class='text-base font-semibold' x-show='{{ number }} !== null' x-text='{{ number }}'></span>
+			</span>
+		</template>
+	</span>
+{% endmacro %}

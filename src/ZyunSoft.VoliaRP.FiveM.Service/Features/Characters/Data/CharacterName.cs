@@ -18,7 +18,7 @@ public sealed record CharacterName
 		return gender switch
 		{
 			CharacterGender.Male => new("Тарас", "Шевченко"),
-			CharacterGender.Female => new("Олена", "Ковальчук"),
+			CharacterGender.Female => new("Леся", "Українка"),
 			_ => throw new CharacterGenderInvalidException()
 		};
 	}

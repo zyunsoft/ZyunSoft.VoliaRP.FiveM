@@ -1,0 +1,53 @@
+{% from 'screens/character-creation/components/slider-actions.njk' import sliderResetButton, sliderArrowButtons %}
+
+{% macro appearanceShapeColor() %}
+	<div class='flex items-center gap-4 py-5'>
+		<button
+			class='
+				block
+				size-20
+				shrink-0
+				cursor-pointer
+				rounded-xl
+				border
+				border-white/20
+				shadow-inner
+				transition-colors
+				hover:border-volia/70
+				focus-visible:outline-2
+				focus-visible:outline-offset-2
+				focus-visible:outline-volia
+			'
+			type='button'
+			:style='colorSwatchStyle(control.colorField)'
+			:aria-label='`Змінити колір очей: колір ${colorNumber(control.colorField)}`'
+			aria-haspopup='dialog'
+			title='Змінити колір очей'
+			x-on:click='openFieldColorPicker(control.colorField)'
+		></button>
+		<div class='grid min-w-0 flex-1 gap-3'>
+			<div class='flex items-center justify-between gap-3 text-base font-semibold text-slate-100'>
+				<span x-text='control.label'></span>
+				<span class='flex shrink-0 items-center gap-2'>
+					<output class='font-display text-lg font-semibold text-volia' x-text='Number(appearance[control.field] ?? 0).toFixed(2)'></output>
+					{{ sliderResetButton('control.field') }}
+				</span>
+			</div>
+			<div class='ui-appearance-slider'>
+				<input
+					class='peer h-1.5 w-full cursor-pointer accent-volia'
+					type='range'
+					:min='control.min'
+					:max='control.max'
+					:step='control.step'
+					:value='appearance[control.field] ?? 0'
+					:aria-label='control.label'
+					x-on:focus='focusSlider(control.field)'
+					x-on:blur='blurSlider(control.field)'
+					x-on:input='setValue(control.field, $event.target.value)'
+				/>
+				{{ sliderArrowButtons('control.field') }}
+			</div>
+		</div>
+	</div>
+{% endmacro %}

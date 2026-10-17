@@ -1,0 +1,109 @@
+{% from 'components/modal-close.njk' import modalClose %}
+{% from 'screens/character-creation/components/heritage-portrait.njk' import heritagePortrait %}
+
+{% macro heritagePicker() %}
+	<div
+		class='fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-6 backdrop-blur-sm max-[600px]:p-3'
+		x-show='activeHeritagePicker !== null'
+		x-cloak
+		x-on:click='closePickerFromBackdrop($event)'
+		:aria-hidden='activeHeritagePicker === null'
+	>
+		<section
+			class='flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#07111f]/98 shadow-2xl'
+			role='dialog'
+			aria-modal='true'
+			aria-labelledby='heritage-picker-title'
+		>
+			<header class='flex items-center justify-between gap-4 border-b border-white/10 px-6 py-5'>
+				<div>
+					<p class='m-0 text-base font-semibold text-slate-400' x-text='activeHeritagePicker ? activeHeritagePicker.label : ""'></p>
+					<h2 id='heritage-picker-title' class='m-0 font-display text-2xl font-bold text-white'>Виберіть предка</h2>
+				</div>
+				{{ modalClose('closePicker()', 'Закрити вибір предка') }}
+			</header>
+			<div class='grid grid-cols-2 gap-2 border-b border-white/10 px-6 py-3 max-[600px]:px-4' role='tablist' aria-label='Групи предків'>
+				<template x-for='heritageGroup in heritageGroups' :key='heritageGroup.id'>
+					<button
+						class='
+							min-h-11
+							cursor-pointer
+							rounded-lg
+							px-3
+							py-2
+							text-base
+							font-bold
+							transition-colors
+							focus-visible:outline-2
+							focus-visible:outline-white/70
+						'
+						type='button'
+						role='tab'
+						:id='`heritage-picker-tab-${heritageGroup.id}`'
+						:aria-controls='`heritage-picker-panel-${heritageGroup.id}`'
+						:aria-selected='activeHeritageGroupId === heritageGroup.id'
+						:class='activeHeritageGroupId === heritageGroup.id ? "bg-volia/15 text-volia" : (hoveredPickerOption === `heritage-tab:${heritageGroup.id}` ? "bg-white/5 text-white" : "text-slate-300")'
+						x-on:pointerenter='setPickerHover(`heritage-tab:${heritageGroup.id}`)'
+						x-on:pointerleave='clearPickerHover(`heritage-tab:${heritageGroup.id}`)'
+						x-on:click='activeHeritageGroupId = heritageGroup.id'
+						x-text='heritageGroup.label'
+					></button>
+				</template>
+			</div>
+			<div class='ui-scrollbar min-h-0 overflow-y-auto overscroll-contain p-6 max-[600px]:p-4'>
+				<template x-for='heritageGroup in heritageGroups' :key='heritageGroup.id'>
+					<section
+						role='tabpanel'
+						:id='`heritage-picker-panel-${heritageGroup.id}`'
+						:aria-labelledby='`heritage-picker-tab-${heritageGroup.id}`'
+						x-show='activeHeritageGroupId === heritageGroup.id'
+					>
+						<div class='grid grid-cols-6 gap-3 max-[600px]:grid-cols-3'>
+							<template x-for='ancestor in heritageGroup.options' :key='ancestor.value'>
+								<button
+									class='
+										relative
+										min-w-0
+										cursor-pointer
+										overflow-hidden
+										rounded-xl
+										border
+										border-white/15
+										aria-pressed:border-volia
+										aria-pressed:ring-1
+										aria-pressed:ring-volia
+										bg-white/5
+										p-2
+										text-slate-100
+										transition-colors
+										focus-visible:outline-2
+										focus-visible:outline-offset-2
+										focus-visible:outline-white/70
+									'
+									type='button'
+									:aria-pressed='selectedHeritage(ancestor.value)'
+									:aria-label='ancestor.label'
+									:title='ancestor.label'
+									:class='hoveredPickerOption === `heritage:${ancestor.value}` ? "bg-white/10" : ""'
+									x-on:pointerenter='setPickerHover(`heritage:${ancestor.value}`)'
+									x-on:pointerleave='clearPickerHover(`heritage:${ancestor.value}`)'
+									x-on:click='selectHeritage(ancestor.value)'
+								>
+									{{ heritagePortrait('ancestor') }}
+									<span class='mt-2 block truncate text-base font-semibold' x-text='ancestor.label'></span>
+									<span
+										class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
+										x-show='selectedHeritage(ancestor.value)'
+										aria-hidden='true'
+									>
+										<iconify-icon class='text-base' icon='lucide:check'></iconify-icon>
+									</span>
+								</button>
+							</template>
+						</div>
+					</section>
+				</template>
+			</div>
+		</section>
+	</div>
+{% endmacro %}

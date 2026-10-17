@@ -1,0 +1,459 @@
+{% from 'screens/character-creation/components/style-picker.njk' import stylePicker %}
+{% from 'components/modal-close.njk' import modalClose %}
+{% from 'screens/character-creation/components/heritage-editor.njk' import heritageEditor %}
+{% from 'screens/character-creation/components/heritage-picker.njk' import heritagePicker %}
+{% from 'components/brand-header.njk' import brandHeader %}
+{% from 'screens/character-creation/components/appearance-section.njk' import appearanceSection %}
+
+<main
+	class='
+		relative
+		h-full
+		w-full
+		pointer-events-auto
+		overflow-hidden
+		bg-linear-to-r
+		from-slate-950/85
+		via-slate-950/35
+		to-transparent
+		[--creation-panel-left:3.5rem]
+		[--creation-panel-width:min(440px,38vw)]
+		max-[800px]:[--creation-panel-left:2rem]
+		max-[800px]:[--creation-panel-width:min(360px,calc(100vw-2rem))]
+		max-[600px]:[--creation-panel-left:1rem]
+		max-[600px]:[--creation-panel-width:min(340px,calc(100vw-1.5rem))]
+	'
+	x-data='characterCreation'
+>
+	{{ brandHeader('СТВОРЕННЯ ПЕРСОНАЖА') }}
+
+	<aside
+		class='
+			absolute
+			bottom-12
+			left-14
+			top-36
+			z-10
+			flex
+			w-[var(--creation-panel-width)]
+			flex-col
+			overflow-hidden
+			rounded-2xl
+			border
+			border-white/15
+			bg-[#06101f]/88
+			shadow-2xl
+			backdrop-blur-md
+			max-[800px]:left-8
+			max-[800px]:top-32
+			max-[800px]:bottom-8
+			max-[600px]:left-4
+			max-[600px]:top-44
+			max-[600px]:bottom-6
+		'
+	>
+		<div class='flex items-center justify-between border-b border-white/10 px-6 pt-6 pb-5'>
+			<p class='m-0 font-display text-3xl font-bold tracking-wide text-white' x-text='activeCategory.label'></p>
+			{{ modalClose('back()', 'Повернутися до вибору персонажа', false, 'Назад — Escape') }}
+		</div>
+
+		<section class='ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-4' aria-live='polite'>
+			<div x-show='activeCategoryId === "heritage"'>{{ heritageEditor() }}</div>
+			<div class='space-y-5' x-show='activeCategoryId === "identity"'>
+				<label class='block space-y-2'>
+					<span class='block text-base font-semibold text-slate-200'>Ім’я</span>
+					<input
+						class='
+							min-h-12
+							w-full
+							rounded-lg
+							border
+							border-white/15
+							bg-slate-950/60
+							px-4
+							text-base
+							text-white
+							placeholder:text-slate-500
+							placeholder:italic
+							outline-none
+							transition
+							focus:border-volia
+							focus:ring-2
+							focus:ring-volia/20
+						'
+						type='text'
+						autocomplete='given-name'
+						maxlength='64'
+						required
+						:placeholder='defaultFirstName'
+						x-on:input='firstNameTouched = true'
+						x-model='firstName'
+					/>
+				</label>
+				<label class='block space-y-2'>
+					<span class='block text-base font-semibold text-slate-200'>Прізвище</span>
+					<input
+						class='
+							min-h-12
+							w-full
+							rounded-lg
+							border
+							border-white/15
+							bg-slate-950/60
+							px-4
+							text-base
+							text-white
+							placeholder:text-slate-500
+							placeholder:italic
+							outline-none
+							transition
+							focus:border-volia
+							focus:ring-2
+							focus:ring-volia/20
+						'
+						type='text'
+						autocomplete='family-name'
+						maxlength='64'
+						required
+						:placeholder='defaultLastName'
+						x-on:input='lastNameTouched = true'
+						x-model='lastName'
+					/>
+				</label>
+				<button
+					class='
+						min-h-12
+						w-full
+						rounded-lg
+						border-2
+						border-volia/80
+						bg-volia/10
+						px-4
+						text-base
+						font-bold
+						text-volia
+						transition-colors
+						hover:bg-volia/20
+					'
+					type='button'
+					x-on:click='finish()'
+					x-text='mode === "edit" ? "Зберегти зміни" : "Створити персонажа"'
+				></button>
+			</div>
+			<template x-for='categoryPanel in categories.filter((category) => category.id !== "heritage")' :key='categoryPanel.id'>
+				<div x-show='activeCategoryId === categoryPanel.id && categoryPanel.id !== "identity"'>
+					<template x-for='section in sectionsFor(categoryPanel)' :key='section.id'>{{ appearanceSection() }}</template>
+				</div>
+			</template>
+		</section>
+
+		<footer class='flex gap-3 border-t border-white/10 p-4'>
+			<button
+				class='
+					min-h-12
+					flex-1
+					rounded-lg
+					border
+					border-white/20
+					bg-slate-950/40
+					px-4
+					text-base
+					font-bold
+					text-slate-200
+					transition
+					hover:border-white/40
+					hover:bg-slate-900/70
+				'
+				type='button'
+				data-step-navigation
+				x-show='activeCategoryId !== categories[0].id'
+				x-on:click='previousStep()'
+			>
+				<span class='inline-flex items-center justify-center gap-2'>
+					<span>Назад</span>
+					<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>Z</kbd>
+				</span>
+			</button>
+			<button
+				class='
+					min-h-12
+					flex-1
+					rounded-lg
+					border-2
+					border-volia/80
+					bg-volia/10
+					px-4
+					text-base
+					font-bold
+					text-volia
+					transition-colors
+					hover:bg-volia/20
+				'
+				type='button'
+				data-step-navigation
+				x-show='!isFinalStep'
+				x-on:click='nextStep()'
+			>
+				<span class='inline-flex items-center justify-center gap-2'>
+					<span>Далі</span>
+					<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>X</kbd>
+				</span>
+			</button>
+		</footer>
+	</aside>
+
+	<nav
+		class='
+			absolute
+			top-36
+			bottom-12
+			left-[calc(var(--creation-panel-left)_+_var(--creation-panel-width)_+_0.75rem)]
+			z-20
+			flex
+			flex-col
+			gap-2
+			ui-scrollbar
+			ui-category-navigation
+			overflow-x-hidden
+			overflow-y-auto
+			overscroll-contain
+			pr-1
+			max-[800px]:top-32
+			max-[800px]:bottom-8
+			max-[600px]:top-28
+			max-[600px]:right-4
+			max-[600px]:bottom-auto
+			max-[600px]:left-4
+			max-[600px]:flex-row
+			max-[600px]:overflow-x-auto
+			max-[600px]:overflow-y-hidden
+			max-[600px]:pr-0
+		'
+		aria-label='Категорії зовнішності'
+	>
+		<div class='flex flex-col gap-2 max-[600px]:flex-row max-[600px]:gap-2' role='radiogroup' aria-label='Категорії зовнішності'>
+			<template x-for='category in categories' :key='category.id'>
+				<label class='group relative block cursor-pointer' x-on:pointerenter='positionCategoryTooltip($event)'>
+					<input
+						class='sr-only'
+						type='radio'
+						name='character-appearance-category'
+						:value='category.id'
+						x-model='activeCategoryId'
+						:aria-label='category.label'
+					/>
+					<span
+						class='
+							flex
+							size-14
+							cursor-pointer
+							shrink-0
+							items-center
+							justify-center
+							rounded-xl
+							border
+							transition-colors
+							focus-visible:outline-2
+							focus-visible:outline-volia
+							max-[600px]:size-11
+						'
+						:class='activeCategoryId === category.id ? "border-volia/70 bg-slate-950/90 text-volia shadow-lg" : "border-white/20 bg-slate-950/70 text-slate-100 hover:border-white/50 hover:bg-slate-900/90"'
+					>
+						<iconify-icon class='block size-6 shrink-0' :icon='category.icon' width='24' height='24' aria-hidden='true'></iconify-icon>
+					</span>
+					<span
+						class='
+							pointer-events-none
+							fixed
+							z-30
+							-translate-y-1/2
+							whitespace-nowrap
+							rounded-lg
+							border
+							border-white/15
+							bg-slate-950/95
+							px-3
+							py-2
+							text-base
+							font-bold
+							text-white
+							opacity-0
+							shadow-xl
+							transition-opacity
+							group-hover:opacity-100
+							max-[600px]:-translate-x-1/2
+							max-[600px]:translate-y-0
+						'
+						x-text='category.label'
+						data-category-tooltip
+						aria-hidden='true'
+					></span>
+				</label>
+			</template>
+		</div>
+	</nav>
+
+	<aside
+		class='absolute bottom-12 right-10 z-20 flex flex-col items-end gap-3 max-[800px]:right-6 max-[600px]:bottom-6 max-[600px]:right-4'
+	>
+		<div class='flex gap-2'>
+			<button
+				class='flex min-h-12 items-center gap-2 rounded-lg border px-4 text-base font-bold transition-colors'
+				:class='activeCameraFocus === "face" ? "border-volia/70 bg-slate-950/85 text-volia" : "border-white/20 bg-slate-950/70 text-slate-100 hover:border-white/50"'
+				:aria-pressed='activeCameraFocus === "face"'
+				data-camera-control
+				type='button'
+				x-on:click='focusCamera("face")'
+			>
+				<iconify-icon icon='lucide:scan-face' width='20' height='20' aria-hidden='true'></iconify-icon>
+				Обличчя
+				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>R</kbd>
+			</button>
+			<button
+				class='flex min-h-12 items-center gap-2 rounded-lg border px-4 text-base font-bold transition-colors'
+				:class='activeCameraFocus === "torso" ? "border-volia/70 bg-slate-950/85 text-volia" : "border-white/20 bg-slate-950/70 text-slate-100 hover:border-white/50"'
+				:aria-pressed='activeCameraFocus === "torso"'
+				data-camera-control
+				type='button'
+				x-on:click='focusCamera("torso")'
+			>
+				<iconify-icon icon='lucide:user-round' width='20' height='20' aria-hidden='true'></iconify-icon>
+				Торс
+				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>R</kbd>
+			</button>
+		</div>
+		<div class='rounded-lg border border-white/10 bg-slate-950/75 px-3 py-2 text-sm font-semibold text-white/75 shadow-lg'>
+			<p class='m-0 flex items-center justify-end gap-2'>
+				<iconify-icon class='shrink-0 text-slate-300' icon='lucide:mouse' width='16' height='16' aria-hidden='true'></iconify-icon>
+				<span>Перетягніть — обертання</span>
+				<span class='text-white/35'>·</span>
+				<span>Колесо — масштаб</span>
+			</p>
+			<p class='mt-1 mb-0 flex flex-wrap items-center justify-end gap-1.5 text-xs text-white/65'>
+				<iconify-icon
+					class='mr-0.5 shrink-0 text-slate-300'
+					icon='lucide:keyboard'
+					width='16'
+					height='16'
+					aria-hidden='true'
+				></iconify-icon>
+				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>A</kbd>
+				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>D</kbd>
+				<span>обертання</span>
+				<kbd class='ml-1 rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>W</kbd>
+				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>S</kbd>
+				<span>нахил</span>
+				<kbd class='ml-1 rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>Q</kbd>
+				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>E</kbd>
+				<span>масштаб</span>
+				<kbd class='ml-1 rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>R</kbd>
+				<span>фокус</span>
+				<kbd class='ml-1 rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>T</kbd>
+				<span>скинути ракурс</span>
+			</p>
+		</div>
+	</aside>
+
+	<div
+		class='
+			absolute
+			inset-y-0
+			left-0
+			right-0
+			z-0
+			cursor-grab
+			touch-none
+			active:cursor-grabbing
+		'
+		role='application'
+		aria-label='Керування камерою персонажа'
+		x-on:pointerdown='startCameraDrag($event)'
+		x-on:pointermove='moveCamera($event)'
+		x-on:pointerup='endCameraDrag($event)'
+		x-on:pointercancel='endCameraDrag($event)'
+		x-on:wheel='zoomCamera($event)'
+	></div>
+
+	<div
+		class='fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-6 backdrop-blur-sm max-[600px]:p-3'
+		x-show='activeColorPicker !== null'
+		x-cloak
+		x-on:click='closePickerFromBackdrop($event)'
+		:aria-hidden='activeColorPicker === null'
+	>
+		<section
+			class='
+				flex
+				max-h-[min(720px,85vh)]
+				w-full
+				flex-col
+				overflow-hidden
+				rounded-2xl
+				border
+				border-white/15
+				bg-[#07111f]/98
+				shadow-2xl
+				max-[600px]:w-full
+			'
+			role='dialog'
+			aria-modal='true'
+			:class='activeColorPicker?.palette === "eyes" ? "max-w-3xl" : "max-w-xl"'
+			:aria-label='activeColorPicker ? `Вибір кольору: ${activeColorPicker.label}` : "Вибір кольору"'
+		>
+			<header class='flex items-center justify-between gap-4 border-b border-white/10 px-6 py-5 max-[600px]:px-4'>
+				<div class='flex min-w-0 items-center gap-3'>
+					<div class='min-w-0'>
+						<p class='m-0 truncate text-base font-semibold text-slate-300' x-text='activeColorPicker ? activeColorPicker.label : ""'></p>
+						<h2 class='m-0 font-display text-2xl font-bold text-white'>Виберіть колір</h2>
+					</div>
+				</div>
+				{{ modalClose('closePicker()', 'Закрити вибір кольору') }}
+			</header>
+			<div
+				class='ui-scrollbar grid min-h-0 gap-2 overflow-y-auto p-6 max-[600px]:gap-1.5 max-[600px]:p-4'
+				:class='activeColorPicker?.palette === "eyes" ? "grid-cols-6 max-[600px]:grid-cols-4" : "grid-cols-8"'
+				role='grid'
+				aria-label='Кольори'
+			>
+				<template x-for='color in activeColorOptions' :key='color.value'>
+					<button
+						class='
+							relative
+							aspect-square
+							min-w-0
+							cursor-pointer
+							rounded-lg
+							border
+							border-white/20
+							shadow-sm
+							transition-transform
+							focus-visible:outline-2
+							focus-visible:outline-offset-2
+							focus-visible:outline-white
+						'
+						:class='selectedColor(color.value) ? "ring-2 ring-volia ring-offset-2 ring-offset-slate-950" : (hoveredPickerOption === `color:${activeColorPicker?.palette}:${color.value}` ? "scale-105" : "")'
+						:style='colorStyle(color)'
+						:aria-label='`Колір ${color.value + 1}`'
+						:aria-pressed='selectedColor(color.value)'
+						:title='`Колір ${color.value + 1}`'
+						x-on:pointerenter='setPickerHover(`color:${activeColorPicker?.palette}:${color.value}`)'
+						x-on:pointerleave='clearPickerHover(`color:${activeColorPicker?.palette}:${color.value}`)'
+						role='gridcell'
+						type='button'
+						x-on:click='selectColor(color.value)'
+					>
+						<span
+							class='absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
+							x-show='selectedColor(color.value)'
+							aria-hidden='true'
+						>
+							<iconify-icon class='text-base' icon='lucide:check'></iconify-icon>
+						</span>
+					</button>
+				</template>
+			</div>
+		</section>
+	</div>
+	{{ heritagePicker() }}
+	{{ stylePicker() }}
+</main>

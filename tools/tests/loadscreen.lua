@@ -1,0 +1,61 @@
+-- Run from the repository root with Lua 5.3+ (or fengari-node-cli).
+local function fixture()
+  local events, callbacks = {}, {}
+  local closed, nativeClosed = 0, 0
+  Volia = {Logger={info=function() end,warn=function() end,error=error}}
+  RegisterNetEvent=function(name,callback) events[name]=callback end
+  AddEventHandler=RegisterNetEvent
+  RegisterNUICallback=function(name,callback) callbacks[name]=callback end
+  CreateThread=function() end -- Frame loop is unrelated to readiness transitions.
+  SendNUIMessage=function() end
+  SetNuiFocus=function() end
+  DisplayRadar=function() end
+  ShutdownLoadingScreen=function() nativeClosed=nativeClosed+1 end
+  ShutdownLoadingScreenNui=function() closed=closed+1 end
+  dofile('txData/server/resources/volia/client/core/ui/screens.lua')
+  local function screen(id,data) events['volia:ui:screen:changed']({id=id,data=data}) end
+  local function displayed(id) callbacks['ui-screen-displayed']({screenId=id},function() end) end
+  local function emit(kind) events['volia:player:character:'..kind]() end
+  local function count() assert(closed==nativeClosed); return closed end
+  return screen,displayed,emit,count
+end
+local selection={characters={{id='test'}}}
+local screen,displayed,emit,count=fixture()
+screen('character-selection',selection)
+displayed('character-selection')
+assert(count()==0,'NUI alone cannot confirm a successful preview')
+emit('spawned')
+assert(count()==1)
+emit('spawned');assert(count()==1,'Loadscreen closure must be idempotent')
+
+screen,displayed,emit,count=fixture()
+emit('spawned')
+screen('character-selection',selection)
+assert(count()==0)
+displayed('character-selection');assert(count()==1,'Spawn-first ordering must work')
+
+screen,displayed,emit,count=fixture()
+screen('character-selection',selection)
+displayed('character-selection');emit('failed')
+assert(count()==1,'A failed preview must reveal the retry interface')
+
+screen,displayed,emit,count=fixture()
+emit('failed');screen('character-selection',selection)
+assert(count()==0)
+displayed('character-selection');assert(count()==1,'Failure-first ordering must work')
+
+screen,displayed,emit,count=fixture()
+screen('character-selection',selection);displayed('character-selection')
+screen('character-creation',{})
+emit('spawned');assert(count()==0,'Previous screen acknowledgement must not acknowledge the next screen')
+displayed('character-selection');assert(count()==0,'Stale acknowledgement must be ignored')
+displayed('character-creation');assert(count()==1)
+
+screen,displayed,emit,count=fixture()
+screen('character-selection',{characters={},previewError=false})
+displayed('character-selection');assert(count()==1,'Empty account can display creation without spawning a preview')
+
+screen,displayed,emit,count=fixture()
+screen('character-selection',{characters=selection.characters,previewError=true})
+displayed('character-selection');assert(count()==1,'Server preview rejection must reveal the retry interface')
+print('PASS: NUI/spawn ordering, failure recovery, stale acknowledgements, empty account, single loadscreen closure')

@@ -5,10 +5,31 @@
 @theme {
 	--font-display: 'Oswald Variable', sans-serif;
 	--font-sans: 'Montserrat Variable', sans-serif;
+	--color-volia: #5ee9b5;
 }
 
 [x-cloak] {
 	display: none !important;
+}
+
+button:not(:disabled) {
+	cursor: pointer;
+}
+
+input[type='range']:focus {
+	outline: none;
+}
+
+input[type='range']:focus-visible {
+	filter: drop-shadow(0 0 3px rgb(94 233 181 / 35%));
+}
+
+.ui-appearance-slider {
+	position: relative;
+	display: flex;
+	min-height: 24px;
+	align-items: center;
+	padding-inline: 28px;
 }
 
 @keyframes ui-notification-progress {
@@ -24,9 +45,46 @@
 html,
 body,
 #app {
-	@apply m-0 h-full w-full;
+	@apply m-0 h-full w-full overflow-hidden;
 }
 
 body {
 	@apply overflow-hidden bg-transparent font-sans text-slate-50 select-none;
+}
+
+.ui-scrollbar {
+	scrollbar-color: rgb(148 163 184 / 32%) transparent;
+	scrollbar-width: thin;
+	scrollbar-gutter: stable;
+}
+
+.ui-scrollbar::-webkit-scrollbar {
+	width: 7px;
+	height: 7px;
+}
+
+.ui-scrollbar::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.ui-scrollbar::-webkit-scrollbar-thumb {
+	border: 2px solid transparent;
+	border-radius: 9999px;
+	background: rgb(148 163 184 / 32%);
+	background-clip: padding-box;
+}
+
+.ui-scrollbar::-webkit-scrollbar-thumb:hover {
+	background: rgb(94 233 181 / 68%);
+	background-clip: padding-box;
+}
+
+@media (max-width: 600px) {
+	.ui-category-navigation {
+		scrollbar-width: none;
+	}
+
+	.ui-category-navigation::-webkit-scrollbar {
+		display: none;
+	}
 }

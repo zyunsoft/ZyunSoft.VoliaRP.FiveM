@@ -1,0 +1,76 @@
+{% from 'components/modal-close.njk' import modalClose %}
+{% from 'screens/character-creation/components/appearance-style-preview.njk' import appearanceStylePreview %}
+
+{% macro stylePicker() %}
+	<div
+		class='fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-6 backdrop-blur-sm max-[600px]:p-3'
+		x-show='activeStylePicker !== null'
+		x-cloak
+		x-on:click='closePickerFromBackdrop($event)'
+		:aria-hidden='activeStylePicker === null'
+	>
+		<section
+			class='flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#07111f]/98 shadow-2xl'
+			role='dialog'
+			aria-modal='true'
+			aria-labelledby='style-picker-title'
+		>
+			<header class='flex items-center justify-between gap-4 border-b border-white/10 px-6 py-5'>
+				<h2
+					id='style-picker-title'
+					class='m-0 font-display text-2xl font-bold text-white'
+					x-text='activeStylePicker ? activeStylePicker.section || activeStylePicker.label : "Обрати варіант"'
+				></h2>
+				{{ modalClose('closePicker()', 'Закрити вибір варіанта') }}
+			</header>
+			<div class='ui-scrollbar min-h-0 overflow-y-auto overscroll-contain p-6 max-[600px]:p-4'>
+				<template x-if='stylePickerControl'>
+					<div class='grid grid-cols-5 gap-3 max-[600px]:grid-cols-3'>
+						<template x-for='(option, index) in activeStyleOptions' :key='option.value'>
+							<button
+								class='
+									relative
+									min-w-0
+									cursor-pointer
+									rounded-xl
+									border
+									border-white/15
+									aria-pressed:border-volia
+									aria-pressed:ring-1
+									aria-pressed:ring-volia
+									bg-white/5
+									p-2
+									text-slate-100
+									transition-colors
+									focus-visible:outline-2
+									focus-visible:outline-offset-2
+									focus-visible:outline-white/70
+								'
+								type='button'
+								:aria-pressed='selectedStyle(option.value)'
+								:aria-label='option.label'
+								:title='option.label'
+								:class='hoveredPickerOption === `style:${option.value}` ? "bg-white/10" : ""'
+								x-on:pointerenter='setPickerHover(`style:${option.value}`)'
+								x-on:pointerleave='clearPickerHover(`style:${option.value}`)'
+								x-on:click='selectStyle(option.value)'
+							>
+								<span class='block aspect-square w-full overflow-hidden rounded-lg bg-slate-950/40'>
+									{{ appearanceStylePreview('stylePickerControl', 'option.value', 'index + 1') }}
+								</span>
+								<span class='sr-only' x-text='option.label'></span>
+								<span
+									class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
+									x-show='selectedStyle(option.value)'
+									aria-hidden='true'
+								>
+									<iconify-icon class='text-base' icon='lucide:check'></iconify-icon>
+								</span>
+							</button>
+						</template>
+					</div>
+				</template>
+			</div>
+		</section>
+	</div>
+{% endmacro %}

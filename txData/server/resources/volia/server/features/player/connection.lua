@@ -9,8 +9,89 @@ local connections = {}
 local pendingConnections = {}
 local characterLensRefreshGenerations = {}
 local selectionSessions = {}
+local selectionPhase = {
+	SELECTING = 'selection',
+	CREATING = 'creating',
+	EDITING = 'editing',
+	ENTERING_GAME = 'entering-game',
+}
+local selectionPhaseTransitions = {
+	[selectionPhase.SELECTING] = {
+		[selectionPhase.CREATING] = true,
+		[selectionPhase.EDITING] = true,
+		[selectionPhase.ENTERING_GAME] = true,
+	},
+	[selectionPhase.CREATING] = { [selectionPhase.SELECTING] = true },
+	[selectionPhase.EDITING] = { [selectionPhase.SELECTING] = true },
+	[selectionPhase.ENTERING_GAME] = { [selectionPhase.SELECTING] = true },
+}
 local previewRequestIntervalMilliseconds = 750
 local characterSpawnPositionTolerance = 25
+local selectionTransitionIntervalMilliseconds = 500
+local rejectedSelectionLogIntervalMilliseconds = 5000
+local appearanceUpdateRatePerSecond = 30
+local appearanceUpdateBurst = 12
+
+local function getCharacterAppearance()
+	local appearance = Volia.Player.CharacterAppearance
+	if type(appearance) ~= 'table' then
+		Volia.Logger.error('Не завантажено центральний сервіс зовнішності персонажа.')
+		return nil
+	end
+	return appearance
+end
+local function allowSelectionRequest(selection, requestName, intervalMilliseconds)
+	local now = GetGameTimer()
+	selection.requestTimestamps = selection.requestTimestamps or {}
+	local lastRequestAt = selection.requestTimestamps[requestName]
+	if lastRequestAt ~= nil and now >= lastRequestAt and now - lastRequestAt < intervalMilliseconds then
+		return false
+	end
+	selection.requestTimestamps[requestName] = now
+	return true
+end
+
+local function transitionSelectionPhase(selection, expectedPhase, nextPhase)
+	if selection.phase ~= expectedPhase
+		or selectionPhaseTransitions[expectedPhase] == nil
+		or selectionPhaseTransitions[expectedPhase][nextPhase] ~= true then
+		return false
+	end
+	selection.phase = nextPhase
+	return true
+end
+
+local function allowAppearanceUpdate(selection)
+	local now = GetGameTimer()
+	local rate = selection.appearanceUpdateRate
+	if rate == nil or now < rate.updatedAt then
+		rate = { tokens = appearanceUpdateBurst, updatedAt = now }
+		selection.appearanceUpdateRate = rate
+	else
+		local elapsedMilliseconds = now - rate.updatedAt
+		rate.tokens = math.min(
+			appearanceUpdateBurst,
+			rate.tokens + elapsedMilliseconds * appearanceUpdateRatePerSecond / 1000)
+		rate.updatedAt = now
+	end
+
+	if rate.tokens < 1 then return false end
+	rate.tokens = rate.tokens - 1
+	return true
+end
+
+local function logSelectionRejection(playerSource, selection, action, reason)
+	local now = GetGameTimer()
+	selection.rejectionLogTimestamps = selection.rejectionLogTimestamps or {}
+	local lastLoggedAt = selection.rejectionLogTimestamps[action]
+	if lastLoggedAt ~= nil and now >= lastLoggedAt
+		and now - lastLoggedAt < rejectedSelectionLogIntervalMilliseconds then
+		return
+	end
+	selection.rejectionLogTimestamps[action] = now
+	Volia.Logger.warn(('Відхилено запит %s для гравця %s: %s.'):format(
+		action, tostring(playerSource), reason))
+end
 
 ---@class VoliaPlayerIdentifiers
 ---@field fivem string|nil
@@ -204,7 +285,8 @@ local function selectCharacter(playerSource, connection, characterId, previewReq
 	local character = findCharacter(connection, characterId)
 	if character ~= nil then
 		if not State.setSelectedCharacterId(playerSource, characterId) then return false end
-		if not State.setCharacterVisuals(playerSource, character) then return false end
+		local appearance = getCharacterAppearance()
+		if appearance == nil or not appearance.apply(playerSource, character) then return false end
 		if not State.setCharacterSpawnPosition(playerSource, {
 			x = character.positionX,
 			y = character.positionY,
@@ -242,6 +324,24 @@ local function getSelectionCharacters(connection)
 	return characters
 end
 
+local function getCharacterCreationModel(character, appearanceOverrides, previewGender)
+	local appearance = getCharacterAppearance()
+	return appearance ~= nil
+		and appearance.createPreview(character, appearanceOverrides, previewGender)
+		or nil
+end
+
+local function publishCharacterCreation(playerSource, selection, character)
+	return State.setUiScreen(playerSource, 'character-creation', {
+		characterId = character.id,
+		character = getCharacterCreationModel(
+			character,
+			selection.appearanceDraft ~= nil and selection.appearanceDraft.values or nil,
+			selection.previewGender),
+		mode = selection.phase == selectionPhase.CREATING and 'create' or 'edit',
+	})
+end
+
 ---@param playerSource number
 ---@param connection VoliaPlayerConnectionResponse
 ---@return boolean
@@ -252,7 +352,6 @@ local function publishCharacterSelection(playerSource, connection)
 	return State.setUiScreen(playerSource, 'character-selection', {
 		characters = getSelectionCharacters(connection),
 		selectedCharacterId = selection.selectedCharacterId,
-		action = selection.action,
 		previewRequestId = selection.previewRequestId,
 		previewPending = selection.previewPending == true,
 		previewError = selection.previewError == true,
@@ -267,15 +366,16 @@ end
 local function requestCharacterPreview(playerSource, connection, characterId, requestId)
 	local playerKey = tostring(playerSource)
 	local selection = selectionSessions[playerKey]
-	if selection == nil then return false end
+	if selection == nil or selection.phase ~= selectionPhase.SELECTING or selection.previewPending then return false end
 
 	selection.previewRequestId = requestId
 	selection.previewPending = true
 	selection.previewError = false
+	selection.appearanceDraft = nil
+	selection.previewGender = nil
 	selection.lastPreviewRequestAt = GetGameTimer()
 	local previousCharacterId = selection.selectedCharacterId
 	selection.selectedCharacterId = characterId
-	selection.action = nil
 	if not publishCharacterSelection(playerSource, connection) then return false end
 
 	if not selectCharacter(playerSource, connection, characterId, requestId) then
@@ -311,6 +411,7 @@ local function resetCharacterSelection(playerSource)
 	if Dimension.enterPrivate(playerSource) == nil then return false end
 
 	selectionSessions[tostring(playerSource)] = {
+		phase = selectionPhase.SELECTING,
 		selectedCharacterId = nil,
 		previewPending = false,
 		previewError = false,
@@ -495,7 +596,8 @@ RegisterNetEvent('volia:player:character:select', function(characterId, requestI
 		or requestId > 2147483647
 		or requestId % 1 ~= 0
 		or connection == nil
-		or selection == nil then return end
+		or selection == nil
+		or selection.phase ~= selectionPhase.SELECTING then return end
 
 	local expectedRequestId = (selection.previewRequestId or 0) + 1
 	if requestId ~= expectedRequestId then return end
@@ -514,8 +616,7 @@ RegisterNetEvent('volia:player:character:select', function(characterId, requestI
 	selection.lastPreviewRequestAt = now
 
 	if findCharacter(connection, characterId) == nil then
-		Volia.Logger.warn(('Не вдалося знайти персонажа %s для попереднього перегляду гравцем %s.'):format(
-			tostring(characterId), tostring(playerSource)))
+		logSelectionRejection(playerSource, selection, 'preview', 'персонажа не знайдено')
 		selection.previewRequestId = requestId
 		selection.previewPending = false
 		selection.previewError = true
@@ -534,9 +635,15 @@ RegisterNetEvent('volia:player:character:preview-ready', function(characterId, r
 		or type(requestId) ~= 'number'
 		or connection == nil
 		or selection == nil
+		or selection.phase ~= selectionPhase.SELECTING
 		or not selection.previewPending
 		or selection.previewRequestId ~= requestId
 		or selection.selectedCharacterId ~= characterId then
+		return
+	end
+	local character = findCharacter(connection, characterId)
+	if character == nil or not isPlayerAtCharacterPosition(playerSource, character) then
+		logSelectionRejection(playerSource, selection, 'preview-ready', 'спавн персонажа не підтверджено сервером')
 		return
 	end
 
@@ -555,6 +662,7 @@ RegisterNetEvent('volia:player:character:preview-failed', function(characterId, 
 		or type(requestId) ~= 'number'
 		or connection == nil
 		or selection == nil
+		or selection.phase ~= selectionPhase.SELECTING
 		or not selection.previewPending
 		or selection.previewRequestId ~= requestId
 		or selection.selectedCharacterId ~= characterId then
@@ -563,8 +671,7 @@ RegisterNetEvent('volia:player:character:preview-failed', function(characterId, 
 
 	selection.previewPending = false
 	selection.previewError = true
-	Volia.Logger.warn(('Не вдалося заспавнити персонажа %s для гравця %s.'):format(
-		characterId, tostring(playerSource)))
+	logSelectionRejection(playerSource, selection, 'preview', 'клієнт повідомив про невдалий спавн')
 	publishCharacterSelection(playerSource, connection)
 end)
 
@@ -572,63 +679,221 @@ RegisterNetEvent('volia:player:character:play', function(characterId)
 	local playerSource = source
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
+	local function rejectPlay(reason, refreshSelection)
+		if connection == nil or selection == nil then return end
+		logSelectionRejection(playerSource, selection, 'play', reason)
+		if refreshSelection and selection.phase == selectionPhase.SELECTING then
+			publishCharacterSelection(playerSource, connection)
+		end
+	end
+
 	if type(characterId) ~= 'string'
 		or connection == nil
 		or selection == nil
+		or selection.phase ~= selectionPhase.SELECTING
 		or selection.previewPending
 		or selection.previewError
-		or selection.selectedCharacterId ~= characterId then return end
+		or selection.selectedCharacterId ~= characterId then
+		rejectPlay('запит не відповідає активному вибору персонажа', false)
+		return
+	end
+	if not allowSelectionRequest(selection, 'play', selectionTransitionIntervalMilliseconds) then
+		rejectPlay('запит надійшов надто швидко', true)
+		return
+	end
 
 	local character = findCharacter(connection, characterId)
-	if character ~= nil then
-		if tonumber(character.status) ~= 2 then return end
-		if not isPlayerAtCharacterPosition(playerSource, character) then
-			selection.previewError = true
-			publishCharacterSelection(playerSource, connection)
-			Volia.Logger.warn(('Не дозволено активувати персонажа %s гравцю %s: спавн не підтверджений серверною позицією.'):format(
-				characterId, tostring(playerSource)))
-			return
-		end
-		if not Dimension.enterShared(playerSource) then return end
-
-		selectionSessions[tostring(playerSource)] = nil
-		State.setUiScreen(playerSource, nil)
-		Volia.Logger.info(('Гравець %s увійшов у гру персонажем %s.'):format(
-			tostring(playerSource), characterId))
+	if character == nil then
+		rejectPlay('персонажа не знайдено', true)
+		return
 	end
+	if tonumber(character.status) ~= 2 then
+		rejectPlay('персонаж ще не готовий до гри', true)
+		return
+	end
+	if not isPlayerAtCharacterPosition(playerSource, character) then
+		selection.previewError = true
+		publishCharacterSelection(playerSource, connection)
+		logSelectionRejection(playerSource, selection, 'play', 'спавн не підтверджений серверною позицією')
+		return
+	end
+	if not transitionSelectionPhase(selection, selectionPhase.SELECTING, selectionPhase.ENTERING_GAME) then return end
+	if not Dimension.enterShared(playerSource) then
+		transitionSelectionPhase(selection, selectionPhase.ENTERING_GAME, selectionPhase.SELECTING)
+		rejectPlay('не вдалося перейти до спільного виміру', true)
+		return
+	end
+
+	selectionSessions[tostring(playerSource)] = nil
+	State.setUiScreen(playerSource, nil)
+	Volia.Logger.info(('Гравець %s увійшов у гру персонажем %s.'):format(
+		tostring(playerSource), characterId))
 end)
 
-local function setSelectionAction(playerSource, characterId, action)
+local function setSelectionAction(playerSource, characterId, action, requestedGender)
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
-	if connection == nil or selection == nil or selection.previewPending or selection.previewError then return end
-	if characterId ~= nil and selection.selectedCharacterId ~= characterId then return end
+	if connection == nil or selection == nil then return end
 
-	if characterId ~= nil then
-		local selectedCharacter = findCharacter(connection, characterId)
-		if selectedCharacter == nil then return end
-		local status = tonumber(selectedCharacter.status)
-		if action == 'creating' and status ~= 1 then return end
-		if action == 'editing' and status ~= 2 then return end
+	local function rejectAction(reason, refreshSelection)
+		logSelectionRejection(playerSource, selection, 'selection-action', reason)
+		if refreshSelection ~= false and selection.phase == selectionPhase.SELECTING then
+			publishCharacterSelection(playerSource, connection)
+		end
 	end
 
-	selection.action = action
+	if selection.phase ~= selectionPhase.SELECTING then
+		rejectAction('перехід дозволений лише зі сторінки вибору персонажа', false)
+		return
+	end
+	if action == selectionPhase.CREATING
+		and (type(requestedGender) ~= 'number' or (requestedGender ~= 1 and requestedGender ~= 2)) then
+		rejectAction('для створення потрібно обрати стать персонажа')
+		return
+	end
+	if not allowSelectionRequest(selection, 'transition', selectionTransitionIntervalMilliseconds) then
+		rejectAction('запит надійшов надто швидко')
+		return
+	end
+
+	if selection.previewPending or selection.previewError then
+		rejectAction('персонаж ще не готовий до вибору')
+		return
+	end
+	if characterId == nil and action == selectionPhase.CREATING then
+		for _, character in ipairs(connection.characters) do
+			if type(character) == 'table' and tonumber(character.status) == 1 and type(character.id) == 'string' then
+				characterId = character.id
+				selection.selectedCharacterId = characterId
+				break
+			end
+		end
+	end
+	if characterId ~= nil and selection.selectedCharacterId ~= characterId then
+		rejectAction('запитаний персонаж не є вибраним')
+		return
+	end
+
+	local selectedCharacter
+	if characterId ~= nil then
+		selectedCharacter = findCharacter(connection, characterId)
+		if selectedCharacter == nil then
+			rejectAction('персонажа не знайдено')
+			return
+		end
+		local status = tonumber(selectedCharacter.status)
+		if action == selectionPhase.CREATING and status ~= 1 then
+			rejectAction('персонаж не очікує створення')
+			return
+		end
+		if action == selectionPhase.EDITING and status ~= 2 then
+			rejectAction('персонаж не доступний для редагування')
+			return
+		end
+	end
+	if action == selectionPhase.CREATING and selectedCharacter == nil then
+		rejectAction('не знайдено незавершеного персонажа')
+		return
+	end
+
+	if not transitionSelectionPhase(selection, selectionPhase.SELECTING, action) then return end
+	if selectedCharacter ~= nil and (action == selectionPhase.CREATING or action == selectionPhase.EDITING) then
+		selection.previewGender = action == selectionPhase.CREATING and requestedGender or nil
+		local draftGender = action == selectionPhase.CREATING and requestedGender or tonumber(selectedCharacter.gender)
+		if selection.appearanceDraft == nil or selection.appearanceDraft.gender ~= draftGender then
+			selection.appearanceDraft = { gender = draftGender, values = {} }
+		end
+		local previewCharacter = getCharacterCreationModel(
+			selectedCharacter,
+			selection.appearanceDraft.values,
+			selection.previewGender)
+		local appearance = getCharacterAppearance()
+		if previewCharacter == nil
+			or appearance == nil
+			or not appearance.apply(playerSource, previewCharacter) then
+			selection.previewGender = nil
+			transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
+			publishCharacterSelection(playerSource, connection)
+			return
+		end
+		if not publishCharacterCreation(playerSource, selection, selectedCharacter) then
+			transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
+			selection.previewGender = nil
+			publishCharacterSelection(playerSource, connection)
+			return
+		end
+		Volia.Logger.info(('Відкрито редактор зовнішності персонажа %s гравця %s.'):format(
+			tostring(selectedCharacter.id), tostring(playerSource)))
+		return
+	end
 	publishCharacterSelection(playerSource, connection)
 end
 
-RegisterNetEvent('volia:player:character-selection:create', function()
-	setSelectionAction(source, nil, 'creating')
+RegisterNetEvent('volia:player:character-selection:create', function(gender)
+	setSelectionAction(source, nil, selectionPhase.CREATING, gender)
 end)
 
 RegisterNetEvent('volia:player:character-selection:continue', function(characterId)
 	if type(characterId) == 'string' then
-		setSelectionAction(source, characterId, 'creating')
+		local connection = PlayerConnection.get(source)
+		local character = connection ~= nil and findCharacter(connection, characterId) or nil
+		setSelectionAction(source, characterId, selectionPhase.CREATING, character ~= nil and tonumber(character.gender) or nil)
 	end
 end)
 
 RegisterNetEvent('volia:player:character-selection:edit', function(characterId)
 	if type(characterId) == 'string' then
-		setSelectionAction(source, characterId, 'editing')
+		setSelectionAction(source, characterId, selectionPhase.EDITING)
+	end
+end)
+
+RegisterNetEvent('volia:player:character-creation:back', function()
+	local playerSource = source
+	local connection = PlayerConnection.get(playerSource)
+	local selection = selectionSessions[tostring(playerSource)]
+	if connection == nil or selection == nil then return end
+	if selection.phase ~= selectionPhase.CREATING and selection.phase ~= selectionPhase.EDITING then
+		logSelectionRejection(playerSource, selection, 'back', 'гравець не перебуває у створенні чи редагуванні')
+		return
+	end
+	if not allowSelectionRequest(selection, 'back', selectionTransitionIntervalMilliseconds) then return end
+	local previousPhase = selection.phase
+	if not transitionSelectionPhase(selection, previousPhase, selectionPhase.SELECTING) then return end
+	if not publishCharacterSelection(playerSource, connection) then
+		Volia.Logger.error(('Не вдалося показати вибір персонажа гравцю %s після повернення з редактора.'):format(
+			tostring(playerSource)))
+		return
+	end
+	Volia.Logger.info(('Гравець %s повернувся до вибору персонажа.'):format(tostring(playerSource)))
+end)
+
+RegisterNetEvent('volia:player:character-creation:appearance', function(values, requestId)
+	if type(requestId) ~= 'number' or requestId ~= requestId
+		or requestId < 1 or requestId > 9007199254740991 or requestId % 1 ~= 0 then return end
+	local playerSource = source
+	local connection = PlayerConnection.get(playerSource)
+	local selection = selectionSessions[tostring(playerSource)]
+	if connection == nil or selection == nil
+		or (selection.phase ~= selectionPhase.CREATING and selection.phase ~= selectionPhase.EDITING)
+		or selection.selectedCharacterId == nil then
+		return
+	end
+	local character = findCharacter(connection, selection.selectedCharacterId)
+	if character == nil then return end
+	if not allowAppearanceUpdate(selection) then return end
+	local appearance = getCharacterAppearance()
+	if appearance ~= nil and appearance.setFields(
+		playerSource,
+		values,
+		selection.previewGender or character.gender,
+		requestId) then
+		local draftGender = selection.previewGender or tonumber(character.gender)
+		if selection.appearanceDraft == nil or selection.appearanceDraft.gender ~= draftGender then
+			selection.appearanceDraft = { gender = draftGender, values = {} }
+		end
+		for field, value in pairs(values) do selection.appearanceDraft.values[field] = value end
+	else
+		logSelectionRejection(playerSource, selection, 'appearance', 'поле, значення або стать несумісні')
 	end
 end)
 

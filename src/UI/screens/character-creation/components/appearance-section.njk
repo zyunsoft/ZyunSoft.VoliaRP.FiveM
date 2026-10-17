@@ -1,0 +1,52 @@
+{% from 'screens/character-creation/components/appearance-style.njk' import appearanceStyle %}
+{% from 'screens/character-creation/components/appearance-range.njk' import appearanceRange %}
+
+{% macro appearanceSection() %}
+	<div class='mb-3 overflow-hidden rounded-xl border border-white/10 bg-slate-950/25 last:mb-0'>
+		<h3 class='m-0'>
+			<button
+				class='
+					flex
+					w-full
+					cursor-pointer
+					items-center
+					justify-between
+					gap-3
+					px-4
+					py-4
+					text-left
+					text-lg
+					font-bold
+					text-slate-100
+					transition-colors
+					hover:bg-white/5
+					focus-visible:outline-2
+					focus-visible:-outline-offset-2
+					focus-visible:outline-volia
+				'
+				type='button'
+				:aria-expanded='!collapsedSections[section.id]'
+				:aria-controls='`appearance-section-${section.id}`'
+				x-on:click='toggleSection(section.id)'
+			>
+				<span x-text='section.label'></span>
+				<iconify-icon
+					class='block size-5 shrink-0 transition-transform'
+					:class='collapsedSections[section.id] ? "-rotate-90" : "rotate-0"'
+					icon='lucide:chevron-down'
+					width='20'
+					height='20'
+					aria-hidden='true'
+				></iconify-icon>
+			</button>
+		</h3>
+		<div class='border-t border-white/10 px-4' :id='`appearance-section-${section.id}`' x-show='!collapsedSections[section.id]'>
+			<template x-if='section.styleGroup'>{{ appearanceStyle() }}</template>
+			<template x-if='!section.styleGroup'>
+				<div>
+					<template x-for='control in section.controls' :key='control.field'>{{ appearanceRange() }}</template>
+				</div>
+			</template>
+		</div>
+	</div>
+{% endmacro %}

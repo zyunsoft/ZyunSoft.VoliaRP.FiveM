@@ -4,34 +4,6 @@ Volia.Player = Volia.Player or {}
 local Clothing = Volia.Player.Clothing or {}
 local itemCodes = {}
 
--- Нативні базові варіації моделей без предметів одягу в слотах.
-local emptySlotComponents = {
-	mp_m_freemode_01 = {
-		mask = { drawable = 0, texture = 0 },
-		upperBody = { drawable = 15, texture = 0 },
-		trousers = { drawable = 21, texture = 0 },
-		backpack = { drawable = 0, texture = 0 },
-		footwear = { drawable = 34, texture = 0 },
-		neckAccessory = { drawable = 0, texture = 0 },
-		undershirt = { drawable = 15, texture = 0 },
-		bodyArmor = { drawable = 0, texture = 0 },
-		decal = { drawable = 0, texture = 0 },
-		top = { drawable = 15, texture = 0 },
-	},
-	mp_f_freemode_01 = {
-		mask = { drawable = 0, texture = 0 },
-		upperBody = { drawable = 15, texture = 0 },
-		trousers = { drawable = 15, texture = 0 },
-		backpack = { drawable = 0, texture = 0 },
-		footwear = { drawable = 35, texture = 0 },
-		neckAccessory = { drawable = 0, texture = 0 },
-		undershirt = { drawable = 15, texture = 0 },
-		bodyArmor = { drawable = 0, texture = 0 },
-		decal = { drawable = 0, texture = 0 },
-		top = { drawable = 15, texture = 0 },
-	},
-}
-
 local slots = {
 	mask = { kind = 'component', id = 1 },
 	upperBody = { kind = 'component', id = 3 },
@@ -48,6 +20,35 @@ local slots = {
 	earrings = { kind = 'prop', id = 2 },
 	watch = { kind = 'prop', id = 6 },
 	bracelet = { kind = 'prop', id = 7 },
+}
+
+-- Вигляд порожніх компонентів стандартних freemode-моделей: білизна й босі ноги.
+-- Це відображення відсутності предмета, воно не додає речей до outfit.
+local emptyComponents = {
+	mp_m_freemode_01 = {
+		mask = { drawable = 0, texture = 0 },
+		upperBody = { drawable = 15, texture = 0 },
+		trousers = { drawable = 61, texture = 1 },
+		backpack = { drawable = 0, texture = 0 },
+		footwear = { drawable = 34, texture = 0 },
+		neckAccessory = { drawable = 0, texture = 0 },
+		undershirt = { drawable = 15, texture = 0 },
+		bodyArmor = { drawable = 0, texture = 0 },
+		decal = { drawable = 0, texture = 0 },
+		top = { drawable = 15, texture = 0 },
+	},
+	mp_f_freemode_01 = {
+		mask = { drawable = 0, texture = 0 },
+		upperBody = { drawable = 15, texture = 0 },
+		trousers = { drawable = 15, texture = 0 },
+		backpack = { drawable = 0, texture = 0 },
+		footwear = { drawable = 35, texture = 0 },
+		neckAccessory = { drawable = 0, texture = 0 },
+		undershirt = { drawable = 14, texture = 0 },
+		bodyArmor = { drawable = 0, texture = 0 },
+		decal = { drawable = 0, texture = 0 },
+		top = { drawable = 15, texture = 0 },
+	},
 }
 
 ---@param slot string
@@ -119,22 +120,13 @@ function Clothing.applySlot(slotName, code, model, ped)
 
 	if slot.kind == 'component' then
 		if item == nil then
-			local modelDefaults = emptySlotComponents[model]
-			if modelDefaults == nil then
-				Volia.Logger.error(('Не визначено вигляд порожніх слотів одягу для моделі %s.'):format(model))
+			local modelComponents = emptyComponents[model]
+			local emptyComponent = modelComponents ~= nil and modelComponents[slotName] or nil
+			if emptyComponent == nil then
+				Volia.Logger.error(('Не визначено порожній компонент %s моделі %s.'):format(slotName, model))
 				return false
 			end
-			local defaultItem = modelDefaults[slotName]
-			if defaultItem == nil then
-				Volia.Logger.error(('Не визначено вигляд порожнього слота %s для моделі %s.'):format(slotName, model))
-				return false
-			end
-			SetPedComponentVariation(
-				ped,
-				slot.id,
-				defaultItem.drawable,
-				defaultItem.texture,
-				0)
+			SetPedComponentVariation(ped, slot.id, emptyComponent.drawable, emptyComponent.texture, 0)
 		else
 			SetPedComponentVariation(ped, slot.id, item.drawable, item.texture, item.palette)
 		end
