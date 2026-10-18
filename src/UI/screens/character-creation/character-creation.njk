@@ -24,6 +24,9 @@
 		max-[600px]:[--creation-panel-width:min(340px,calc(100vw-1.5rem))]
 	'
 	x-data='characterCreation'
+	x-init='$watch("activeCategoryId", () => previewOutfit(true)); $watch("gender", () => previewOutfit())'
+	:inert='finishing'
+	:aria-busy='finishing'
 >
 	{{ brandHeader('СТВОРЕННЯ ПЕРСОНАЖА') }}
 
@@ -59,6 +62,33 @@
 
 		<section class='ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-4' aria-live='polite'>
 			<div x-show='activeCategoryId === "heritage"'>{{ heritageEditor() }}</div>
+			<div class='space-y-4' x-show='activeCategoryId === "outfits"'>
+				<p class='text-base leading-relaxed text-slate-400'>Оберіть одяг, у якому почнете гру.</p>
+				<template x-for='outfit in starterOutfits' :key='outfit.code'>
+					<button
+						class='flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors'
+						type='button'
+						:class='selectedOutfit.code === outfit.code ? "border-volia/70 bg-volia/10" : "border-white/15 bg-slate-950/40 hover:border-white/35 hover:bg-white/5"'
+						:aria-pressed='selectedOutfit.code === outfit.code'
+						x-on:click='selectOutfit(outfit.code)'
+					>
+						<span class='grid size-16 shrink-0 place-items-center rounded-lg bg-white/5 text-slate-200'>
+							<iconify-icon icon='lucide:shirt' width='32' aria-hidden='true'></iconify-icon>
+						</span>
+						<span class='min-w-0 flex-1 space-y-1'>
+							<span class='block text-base font-bold text-slate-100' x-text='outfit.label'></span>
+							<span class='block text-sm leading-relaxed text-slate-400' x-text='outfit.description'></span>
+						</span>
+						<iconify-icon
+							class='shrink-0 text-volia'
+							x-show='selectedOutfit.code === outfit.code'
+							icon='lucide:circle-check'
+							width='22'
+							aria-hidden='true'
+						></iconify-icon>
+					</button>
+				</template>
+			</div>
 			<div class='space-y-5' x-show='activeCategoryId === "identity"'>
 				<label class='block space-y-2'>
 					<span class='block text-base font-semibold text-slate-200'>Ім’я</span>
@@ -86,9 +116,16 @@
 						maxlength='64'
 						required
 						:placeholder='defaultFirstName'
-						x-on:input='firstNameTouched = true'
+						x-on:input='firstNameTouched = true; identitySaveError = ""'
+						:class='firstNameError ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20" : ""'
+						:aria-invalid='!!firstNameError'
+						aria-describedby='character-first-name-error'
 						x-model='firstName'
 					/>
+					<span id='character-first-name-error' class='flex items-start gap-2 text-sm text-red-300' x-show='firstNameError' role='alert'>
+						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
+						<span x-text='firstNameError'></span>
+					</span>
 				</label>
 				<label class='block space-y-2'>
 					<span class='block text-base font-semibold text-slate-200'>Прізвище</span>
@@ -116,10 +153,25 @@
 						maxlength='64'
 						required
 						:placeholder='defaultLastName'
-						x-on:input='lastNameTouched = true'
+						x-on:input='lastNameTouched = true; identitySaveError = ""'
+						:class='lastNameError ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20" : ""'
+						:aria-invalid='!!lastNameError'
+						aria-describedby='character-last-name-error'
 						x-model='lastName'
 					/>
+					<span id='character-last-name-error' class='flex items-start gap-2 text-sm text-red-300' x-show='lastNameError' role='alert'>
+						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
+						<span x-text='lastNameError'></span>
+					</span>
 				</label>
+				<div
+					class='flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-300'
+					x-show='identitySaveError'
+					role='alert'
+				>
+					<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='18' aria-hidden='true'></iconify-icon>
+					<span x-text='identitySaveError'></span>
+				</div>
 				<button
 					class='
 						min-h-12
@@ -137,8 +189,14 @@
 					'
 					type='button'
 					x-on:click='finish()'
-					x-text='mode === "edit" ? "Зберегти зміни" : "Створити персонажа"'
-				></button>
+					:disabled='finishing'
+					:aria-busy='finishing'
+				>
+					<span class='flex items-center justify-center gap-2'>
+						<iconify-icon class='animate-spin' x-show='finishing' icon='lucide:loader-circle' width='20' aria-hidden='true'></iconify-icon>
+						<span x-text='finishing ? "Збереження…" : mode === "edit" ? "Зберегти зміни" : "Створити персонажа"'></span>
+					</span>
+				</button>
 			</div>
 			<template x-for='categoryPanel in categories.filter((category) => category.id !== "heritage")' :key='categoryPanel.id'>
 				<div x-show='activeCategoryId === categoryPanel.id && categoryPanel.id !== "identity"'>

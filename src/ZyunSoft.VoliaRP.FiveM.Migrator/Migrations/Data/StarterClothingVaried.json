@@ -1,0 +1,182 @@
+[
+	{
+		"code": "starter.male.urban.upperBody",
+		"slot": "upperBody",
+		"type": 2,
+		"model": "mp_m_freemode_01",
+		"drawable": 1,
+		"texture": 0,
+		"weightGrams": 0
+	},
+	{
+		"code": "starter.male.urban.trousers",
+		"slot": "trousers",
+		"type": 3,
+		"model": "mp_m_freemode_01",
+		"drawable": 26,
+		"texture": 11,
+		"weightGrams": 500
+	},
+	{
+		"code": "starter.male.urban.footwear",
+		"slot": "footwear",
+		"type": 5,
+		"model": "mp_m_freemode_01",
+		"drawable": 22,
+		"texture": 8,
+		"weightGrams": 600
+	},
+	{
+		"code": "starter.male.urban.undershirt",
+		"slot": "undershirt",
+		"type": 7,
+		"model": "mp_m_freemode_01",
+		"drawable": 38,
+		"texture": 0,
+		"weightGrams": 200
+	},
+	{
+		"code": "starter.male.urban.top",
+		"slot": "top",
+		"type": 10,
+		"model": "mp_m_freemode_01",
+		"drawable": 35,
+		"texture": 0,
+		"weightGrams": 450
+	},
+	{
+		"code": "starter.male.business.upperBody",
+		"slot": "upperBody",
+		"type": 2,
+		"model": "mp_m_freemode_01",
+		"drawable": 4,
+		"texture": 0,
+		"weightGrams": 0
+	},
+	{
+		"code": "starter.male.business.trousers",
+		"slot": "trousers",
+		"type": 3,
+		"model": "mp_m_freemode_01",
+		"drawable": 23,
+		"texture": 0,
+		"weightGrams": 500
+	},
+	{
+		"code": "starter.male.business.footwear",
+		"slot": "footwear",
+		"type": 5,
+		"model": "mp_m_freemode_01",
+		"drawable": 20,
+		"texture": 4,
+		"weightGrams": 600
+	},
+	{
+		"code": "starter.male.business.undershirt",
+		"slot": "undershirt",
+		"type": 7,
+		"model": "mp_m_freemode_01",
+		"drawable": 26,
+		"texture": 0,
+		"weightGrams": 200
+	},
+	{
+		"code": "starter.male.business.top",
+		"slot": "top",
+		"type": 10,
+		"model": "mp_m_freemode_01",
+		"drawable": 23,
+		"texture": 2,
+		"weightGrams": 450
+	},
+	{
+		"code": "starter.female.urban.upperBody",
+		"slot": "upperBody",
+		"type": 2,
+		"model": "mp_f_freemode_01",
+		"drawable": 6,
+		"texture": 0,
+		"weightGrams": 0
+	},
+	{
+		"code": "starter.female.urban.trousers",
+		"slot": "trousers",
+		"type": 3,
+		"model": "mp_f_freemode_01",
+		"drawable": 27,
+		"texture": 2,
+		"weightGrams": 500
+	},
+	{
+		"code": "starter.female.urban.footwear",
+		"slot": "footwear",
+		"type": 5,
+		"model": "mp_f_freemode_01",
+		"drawable": 3,
+		"texture": 10,
+		"weightGrams": 600
+	},
+	{
+		"code": "starter.female.urban.undershirt",
+		"slot": "undershirt",
+		"type": 7,
+		"model": "mp_f_freemode_01",
+		"drawable": 28,
+		"texture": 3,
+		"weightGrams": 200
+	},
+	{
+		"code": "starter.female.urban.top",
+		"slot": "top",
+		"type": 10,
+		"model": "mp_f_freemode_01",
+		"drawable": 34,
+		"texture": 0,
+		"weightGrams": 450
+	},
+	{
+		"code": "starter.female.business.upperBody",
+		"slot": "upperBody",
+		"type": 2,
+		"model": "mp_f_freemode_01",
+		"drawable": 5,
+		"texture": 0,
+		"weightGrams": 0
+	},
+	{
+		"code": "starter.female.business.trousers",
+		"slot": "trousers",
+		"type": 3,
+		"model": "mp_f_freemode_01",
+		"drawable": 23,
+		"texture": 0,
+		"weightGrams": 500
+	},
+	{
+		"code": "starter.female.business.footwear",
+		"slot": "footwear",
+		"type": 5,
+		"model": "mp_f_freemode_01",
+		"drawable": 19,
+		"texture": 3,
+		"weightGrams": 600
+	},
+	{
+		"code": "starter.female.business.undershirt",
+		"slot": "undershirt",
+		"type": 7,
+		"model": "mp_f_freemode_01",
+		"drawable": 23,
+		"texture": 2,
+		"weightGrams": 200
+	},
+	{
+		"code": "starter.female.business.top",
+		"slot": "top",
+		"type": 10,
+		"model": "mp_f_freemode_01",
+		"drawable": 24,
+		"texture": 0,
+		"weightGrams": 450
+	}
+]

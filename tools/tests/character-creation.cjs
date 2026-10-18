@@ -32,8 +32,20 @@ const controller = new Function(
 	'heritageBlends',
 	'linkedHeritageFields',
 	'postNui',
-	compile(source('character-creation.ts').split('const postNui =')[0]) + ';return new CharacterCreationController({});',
-)([{ id: 'mothers', options: [] }], [], blend.heritageBlends, blend.linkedHeritageFields, (...args) => sent.push(args));
+	'starterOutfitCatalog',
+	compile(source('character-creation.ts').split('const postNui =')[0]) +
+		';return new CharacterCreationController({notifications: {warning() {}}});',
+)(
+	[{ id: 'mothers', options: [] }],
+	[],
+	blend.heritageBlends,
+	blend.linkedHeritageFields,
+	(...args) => {
+		sent.push(args);
+		return Promise.resolve({ ok: true });
+	},
+	JSON.parse(fs.readFileSync('txData/server/resources/volia/shared/player/starter-outfits.json', 'utf8')),
+);
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
 	global.HTMLElement = class {
@@ -66,6 +78,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	controller.applyState({ character: { gender: 1, firstName: 'Тарас', lastName: 'Шевченко' } });
 	assert.equal(controller.firstName, '', 'Default first name should be a placeholder, not an input value');
 	assert.equal(controller.lastName, '', 'Default last name should be a placeholder, not an input value');
+	assert.equal(controller.appearance.appearanceHeadShapeMix, 0.5, 'New male traits must default to 50/50');
+	assert.equal(controller.skinHeritageOverride, false, 'Skin defaults must match the face shape');
 	assert.equal(controller.defaultFirstName, 'Тарас');
 	assert.equal(controller.defaultLastName, 'Шевченко');
 	controller.applyState({ character: { gender: 2, firstName: 'Леся', lastName: 'Українка' } });
@@ -76,9 +90,17 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	controller.firstNameTouched = false;
 	controller.firstName = 'Іван';
 	controller.firstNameTouched = true;
-	controller.applyState({ character: { gender: 1, firstName: 'Тарас', lastName: 'Шевченко' } });
+	controller.applyState({ character: { gender: 2, firstName: 'Леся', lastName: 'Українка' } });
 	assert.equal(controller.firstName, 'Іван', 'A manually entered name must survive appearance state updates');
 	assert.equal(controller.lastName, '', 'Untouched default surname should remain an empty field');
+	controller.lastName = 'Коваленко';
+	controller.lastNameTouched = true;
+	controller.applyState({ character: { gender: 1, firstName: 'Тарас', lastName: 'Шевченко' } });
+	assert.equal(controller.firstName, '', 'Changing gender must clear the manually typed first name');
+	assert.equal(controller.lastName, '', 'Changing gender must clear the manually typed surname');
+	assert.equal(controller.firstNameTouched, false);
+	assert.equal(controller.lastNameTouched, false);
+	assert.equal(controller.defaultFirstName, 'Тарас');
 	controller.firstNameTouched = false;
 	for (const heritage of blend.heritageBlends) {
 		for (const [mix, expected] of [
@@ -157,6 +179,42 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	controller.destroy();
 	await delay(75);
 	assert.equal(sent.length, 1, 'Closing the screen must discard pending edits');
+	controller.applyState({ character: { gender: 1 } });
+	assert.equal(controller.starterOutfits.length, 3);
+	controller.activeCategoryId = 'outfits';
+	controller.selectOutfit('male.2');
+	assert.equal(sent.at(-1)[1].visible, true);
+	assert.equal(sent.at(-1)[1].code, 'male.2');
+	controller.activeCategoryId = 'face';
+	controller.previewOutfit();
+	assert.equal(sent.at(-1)[1].visible, false, 'Face tabs must hide clothing');
+	controller.activeCategoryId = 'identity';
+	controller.previewOutfit();
+	assert.equal(sent.at(-1)[1].visible, true, 'Identity must display the selected outfit');
+	sent.length = 0;
+	controller.firstName = 'Ivan';
+	controller.lastName = 'Коваленко';
+	await controller.finish();
+	assert.equal(sent.length, 0, 'Non-Ukrainian names must be rejected before submitting');
+	assert(controller.firstNameError, 'Invalid first name must have an inline error');
+	assert.equal(controller.lastNameError, '', 'Valid surname must not be marked invalid');
+	controller.firstName = 'Іван';
+	controller.lastName = 'Коваленко';
+	assert.equal(controller.firstNameError, '', 'Correcting the name must clear its inline error');
+	sent.length = 0;
+	controller.setValue('appearanceNoseWidth', '0.4');
+	await controller.finish();
+	assert.deepEqual(
+		sent.map(([endpoint]) => endpoint),
+		['character-creation-appearance-preview', 'character-creation-complete'],
+		'Completion must flush the final slider change before submitting personal data',
+	);
+	assert.equal(sent[1][1].starterOutfitCode, 'male.2', 'Completion must submit the selected outfit code');
+	assert.equal(sent[1][1].firstName, 'Іван');
+	assert.equal(sent[1][1].lastName, 'Коваленко');
+	assert.equal(sent[1][1].values.appearanceNoseWidth, 0.4, 'Completion must contain the complete latest appearance');
+	assert.equal(controller.finishing, false);
+	controller.destroy();
 	console.log('PASS: modal exclusivity, linked inheritance, numeric validation, explicit opacity, stale snapshot and screen cleanup');
 })().catch((error) => {
 	controller.destroy();

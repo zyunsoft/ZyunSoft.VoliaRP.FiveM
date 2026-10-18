@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import starterOutfitCatalog from '../../../../txData/server/resources/volia/shared/player/starter-outfits.json';
 
 import template from './character-creation.njk?template';
 import eyeColorSprite from '../../images/mp_eye_colour.webp';
@@ -119,11 +120,6 @@ const colorLayerControls = (
 	{ field: `${prefix}Opacity`, label: 'Насиченість', min: 0, max: 1, step: 0.01, maleOnly, section, defaultValue: 1 },
 ];
 
-const skinLayerControls = (prefix: string, catalog: string, section: string, label = 'Стиль'): AppearanceControl[] => [
-	{ ...catalogControl(`${prefix}Code`, label, catalog), section, opacityField: `${prefix}Opacity` },
-	{ field: `${prefix}Opacity`, label: `${label} · інтенсивність`, min: 0, max: 1, step: 0.01, section, defaultValue: 1 },
-];
-
 const faceFeatureControls: AppearanceControl[] = [
 	{ field: 'appearanceEyebrowHeight', label: 'Висота надбрів’я', min: -1, max: 1, step: 0.01, section: 'Надбрів’я' },
 	{ field: 'appearanceEyebrowDepth', label: 'Глибина надбрів’я', min: -1, max: 1, step: 0.01, section: 'Надбрів’я' },
@@ -157,11 +153,11 @@ const categories: AppearanceCategory[] = [
 			{ field: 'appearanceHeadShapeFirstId', label: 'Перший предок', min: 0, max: 45, step: 1, section: 'Форма обличчя', heritage: true },
 			{ field: 'appearanceHeadShapeSecondId', label: 'Другий предок', min: 0, max: 45, step: 1, heritage: true, section: 'Форма обличчя' },
 			{ field: 'appearanceHeadShapeThirdId', label: 'Третій предок', min: 0, max: 45, step: 1, heritage: true, section: 'Форма обличчя' },
-			{ field: 'appearanceHeadShapeMix', label: 'Баланс рис', min: 0, max: 1, step: 0.01, section: 'Форма обличчя' },
+			{ field: 'appearanceHeadShapeMix', label: 'Баланс рис', min: 0, max: 1, step: 0.01, defaultValue: 0.5, section: 'Форма обличчя' },
 			{ field: 'appearanceHeadSkinFirstId', label: 'Перший предок', min: 0, max: 45, step: 1, section: 'Тон шкіри', heritage: true },
 			{ field: 'appearanceHeadSkinSecondId', label: 'Другий предок', min: 0, max: 45, step: 1, heritage: true, section: 'Тон шкіри' },
 			{ field: 'appearanceHeadSkinThirdId', label: 'Третій предок', min: 0, max: 45, step: 1, heritage: true, section: 'Тон шкіри' },
-			{ field: 'appearanceHeadSkinMix', label: 'Баланс тону', min: 0, max: 1, step: 0.01, section: 'Тон шкіри' },
+			{ field: 'appearanceHeadSkinMix', label: 'Баланс тону', min: 0, max: 1, step: 0.01, defaultValue: 0.5, section: 'Тон шкіри' },
 			{ field: 'appearanceHeadThirdMix', label: 'Вплив третього предка', min: 0, max: 1, step: 0.01, section: 'Вплив третього предка' },
 		],
 	},
@@ -199,28 +195,10 @@ const categories: AppearanceCategory[] = [
 		],
 	},
 	{
-		id: 'details',
-		label: 'Шкіра',
-		icon: 'lucide:scan',
-		controls: [
-			...skinLayerControls('appearanceSkinAgeing', 'skinAgeing', 'Вікові зміни'),
-			...skinLayerControls('appearanceSkinBlemish', 'skinBlemish', 'Текстура та недоліки'),
-			...skinLayerControls('appearanceSkinComplexion', 'skinComplexion', 'Текстура та недоліки', 'Текстура'),
-			...skinLayerControls('appearanceSkinSunDamage', 'skinSunDamage', 'Сонце й пігментація'),
-			...skinLayerControls('appearanceSkinMole', 'skinMole', 'Родимки'),
-			...skinLayerControls('appearanceSkinBodyBlemish', 'skinBodyBlemish', 'Шкіра тіла'),
-			...skinLayerControls('appearanceSkinAddBodyBlemishes', 'skinAddBodyBlemishes', 'Шкіра тіла', 'Додаткові деталі'),
-		],
-	},
-	{
-		id: 'makeup',
-		label: 'Макіяж',
-		icon: 'lucide:paintbrush',
-		controls: [
-			...colorLayerControls('appearanceMakeup', 'Макіяж', 'makeup', 'Макіяж', false, 'makeup'),
-			...colorLayerControls('appearanceBlush', 'Рум’янець', 'blush', 'Рум’янець', false, 'makeup'),
-			...colorLayerControls('appearanceLipstick', 'Помада', 'lipstick', 'Помада', false, 'makeup'),
-		],
+		id: 'outfits',
+		label: 'Стартовий одяг',
+		icon: 'lucide:shirt',
+		controls: [],
 	},
 	{
 		id: 'identity',
@@ -239,11 +217,37 @@ interface CameraDragState {
 }
 
 class CharacterCreationController {
-	readonly categories = categories;
+	get categories(): AppearanceCategory[] {
+		return categories.filter((category) => category.id !== 'outfits' || this.mode === 'create');
+	}
+	selectedOutfitCode = '';
+	get starterOutfits() {
+		return starterOutfitCatalog.outfits.filter((outfit) => outfit.gender === this.gender);
+	}
+	get selectedOutfit() {
+		return this.starterOutfits.find((outfit) => outfit.code === this.selectedOutfitCode) ?? this.starterOutfits[0]!;
+	}
+	selectOutfit(code: string): void {
+		if (this.finishing || !this.starterOutfits.some((outfit) => outfit.code === code)) return;
+		this.selectedOutfitCode = code;
+		this.previewOutfit();
+	}
+	previewOutfit(frame = false): void {
+		if (frame && this.activeCategoryId === 'outfits') this.activeCameraFocus = 'torso';
+		void postNui('character-creation-outfit-preview', {
+			visible: this.activeCategoryId === 'outfits' || this.activeCategoryId === 'identity',
+			code: this.selectedOutfit.code,
+			useEquipped: this.mode === 'edit',
+			frame: frame && this.activeCategoryId === 'outfits',
+		});
+	}
 	activeCategoryId = categories[0]!.id;
 	collapsedSections: Record<string, boolean> = {};
 	activeCameraFocus: 'face' | 'torso' = 'face';
 	focusedSliderField: string | null = null;
+	finishing = false;
+	identitySubmitted = false;
+	identitySaveError = '';
 	hoveredPickerOption: string | null = null;
 	gender = 1;
 	firstName = '';
@@ -348,7 +352,7 @@ class CharacterCreationController {
 	resetSlider(field: string): void {
 		const control = this.findControl(field);
 		if (control === undefined || control.catalog !== undefined) return;
-		const defaultValue = field === 'appearanceHeadShapeMix' || field === 'appearanceHeadSkinMix' ? 0.5 : (control.defaultValue ?? 0);
+		const defaultValue = control.defaultValue ?? 0;
 		this.setValue(field, String(defaultValue));
 	}
 
@@ -378,8 +382,17 @@ class CharacterCreationController {
 		const character = payload.character ?? {};
 		this.mode = payload.mode === 'edit' ? 'edit' : 'create';
 		const gender = character.gender === 2 ? 2 : 1;
+		if (gender !== this.gender) this.selectedOutfitCode = '';
+		if (this.mode === 'create' && gender !== this.gender) {
+			this.identitySubmitted = false;
+			this.identitySaveError = '';
+			this.firstNameTouched = false;
+			this.lastNameTouched = false;
+		}
 		const hasDefaultName =
-			character.firstName === defaultCharacterNames[gender]!.firstName && character.lastName === defaultCharacterNames[gender]!.lastName;
+			this.mode === 'create' &&
+			character.firstName === defaultCharacterNames[gender]!.firstName &&
+			character.lastName === defaultCharacterNames[gender]!.lastName;
 		if (!this.firstNameTouched) {
 			this.firstName = hasDefaultName ? '' : typeof character.firstName === 'string' ? character.firstName : '';
 		}
@@ -644,12 +657,17 @@ class CharacterCreationController {
 	private scheduleAppearanceFlush(): void {
 		if (this.appearanceFlushTimer !== null) return;
 		this.appearanceFlushTimer = setTimeout(() => {
-			this.appearanceFlushTimer = null;
-			if (this.pendingAppearanceValues.size === 0) return;
-			const values = Object.fromEntries(this.pendingAppearanceValues);
-			this.pendingAppearanceValues.clear();
-			postNui('character-creation-appearance-preview', { values });
+			void this.flushAppearanceChanges();
 		}, 50);
+	}
+
+	private async flushAppearanceChanges(): Promise<void> {
+		if (this.appearanceFlushTimer !== null) clearTimeout(this.appearanceFlushTimer);
+		this.appearanceFlushTimer = null;
+		if (this.pendingAppearanceValues.size === 0) return;
+		const values = Object.fromEntries(this.pendingAppearanceValues);
+		this.pendingAppearanceValues.clear();
+		await postNui('character-creation-appearance-preview', { values });
 	}
 
 	private loadCatalogs(): void {
@@ -824,8 +842,10 @@ class CharacterCreationController {
 		postNui('character-creation-camera-zoom', { delta: Math.max(-1, Math.min(1, event.deltaY / 100)) });
 	}
 
-	back(): void {
-		postNui('character-creation-back');
+	async back(): Promise<void> {
+		if (this.finishing) return;
+		await this.flushAppearanceChanges();
+		await postNui('character-creation-back');
 	}
 
 	previousStep(): void {
@@ -864,26 +884,64 @@ class CharacterCreationController {
 		return this.activeCategoryId === 'identity';
 	}
 
-	finish(): void {
-		if (!this.firstName.trim() || !this.lastName.trim()) {
-			this.context.notifications.warning('Вкажіть ім’я та прізвище персонажа.', { title: 'Особисті дані' });
-			return;
+	private nameError(value: string): string {
+		if (!this.identitySubmitted) return '';
+		const name = value.trim();
+		if (!name) return 'Заповніть це поле.';
+		if (name.length > 64) return 'Не більше 64 символів.';
+		const ukrainianNamePattern = /^[А-ЩЬЮЯЄІЇҐа-щьюяєіїґ]+(?:['’ʼ-][А-ЩЬЮЯЄІЇҐа-щьюяєіїґ]+)*$/u;
+		return ukrainianNamePattern.test(name) ? '' : 'Тільки українські літери. Усередині дозволені апостроф і дефіс.';
+	}
+
+	get firstNameError(): string {
+		return this.nameError(this.firstName);
+	}
+	get lastNameError(): string {
+		return this.nameError(this.lastName);
+	}
+
+	async finish(): Promise<void> {
+		if (this.finishing) return;
+		this.identitySubmitted = true;
+		this.identitySaveError = '';
+		if (this.firstNameError || this.lastNameError) return;
+		this.finishing = true;
+		try {
+			await this.flushAppearanceChanges();
+			const response = await postNui('character-creation-complete', {
+				firstName: this.firstName.trim(),
+				lastName: this.lastName.trim(),
+				starterOutfitCode: this.mode === 'create' ? this.selectedOutfit.code : undefined,
+				values: Object.fromEntries(
+					this.categories
+						.flatMap((category) => category.controls)
+						.filter((control) => !control.maleOnly || this.gender === 1)
+						.map((control) => [control.field, this.appearance[control.field]]),
+				),
+			});
+			if (response?.ok !== true) {
+				this.identitySaveError = response?.error ?? 'Не вдалося зберегти персонажа. Спробуйте ще раз.';
+			}
+		} catch {
+			this.identitySaveError = 'Не вдалося зберегти персонажа. Спробуйте ще раз.';
+		} finally {
+			this.finishing = false;
 		}
-		this.context.notifications.warning('Збереження персонажа ще не під’єднане до сервера.', {
-			title: this.mode === 'edit' ? 'Редагування персонажа' : 'Створення персонажа',
-		});
 	}
 }
 
-const postNui = (endpoint: string, payload: unknown = {}): void => {
+const postNui = async (endpoint: string, payload: unknown = {}): Promise<{ ok?: boolean; error?: string } | undefined> => {
 	if (typeof GetParentResourceName !== 'function') return;
-	void fetch(`https://${GetParentResourceName()}/${endpoint}`, {
+	return fetch(`https://${GetParentResourceName()}/${endpoint}`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(payload),
-	}).catch((error: unknown) => {
-		console.error(`Не вдалося надіслати NUI-запит ${endpoint}.`, error);
-	});
+	})
+		.then((response) => response.json() as Promise<{ ok?: boolean; error?: string }>)
+		.catch((error: unknown) => {
+			console.error(`Не вдалося надіслати NUI-запит ${endpoint}.`, error);
+			return { ok: false, error: 'Не вдалося зв’язатися з грою. Спробуйте ще раз.' };
+		});
 };
 
 export const characterCreationModule: UiModule = {
@@ -897,10 +955,16 @@ export const characterCreationModule: UiModule = {
 			if (state !== undefined) instance.applyState(state as CharacterCreationPayload);
 			return instance;
 		};
-		context.keyboard.subscribe('Escape', () => controller?.back(), {
-			allowInteractiveElement: true,
-			when: () => context.screens.current?.id === 'character-creation',
-		});
+		context.keyboard.subscribe(
+			'Escape',
+			() => {
+				void controller?.back();
+			},
+			{
+				allowInteractiveElement: true,
+				when: () => context.screens.current?.id === 'character-creation',
+			},
+		);
 		context.keyboard.subscribe('z', (event) => controller?.navigateStepsWithKey(event, 'previous') ?? false, {
 			allowInteractiveElement: true,
 			when: () => context.screens.current?.id === 'character-creation',

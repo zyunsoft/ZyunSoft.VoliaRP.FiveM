@@ -15,7 +15,7 @@ function UserMiddleware.identity(context, next)
 	end
 
 	context.source = playerSource
-	local userId = State.getUserId(playerSource)
+	local userId = context.userId or State.getUserId(playerSource)
 
 	if userId == nil then
 		return next(ServiceClient.Core.Errors.create(

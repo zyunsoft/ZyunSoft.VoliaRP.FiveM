@@ -30,3 +30,10 @@ for _, definition in ipairs(definitions) do
 		error(('Не вдалося зареєструвати одяг із кодом %s.'):format(tostring(definition.code)))
 	end
 end
+
+local starterCatalog = json.decode(LoadResourceFile(GetCurrentResourceName(), 'shared/player/starter-outfits.json'))
+Volia.Player.StarterOutfits = starterCatalog.outfits
+for _, item in ipairs(starterCatalog.items) do
+    assert(clothing.register(item.slot, item.code, item.model, item.drawable, item.texture, 0),
+        'Не вдалося зареєструвати стартовий одяг: ' .. item.code)
+end

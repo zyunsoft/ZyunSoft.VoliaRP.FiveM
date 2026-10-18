@@ -1,0 +1,31 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.DependencyInjection;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
+
+internal static class RouteBindingChecks
+{
+    internal static void Run()
+    {
+        var assembly = typeof(CharacterModel).Assembly;
+        var conventionType = assembly.GetType("ZyunSoft.VoliaRP.FiveM.Service.Presentation.Controllers.Api.FiveM.FiveMControllerRouteConvention", true)!;
+        var convention = (IControllerModelConvention)Activator.CreateInstance(conventionType, true)!;
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddControllers(options => options.Conventions.Add(convention)).AddApplicationPart(assembly);
+        using var provider = builder.Services.BuildServiceProvider();
+        var actions = provider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
+            .Where(action => action.AttributeRouteInfo?.Template?.Contains("/creation/", StringComparison.Ordinal) == true).ToArray();
+        if (actions.Length != 3) throw new InvalidOperationException("All three creation routes must be discovered");
+        foreach (var action in actions)
+        {
+            foreach (string name in new[] {"playerId", "characterId"})
+            {
+                var parameter = action.Parameters.Single(parameter => parameter.Name == name);
+                if (parameter.BindingInfo?.BindingSource != BindingSource.Path)
+                    throw new InvalidOperationException($"{action.DisplayName}: {name} binds from {parameter.BindingInfo?.BindingSource?.Id}, not the URL path");
+            }
+        }
+    }
+}

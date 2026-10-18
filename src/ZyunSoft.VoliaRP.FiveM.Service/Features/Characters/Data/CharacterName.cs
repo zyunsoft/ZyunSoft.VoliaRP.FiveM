@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
@@ -7,6 +9,9 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 /// </summary>
 public sealed record CharacterName
 {
+	private static readonly Regex UkrainianNamePattern = new(
+		"\\A[А-ЩЬЮЯЄІЇҐа-щьюяєіїґ]+(?:['’ʼ-][А-ЩЬЮЯЄІЇҐа-щьюяєіїґ]+)*\\z",
+		RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 	/// <summary>
 	/// Повертає стандартне ім’я для статі персонажа.
 	/// </summary>
@@ -39,7 +44,8 @@ public sealed record CharacterName
 
 		var normalizedFirstName = firstName.Trim();
 		var normalizedLastName = lastName.Trim();
-		if (normalizedFirstName.Length > 64 || normalizedLastName.Length > 64)
+		if (normalizedFirstName.Length > 64 || normalizedLastName.Length > 64
+			|| !UkrainianNamePattern.IsMatch(normalizedFirstName) || !UkrainianNamePattern.IsMatch(normalizedLastName))
 		{
 			throw new CharacterNameInvalidException();
 		}

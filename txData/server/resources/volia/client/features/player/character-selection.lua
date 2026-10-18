@@ -16,8 +16,7 @@ local function closeSelection()
 	SetPlayerInvincible(PlayerId(), wasInvincible == true)
 	wasInvincible = nil
 	if camera ~= nil then
-		RenderScriptCams(false, true, 350, true, true)
-		DestroyCam(camera, false)
+		Volia.Player.Character.releasePreviewCamera(camera)
 		camera = nil
 	end
 	local ped = PlayerPedId()
@@ -27,9 +26,10 @@ local function closeSelection()
 end
 
 local function updateCamera()
+	if Volia.Player.Character.isSpawning() then return end
 	local ped = PlayerPedId()
 	if ped == 0 or not DoesEntityExist(ped) then return end
-	FreezeEntityPosition(ped, true)
+	FreezeEntityPosition(ped, not IsEntityInWater(ped))
 	SetPlayerInvincible(PlayerId(), true)
 	if camera == nil then return end
 	local time = GetGameTimer() / 1000

@@ -372,12 +372,7 @@ public sealed record CharacterAppearances
 			CharacterGender.Female => new(21),
 			_ => throw new CharacterGenderInvalidException()
 		};
-		CharacterAppearanceMix headShapeMix = gender switch
-		{
-			CharacterGender.Male => CharacterAppearanceMix.Default,
-			CharacterGender.Female => new(0.5),
-			_ => throw new CharacterGenderInvalidException()
-		};
+		CharacterAppearanceMix parentMix = new(0.5);
 
 		return new CharacterAppearances(
 			defaultHeritage,
@@ -386,8 +381,8 @@ public sealed record CharacterAppearances
 			defaultHeritage,
 			defaultHeritage,
 			defaultHeritage,
-			headShapeMix,
-			CharacterAppearanceMix.Default,
+			parentMix,
+			parentMix,
 			CharacterAppearanceMix.Default,
 			CharacterAppearanceFaceFeatureValue.Neutral,
 			CharacterAppearanceFaceFeatureValue.Neutral,

@@ -19,7 +19,7 @@ internal sealed class CharacterCache(
 	IOptions<CacheOptions> cacheOptions)
 	: RedisCache<CharacterModel>(connectionMultiplexer, jsonSerializerOptions, cacheOptions)
 {
-	private const string KeyPrefix = "characters:v7:item:";
+	private const string KeyPrefix = "characters:item:";
 
 	internal Task<CharacterModel?> FindAsync(
 		Guid id,

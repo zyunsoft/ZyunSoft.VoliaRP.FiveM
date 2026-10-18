@@ -11,9 +11,9 @@ local defaultHeritageByGender = {
 	[2] = 21,
 }
 
-local defaultAppearanceValuesByGender = {
-	[1] = { appearanceHeadShapeMix = 0 },
-	[2] = { appearanceHeadShapeMix = 0.5 },
+local defaultAppearanceValues = {
+	appearanceHeadShapeMix = 0.5,
+	appearanceHeadSkinMix = 0.5,
 }
 
 local heritageFields = {
@@ -51,10 +51,8 @@ function CharacterAppearance.createPreview(character, appearanceOverrides, previ
 	local gender = tonumber(previewGender or character.gender)
 	local defaultHeritage = defaultHeritageByGender[gender]
 	if defaultHeritage == nil then return nil end
-	local defaultAppearanceValues = defaultAppearanceValuesByGender[gender]
 
 	local useSavedAppearance = tonumber(character.gender) == gender
-	local isPendingCreation = tonumber(character.status) == 1
 	local preview = {
 		id = character.id,
 		firstName = character.firstName,
@@ -67,9 +65,6 @@ function CharacterAppearance.createPreview(character, appearanceOverrides, previ
 		local value = type(appearanceOverrides) == 'table' and appearanceOverrides[field] or nil
 		if value == nil and useSavedAppearance then
 			value = character[field]
-			if isPendingCreation and gender == 2 and field == 'appearanceHeadShapeMix' and value == 0 then
-				value = defaultAppearanceValues[field]
-			end
 		end
 		if value == nil then
 			if field == 'appearanceHairCode' then

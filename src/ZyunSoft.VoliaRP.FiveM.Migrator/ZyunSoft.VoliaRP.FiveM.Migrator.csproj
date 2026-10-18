@@ -10,4 +10,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Npgsql" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations/Data/StarterClothingInitial.json" LogicalName="Volia.StarterClothing.Initial.json" />
+    <EmbeddedResource Include="Migrations/Data/StarterClothingVaried.json" LogicalName="Volia.StarterClothing.Varied.json" />
+  </ItemGroup>
 </Project>

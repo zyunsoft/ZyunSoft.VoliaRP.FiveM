@@ -108,3 +108,8 @@ public sealed class CharacterNotFoundException()
 		404)
 {
 }
+
+/// <summary>Стартовий образ не відповідає персонажу.</summary>
+public sealed class CharacterStarterOutfitInvalidException()
+    : CharacterException("character_starter_outfit_invalid", "CharacterStarterOutfitInvalid",
+        "Оберіть стартовий одяг для поточної статі персонажа.");

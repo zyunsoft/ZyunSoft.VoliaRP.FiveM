@@ -9,6 +9,7 @@ local connections = {}
 local pendingConnections = {}
 local characterLensRefreshGenerations = {}
 local selectionSessions = {}
+local CreationPersistence = Volia.Player.CharacterCreationPersistence
 local selectionPhase = {
 	SELECTING = 'selection',
 	CREATING = 'creating',
@@ -730,7 +731,7 @@ RegisterNetEvent('volia:player:character:play', function(characterId)
 		tostring(playerSource), characterId))
 end)
 
-local function setSelectionAction(playerSource, characterId, action, requestedGender)
+local function setSelectionAction(playerSource, characterId, action, requestedGender, useSavedGender)
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
 	if connection == nil or selection == nil then return end
@@ -798,32 +799,55 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 
 	if not transitionSelectionPhase(selection, selectionPhase.SELECTING, action) then return end
 	if selectedCharacter ~= nil and (action == selectionPhase.CREATING or action == selectionPhase.EDITING) then
-		selection.previewGender = action == selectionPhase.CREATING and requestedGender or nil
-		local draftGender = action == selectionPhase.CREATING and requestedGender or tonumber(selectedCharacter.gender)
-		if selection.appearanceDraft == nil or selection.appearanceDraft.gender ~= draftGender then
-			selection.appearanceDraft = { gender = draftGender, values = {} }
+		if selection.creationPersistence == nil or selection.creationPersistence.character.id ~= selectedCharacter.id then
+			selection.creationPersistence = CreationPersistence.new(playerSource, connection.userId, selectedCharacter)
 		end
-		local previewCharacter = getCharacterCreationModel(
-			selectedCharacter,
-			selection.appearanceDraft.values,
-			selection.previewGender)
-		local appearance = getCharacterAppearance()
-		if previewCharacter == nil
-			or appearance == nil
-			or not appearance.apply(playerSource, previewCharacter) then
-			selection.previewGender = nil
-			transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
-			publishCharacterSelection(playerSource, connection)
-			return
+		local function openEditor(error)
+			if selectionSessions[tostring(playerSource)] ~= selection or selection.phase ~= action then return end
+			if error ~= nil then
+				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
+				publishCharacterSelection(playerSource, connection)
+				return
+			end
+			selection.previewGender = action == selectionPhase.CREATING and requestedGender or nil
+			local draftGender = action == selectionPhase.CREATING and requestedGender or tonumber(selectedCharacter.gender)
+			if selection.appearanceDraft == nil or selection.appearanceDraft.gender ~= draftGender then
+				selection.appearanceDraft = { gender = draftGender, values = {} }
+			end
+			local previewCharacter = getCharacterCreationModel(
+				selectedCharacter, selection.appearanceDraft.values, selection.previewGender)
+			local appearance = getCharacterAppearance()
+			if previewCharacter == nil or appearance == nil or not appearance.apply(playerSource, previewCharacter) then
+				selection.previewGender = nil
+				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
+				publishCharacterSelection(playerSource, connection)
+				return
+			end
+			if not publishCharacterCreation(playerSource, selection, selectedCharacter) then
+				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
+				selection.previewGender = nil
+				publishCharacterSelection(playerSource, connection)
+				return
+			end
+			Volia.Logger.info(('Відкрито редактор зовнішності персонажа %s гравця %s.'):format(
+				tostring(selectedCharacter.id), tostring(playerSource)))
 		end
-		if not publishCharacterCreation(playerSource, selection, selectedCharacter) then
-			transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
-			selection.previewGender = nil
-			publishCharacterSelection(playerSource, connection)
-			return
-		end
-		Volia.Logger.info(('Відкрито редактор зовнішності персонажа %s гравця %s.'):format(
-			tostring(selectedCharacter.id), tostring(playerSource)))
+		CreationPersistence.flush(selection.creationPersistence, function(error)
+			if selectionSessions[tostring(playerSource)] ~= selection or selection.phase ~= action then return end
+			if error ~= nil then openEditor(error) return end
+			local requiredStatus = action == selectionPhase.CREATING and 1 or 2
+			if tonumber(selectedCharacter.status) ~= requiredStatus then
+				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
+				publishCharacterSelection(playerSource, connection)
+				return
+			end
+			if useSavedGender then requestedGender = tonumber(selectedCharacter.gender) end
+			if action == selectionPhase.CREATING and tonumber(selectedCharacter.gender) ~= requestedGender then
+				CreationPersistence.changeGender(selection.creationPersistence, requestedGender, openEditor)
+			else
+				openEditor(nil)
+			end
+		end)
 		return
 	end
 	publishCharacterSelection(playerSource, connection)
@@ -837,7 +861,7 @@ RegisterNetEvent('volia:player:character-selection:continue', function(character
 	if type(characterId) == 'string' then
 		local connection = PlayerConnection.get(source)
 		local character = connection ~= nil and findCharacter(connection, characterId) or nil
-		setSelectionAction(source, characterId, selectionPhase.CREATING, character ~= nil and tonumber(character.gender) or nil)
+		setSelectionAction(source, characterId, selectionPhase.CREATING, character ~= nil and tonumber(character.gender) or nil, true)
 	end
 end)
 
@@ -857,14 +881,15 @@ RegisterNetEvent('volia:player:character-creation:back', function()
 		return
 	end
 	if not allowSelectionRequest(selection, 'back', selectionTransitionIntervalMilliseconds) then return end
-	local previousPhase = selection.phase
-	if not transitionSelectionPhase(selection, previousPhase, selectionPhase.SELECTING) then return end
-	if not publishCharacterSelection(playerSource, connection) then
-		Volia.Logger.error(('Не вдалося показати вибір персонажа гравцю %s після повернення з редактора.'):format(
-			tostring(playerSource)))
-		return
-	end
-	Volia.Logger.info(('Гравець %s повернувся до вибору персонажа.'):format(tostring(playerSource)))
+	if selection.finishing then return end
+	selection.finishing = true
+	CreationPersistence.flush(selection.creationPersistence, function(error)
+		selection.finishing = false
+		if error ~= nil or selectionSessions[tostring(playerSource)] ~= selection then return end
+		local previousPhase = selection.phase
+		if not transitionSelectionPhase(selection, previousPhase, selectionPhase.SELECTING) then return end
+		publishCharacterSelection(playerSource, connection)
+	end)
 end)
 
 RegisterNetEvent('volia:player:character-creation:appearance', function(values, requestId)
@@ -878,6 +903,7 @@ RegisterNetEvent('volia:player:character-creation:appearance', function(values, 
 		or selection.selectedCharacterId == nil then
 		return
 	end
+	if selection.finishing then return end
 	local character = findCharacter(connection, selection.selectedCharacterId)
 	if character == nil then return end
 	if not allowAppearanceUpdate(selection) then return end
@@ -892,13 +918,56 @@ RegisterNetEvent('volia:player:character-creation:appearance', function(values, 
 			selection.appearanceDraft = { gender = draftGender, values = {} }
 		end
 		for field, value in pairs(values) do selection.appearanceDraft.values[field] = value end
+		CreationPersistence.save(selection.creationPersistence, draftGender, selection.appearanceDraft.values)
 	else
 		logSelectionRejection(playerSource, selection, 'appearance', 'поле, значення або стать несумісні')
 	end
 end)
 
+RegisterNetEvent('volia:player:character-creation:complete', function(firstName, lastName, values, starterOutfitCode)
+	local playerSource = source
+	local selection = selectionSessions[tostring(playerSource)]
+	local connection = PlayerConnection.get(playerSource)
+	local function result(ok, message)
+		TriggerClientEvent('volia:player:character-creation:complete-result', playerSource, {ok = ok, error = message})
+	end
+	if selection == nil or connection == nil or selection.creationPersistence == nil or selection.finishing
+		or (selection.phase ~= selectionPhase.CREATING and selection.phase ~= selectionPhase.EDITING) then
+		result(false, 'Редактор персонажа недоступний.')
+		return
+	end
+	if type(firstName) ~= 'string' or type(lastName) ~= 'string' or #firstName > 256 or #lastName > 256 then
+		result(false, 'Некоректне ім’я або прізвище.')
+		return
+	end
+	local entry = selection.creationPersistence
+	local gender = selection.previewGender or entry.character.gender
+	if type(values) ~= 'table' or not getCharacterAppearance().setFields(playerSource, values, gender) then
+		result(false, 'Некоректні параметри зовнішності.')
+		return
+	end
+	selection.appearanceDraft = selection.appearanceDraft or {gender = gender, values = {}}
+	for field, value in pairs(values) do selection.appearanceDraft.values[field] = value end
+	selection.finishing = true
+	CreationPersistence.complete(entry, selection.previewGender or entry.character.gender,
+		selection.appearanceDraft ~= nil and selection.appearanceDraft.values or nil, firstName, lastName, function(error)
+			if selectionSessions[tostring(playerSource)] ~= selection then return end
+			selection.finishing = false
+			if error ~= nil then result(false, 'Не вдалося зберегти персонажа. Спробуйте ще раз.') return end
+			local previousPhase = selection.phase
+			transitionSelectionPhase(selection, previousPhase, selectionPhase.SELECTING)
+			selection.appearanceDraft = nil
+			selection.previewGender = nil
+			result(true)
+			getCharacterAppearance().apply(playerSource, entry.character)
+			publishCharacterSelection(playerSource, connection)
+		end, starterOutfitCode)
+end)
+
 AddEventHandler('playerDropped', function()
 	local playerSource = source
+	local selection = selectionSessions[tostring(playerSource)]
+	if selection ~= nil and selection.creationPersistence ~= nil then CreationPersistence.close(selection.creationPersistence) end
 	connections[tostring(playerSource)] = nil
 	pendingConnections[tostring(playerSource)] = nil
 	selectionSessions[tostring(playerSource)] = nil

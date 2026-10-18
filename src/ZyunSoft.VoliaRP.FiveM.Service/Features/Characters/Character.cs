@@ -255,12 +255,8 @@ public sealed class Character : Inventory
 			return;
 		}
 
-		var hasDefaultName = Name == CharacterName.DefaultFor(Gender);
 		Gender = gender;
-		if (hasDefaultName)
-		{
-			Name = CharacterName.DefaultFor(gender);
-		}
+		Name = CharacterName.DefaultFor(gender);
 		Appearances = CharacterAppearances.DefaultFor(gender);
 
 		UpdatedAt = now;

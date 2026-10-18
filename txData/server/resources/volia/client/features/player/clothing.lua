@@ -3,6 +3,14 @@ Volia.Player = Volia.Player or {}
 
 local Clothing = Volia.Player.Clothing or {}
 local itemCodes = {}
+local previewOutfit
+local previewModel
+
+-- Local editor presentation only. nil restores the real equipped outfit; {} shows underwear.
+function Clothing.setPreview(outfit, model)
+	previewOutfit = outfit
+	previewModel = model
+end
 
 local slots = {
 	mask = { kind = 'component', id = 1 },
@@ -91,6 +99,9 @@ end
 ---@param ped number
 ---@return boolean
 function Clothing.applySlot(slotName, code, model, ped)
+	if previewOutfit ~= nil and ped == PlayerPedId() and (previewModel == nil or previewModel == model) then
+		code = previewOutfit[slotName .. 'Code']
+	end
 	local slot = slots[slotName]
 	if slot == nil or ped == nil or ped == 0
 		or type(model) ~= 'string' or model == '' then

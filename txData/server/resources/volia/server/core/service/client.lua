@@ -43,6 +43,7 @@ end
 ---@class ServiceOperation
 ---@field scope 'server'|'user'|'character'
 ---@field source number|nil
+---@field userId string|nil Captured owner for queued requests that may finish after disconnect.
 ---@field operation string
 ---@field path string
 ---@field method string
@@ -80,6 +81,7 @@ function Client.execute(operation, callback)
 
 	local context = {
 		scope = operation.scope,
+		userId = operation.userId,
 		source = operation.source,
 		operation = operation.operation,
 		url = joinUrl(config.baseAddress, operation.path),

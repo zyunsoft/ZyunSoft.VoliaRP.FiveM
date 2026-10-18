@@ -12,4 +12,5 @@
   <data name="CharacterPositionInvalid" xml:space="preserve"><value>Позиція персонажа має некоректне значення.</value></data>
   <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>Стать персонажа можна змінювати лише під час його створення.</value></data>
   <data name="CharacterNotFound" xml:space="preserve"><value>Персонажа не знайдено.</value></data>
+  <data name="CharacterStarterOutfitInvalid" xml:space="preserve"><value>Оберіть стартовий одяг для поточної статі персонажа.</value></data>
 </root>

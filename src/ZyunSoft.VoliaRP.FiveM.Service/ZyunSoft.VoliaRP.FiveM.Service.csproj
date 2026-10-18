@@ -17,4 +17,7 @@
   <Target Name="BuildFrontend" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="yarn ui:service:build" WorkingDirectory="$(WorkspaceRootDirectory)" />
   </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="../../txData/server/resources/volia/shared/player/starter-outfits.json" LogicalName="Volia.StarterOutfits.json" />
+  </ItemGroup>
 </Project>

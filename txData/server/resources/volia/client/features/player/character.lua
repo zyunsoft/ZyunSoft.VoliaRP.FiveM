@@ -259,43 +259,85 @@ local function applyAll(playerServerId, ped, modelName, visualCore, snapshot, is
 	return succeeded
 end
 
+-- Search only directly below the ped; never choose another horizontal position or a distant floor.
+local function placeSpawnOnNearbySurface(ped, isCurrent)
+	if IsEntityInWater(ped) then return false end
+	local origin = GetEntityCoords(ped)
+	local probe = StartShapeTestLosProbe(origin.x, origin.y, origin.z,
+		origin.x, origin.y, origin.z - 1.5, 17, ped, 7)
+	local deadline = GetGameTimer() + 500
+	while isCurrent() and GetGameTimer() < deadline do
+		local status, hit, point, normal = GetShapeTestResult(probe)
+		if status == 0 then return false end
+		if status == 2 then
+			if not hit or normal.z < 0.5 or origin.z - point.z < 0.5 or origin.z - point.z > 1.5 then return false end
+			local hasWater, waterZ = GetWaterHeight(origin.x, origin.y, origin.z)
+			if IsEntityInWater(ped) or (hasWater and waterZ >= point.z) then return false end
+			SetEntityCoords(ped, origin.x, origin.y, point.z, false, false, false, false)
+			local corrected = GetEntityCoords(ped)
+			if corrected.z > origin.z or origin.z - corrected.z > 0.75 then
+				SetEntityCoordsNoOffset(ped, origin.x, origin.y, origin.z, true, true, true)
+				return false
+			end
+			SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+			Volia.Logger.info(('Персонажа встановлено на локальну поверхню: x=%.3f, y=%.3f, поверхня z=%.3f.'):format(
+				origin.x, origin.y, point.z))
+			return true
+		end
+		Wait(0)
+	end
+	return false
+end
+
 local function settleSpawnOnGround(position, attempt)
 	local ped = PlayerPedId()
-	if ped == nil or ped == 0 or not DoesEntityExist(ped) then
-		return false
+	if ped == nil or ped == 0 or not DoesEntityExist(ped) then return false end
+	local function isCurrent()
+		return activeSpawn == attempt and not attempt.cancelled
+			and DoesEntityExist(ped) and PlayerPedId() == ped
 	end
 
 	FreezeEntityPosition(ped, true)
-	RequestCollisionAtCoord(position.x, position.y, position.z)
-	local deadline = GetGameTimer() + 5000
-	while activeSpawn == attempt
-		and not attempt.cancelled
-		and DoesEntityExist(ped)
-		and not HasCollisionLoadedAroundEntity(ped)
-		and GetGameTimer() < deadline do
+	local collisionDeadline = GetGameTimer() + 5000
+	while isCurrent() and (not HasCollisionLoadedAroundEntity(ped) or IsEntityWaitingForWorldCollision(ped))
+		and GetGameTimer() < collisionDeadline do
+		RequestCollisionAtCoord(position.x, position.y, position.z)
 		Wait(50)
 	end
-
-	local settled = false
-	if activeSpawn == attempt
-		and not attempt.cancelled
-		and DoesEntityExist(ped)
-		and HasCollisionLoadedAroundEntity(ped) then
-		local ok, result = pcall(function()
-			if type(PlaceEntityOnGroundProperly) == 'function' then
-				return PlaceEntityOnGroundProperly(ped, true)
-			end
-			return Citizen.InvokeNative(0x9587913B9E772D29, ped, true)
-		end)
-		settled = ok and result == true
-		if not ok then
-			Volia.Logger.warn(('Не вдалося вирівняти персонажа на поверхні після спавну: %s'):format(
-				tostring(result)))
-		end
+	if not isCurrent() or not HasCollisionLoadedAroundEntity(ped) or IsEntityWaitingForWorldCollision(ped) then
+		if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
+		return false
 	end
 
-	if DoesEntityExist(ped) then FreezeEntityPosition(ped, false) end
-	return settled
+	placeSpawnOnNearbySurface(ped, isCurrent)
+	if not isCurrent() then return false end
+	-- Keep normal physics after the local correction, including swimming and underwater spawns.
+	FreezeEntityPosition(ped, false)
+	local settleDeadline = GetGameTimer() + 5000
+	local groundedFrames = 0
+	while isCurrent() and GetGameTimer() < settleDeadline do
+		Wait(50)
+		if not isCurrent() then return false end
+		if HasCollisionLoadedAroundEntity(ped) and not IsEntityWaitingForWorldCollision(ped)
+			and IsEntityInWater(ped) then
+			local location = GetEntityCoords(ped)
+			local hasWater, waterZ = GetWaterHeight(location.x, location.y, location.z)
+			if hasWater and location.z < waterZ then
+				SetEntityCoordsNoOffset(ped, location.x, location.y, waterZ, true, true, true)
+				SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+			end
+			return true
+		end
+		local velocity = GetEntityVelocity(ped)
+		if HasCollisionLoadedAroundEntity(ped) and not IsEntityWaitingForWorldCollision(ped)
+			and not IsEntityInAir(ped) and not IsPedFalling(ped) and math.abs(velocity.z) <= 0.02 then
+			groundedFrames = groundedFrames + 1
+			if groundedFrames >= 10 then return true end
+		else
+			groundedFrames = 0
+		end
+	end
+	return false
 end
 
 local function applyPendingSpawn()
@@ -348,17 +390,16 @@ local function applyPendingSpawn()
 			skipFade = false,
 		}, function()
 			if activeSpawn ~= attempt then return end
-				local settleCallSucceeded, didSettle = pcall(settleSpawnOnGround, position, attempt)
-				if not settleCallSucceeded then
-					local ped = PlayerPedId()
-					if ped ~= nil and ped ~= 0 and DoesEntityExist(ped) then
-						FreezeEntityPosition(ped, false)
+			local settleCallSucceeded, didSettle = pcall(settleSpawnOnGround, position, attempt)
+			if not settleCallSucceeded then
+				local ped = PlayerPedId()
+				if ped ~= nil and ped ~= 0 and DoesEntityExist(ped) then
+					FreezeEntityPosition(ped, false)
 				end
-					Volia.Logger.warn(('Не вдалося завершити вирівнювання персонажа на поверхні: %s'):format(
-						tostring(didSettle)))
-					didSettle = false
-				end
-				if activeSpawn ~= attempt then return end
+				Volia.Logger.warn(('Не вдалося завершити приземлення персонажа: %s'):format(tostring(didSettle)))
+				didSettle = false
+			end
+			if activeSpawn ~= attempt then return end
 			isSpawning = false
 			activeSpawn = nil
 			if attempt.cancelled then
@@ -371,10 +412,15 @@ local function applyPendingSpawn()
 				end
 				return
 			end
+			if not didSettle then
+				Volia.Logger.error('Персонаж не приземлився на завантажену поверхню протягом очікування спавну.')
+				reportPreviewSpawnFailure(position)
+				return
+			end
 			hasSpawned = true
 			local ped = PlayerPedId()
 			local spawnedPosition = DoesEntityExist(ped) and GetEntityCoords(ped) or { x = x, y = y, z = z }
-			Volia.Logger.info(('Персонаж заспавнений: x=%.3f, y=%.3f, z=%.3f, напрямок=%.3f, поверхню вирівняно=%s.'):format(
+			Volia.Logger.info(('Персонаж заспавнений: x=%.3f, y=%.3f, z=%.3f, напрямок=%.3f, позицію стабілізовано=%s.'):format(
 				spawnedPosition.x, spawnedPosition.y, spawnedPosition.z, heading, tostring(didSettle)))
 			TriggerEvent('volia:player:character:spawned')
 			local nextSpawn = pendingSpawn
@@ -774,6 +820,30 @@ local function applyLocalAppearancePreview(field, value)
 end
 
 Volia.Player.Character = Volia.Player.Character or {}
+Volia.Player.Character.isSpawning = function() return isSpawning end
+Volia.Player.Character.setOutfitPreview = function(outfit, expectedModel)
+	Clothing.setPreview(outfit, expectedModel)
+	local playerServerId = GetPlayerServerId(PlayerId())
+	local ped = PlayerPedId()
+	local modelName = ownerVisualSnapshot ~= nil and ownerVisualSnapshot.core.model
+		or State.getPlayer(playerServerId, stateKeys.model)
+	if ped == 0 or modelName == nil or (expectedModel ~= nil and expectedModel ~= modelName)
+		or GetEntityModel(ped) ~= GetHashKey(modelName) then return end
+	for _, slot in ipairs(clothingSlots) do
+		local key = 'player:character:clothing:' .. slot
+		local code
+		if ownerVisualSnapshot ~= nil then code = ownerVisualSnapshot.values[key]
+		else code = State.getPlayer(playerServerId, key) end
+		Clothing.applySlot(slot, code, modelName, ped)
+	end
+end
+Volia.Player.Character.releasePreviewCamera = function(camera)
+	-- Finish the handoff before destroying the camera used by the preview.
+	RenderScriptCams(false, false, 0, true, true)
+	DestroyCam(camera, false)
+	SetGameplayCamRelativeHeading(0.0)
+	SetGameplayCamRelativePitch(0.0, 1.0)
+end
 Volia.Player.Character.applyAppearancePreview = applyLocalAppearancePreview
 Volia.Player.Character.applyAppearanceValues = applyLocalAppearanceValues
 Volia.Player.Character.clearAppearancePreview = function()

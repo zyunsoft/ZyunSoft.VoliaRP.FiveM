@@ -2,6 +2,7 @@ Volia = Volia or {}
 Volia.Player = Volia.Player or {}
 
 local active = false
+local editorGender
 local camera
 local focusedPart = 'face'
 local orbitAngle = 0.0
@@ -9,11 +10,12 @@ local orbitElevation = 0.0
 local defaultCameraDistance = 1.25
 local cameraDistance = defaultCameraDistance
 local cameraDistanceLimits = { minimum = 0.75, maximum = 4.5 }
-local focusBones = { face = 31086, torso = 24818 }
+local focusBones = { face = 31086, torso = 24818, outfit = 11816 }
 local wasFrozen
 local poseRequestId = 0
 local poseDictionariesLoaded = false
 local bodyPosePed
+local poseLockedPed
 local bodyPoseDictionary = 'amb@world_human_stand_impatient@male@no_sign@base'
 local bodyPoseAnimation = 'base'
 
@@ -95,6 +97,7 @@ local function ensureCamera()
 end
 
 local function lockPedPose(ped)
+	poseLockedPed = ped
 	SetPedCanPlayAmbientAnims(ped, false)
 	SetPedCanPlayAmbientBaseAnims(ped, false)
 	SetPedCanPlayGestureAnims(ped, false)
@@ -111,6 +114,7 @@ local function lockPedPose(ped)
 end
 
 local function restorePedPose(ped)
+	poseLockedPed = nil
 	ClearPedTasksImmediately(ped)
 	bodyPosePed = nil
 	SetPedCanPlayAmbientAnims(ped, true)
@@ -129,16 +133,21 @@ local function restorePedPose(ped)
 end
 
 local function updateCamera()
-	if not active then return end
+	if not active or Volia.Player.Character.isSpawning() then return end
 	local ped = getPed()
 	if ped == nil then return end
 	if wasFrozen == nil then
 		wasFrozen = IsEntityPositionFrozen(ped)
 	end
-	lockPedPose(ped)
-	FreezeEntityPosition(ped, true)
-	SetEntityVelocity(ped, 0.0, 0.0, 0.0)
-	applyStaticPose(ped)
+	if IsEntityInWater(ped) then
+		if poseLockedPed == ped then restorePedPose(ped) end
+		FreezeEntityPosition(ped, false)
+	else
+		lockPedPose(ped)
+		FreezeEntityPosition(ped, true)
+		SetEntityVelocity(ped, 0.0, 0.0, 0.0)
+		applyStaticPose(ped)
+	end
 	if not ensureCamera() then return end
 	local position, target = getCameraTarget(ped)
 	SetCamCoord(camera, position.x, position.y, position.z)
@@ -148,16 +157,17 @@ end
 local function closeCreation()
 	if not active then return end
 	active = false
+	editorGender = nil
+	Volia.Player.Character.setOutfitPreview(nil)
 	Volia.Player.Character.clearAppearancePreview()
 	if camera ~= nil then
-		RenderScriptCams(false, true, 350, true, true)
-		DestroyCam(camera, false)
+		Volia.Player.Character.releasePreviewCamera(camera)
 		camera = nil
 	end
 	local ped = getPed()
 	if ped ~= nil then
-		restorePedPose(ped)
-		if wasFrozen ~= nil then FreezeEntityPosition(ped, wasFrozen) end
+		if poseLockedPed == ped then restorePedPose(ped) end
+		if wasFrozen ~= nil then FreezeEntityPosition(ped, wasFrozen and not IsEntityInWater(ped)) end
 	end
 	poseRequestId = poseRequestId + 1
 	RemoveAnimDict(bodyPoseDictionary)
@@ -175,6 +185,8 @@ local function openCreation(screen)
 	end
 	local wasActive = active
 	active = true
+	editorGender = screen.data.character ~= nil and tonumber(screen.data.character.gender) or nil
+	if not wasActive then Volia.Player.Character.setOutfitPreview({}) end
 	if not wasActive then
 		focusedPart = 'face'
 		orbitAngle = 0.0
@@ -184,15 +196,14 @@ local function openCreation(screen)
 	requestPoseDictionaries()
 	Volia.World.Time.setPresentationOverride('character-creation', 12, 0, 0)
 	Volia.World.Weather.setPresentationOverride('character-creation', 'EXTRASUNNY')
+	if Volia.Player.Character.isSpawning() then return end
 	local ped = getPed()
 	if ped == nil then
 		Volia.Logger.warn('Екран створення персонажа відкрито без завантаженої моделі для попереднього перегляду.')
 		return
 	end
 	if wasFrozen == nil then wasFrozen = IsEntityPositionFrozen(ped) end
-	if not wasActive then ClearPedTasksImmediately(ped) end
-	lockPedPose(ped)
-	FreezeEntityPosition(ped, true)
+	if not wasActive and not IsEntityInWater(ped) then ClearPedTasksImmediately(ped) end
 	if not ensureCamera() then return end
 	updateCamera()
 	Volia.Logger.info(('Відкрито створення персонажа гравця %s.'):format(tostring(GetPlayerServerId(PlayerId()))))
@@ -206,6 +217,33 @@ Volia.UI.registerScreen('character-creation', {
 	onClose = closeCreation,
 	onFrame = updateCamera,
 })
+
+RegisterNUICallback('character-creation-outfit-preview', function(data, callback)
+    if not active or type(data) ~= 'table' then callback({ok = false}) return end
+    if data.visible ~= true then
+        Volia.Player.Character.setOutfitPreview({})
+        callback({ok = true})
+        return
+    end
+    if data.useEquipped == true then
+        Volia.Player.Character.setOutfitPreview(nil)
+        callback({ok = true})
+        return
+    end
+    local preset
+    for _, item in ipairs(Volia.Player.StarterOutfits) do
+        if item.code == data.code and item.gender == editorGender then preset = item break end
+    end
+    if preset == nil then callback({ok = false}) return end
+    Volia.Player.Character.setOutfitPreview(preset.items, Volia.Player.CharacterModels.byGender[preset.gender])
+    if data.frame == true then
+        focusedPart = 'outfit'
+        cameraDistance = 3.6
+        orbitElevation = 0.0
+        updateCamera()
+    end
+    callback({ok = true})
+end)
 
 RegisterNUICallback('character-creation-camera-focus', function(data, callback)
 	if active and type(data) == 'table' and (data.focus == 'face' or data.focus == 'torso') then
@@ -257,6 +295,27 @@ RegisterNUICallback('character-creation-appearance-preview', function(data, call
 		end)
 	end
 	callback({ ok = true })
+end)
+
+local completionCallback
+RegisterNUICallback('character-creation-complete', function(data, callback)
+	if not active or completionCallback ~= nil or type(data) ~= 'table' then
+		callback({ok = false, error = 'Редактор персонажа недоступний.'})
+		return
+	end
+	completionCallback = callback
+	TriggerServerEvent('volia:player:character-creation:complete', data.firstName, data.lastName, data.values, data.starterOutfitCode)
+	SetTimeout(65000, function()
+		if completionCallback ~= callback then return end
+		completionCallback = nil
+		callback({ok = false, error = 'Час очікування збереження вичерпано. Спробуйте ще раз.'})
+	end)
+end)
+RegisterNetEvent('volia:player:character-creation:complete-result', function(result)
+	if completionCallback == nil then return end
+	local callback = completionCallback
+	completionCallback = nil
+	callback(result)
 end)
 
 RegisterNUICallback('character-creation-catalogs', function(data, callback)

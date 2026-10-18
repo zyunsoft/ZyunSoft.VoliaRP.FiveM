@@ -12,4 +12,5 @@
   <data name="CharacterPositionInvalid" xml:space="preserve"><value>The character position is invalid.</value></data>
   <data name="CharacterGenderChangeNotAllowed" xml:space="preserve"><value>The character gender can only be changed during creation.</value></data>
   <data name="CharacterNotFound" xml:space="preserve"><value>The character was not found.</value></data>
+  <data name="CharacterStarterOutfitInvalid" xml:space="preserve"><value>Choose a starter outfit for the character gender.</value></data>
 </root>

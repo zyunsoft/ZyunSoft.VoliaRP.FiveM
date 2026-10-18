@@ -1,0 +1,400 @@
+{
+	"items": [
+		{
+			"code": "starter.male.upperBody",
+			"slot": "upperBody",
+			"type": 2,
+			"model": "mp_m_freemode_01",
+			"drawable": 0,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.male.undershirt",
+			"slot": "undershirt",
+			"type": 7,
+			"model": "mp_m_freemode_01",
+			"drawable": 15,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.male.footwear",
+			"slot": "footwear",
+			"type": 5,
+			"model": "mp_m_freemode_01",
+			"drawable": 1,
+			"texture": 0,
+			"weightGrams": 600
+		},
+		{
+			"code": "starter.male.top.0",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_m_freemode_01",
+			"drawable": 0,
+			"texture": 0,
+			"weightGrams": 250
+		},
+		{
+			"code": "starter.male.trousers",
+			"slot": "trousers",
+			"type": 3,
+			"model": "mp_m_freemode_01",
+			"drawable": 0,
+			"texture": 0,
+			"weightGrams": 500
+		},
+		{
+			"code": "starter.male.top.1",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_m_freemode_01",
+			"drawable": 0,
+			"texture": 1,
+			"weightGrams": 250
+		},
+		{
+			"code": "starter.male.top.2",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_m_freemode_01",
+			"drawable": 0,
+			"texture": 2,
+			"weightGrams": 250
+		},
+		{
+			"code": "starter.female.upperBody",
+			"slot": "upperBody",
+			"type": 2,
+			"model": "mp_f_freemode_01",
+			"drawable": 0,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.female.undershirt",
+			"slot": "undershirt",
+			"type": 7,
+			"model": "mp_f_freemode_01",
+			"drawable": 14,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.female.footwear",
+			"slot": "footwear",
+			"type": 5,
+			"model": "mp_f_freemode_01",
+			"drawable": 1,
+			"texture": 0,
+			"weightGrams": 600
+		},
+		{
+			"code": "starter.female.top.0",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_f_freemode_01",
+			"drawable": 0,
+			"texture": 0,
+			"weightGrams": 250
+		},
+		{
+			"code": "starter.female.trousers",
+			"slot": "trousers",
+			"type": 3,
+			"model": "mp_f_freemode_01",
+			"drawable": 0,
+			"texture": 0,
+			"weightGrams": 500
+		},
+		{
+			"code": "starter.female.top.1",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_f_freemode_01",
+			"drawable": 0,
+			"texture": 1,
+			"weightGrams": 250
+		},
+		{
+			"code": "starter.female.top.2",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_f_freemode_01",
+			"drawable": 0,
+			"texture": 2,
+			"weightGrams": 250
+		},
+		{
+			"code": "starter.male.urban.upperBody",
+			"slot": "upperBody",
+			"type": 2,
+			"model": "mp_m_freemode_01",
+			"drawable": 1,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.male.urban.trousers",
+			"slot": "trousers",
+			"type": 3,
+			"model": "mp_m_freemode_01",
+			"drawable": 26,
+			"texture": 11,
+			"weightGrams": 500
+		},
+		{
+			"code": "starter.male.urban.footwear",
+			"slot": "footwear",
+			"type": 5,
+			"model": "mp_m_freemode_01",
+			"drawable": 22,
+			"texture": 8,
+			"weightGrams": 600
+		},
+		{
+			"code": "starter.male.urban.undershirt",
+			"slot": "undershirt",
+			"type": 7,
+			"model": "mp_m_freemode_01",
+			"drawable": 38,
+			"texture": 0,
+			"weightGrams": 200
+		},
+		{
+			"code": "starter.male.urban.top",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_m_freemode_01",
+			"drawable": 35,
+			"texture": 0,
+			"weightGrams": 450
+		},
+		{
+			"code": "starter.male.business.upperBody",
+			"slot": "upperBody",
+			"type": 2,
+			"model": "mp_m_freemode_01",
+			"drawable": 4,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.male.business.trousers",
+			"slot": "trousers",
+			"type": 3,
+			"model": "mp_m_freemode_01",
+			"drawable": 23,
+			"texture": 0,
+			"weightGrams": 500
+		},
+		{
+			"code": "starter.male.business.footwear",
+			"slot": "footwear",
+			"type": 5,
+			"model": "mp_m_freemode_01",
+			"drawable": 20,
+			"texture": 4,
+			"weightGrams": 600
+		},
+		{
+			"code": "starter.male.business.undershirt",
+			"slot": "undershirt",
+			"type": 7,
+			"model": "mp_m_freemode_01",
+			"drawable": 26,
+			"texture": 0,
+			"weightGrams": 200
+		},
+		{
+			"code": "starter.male.business.top",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_m_freemode_01",
+			"drawable": 23,
+			"texture": 2,
+			"weightGrams": 450
+		},
+		{
+			"code": "starter.female.urban.upperBody",
+			"slot": "upperBody",
+			"type": 2,
+			"model": "mp_f_freemode_01",
+			"drawable": 6,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.female.urban.trousers",
+			"slot": "trousers",
+			"type": 3,
+			"model": "mp_f_freemode_01",
+			"drawable": 27,
+			"texture": 2,
+			"weightGrams": 500
+		},
+		{
+			"code": "starter.female.urban.footwear",
+			"slot": "footwear",
+			"type": 5,
+			"model": "mp_f_freemode_01",
+			"drawable": 3,
+			"texture": 10,
+			"weightGrams": 600
+		},
+		{
+			"code": "starter.female.urban.undershirt",
+			"slot": "undershirt",
+			"type": 7,
+			"model": "mp_f_freemode_01",
+			"drawable": 28,
+			"texture": 3,
+			"weightGrams": 200
+		},
+		{
+			"code": "starter.female.urban.top",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_f_freemode_01",
+			"drawable": 34,
+			"texture": 0,
+			"weightGrams": 450
+		},
+		{
+			"code": "starter.female.business.upperBody",
+			"slot": "upperBody",
+			"type": 2,
+			"model": "mp_f_freemode_01",
+			"drawable": 5,
+			"texture": 0,
+			"weightGrams": 0
+		},
+		{
+			"code": "starter.female.business.trousers",
+			"slot": "trousers",
+			"type": 3,
+			"model": "mp_f_freemode_01",
+			"drawable": 23,
+			"texture": 0,
+			"weightGrams": 500
+		},
+		{
+			"code": "starter.female.business.footwear",
+			"slot": "footwear",
+			"type": 5,
+			"model": "mp_f_freemode_01",
+			"drawable": 19,
+			"texture": 3,
+			"weightGrams": 600
+		},
+		{
+			"code": "starter.female.business.undershirt",
+			"slot": "undershirt",
+			"type": 7,
+			"model": "mp_f_freemode_01",
+			"drawable": 23,
+			"texture": 2,
+			"weightGrams": 200
+		},
+		{
+			"code": "starter.female.business.top",
+			"slot": "top",
+			"type": 10,
+			"model": "mp_f_freemode_01",
+			"drawable": 24,
+			"texture": 0,
+			"weightGrams": 450
+		}
+	],
+	"outfits": [
+		{
+			"code": "male.1",
+			"gender": 1,
+			"label": "Повсякденний",
+			"description": "Футболка, джинси та кеди",
+			"accent": "#94a3b8",
+			"items": {
+				"upperBodyCode": "starter.male.upperBody",
+				"undershirtCode": "starter.male.undershirt",
+				"footwearCode": "starter.male.footwear",
+				"topCode": "starter.male.top.0",
+				"trousersCode": "starter.male.trousers"
+			}
+		},
+		{
+			"code": "male.2",
+			"gender": 1,
+			"label": "Міський",
+			"description": "Багатошаровий верх, вузькі штани та міське взуття",
+			"accent": "#64748b",
+			"items": {
+				"upperBodyCode": "starter.male.urban.upperBody",
+				"undershirtCode": "starter.male.urban.undershirt",
+				"footwearCode": "starter.male.urban.footwear",
+				"topCode": "starter.male.urban.top",
+				"trousersCode": "starter.male.urban.trousers"
+			},
+			"sourcePreset": "DLC_MP_HIPS_M_OUTFIT_2"
+		},
+		{
+			"code": "male.3",
+			"gender": 1,
+			"label": "Діловий",
+			"description": "Діловий комплект із класичним взуттям",
+			"accent": "#a8a29e",
+			"items": {
+				"upperBodyCode": "starter.male.business.upperBody",
+				"undershirtCode": "starter.male.business.undershirt",
+				"footwearCode": "starter.male.business.footwear",
+				"topCode": "starter.male.business.top",
+				"trousersCode": "starter.male.business.trousers"
+			},
+			"sourcePreset": "DLC_MP_BUSI_M_OUTFIT_0"
+		},
+		{
+			"code": "female.1",
+			"gender": 2,
+			"label": "Повсякденний",
+			"description": "Футболка, джинси та кеди",
+			"accent": "#94a3b8",
+			"items": {
+				"upperBodyCode": "starter.female.upperBody",
+				"undershirtCode": "starter.female.undershirt",
+				"footwearCode": "starter.female.footwear",
+				"topCode": "starter.female.top.0",
+				"trousersCode": "starter.female.trousers"
+			}
+		},
+		{
+			"code": "female.2",
+			"gender": 2,
+			"label": "Міський",
+			"description": "Багатошаровий верх, вузькі штани та міське взуття",
+			"accent": "#64748b",
+			"items": {
+				"upperBodyCode": "starter.female.urban.upperBody",
+				"undershirtCode": "starter.female.urban.undershirt",
+				"footwearCode": "starter.female.urban.footwear",
+				"topCode": "starter.female.urban.top",
+				"trousersCode": "starter.female.urban.trousers"
+			},
+			"sourcePreset": "DLC_MP_HIPS_F_OUTFIT_4"
+		},
+		{
+			"code": "female.3",
+			"gender": 2,
+			"label": "Діловий",
+			"description": "Діловий комплект із класичним взуттям",
+			"accent": "#a8a29e",
+			"items": {
+				"upperBodyCode": "starter.female.business.upperBody",
+				"undershirtCode": "starter.female.business.undershirt",
+				"footwearCode": "starter.female.business.footwear",
+				"topCode": "starter.female.business.top",
+				"trousersCode": "starter.female.business.trousers"
+			},
+			"sourcePreset": "DLC_MP_BUSI_F_OUTFIT_0"
+		}
+	]
+}

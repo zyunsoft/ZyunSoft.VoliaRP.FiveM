@@ -34,9 +34,11 @@ assert(events[1].values['player:character:appearance:face'].appearanceHeadShapeF
 assert(character.appearanceHeadShapeMix == 0.5, 'Female default head blend must start balanced')
 assert(events[1].values['player:character:clothing:top'] == nil)
 local maleDefaults = appearance.createPreview({id='male',gender=1,status=1,appearanceHeadShapeMix=0}, nil, 1)
-assert(maleDefaults.appearanceHeadShapeMix == 0, 'Male default head blend must remain zero')
+assert(maleDefaults.appearanceHeadShapeMix == 0, 'An explicitly saved male zero must remain zero')
+local newMale = appearance.createPreview({id='new-male',gender=1,status=1}, nil, 1)
+assert(newMale.appearanceHeadShapeMix == 0.5 and newMale.appearanceHeadSkinMix == 0.5, 'New male ancestry must start balanced and linked')
 local femaleLegacyDefaults = appearance.createPreview({id='female',gender=2,status=1,appearanceHeadShapeMix=0}, nil, 2)
-assert(femaleLegacyDefaults.appearanceHeadShapeMix == 0.5, 'Pending female character must migrate the old zero default')
+assert(femaleLegacyDefaults.appearanceHeadShapeMix == 0, 'A saved female zero blend must survive reconnect unchanged')
 local explicitFemaleZero = appearance.createPreview(
   {id='female',gender=2,status=1,appearanceHeadShapeMix=0},
   {appearanceHeadShapeMix=0},
@@ -76,7 +78,9 @@ TriggerEvent=function(name) emitted[#emitted+1]=name end
 TriggerServerEvent=function(name) serverEmitted[#serverEmitted+1]=name end
 GetResourceState=function() return 'started' end
 SetTimeout=noop
-Wait=noop
+local gameTime = 0
+GetGameTimer=function() return gameTime end
+Wait=function(milliseconds) gameTime=gameTime+math.max(milliseconds, 1) end
 local model = 'mp_m_freemode_01'
 local components = {}
 Volia = {Logger=log, Player={}}
@@ -101,14 +105,61 @@ PlayerPedId = GetPlayerPed
 DoesEntityExist = function(ped) return ped == 7 end
 HasCollisionLoadedAroundEntity = function() return true end
 RequestCollisionAtCoord = noop
-FreezeEntityPosition = noop
+local entityFrozen = false
+FreezeEntityPosition = function(_, frozen) entityFrozen = frozen end
 GetEntityCoords = function() return {x=1,y=2,z=3} end
-local groundPlacementCalls = 0
-PlaceEntityOnGroundProperly = function(ped, includeObjects)
-  assert(ped == 7 and includeObjects == true, 'Spawn grounding must target the local player ped')
-  groundPlacementCalls=groundPlacementCalls+1
-  return true
+local forcedPlacements = 0
+local waterPlacements = 0
+local shapeHit, inWater, hasWater, waterZ = true, false, false, 0
+local shapeQueries = 0
+IsEntityInWater = function() return inWater end
+GetWaterHeight = function() return hasWater, waterZ end
+StartShapeTestLosProbe = function(x1,y1,z1,x2,y2,z2,flags,ped)
+  assert(x1==x2 and y1==y2 and z1-z2==1.5 and flags==17 and ped==7,
+    'Floor probing must stay local and vertical, preserving horizontal coordinates')
+  shapeQueries=shapeQueries+1
+  return 1
 end
+GetShapeTestResult = function() return 2, shapeHit, {x=1,y=2,z=2}, {x=0,y=0,z=1}, 0 end
+SetEntityCoords = function(ped,x,y,z,_,_,_,clearArea)
+  assert(ped==7 and x==1 and y==2 and z==2 and clearArea==false,
+    'Ground correction must use the nearby surface without horizontal relocation or clearing objects')
+  forcedPlacements=forcedPlacements+1
+end
+SetEntityCoordsNoOffset = function(ped,x,y,z)
+  assert(ped==7 and x==1 and y==2 and z==waterZ and inWater,
+    'Surfacing must preserve horizontal coordinates and require the ped to actually be in water')
+  waterPlacements=waterPlacements+1
+end
+SetEntityVelocity = noop
+local groundChecks = 0
+local airborneChecksRemaining = 4
+local neverLands = false
+local selectionPresentation
+SetPlayerInvincible = noop
+IsEntityInAir = function()
+  if selectionPresentation ~= nil then selectionPresentation.onFrame() end
+  assert(not entityFrozen, 'Presentation must not refreeze the ped while waiting for ground contact')
+  assert(Volia.Player.Character.isSpawning(), 'Presentation must remain suspended until landing completes')
+  groundChecks=groundChecks+1
+  if neverLands then return true end
+  if airborneChecksRemaining > 0 then
+    airborneChecksRemaining=airborneChecksRemaining-1
+    return true
+  end
+  return false
+end
+IsPedFalling = function() return false end
+IsEntityWaitingForWorldCollision = function() return false end
+local verticalMotionChecksRemaining = 3
+GetEntityVelocity = function()
+  if groundChecks >= 4 and verticalMotionChecksRemaining > 0 then
+    verticalMotionChecksRemaining=verticalMotionChecksRemaining-1
+    return {x=0,y=0,z=-0.2}
+  end
+  return {x=0,y=0,z=0}
+end
+
 NetworkIsPlayerActive = function() return true end
 GetHashKey = function(value) return value end
 IsModelInCdimage = function() return true end
@@ -134,6 +185,9 @@ GetPedPropIndex = function() return -1 end
 
 dofile(root .. 'client/features/player/clothing.lua')
 dofile(root .. 'client/features/player/character.lua')
+Volia.UI = {registerScreen=function(_, screen) selectionPresentation=screen end}
+RegisterNUICallback = noop
+dofile(root .. 'client/features/player/character-selection.lua')
 threads={}
 local function deliver(event)
   handlers['volia:player:character:visuals'](event.core,event.values)
@@ -153,6 +207,21 @@ deliver(events[3]); assert(components[11][1]==15 and components[8][1]==14 and mo
 Volia.Player.Clothing.register('top','test-top','mp_f_freemode_01',1,0)
 deliver(equippedEvent)
 assert(components[11][1]==1, 'Explicitly equipped clothing must apply')
+Volia.Player.Clothing.setPreview({})
+Volia.Player.Clothing.applySlot('top', 'test-top', 'mp_f_freemode_01', PlayerPedId())
+assert(components[11][1]==15, 'Editing face and hair must hide equipped clothing locally')
+Volia.Player.Clothing.setPreview({topCode='test-top'})
+Volia.Player.Clothing.applySlot('top', nil, 'mp_f_freemode_01', PlayerPedId())
+assert(components[11][1]==1, 'Outfit and identity tabs must show the chosen preview')
+Volia.Player.Clothing.setPreview({topCode='not-loaded-male-top'}, 'mp_m_freemode_01')
+Volia.Player.Clothing.applySlot('top', nil, 'mp_f_freemode_01', PlayerPedId())
+assert(components[11][1]==15, 'A pending male outfit must not be applied to the previous female model')
+Volia.Player.Clothing.setPreview({})
+Volia.Player.Clothing.applySlot('top', 'test-top', 'mp_f_freemode_01', 999)
+assert(components[11][1]==1, 'Editor preview must never hide clothing on another player')
+Volia.Player.Clothing.setPreview(nil)
+Volia.Player.Clothing.applySlot('top', 'test-top', 'mp_f_freemode_01', PlayerPedId())
+assert(components[11][1]==1, 'Closing the editor must restore real equipped items')
 handlers['volia:player:character:visuals'](nil,nil)
 deliver(events[1])
 assert(components[11][1]==15 and components[8][1]==14, 'Re-entering with an empty outfit must remove the equipped top and preserve the bra')
@@ -173,7 +242,8 @@ exports.spawnmanager.spawnPlayer=function(_,_,callback) callback() end
 position.spawnId='retry'
 handlers['volia:player:character:spawn'](position)
 assert(emitted[#emitted]=='volia:player:character:spawned','A new valid revision must recover after failure')
-assert(groundPlacementCalls == 1, 'Spawn must settle the ped on the loaded surface before marking it ready')
+assert(forcedPlacements == 1, 'The ped must be explicitly placed on the detected local floor')
+assert(groundChecks == 17, 'Spawn must wait through airborne frames and confirm stable ground contact before marking it ready')
 assert(serverEmitted[#serverEmitted]=='volia:player:character:preview-ready')
 assert(#applied==beforeSpawn,'A ready appearance must not be reapplied just because spawn arrived')
 local beforeEmptySlots=#applied
@@ -366,7 +436,68 @@ assert(#serverEmitted == obsoleteReadyCount, 'A cancelled spawn must not report 
 spawnCallbacks[2]()
 assert(serverEmitted[#serverEmitted]=='volia:player:character:preview-ready',
   'Only the replacement spawn may report preview-ready')
+neverLands = true
+shapeHit = false
+local beforeMissingFloor = forcedPlacements
+local failedLanding = {x=1,y=2,z=3,heading=0,spawnId='never-lands',previewRequestId=22,previewCharacterId='test'}
+handlers['volia:player:character:spawn'](failedLanding)
+assert(#spawnCallbacks == 3)
+local beforeFailedLanding = #serverEmitted
+spawnCallbacks[3]()
+assert(serverEmitted[#serverEmitted] == 'volia:player:character:preview-failed'
+  and #serverEmitted == beforeFailedLanding + 1,
+  'A character still in the air must report failure instead of preview-ready')
+assert(not Volia.Player.Character.isSpawning(), 'Landing failure must release the spawn attempt')
+assert(forcedPlacements == beforeMissingFloor, 'Missing ground must not trigger relocation to a distant fallback')
+exports.spawnmanager.spawnPlayer = function(_,_,callback) callback() end
+local function spawnScenario(id)
+  handlers['volia:player:character:spawn']({x=1,y=2,z=3,heading=0,spawnId=id,previewRequestId=23,previewCharacterId='test'})
+end
+inWater=true
+hasWater=true
+waterZ=6
+shapeHit=true
+local beforeWaterQueries=shapeQueries
+spawnScenario('underwater')
+assert(serverEmitted[#serverEmitted]=='volia:player:character:preview-ready', 'Water spawns must not require contact with the seabed')
+assert(shapeQueries==beforeWaterQueries and forcedPlacements==beforeMissingFloor, 'An underwater ped must never be snapped to a floor')
+assert(waterPlacements==1, 'An underwater ped must be raised vertically to the water surface')
+selectionPresentation.onFrame()
+assert(not entityFrozen, 'The preview camera must preserve swimming physics')
+inWater=false
+neverLands=false
+hasWater=true
+waterZ=2.2
+spawnScenario('surface-water')
+assert(forcedPlacements==beforeMissingFloor, 'A floor below the water level must not become a forced spawn target')
+waterZ=6
+spawnScenario('dry-underwater-interior')
+assert(waterPlacements==1, 'Dry underwater interiors must not be moved to the water surface')
+waterZ=1
+spawnScenario('bridge-over-water')
+assert(forcedPlacements==beforeMissingFloor+1, 'A local bridge floor above water must remain a valid surface')
 Volia.Player.Appearance.applyHair = originalApplyHair
 Volia.Player.Appearance.applyFace = originalApplyFace
 Volia.Player.Clothing.applySlot = originalApplySlot
-print('PASS: character outfits, male and female underwear, clothing removal, snapshots, and appearance recovery')
+local cameraHandoff = {}
+RenderScriptCams = function(render, ease, duration)
+  assert(render == false and ease == false and duration == 0,
+    'Preview exit must finish rendering before its camera is destroyed')
+  cameraHandoff[#cameraHandoff+1] = 'gameplay'
+end
+DestroyCam = function(camera)
+  assert(camera == 42 and cameraHandoff[1] == 'gameplay')
+  cameraHandoff[#cameraHandoff+1] = 'destroy'
+end
+SetGameplayCamRelativeHeading = function(heading)
+  assert(heading == 0)
+  cameraHandoff[#cameraHandoff+1] = 'heading'
+end
+SetGameplayCamRelativePitch = function(pitch, speed)
+  assert(pitch == 0 and speed == 1)
+  cameraHandoff[#cameraHandoff+1] = 'pitch'
+end
+Volia.Player.Character.releasePreviewCamera(42)
+assert(table.concat(cameraHandoff, ',') == 'gameplay,destroy,heading,pitch',
+  'Preview exit must restore the gameplay camera behind the character')
+print('PASS: character outfits, male and female underwear, clothing removal, snapshots, appearance recovery, and camera handoff')

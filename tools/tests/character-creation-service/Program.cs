@@ -1,0 +1,135 @@
+using System.Reflection;
+using System.Text.Json;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Outfits;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Common;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.SaveAppearance;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGender;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
+
+static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+RouteBindingChecks.Run();
+foreach (string valid in new[] { "Тарас", "Леся", "Лук’ян", "Марія-Анна", "Ґалаґан", "Ілля", "Ївга", "Єва" })
+    Check(new CharacterName(valid, "Шевченко").FirstName == valid, "Ukrainian names must be accepted");
+foreach (string invalid in new[] { "Taras", "Ъван", "Ёва", "Эва", "Ыва", "Іван1", "-Іван", "Іван-", "Іван--Петро", "Іван Петро", new string('а', 65) })
+{
+    try { _ = new CharacterName(invalid, "Шевченко"); throw new InvalidOperationException("Invalid first name accepted: " + invalid); }
+    catch (CharacterNameInvalidException) { }
+    try { _ = new CharacterName("Тарас", invalid); throw new InvalidOperationException("Invalid last name accepted: " + invalid); }
+    catch (CharacterNameInvalidException) { }
+}
+var now = DateTimeOffset.UtcNow;
+// User construction belongs to its feature; reflection is confined to fixture setup.
+var data = (UserData)Activator.CreateInstance(typeof(UserData), BindingFlags.Instance | BindingFlags.NonPublic,
+    null, ["test-fivem", "test-license", "test-discord", now, now], null)!;
+var user = (User)Activator.CreateInstance(typeof(User), BindingFlags.Instance | BindingFlags.NonPublic,
+    null, [data], null)!;
+var (character, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Male), CharacterGender.Male,
+    new ClothingOutfit(ClothingOutfitName.Default), now);
+Check(character.Appearances.HeadShapeMix.Value == 0.5 && character.Appearances.HeadSkinMix.Value == 0.5, "Male defaults must be balanced with linked skin inheritance");
+user.AddCharacter(User.FirstCharacterSlot, character);
+var repository = new Repository();
+var saveAppearance = new CharacterAppearanceSaveUseCase(repository, new Transaction(), TimeProvider.System);
+var changeGender = new CharacterGenderChangeUseCase(repository, new Transaction(), TimeProvider.System);
+var clothingRepository = new ClothingRepository();
+var outfitRepository = new OutfitRepository();
+var grant = new StarterOutfitGrantOperation(clothingRepository, outfitRepository);
+var completeCreation = new CharacterCreationCompleteUseCase(repository, new Transaction(), TimeProvider.System, grant);
+var appearance = CharacterAppearances.DefaultFor(CharacterGender.Female);
+await saveAppearance.ExecuteAsync(user, character.Id, CharacterGender.Male, appearance, default);
+Check(character.Appearances == appearance && character.Status == CharacterStatus.Creating, "Autosave must preserve Creating status");
+Check(character.Name == CharacterName.DefaultFor(CharacterGender.Male), "Autosave must not change the name");
+await changeGender.ExecuteAsync(user, character.Id, CharacterGender.Male, default);
+Check(character.Appearances == appearance, "The same gender must retain the saved appearance");
+character.Rename(new CharacterName("Іван", "Коваленко"), now);
+await changeGender.ExecuteAsync(user, character.Id, CharacterGender.Female, default);
+Check(character.Name == CharacterName.DefaultFor(CharacterGender.Female), "Changing gender must reset the name to the new gender default");
+Check(character.Appearances == CharacterAppearances.DefaultFor(CharacterGender.Female), "A changed gender must reset the appearance");
+try { await saveAppearance.ExecuteAsync(user, character.Id, CharacterGender.Male, appearance, default); throw new InvalidOperationException("Stale gender accepted"); }
+catch (CharacterGenderInvalidException) { }
+try { await saveAppearance.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Female, appearance, default); throw new InvalidOperationException("Foreign character accepted"); }
+catch (UserAccessDeniedException) { }
+try { await changeGender.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Female, default); throw new InvalidOperationException("Foreign character gender change accepted"); }
+catch (UserAccessDeniedException) { }
+try { await completeCreation.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), default); throw new InvalidOperationException("Foreign character completion accepted"); }
+catch (UserAccessDeniedException) { }
+await completeCreation.ExecuteAsync(user, character.Id, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), "female.2");
+Check(character.GetOutfit().GetItems().Count == 5 && clothingRepository.Items.Count == 5, "Completion must create real clothing items in the active outfit");
+Check(character.GetOutfit().GetItem(ClothingType.Top)!.Code.Value == "starter.female.urban.top", "The chosen gender-specific preset must be issued");
+Check(outfitRepository.Changes == 5, "Each granted item must have an inventory operation");
+Check(character.Status == CharacterStatus.Ready && character.Name.FirstName == "Марія", "Completion must save the explicit name and mark the character ready");
+var issuedIds = character.GetOutfit().GetItems().Select(item => item.Id).ToArray();
+await completeCreation.ExecuteAsync(user, character.Id, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"));
+Check(character.GetOutfit().GetItems().Select(item => item.Id).SequenceEqual(issuedIds), "Editing or repeating completion must not issue duplicate items");
+Check(clothingRepository.Items.Count == 5, "Repeated completion must not create additional clothing");
+foreach (var sex in new[] {CharacterGender.Male, CharacterGender.Female})
+{
+    foreach (int option in new[] {1,2,3})
+    {
+        var (candidate, _) = Character.Create(CharacterName.DefaultFor(sex), sex, new ClothingOutfit(), now);
+        string code = $"{(sex == CharacterGender.Male ? "male" : "female")}.{option}";
+        await grant.ExecuteAsync(candidate, user.Id, code, default);
+        Check(candidate.GetOutfit().GetItems().Count == 5, "Every preset must contain five actual items");
+    }
+}
+var (invalidCandidate, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Male), CharacterGender.Male, new ClothingOutfit(), now);
+try { await grant.ExecuteAsync(invalidCandidate, user.Id, "female.1", default); throw new InvalidOperationException("Wrong gender outfit accepted"); }
+catch (CharacterStarterOutfitInvalidException) { }
+Check(invalidCandidate.GetOutfit().GetItems().Count == 0, "Rejected outfits must not grant anything");
+var fromDomain = typeof(CharacterModel).GetMethod("FromDomain", BindingFlags.Static | BindingFlags.NonPublic, [typeof(Character)])!;
+var model = (CharacterModel)fromDomain.Invoke(null, [character])!;
+var mapped = (CharacterAppearances)typeof(CharacterAppearanceModel).GetMethod("ToAppearances", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(model, null)!;
+Check(mapped.HeadShapeFirstId == appearance.HeadShapeFirstId && mapped.Hair == appearance.Hair && mapped.EyeColor == appearance.EyeColor,
+    "The shared appearance model must preserve saved values");
+Check(repository.Saves == 5, "Rejected requests must not be saved");
+Console.WriteLine("PASS: HTTP route binding, service ownership, appearance mapping, name isolation, same-gender preservation, gender reset, stale-gender rejection, completion");
+
+sealed class Transaction : IUnitOfWork
+{
+    public Task ExecuteAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
+    public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
+}
+sealed class Repository : ICharacterRepository
+{
+    public int Saves { get; private set; }
+    public Task SaveAsync(Character character, CancellationToken cancellationToken = default) { Saves++; return Task.CompletedTask; }
+    public Task<Character?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task CreateAsync(Character character, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SaveInventoryAsync(Character character, IReadOnlyCollection<Inventory> inventories, InventoryOperationContext context,
+        IReadOnlyCollection<InventoryOperationItemChange> changes, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+
+sealed class ClothingRepository : IClothingRepository
+{
+    public List<Clothing> Items {get;} = [];
+    public Task<ClothingDefinition?> FindDefinitionAsync(CatalogCode code, CancellationToken cancellationToken = default)
+    {
+        using var catalog = JsonDocument.Parse(File.ReadAllText("txData/server/resources/volia/shared/player/starter-outfits.json"));
+        var item = catalog.RootElement.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("code").GetString() == code.Value);
+        return Task.FromResult<ClothingDefinition?>(new(new InventoryItemTemplate(code, new InventoryWeight(item.GetProperty("weightGrams").GetInt64()), 1), (ClothingType)item.GetProperty("type").GetInt32()));
+    }
+    public Task SaveAsync(Clothing item, CancellationToken cancellationToken = default) { Items.Add(item); return Task.CompletedTask; }
+    public Task<Clothing?> FindByIdAsync(Guid id, int quantity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SaveInventoryAsync(Inventory inventory, InventoryOperationContext context, IReadOnlyCollection<InventoryOperationItemChange> changes, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+sealed class OutfitRepository : IClothingOutfitRepository
+{
+    public int Changes { get; private set; }
+    public Task<ClothingOutfit?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SaveAsync(ClothingOutfit outfit, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task SaveInventoryAsync(Inventory inventory, InventoryOperationContext context, IReadOnlyCollection<InventoryOperationItemChange> changes, CancellationToken cancellationToken = default) { Changes += changes.Count; return Task.CompletedTask; }
+}

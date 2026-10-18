@@ -39,6 +39,7 @@ server_scripts {
 	'server/core/service/events/registry.lua',
 	'server/core/service/events/api/*.lua',
 	'server/core/service/events/runner.lua',
+	'server/features/player/character-creation-persistence.lua',
 	'server/features/player/connection.lua',
 	'server/features/synchronization/time.lua',
 	'server/features/synchronization/weather.lua',
@@ -59,6 +60,7 @@ client_scripts {
 }
 
 files {
+	'shared/player/starter-outfits.json',
 	'ui/index.html',
 	'ui/assets/*',
 }
