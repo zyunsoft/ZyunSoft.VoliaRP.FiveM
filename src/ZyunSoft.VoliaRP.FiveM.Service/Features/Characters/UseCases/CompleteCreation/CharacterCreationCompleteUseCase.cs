@@ -1,7 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
@@ -25,7 +25,10 @@ public sealed class CharacterCreationCompleteUseCase(ICharacterRepository charac
 
 			DateTimeOffset now = timeProvider.GetUtcNow();
 			if (character.Status == CharacterStatus.Creating)
+			{
 				await starterOutfitGrant.ExecuteAsync(character, user.Id, starterOutfitCode, token);
+			}
+
 			character.ChangeAppearances(appearances, now);
 			character.Rename(name, now);
 			character.CompleteCreation(now);

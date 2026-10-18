@@ -1,0 +1,101 @@
+local handlers, threads, requests, errors = {}, {}, {}, {}
+local players = {
+  [1]={id='one',bucket=0,x=10,y=20,z=-5,heading=45},
+  [2]={id='two',bucket=7,x=100,y=200,z=300,heading=90},
+}
+local source
+local connection = {characters={{id='one'}}}
+local env = setmetatable({
+  Volia = {
+    Player = {State={getSelectedCharacterId=function(id) return players[id] and players[id].id end}},
+    Logger = {error=function(message) errors[#errors+1]=message end,warn=function(message) errors[#errors+1]=message end},
+    ServiceClient = {Core={Client={execute=function(operation, callback)
+      requests[#requests+1]={operation=operation,callback=callback}
+    end}}, Server={PlayerConnection={get=function() return connection end}}},
+  },
+  GetGameTimer=function() return 1000 end,
+  AddEventHandler=function(name, handler) handlers[name]=handler end,
+  CreateThread=function(fn) threads[#threads+1]=coroutine.create(fn) end,
+  Wait=function() coroutine.yield() end,
+  GetPlayerRoutingBucket=function(id) return players[id].bucket end,
+  GetPlayerPed=function(id) return players[id].missing and 0 or id end,
+  DoesEntityExist=function() return true end,
+  GetEntityCoords=function(id) return players[id] end,
+  GetEntityHeading=function(id) return players[id].heading end,
+}, {__index=_G})
+assert(loadfile('txData/server/resources/volia/server/features/player/character-position-persistence.lua','t',env))()
+local function tick(count)
+  for _=1,count do for _, thread in ipairs(threads) do local ok,error=coroutine.resume(thread); assert(ok,error) end end
+end
+local function drop(id) env.source=id; handlers.playerDropped() end
+local function ack(index)
+  local ids={}
+  for _, position in ipairs(requests[index].operation.body.positions) do ids[#ids+1]=position.characterId end
+  requests[index].callback({updated=#ids,updatedCharacterIds=ids},nil)
+end
+handlers['volia:player:character:playing'](1,'one')
+handlers['volia:player:character:playing'](2,'two')
+tick(1); tick(29)
+assert(#requests==0, 'Periodic saves must wait thirty seconds')
+tick(1)
+assert(#requests==1 and #requests[1].operation.body.positions==1, 'Only shared-dimension playing characters belong in the batch')
+assert(requests[1].operation.scope=='server' and requests[1].operation.body.positions[1].z==-5, 'Negative Z must be preserved for tunnels and water')
+players[1].x=25
+drop(1)
+assert(#requests==1,'Disconnect must not create a parallel request')
+ack(1)
+assert(#requests==2 and requests[2].operation.body.positions[1].x==25,'Disconnect must save the latest sampled position after an in-flight batch')
+requests[2].callback(nil,{message='network unavailable'})
+players[1].x=30
+handlers['volia:player:character:playing'](1,'one')
+tick(30)
+assert(#requests==3 and requests[3].operation.body.positions[1].x==30, 'New samples must supersede failed writes')
+ack(3)
+assert(connection.characters[1].positionX==30, 'Successful saves must update the server character cache')
+players[1].bucket=9
+tick(30)
+assert(#requests==3, 'Private dimensions must not contribute samples')
+players[1].missing=true
+drop(1); drop(2)
+assert(#requests==3, 'Leaving in a private dimension must not save a preview position')
+players[1]={id='one',bucket=0,x=40,y=50,z=60,heading=-1}
+handlers['volia:player:character:playing'](1,'one')
+players[1].missing=true
+drop(1)
+assert(#requests==4 and requests[4].operation.body.positions[1].heading==359, 'Missing disconnect peds must use the last valid sample with normalized heading')
+ack(4)
+players[1]={id='one',bucket=0,x=80,y=50,z=60,heading=0}
+players[2]={id='two',bucket=0,x=90,y=60,z=70,heading=0}
+connection.characters[2]={id='two',positionX=55}
+handlers['volia:player:character:playing'](1,'one')
+handlers['volia:player:character:playing'](2,'two')
+tick(30)
+assert(#requests==5 and #requests[5].operation.body.positions==2)
+requests[5].callback({updated=1,updatedCharacterIds={'one'}},nil)
+assert(connection.characters[1].positionX==80, 'Confirmed records must update their local cache')
+assert(connection.characters[2].positionX==55, 'Skipped records must keep their original local cache')
+local firstTimestamp=requests[1].operation.body.positions[1].observedAtUnixMilliseconds
+local latestTimestamp
+for _, position in ipairs(requests[5].operation.body.positions) do
+  if position.characterId=='one' then latestTimestamp=position.observedAtUnixMilliseconds end
+end
+assert(latestTimestamp>firstTimestamp, 'Observation timestamps must advance across samples and reconnects')
+assert(#errors==1, 'Only the injected network failure should be logged')
+players[1].x=81
+players[2].x=91
+tick(30)
+assert(#requests==6)
+requests[6].callback({updated=0,updatedCharacterIds={}},nil)
+assert(connection.characters[1].positionX==80 and connection.characters[2].positionX==55,
+  'An empty confirmation must not change any cached coordinates')
+for id=3,4099 do
+  players[id]={id='extra'..id,bucket=0,x=id,y=0,z=0,heading=0}
+  handlers['volia:player:character:playing'](id,players[id].id)
+end
+tick(30)
+assert(#requests==7 and #requests[7].operation.body.positions==4096, 'A large outage backlog must be split within the API limit')
+ack(7)
+assert(#requests==8 and #requests[8].operation.body.positions==3, 'The remaining backlog must be drained serially')
+ack(8)
+assert(#errors==1, 'Valid partial and empty responses must not trigger retries')
+print('PASS: shared-only batches, thirty-second interval, serial disconnect writes, retry supersession, source reuse, cached disconnect sample, partial acknowledgements, monotonic timestamps, backlog chunking')

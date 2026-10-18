@@ -1,0 +1,129 @@
+Volia = Volia or {}
+Volia.Player = Volia.Player or {}
+
+local State = Volia.Player.State
+local Client = Volia.ServiceClient.Core.Client
+local active = {}
+local observedTimes = {}
+local clockBase = os.time() * 1000 - GetGameTimer()
+local pending = {}
+local busy = false
+local elapsed = 0
+local saveIntervalMilliseconds = 30000
+local sampleIntervalMilliseconds = 1000
+local maximumBatchSize = 4096
+
+local function finite(value)
+	return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+local function sample(playerSource, entry)
+	-- Координати приймаються лише від сесії, яка успішно перейшла до гри.
+	if GetPlayerRoutingBucket(playerSource) ~= 0 then
+		entry.last = nil
+		return nil
+	end
+	local ped = GetPlayerPed(playerSource)
+	if ped == nil or ped == 0 or not DoesEntityExist(ped) then return entry.last end
+	local position = GetEntityCoords(ped)
+	local heading = GetEntityHeading(ped)
+	if position == nil or not finite(position.x) or not finite(position.y) or not finite(position.z) or not finite(heading) then
+		return entry.last
+	end
+	local observedAt = math.max(clockBase + GetGameTimer(), (observedTimes[entry.characterId] or 0) + 1)
+	observedTimes[entry.characterId] = observedAt
+	entry.last = {characterId = entry.characterId, x = position.x, y = position.y, z = position.z, heading = heading % 360,
+		observedAtUnixMilliseconds = observedAt}
+	return entry.last
+end
+
+local function updateConnection(playerSource, entry, position)
+	if active[playerSource] ~= entry then return end
+	local connection = Volia.ServiceClient.Server.PlayerConnection.get(playerSource)
+	if connection == nil then return end
+	for _, character in ipairs(connection.characters or {}) do
+		if character.id == position.characterId then
+			character.positionX, character.positionY, character.positionZ = position.x, position.y, position.z
+			character.positionHeading = position.heading
+			break
+		end
+	end
+end
+
+local function flush()
+	if busy or next(pending) == nil then return end
+	local batch = {}
+	local positions = {}
+	for id, item in pairs(pending) do
+		batch[id] = item
+		positions[#positions + 1] = item.position
+		pending[id] = nil
+		if #positions >= maximumBatchSize then break end
+	end
+	busy = true
+	Client.execute({scope = 'server', operation = 'server.characters.positions.save',
+		path = '/api/fivem/server/characters/positions', method = 'PUT', body = {positions = positions}}, function(response, error)
+		busy = false
+		local confirmed = {}
+		local validResponse = type(response) == 'table' and type(response.updatedCharacterIds) == 'table'
+		if validResponse then
+			for _, id in ipairs(response.updatedCharacterIds) do
+				if type(id) ~= 'string' or batch[id] == nil or confirmed[id] then validResponse = false break end
+				confirmed[id] = true
+			end
+			validResponse = validResponse and response.updated == #response.updatedCharacterIds
+		end
+		if error ~= nil or not validResponse then
+			-- Зберігаємо новіші координати, якщо гравці перемістилися під час виконання запиту.
+			for id, item in pairs(batch) do if pending[id] == nil then pending[id] = item end end
+			Volia.Logger.error(('Не вдалося зберегти позиції персонажів: %s'):format(error and error.message or 'некоректна відповідь сервісу'))
+			return
+		end
+		for id in pairs(confirmed) do
+			local item = batch[id]
+			updateConnection(item.source, item.entry, item.position)
+		end
+		-- Збереження після виходу під час цього запиту не має чекати наступного інтервалу.
+		flush()
+	end)
+end
+
+-- Локальна серверна подія: не реєструйте її як мережеву подію, доступну клієнту.
+AddEventHandler('volia:player:character:playing', function(playerSource, characterId)
+	if type(characterId) ~= 'string' or characterId == '' then return end
+	local entry = {characterId = characterId}
+	active[tonumber(playerSource)] = entry
+	sample(tonumber(playerSource), entry)
+end)
+
+AddEventHandler('playerDropped', function()
+	local playerSource = tonumber(source)
+	local entry = active[playerSource]
+	if entry == nil then return end
+	local position = sample(playerSource, entry)
+	if position ~= nil then pending[entry.characterId] = {source = playerSource, entry = entry, position = position} end
+	active[playerSource] = nil
+	flush()
+end)
+
+CreateThread(function()
+	while true do
+		Wait(sampleIntervalMilliseconds)
+		elapsed = elapsed + sampleIntervalMilliseconds
+		for playerSource, entry in pairs(active) do
+			-- Новий вибір або персонаж не має повторно використовувати попередню ігрову сесію.
+			if State.getSelectedCharacterId(playerSource) ~= entry.characterId then
+				active[playerSource] = nil
+			else
+				local position = sample(playerSource, entry)
+				if elapsed >= saveIntervalMilliseconds and position ~= nil then
+					pending[entry.characterId] = {source = playerSource, entry = entry, position = position}
+				end
+			end
+		end
+		if elapsed >= saveIntervalMilliseconds then
+			elapsed = 0
+			flush()
+		end
+	end
+end)

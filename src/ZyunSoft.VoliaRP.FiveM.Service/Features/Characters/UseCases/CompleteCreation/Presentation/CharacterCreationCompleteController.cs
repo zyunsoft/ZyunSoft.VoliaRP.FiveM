@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Presentation;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Presentation;
 

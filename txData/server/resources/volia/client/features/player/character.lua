@@ -259,36 +259,6 @@ local function applyAll(playerServerId, ped, modelName, visualCore, snapshot, is
 	return succeeded
 end
 
--- Search only directly below the ped; never choose another horizontal position or a distant floor.
-local function placeSpawnOnNearbySurface(ped, isCurrent)
-	if IsEntityInWater(ped) then return false end
-	local origin = GetEntityCoords(ped)
-	local probe = StartShapeTestLosProbe(origin.x, origin.y, origin.z,
-		origin.x, origin.y, origin.z - 1.5, 17, ped, 7)
-	local deadline = GetGameTimer() + 500
-	while isCurrent() and GetGameTimer() < deadline do
-		local status, hit, point, normal = GetShapeTestResult(probe)
-		if status == 0 then return false end
-		if status == 2 then
-			if not hit or normal.z < 0.5 or origin.z - point.z < 0.5 or origin.z - point.z > 1.5 then return false end
-			local hasWater, waterZ = GetWaterHeight(origin.x, origin.y, origin.z)
-			if IsEntityInWater(ped) or (hasWater and waterZ >= point.z) then return false end
-			SetEntityCoords(ped, origin.x, origin.y, point.z, false, false, false, false)
-			local corrected = GetEntityCoords(ped)
-			if corrected.z > origin.z or origin.z - corrected.z > 0.75 then
-				SetEntityCoordsNoOffset(ped, origin.x, origin.y, origin.z, true, true, true)
-				return false
-			end
-			SetEntityVelocity(ped, 0.0, 0.0, 0.0)
-			Volia.Logger.info(('Персонажа встановлено на локальну поверхню: x=%.3f, y=%.3f, поверхня z=%.3f.'):format(
-				origin.x, origin.y, point.z))
-			return true
-		end
-		Wait(0)
-	end
-	return false
-end
-
 local function settleSpawnOnGround(position, attempt)
 	local ped = PlayerPedId()
 	if ped == nil or ped == 0 or not DoesEntityExist(ped) then return false end
@@ -298,10 +268,13 @@ local function settleSpawnOnGround(position, attempt)
 	end
 
 	FreezeEntityPosition(ped, true)
+	local placed = Volia.Player.SpawnSurface.place(ped, isCurrent)
+	if not isCurrent() then return false end
 	local collisionDeadline = GetGameTimer() + 5000
 	while isCurrent() and (not HasCollisionLoadedAroundEntity(ped) or IsEntityWaitingForWorldCollision(ped))
 		and GetGameTimer() < collisionDeadline do
-		RequestCollisionAtCoord(position.x, position.y, position.z)
+		local location = GetEntityCoords(ped)
+		RequestCollisionAtCoord(location.x, location.y, location.z)
 		Wait(50)
 	end
 	if not isCurrent() or not HasCollisionLoadedAroundEntity(ped) or IsEntityWaitingForWorldCollision(ped) then
@@ -309,9 +282,9 @@ local function settleSpawnOnGround(position, attempt)
 		return false
 	end
 
-	placeSpawnOnNearbySurface(ped, isCurrent)
+	if not placed then Volia.Player.SpawnSurface.place(ped, isCurrent) end
 	if not isCurrent() then return false end
-	-- Keep normal physics after the local correction, including swimming and underwater spawns.
+	-- Після локального виправлення зберігаємо звичайну фізику, зокрема плавання та появу під водою.
 	FreezeEntityPosition(ped, false)
 	local settleDeadline = GetGameTimer() + 5000
 	local groundedFrames = 0
@@ -442,7 +415,8 @@ local function applyPendingSpawn()
 				TriggerServerEvent(
 					'volia:player:character:preview-ready',
 					previewCharacterId,
-					previewRequestId)
+					previewRequestId,
+					{x = spawnedPosition.x, y = spawnedPosition.y, z = spawnedPosition.z})
 			end
 		end)
 	end)
@@ -454,10 +428,10 @@ local function applyPendingSpawn()
 		reportPreviewSpawnFailure(position)
 		return
 	end
-	SetTimeout(15000, function()
+	SetTimeout(25000, function()
 		if activeSpawn ~= attempt or not isSpawning then return end
 		attempt.cancelled = true
-		Volia.Logger.error('Spawnmanager не підтвердив завершення спавну персонажа протягом 15 секунд.')
+		Volia.Logger.error('Spawnmanager не підтвердив завершення спавну персонажа протягом 25 секунд.')
 		reportPreviewSpawnFailure(position)
 	end)
 end
@@ -838,7 +812,7 @@ Volia.Player.Character.setOutfitPreview = function(outfit, expectedModel)
 	end
 end
 Volia.Player.Character.releasePreviewCamera = function(camera)
-	-- Finish the handoff before destroying the camera used by the preview.
+	-- Завершуємо передавання керування перед знищенням камери попереднього перегляду.
 	RenderScriptCams(false, false, 0, true, true)
 	DestroyCam(camera, false)
 	SetGameplayCamRelativeHeading(0.0)

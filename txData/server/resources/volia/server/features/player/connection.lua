@@ -27,7 +27,6 @@ local selectionPhaseTransitions = {
 	[selectionPhase.ENTERING_GAME] = { [selectionPhase.SELECTING] = true },
 }
 local previewRequestIntervalMilliseconds = 750
-local characterSpawnPositionTolerance = 25
 local selectionTransitionIntervalMilliseconds = 500
 local rejectedSelectionLogIntervalMilliseconds = 5000
 local appearanceUpdateRatePerSecond = 30
@@ -257,24 +256,15 @@ end
 ---@param playerSource number
 ---@param character table
 ---@return boolean
-local function isPlayerAtCharacterPosition(playerSource, character)
+local function isPlayerAtCharacterPosition(playerSource, character, confirmed)
 	if not Dimension.isPrivate(playerSource) then return false end
-
 	local ped = GetPlayerPed(playerSource)
 	if ped == nil or ped == 0 or not DoesEntityExist(ped) then return false end
-
-	local x = tonumber(character.positionX)
-	local y = tonumber(character.positionY)
-	local z = tonumber(character.positionZ)
-	if x == nil or y == nil or z == nil then return false end
-
-	local position = GetEntityCoords(ped)
-	if position == nil then return false end
-	local offsetX = position.x - x
-	local offsetY = position.y - y
-	local offsetZ = position.z - z
-	return offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ
-		<= characterSpawnPositionTolerance * characterSpawnPositionTolerance
+	local current = GetEntityCoords(ped)
+	if current == nil then return false end
+	local saved = {x = tonumber(character.positionX), y = tonumber(character.positionY), z = tonumber(character.positionZ)}
+	local position = {x = current.x, y = current.y, z = current.z}
+	return Volia.Player.SpawnPosition.validate(saved, position, confirmed), position
 end
 
 ---@param playerSource number
@@ -371,6 +361,8 @@ local function requestCharacterPreview(playerSource, connection, characterId, re
 
 	selection.previewRequestId = requestId
 	selection.previewPending = true
+	selection.confirmedSpawnPosition = nil
+	selection.confirmationPending = nil
 	selection.previewError = false
 	selection.appearanceDraft = nil
 	selection.previewGender = nil
@@ -387,7 +379,7 @@ local function requestCharacterPreview(playerSource, connection, characterId, re
 		return false
 	end
 
-	SetTimeout(20000, function()
+	SetTimeout(30000, function()
 		local currentSelection = selectionSessions[playerKey]
 		local currentConnection = PlayerConnection.get(playerSource)
 		if currentSelection ~= selection
@@ -628,7 +620,7 @@ RegisterNetEvent('volia:player:character:select', function(characterId, requestI
 	requestCharacterPreview(playerSource, connection, characterId, requestId)
 end)
 
-RegisterNetEvent('volia:player:character:preview-ready', function(characterId, requestId)
+RegisterNetEvent('volia:player:character:preview-ready', function(characterId, requestId, target)
 	local playerSource = source
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
@@ -643,16 +635,37 @@ RegisterNetEvent('volia:player:character:preview-ready', function(characterId, r
 		return
 	end
 	local character = findCharacter(connection, characterId)
-	if character == nil or not isPlayerAtCharacterPosition(playerSource, character) then
-		logSelectionRejection(playerSource, selection, 'preview-ready', 'спавн персонажа не підтверджено сервером')
+	local saved = character ~= nil and {x = tonumber(character.positionX), y = tonumber(character.positionY), z = tonumber(character.positionZ)} or nil
+	if not Volia.Player.SpawnPosition.validate(saved, target) then
+		logSelectionRejection(playerSource, selection, 'preview-ready', 'недопустима ціль стабілізації спавну')
 		return
 	end
-
-	selection.previewPending = false
-	selection.previewError = false
-	Volia.Logger.info(('Персонаж %s готовий до перегляду для гравця %s.'):format(
-		characterId, tostring(playerSource)))
-	publishCharacterSelection(playerSource, connection)
+	if selection.confirmationPending == requestId then return end
+	selection.confirmationPending = requestId
+	local attempts = 0
+	local function confirm()
+		if selectionSessions[tostring(playerSource)] ~= selection or not selection.previewPending
+			or selection.phase ~= selectionPhase.SELECTING or selection.previewRequestId ~= requestId
+			or selection.selectedCharacterId ~= characterId then return end
+		local valid, position = isPlayerAtCharacterPosition(playerSource, character, target)
+		if valid then
+			selection.confirmedSpawnPosition = position
+			selection.confirmationPending = nil
+			selection.previewPending = false
+			selection.previewError = false
+			Volia.Logger.info(('Персонаж %s готовий до перегляду для гравця %s.'):format(characterId, tostring(playerSource)))
+			publishCharacterSelection(playerSource, connection)
+			return
+		end
+		attempts = attempts + 1
+		if attempts < 30 then SetTimeout(100, confirm) return end
+		selection.confirmationPending = nil
+		selection.previewPending = false
+		selection.previewError = true
+		logSelectionRejection(playerSource, selection, 'preview-ready', 'позиція спавну не синхронізувалася із сервером')
+		publishCharacterSelection(playerSource, connection)
+	end
+	confirm()
 end)
 
 RegisterNetEvent('volia:player:character:preview-failed', function(characterId, requestId)
@@ -712,7 +725,8 @@ RegisterNetEvent('volia:player:character:play', function(characterId)
 		rejectPlay('персонаж ще не готовий до гри', true)
 		return
 	end
-	if not isPlayerAtCharacterPosition(playerSource, character) then
+	if selection.confirmedSpawnPosition == nil
+		or not isPlayerAtCharacterPosition(playerSource, character, selection.confirmedSpawnPosition) then
 		selection.previewError = true
 		publishCharacterSelection(playerSource, connection)
 		logSelectionRejection(playerSource, selection, 'play', 'спавн не підтверджений серверною позицією')
@@ -727,6 +741,7 @@ RegisterNetEvent('volia:player:character:play', function(characterId)
 
 	selectionSessions[tostring(playerSource)] = nil
 	State.setUiScreen(playerSource, nil)
+	TriggerEvent('volia:player:character:playing', playerSource, characterId)
 	Volia.Logger.info(('Гравець %s увійшов у гру персонажем %s.'):format(
 		tostring(playerSource), characterId))
 end)

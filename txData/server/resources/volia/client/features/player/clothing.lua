@@ -6,7 +6,7 @@ local itemCodes = {}
 local previewOutfit
 local previewModel
 
--- Local editor presentation only. nil restores the real equipped outfit; {} shows underwear.
+-- Лише локальне відображення редактора. nil повертає справжній одяг; {} показує білизну.
 function Clothing.setPreview(outfit, model)
 	previewOutfit = outfit
 	previewModel = model

@@ -11,6 +11,7 @@ internal static class ServiceCollectionExtensions
 		return services
 		.AddSaveAppearance()
 		.AddChangeGender()
-		.AddCompleteCreation();
+		.AddCompleteCreation()
+		.AddScoped<SavePositions.CharacterPositionsSaveUseCase>();
 	}
 }

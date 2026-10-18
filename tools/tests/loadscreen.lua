@@ -1,13 +1,17 @@
--- Run from the repository root with Lua 5.3+ (or fengari-node-cli).
+-- Запускайте з кореня репозиторію через Lua 5.3+ (або fengari-node-cli).
 local function fixture()
   local events, callbacks = {}, {}
   local closed, nativeClosed = 0, 0
+  local messages = {}
   Volia = {Logger={info=function() end,warn=function() end,error=error}}
   RegisterNetEvent=function(name,callback) events[name]=callback end
   AddEventHandler=RegisterNetEvent
   RegisterNUICallback=function(name,callback) callbacks[name]=callback end
-  CreateThread=function() end -- Frame loop is unrelated to readiness transitions.
-  SendNUIMessage=function() end
+  CreateThread=function() end -- Цикл кадрів не впливає на переходи готовності.
+  SendNUIMessage=function(message)
+    messages[#messages+1]=message
+    assert(message.visible == (closed > 0), "NUI must stay hidden until the loadscreen closes")
+  end
   SetNuiFocus=function() end
   DisplayRadar=function() end
   ShutdownLoadingScreen=function() nativeClosed=nativeClosed+1 end
@@ -16,7 +20,11 @@ local function fixture()
   local function screen(id,data) events['volia:ui:screen:changed']({id=id,data=data}) end
   local function displayed(id) callbacks['ui-screen-displayed']({screenId=id},function() end) end
   local function emit(kind) events['volia:player:character:'..kind]() end
-  local function count() assert(closed==nativeClosed); return closed end
+  local function count()
+    assert(closed==nativeClosed)
+    if closed > 0 then assert(messages[#messages].visible == true, "Closing the loadscreen must reveal NUI") end
+    return closed
+  end
   return screen,displayed,emit,count
 end
 local selection={characters={{id='test'}}}

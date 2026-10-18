@@ -489,7 +489,7 @@ function Appearance.applyTattoos(codes, ped)
 	return true
 end
 
--- Reused by character creation and future barber editors; counts come from this game build.
+-- Спільне для створення персонажа й майбутніх редакторів у перукарнях; кількості беремо з поточної збірки гри.
 function Appearance.getStandardCatalogs(model, ped, gender)
 	if GetEntityModel(ped) ~= GetHashKey(model) then return nil end
 	local catalogs = {

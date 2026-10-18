@@ -293,7 +293,18 @@ public sealed class Character : Inventory
 	public void UpdatePosition(CharacterPosition position, DateTimeOffset now)
 	{
 		Position = position;
+		HasPositionChanges = true;
 		UpdatedAt = now;
+	}
+
+	internal bool HasPositionChanges { get; private set; }
+
+	internal void AcceptPositionChanges(CharacterPosition savedPosition)
+	{
+		if (Position == savedPosition)
+		{
+			HasPositionChanges = false;
+		}
 	}
 
 	/// <summary>

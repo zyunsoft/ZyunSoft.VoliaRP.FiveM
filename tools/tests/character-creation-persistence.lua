@@ -100,7 +100,7 @@ local requestsAfterPermanentError=#requests
 tick()
 assert(#requests==requestsAfterPermanentError and fresh.dirty,
   'Permanent validation errors must retain edits without automatic retry loops')
--- Exercise the actual editor transition while an older session finishes saving.
+-- Перевіряємо справжній перехід редактора, поки попередня сесія завершує збереження.
 local phases={SELECTING='selection',CREATING='creating',EDITING='editing'}
 local transitionCharacter={id='transition',gender=1,status=1}
 local transitionSelection={phase='selection',selectedCharacterId='transition',creationPersistence={character=transitionCharacter}}

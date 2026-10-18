@@ -9,9 +9,9 @@ export interface AppearancePreviewFrame {
 	imageStyle: string;
 }
 
-// Register photos by gender, catalog and stable option code (for example gta:base:3).
-// A photo uses { src }; a sprite also supplies its pixel crop and atlas dimensions.
-// Both renderers use these same definitions: the selected control and the modal cards.
+// Реєструйте фото за статтю, каталогом і сталим кодом варіанта (наприклад gta:base:3).
+// Для фото достатньо { src }; для спрайта також потрібні межі обрізання в пікселях і розміри атласу.
+// Ці визначення спільні для вибраного елемента керування та карток у модальному вікні.
 export const appearancePreviews: Record<1 | 2, Record<string, Record<string, AppearancePreview>>> = { 1: {}, 2: {} };
 
 export function getAppearancePreview(gender: 1 | 2, catalog: string, value: string): AppearancePreviewFrame | null {

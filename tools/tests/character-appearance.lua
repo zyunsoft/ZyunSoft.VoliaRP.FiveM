@@ -107,15 +107,20 @@ HasCollisionLoadedAroundEntity = function() return true end
 RequestCollisionAtCoord = noop
 local entityFrozen = false
 FreezeEntityPosition = function(_, frozen) entityFrozen = frozen end
-GetEntityCoords = function() return {x=1,y=2,z=3} end
+local positionZ = 3
+GetEntityCoords = function() return {x=1,y=2,z=positionZ} end
 local forcedPlacements = 0
 local waterPlacements = 0
 local shapeHit, inWater, hasWater, waterZ = true, false, false, 0
 local shapeQueries = 0
 IsEntityInWater = function() return inWater end
 GetWaterHeight = function() return hasWater, waterZ end
+GetGroundZFor_3dCoord = function() return false, 0 end
+ClearPedTasksImmediately = noop
+SetFocusPosAndVel = noop
+ClearFocus = noop
 StartShapeTestLosProbe = function(x1,y1,z1,x2,y2,z2,flags,ped)
-  assert(x1==x2 and y1==y2 and z1-z2==1.5 and flags==17 and ped==7,
+  assert(x1==x2 and y1==y2 and z1-z2>=10000 and flags==17 and ped==7,
     'Floor probing must stay local and vertical, preserving horizontal coordinates')
   shapeQueries=shapeQueries+1
   return 1
@@ -127,8 +132,9 @@ SetEntityCoords = function(ped,x,y,z,_,_,_,clearArea)
   forcedPlacements=forcedPlacements+1
 end
 SetEntityCoordsNoOffset = function(ped,x,y,z)
-  assert(ped==7 and x==1 and y==2 and z==waterZ and inWater,
+  assert(ped==7 and x==1 and y==2 and z==waterZ and hasWater,
     'Surfacing must preserve horizontal coordinates and require the ped to actually be in water')
+  positionZ=z
   waterPlacements=waterPlacements+1
 end
 SetEntityVelocity = noop
@@ -184,6 +190,7 @@ ClearPedProp = noop
 GetPedPropIndex = function() return -1 end
 
 dofile(root .. 'client/features/player/clothing.lua')
+dofile(root .. 'client/features/player/spawn-surface.lua')
 dofile(root .. 'client/features/player/character.lua')
 Volia.UI = {registerScreen=function(_, screen) selectionPresentation=screen end}
 RegisterNUICallback = noop
@@ -337,7 +344,7 @@ deliver(delayedEcho)
 assert(lastHairColor == 12,
   'An older server echo must not overwrite a newer local appearance preview draft')
 
--- Server acknowledgements must not roll the ped back or apply incomplete face data.
+-- Серверні підтвердження не мають повертати попередній стан персонажа чи застосовувати неповні дані обличчя.
 local originalFaceFromValues = Volia.Player.Appearance.faceFromValues
 Volia.Player.Appearance.faceFromValues = function(values)
   return {appearanceHeadShapeFirstId=values[1], appearanceHeadShapeSecondId=values[2], appearanceNoseWidth=values[3]}
@@ -451,6 +458,7 @@ assert(not Volia.Player.Character.isSpawning(), 'Landing failure must release th
 assert(forcedPlacements == beforeMissingFloor, 'Missing ground must not trigger relocation to a distant fallback')
 exports.spawnmanager.spawnPlayer = function(_,_,callback) callback() end
 local function spawnScenario(id)
+  positionZ=3
   handlers['volia:player:character:spawn']({x=1,y=2,z=3,heading=0,spawnId=id,previewRequestId=23,previewCharacterId='test'})
 end
 inWater=true
@@ -471,11 +479,12 @@ waterZ=2.2
 spawnScenario('surface-water')
 assert(forcedPlacements==beforeMissingFloor, 'A floor below the water level must not become a forced spawn target')
 waterZ=6
+local beforeDryInteriorWater=waterPlacements
 spawnScenario('dry-underwater-interior')
-assert(waterPlacements==1, 'Dry underwater interiors must not be moved to the water surface')
+assert(waterPlacements==beforeDryInteriorWater, 'Dry underwater interiors must not be moved to the water surface')
 waterZ=1
 spawnScenario('bridge-over-water')
-assert(forcedPlacements==beforeMissingFloor+1, 'A local bridge floor above water must remain a valid surface')
+assert(forcedPlacements==beforeMissingFloor+2, 'A local bridge floor above water must remain a valid surface')
 Volia.Player.Appearance.applyHair = originalApplyHair
 Volia.Player.Appearance.applyFace = originalApplyFace
 Volia.Player.Clothing.applySlot = originalApplySlot

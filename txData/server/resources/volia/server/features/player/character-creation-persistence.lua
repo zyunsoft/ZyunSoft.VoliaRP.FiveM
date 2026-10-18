@@ -72,7 +72,7 @@ drain = function(entry)
 			error = { message = 'Сервіс повернув некоректну відповідь збереження персонажа.' }
 		end
 		if error == nil then
-			-- Optional layers are omitted from JSON when removed; clear their cached values too.
+			-- Видалені необов’язкові шари відсутні в JSON; їхні кешовані значення також потрібно очистити.
 			for _, field in ipairs(Volia.Player.State.getCharacterAppearanceFields()) do
 				entry.character[field] = response[field]
 			end
@@ -127,7 +127,7 @@ function Persistence.flush(entry, callback)
 		local pending = entry.pending
 		entry.dirty = false
 		entry.pending = nil
-		-- Coalesce autosaves while HTTP is in flight; retain explicit transition jobs.
+		-- Об’єднуємо автозбереження під час HTTP-запиту, зберігаючи явні завдання переходів.
 		local last = entry.jobs[#entry.jobs]
 		if last ~= nil and last.action == 'appearance' and last.callback == nil then
 			last.body = pending

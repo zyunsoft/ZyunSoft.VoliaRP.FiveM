@@ -20,6 +20,14 @@ local function invokeScreenCallback(callback, screen, stage, screenId)
 	return success
 end
 
+local function sendCurrentScreen(screen)
+	SendNUIMessage({
+		type = 'ui:screen',
+		payload = screen,
+		visible = loadscreenClosed,
+	})
+end
+
 local function closeLoadscreenWhenReady()
 	if loadscreenClosed or not screenDisplayed or type(currentScreen) ~= 'table' then return end
 
@@ -32,15 +40,9 @@ local function closeLoadscreenWhenReady()
 	ShutdownLoadingScreen()
 	ShutdownLoadingScreenNui()
 	loadscreenClosed = true
+	sendCurrentScreen(currentScreen)
 	Volia.Logger.info(('Закрито лоадскрін: екран=%s, персонаж готовий=%s, помилка=%s.'):format(
 		currentScreen.id, tostring(characterSpawned), tostring(characterFailed or previewFailed)))
-end
-
-local function sendCurrentScreen(screen)
-	SendNUIMessage({
-		type = 'ui:screen',
-		payload = screen,
-	})
 end
 
 local function applyScreen(screen)

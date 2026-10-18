@@ -9,7 +9,6 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		return services
-			.AddSingleton<CharacterCache>()
 			.AddScoped<ICharacterRepository, CharacterPersistence>();
 	}
 }

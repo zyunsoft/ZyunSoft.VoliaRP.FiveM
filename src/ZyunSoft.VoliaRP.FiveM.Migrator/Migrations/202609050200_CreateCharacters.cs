@@ -43,6 +43,7 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 			.WithColumn("position_y").AsDouble().NotNullable()
 			.WithColumn("position_z").AsDouble().NotNullable()
 			.WithColumn("position_heading").AsDouble().NotNullable()
+			.WithColumn("position_observed_at").AsInt64().NotNullable().WithDefaultValue(0)
 			.WithColumn("appearance_head_shape_first_id").AsInt32().NotNullable()
 			.WithColumn("appearance_head_shape_second_id").AsInt32().NotNullable()
 			.WithColumn("appearance_head_shape_third_id").AsInt32().NotNullable()
@@ -135,6 +136,7 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 			ADD CONSTRAINT ck_characters_gender CHECK (gender IN (1, 2)),
 			ADD CONSTRAINT ck_characters_status CHECK (status IN (1, 2)),
 			ADD CONSTRAINT ck_characters_heading CHECK (position_heading >= 0 AND position_heading < 360),
+			ADD CONSTRAINT ck_characters_position_observed_at CHECK (position_observed_at >= 0),
 			ADD CONSTRAINT ck_characters_appearance_indices CHECK (
 				appearance_head_shape_first_id BETWEEN 0 AND 45
 				AND appearance_head_shape_second_id BETWEEN 0 AND 45

@@ -14,7 +14,9 @@ import { characterCreationModule } from './screens/character-creation/character-
 Alpine.plugin(persist);
 
 const application = new UiApplication([characterSelectionModule, characterCreationModule]);
-document.getElementById('app')!.innerHTML = applicationTemplate;
+const applicationHost = document.getElementById('app')!;
+applicationHost.style.visibility = typeof GetParentResourceName === 'function' ? 'hidden' : 'visible';
+applicationHost.innerHTML = applicationTemplate;
 registerUiApplication(application);
 Alpine.start();
 
@@ -54,7 +56,7 @@ const postNui = (endpoint: string, payload: unknown = {}): void => {
 	}).catch((error: unknown) => console.error(`NUI callback '${endpoint}' failed.`, error));
 };
 
-window.addEventListener('message', (event: MessageEvent<{ type?: string; payload?: unknown }>) => {
+window.addEventListener('message', (event: MessageEvent<{ type?: string; payload?: unknown; visible?: boolean }>) => {
 	if (event.data?.type !== 'ui:screen') {
 		return;
 	}
@@ -64,6 +66,7 @@ window.addEventListener('message', (event: MessageEvent<{ type?: string; payload
 
 	try {
 		application.screens.applyServerState(state);
+		applicationHost.style.visibility = event.data.visible === false ? 'hidden' : 'visible';
 		if (screenId !== null) {
 			requestAnimationFrame(() => {
 				requestAnimationFrame(() => postNui('ui-screen-displayed', { screenId }));

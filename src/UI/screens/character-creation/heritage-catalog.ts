@@ -9,8 +9,8 @@ export interface HeritageOption {
 	imageStyle: string;
 }
 
-// Portrait bounds in the original 1920 × 1080 atlases, excluding padding and credits.
-// Each crop fits proportionally inside a centered square without exposing adjacent portraits.
+// Межі портретів в оригінальних атласах 1920 × 1080 без відступів і підписів авторів.
+// Кожен фрагмент пропорційно вписується в центр квадрата, не захоплюючи сусідні портрети.
 type HeritagePortrait = readonly [id: number, label: string, x: number, y: number, width: number, height: number];
 
 const mothers: HeritagePortrait[] = [

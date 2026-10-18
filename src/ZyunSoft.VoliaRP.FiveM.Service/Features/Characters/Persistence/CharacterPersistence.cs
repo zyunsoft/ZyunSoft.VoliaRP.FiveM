@@ -1,5 +1,8 @@
+using Dapper;
+
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
@@ -19,13 +22,23 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
 internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
-	CharacterCache characterCache,
 	ILensRepository lensRepository,
 	IClothingBackpackRepository backpackRepository,
 	IClothingOutfitRepository outfitRepository,
 	IClothingRepository clothingRepository)
 	: InventoryPersistenceBase(dataSource, transaction), ICharacterRepository
 {
+	private const string SavePositionsSql = """
+		UPDATE characters AS character
+		SET position_x = position.x, position_y = position.y, position_z = position.z,
+			position_heading = position.heading, position_observed_at = position.observed_at, updated_at = GREATEST(character.updated_at, @Now)
+		FROM unnest(@Ids::uuid[], @Xs::double precision[], @Ys::double precision[],
+			@Zs::double precision[], @Headings::double precision[], @ObservedAt::bigint[]) AS position(id, x, y, z, heading, observed_at)
+		WHERE character.item_id = position.id AND character.status = 2
+			AND character.position_observed_at < position.observed_at
+		RETURNING character.item_id;
+		""";
+
 	private const string SelectFields = """
 		item_id AS Id,
 		first_name AS FirstName,
@@ -298,10 +311,11 @@ internal sealed class CharacterPersistence(
 			last_name = @LastName,
 			gender = @Gender,
 			status = @Status,
-			position_x = @PositionX,
-			position_y = @PositionY,
-			position_z = @PositionZ,
-			position_heading = @PositionHeading,
+			position_x = CASE WHEN @HasPositionChanges THEN @PositionX ELSE position_x END,
+			position_y = CASE WHEN @HasPositionChanges THEN @PositionY ELSE position_y END,
+			position_z = CASE WHEN @HasPositionChanges THEN @PositionZ ELSE position_z END,
+			position_heading = CASE WHEN @HasPositionChanges THEN @PositionHeading ELSE position_heading END,
+			position_observed_at = CASE WHEN @HasPositionChanges THEN GREATEST(position_observed_at, (extract(epoch FROM @UpdatedAt::timestamptz) * 1000)::bigint) ELSE position_observed_at END,
 			appearance_head_shape_first_id = @AppearanceHeadShapeFirstId,
 			appearance_head_shape_second_id = @AppearanceHeadShapeSecondId,
 			appearance_head_shape_third_id = @AppearanceHeadShapeThirdId,
@@ -374,9 +388,23 @@ internal sealed class CharacterPersistence(
 			appearance_chest_hair_secondary_color_code = @AppearanceChestHairSecondaryColorCode,
 			appearance_chest_hair_opacity = @AppearanceChestHairOpacity,
 			appearance_tattoo_codes = @AppearanceTattooCodes,
-			updated_at = @UpdatedAt
+			updated_at = GREATEST(updated_at, @UpdatedAt)
 		WHERE item_id = @Id;
 		""";
+
+	public Task<IReadOnlyList<Guid>> SavePositionsAsync(IReadOnlyList<CharacterPositionUpdate> positions, DateTimeOffset now, CancellationToken cancellationToken = default)
+	{
+		return QueryManyAsync<Guid>(SavePositionsSql, new
+		{
+			Ids = positions.Select(item => item.CharacterId).ToArray(),
+			Xs = positions.Select(item => item.Position.X).ToArray(),
+			Ys = positions.Select(item => item.Position.Y).ToArray(),
+			Zs = positions.Select(item => item.Position.Z).ToArray(),
+			Headings = positions.Select(item => item.Position.Heading).ToArray(),
+			ObservedAt = positions.Select(item => item.ObservedAtUnixMilliseconds).ToArray(),
+			Now = now,
+		}, cancellationToken);
+	}
 
 	public async Task<Character?> FindByIdAsync(
 		Guid id,
@@ -387,27 +415,10 @@ internal sealed class CharacterPersistence(
 			throw new ArgumentException("Ідентифікатор персонажа не може бути порожнім.", nameof(id));
 		}
 
-		if (UnitOfWork.Connection is null)
-		{
-			CharacterModel? cachedModel = await characterCache.FindAsync(id, cancellationToken);
-			if (cachedModel is not null)
-			{
-				return await RestoreInventoryAsync(cachedModel.ToDomain(), cancellationToken);
-			}
-		}
-
 		CharacterModel? model = await QuerySingleOrDefaultAsync<CharacterModel>(
 			FindSql,
 			new { Id = id },
 			cancellationToken);
-		if (model is not null)
-		{
-			if (UnitOfWork.Connection is null)
-			{
-				await characterCache.StoreAsync(model, cancellationToken);
-			}
-		}
-
 		return model is null
 			? null
 			: await RestoreInventoryAsync(model.ToDomain(), cancellationToken);
@@ -425,7 +436,6 @@ internal sealed class CharacterPersistence(
 				InsertSql,
 				model,
 				transactionCancellationToken);
-			UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
 		}, cancellationToken);
 	}
 
@@ -469,13 +479,19 @@ internal sealed class CharacterPersistence(
 		return ExecuteInTransactionAsync(async (connection, databaseTransaction, transactionCancellationToken) =>
 		{
 			CharacterModel model = CharacterModel.FromDomain(character);
+			DynamicParameters parameters = new(model);
+			parameters.Add("HasPositionChanges", character.HasPositionChanges);
 			var affectedRows = await ExecuteAsync(
 				UpdateSql,
-				model,
+				parameters,
 				transactionCancellationToken);
 			if (affectedRows > 0)
 			{
-				UnitOfWork.RegisterPostCommit(() => characterCache.StoreAsync(model, CancellationToken.None));
+				UnitOfWork.RegisterPostCommit(() =>
+				{
+					character.AcceptPositionChanges(new(model.PositionX, model.PositionY, model.PositionZ, model.PositionHeading));
+					return Task.CompletedTask;
+				});
 			}
 		}, cancellationToken);
 	}

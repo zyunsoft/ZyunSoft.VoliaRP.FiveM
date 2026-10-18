@@ -23,6 +23,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 RouteBindingChecks.Run();
+await PositionChecks.RunAsync(args.Contains("--position-database-check"));
 foreach (string valid in new[] { "Тарас", "Леся", "Лук’ян", "Марія-Анна", "Ґалаґан", "Ілля", "Ївга", "Єва" })
     Check(new CharacterName(valid, "Шевченко").FirstName == valid, "Ukrainian names must be accepted");
 foreach (string invalid in new[] { "Taras", "Ъван", "Ёва", "Эва", "Ыва", "Іван1", "-Іван", "Іван-", "Іван--Петро", "Іван Петро", new string('а', 65) })
@@ -33,7 +34,7 @@ foreach (string invalid in new[] { "Taras", "Ъван", "Ёва", "Эва", "Ы�
     catch (CharacterNameInvalidException) { }
 }
 var now = DateTimeOffset.UtcNow;
-// User construction belongs to its feature; reflection is confined to fixture setup.
+// Створення користувача належить його функціональному модулю; рефлексія використовується лише для підготовки тестових даних.
 var data = (UserData)Activator.CreateInstance(typeof(UserData), BindingFlags.Instance | BindingFlags.NonPublic,
     null, ["test-fivem", "test-license", "test-discord", now, now], null)!;
 var user = (User)Activator.CreateInstance(typeof(User), BindingFlags.Instance | BindingFlags.NonPublic,
@@ -103,9 +104,10 @@ sealed class Transaction : IUnitOfWork
     public Task ExecuteAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
     public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken = default) => operation(cancellationToken);
 }
-sealed class Repository : ICharacterRepository
+class Repository : ICharacterRepository
 {
     public int Saves { get; private set; }
+    public virtual Task<IReadOnlyList<Guid>> SavePositionsAsync(IReadOnlyList<ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.CharacterPositionUpdate> positions, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task SaveAsync(Character character, CancellationToken cancellationToken = default) { Saves++; return Task.CompletedTask; }
     public Task<Character?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task CreateAsync(Character character, CancellationToken cancellationToken = default) => throw new NotSupportedException();

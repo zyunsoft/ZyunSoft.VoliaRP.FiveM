@@ -15,7 +15,10 @@ internal static class RouteBindingChecks
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddControllers(options => options.Conventions.Add(convention)).AddApplicationPart(assembly);
         using var provider = builder.Services.BuildServiceProvider();
-        var actions = provider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
+        var allActions = provider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
+        if (allActions.Count(action => action.AttributeRouteInfo?.Template == "api/fivem/server/characters/positions") != 1)
+            throw new InvalidOperationException("The server position batch route must be discovered");
+        var actions = allActions
             .Where(action => action.AttributeRouteInfo?.Template?.Contains("/creation/", StringComparison.Ordinal) == true).ToArray();
         if (actions.Length != 3) throw new InvalidOperationException("All three creation routes must be discovered");
         foreach (var action in actions)

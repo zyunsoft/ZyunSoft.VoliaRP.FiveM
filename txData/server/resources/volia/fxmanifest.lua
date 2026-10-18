@@ -17,12 +17,14 @@ shared_scripts {
 	'shared/player/character.lua',
 	'shared/world/weather.lua',
 	'shared/world/time.lua',
+	'shared/world/water-surfaces.lua',
 }
 
 server_scripts {
 	'server/core/player/state.lua',
 	'server/core/player/character-appearance.lua',
 	'server/core/player/dimension.lua',
+	'server/core/player/spawn-position.lua',
 	'server/core/service/init.lua',
 	'server/core/service/config.lua',
 	'server/core/service/errors.lua',
@@ -41,6 +43,7 @@ server_scripts {
 	'server/core/service/events/runner.lua',
 	'server/features/player/character-creation-persistence.lua',
 	'server/features/player/connection.lua',
+	'server/features/player/character-position-persistence.lua',
 	'server/features/synchronization/time.lua',
 	'server/features/synchronization/weather.lua',
 	'server/features/synchronization/forecast.lua',
@@ -52,6 +55,7 @@ client_scripts {
 	'client/features/player/appearance.lua',
 	'client/features/player/clothing.lua',
 	'client/features/player/clothing/catalog.lua',
+	'client/features/player/spawn-surface.lua',
 	'client/features/player/character.lua',
 	'client/features/synchronization/time.lua',
 	'client/features/synchronization/weather.lua',

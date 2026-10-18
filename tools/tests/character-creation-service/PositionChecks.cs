@@ -1,0 +1,87 @@
+using System.Reflection;
+using Dapper;
+using Npgsql;
+using Microsoft.Extensions.Logging.Abstractions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.SavePositions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
+using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
+
+internal static class PositionChecks
+{
+    internal static async Task RunAsync(bool database)
+    {
+        var repository = new PositionRepository();
+        var useCase = new CharacterPositionsSaveUseCase(repository, TimeProvider.System);
+        long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var first = new CharacterPositionUpdate(Guid.NewGuid(), new(1, 2, -3, 359), observedAt);
+        if ((await useCase.ExecuteAsync([])).Count != 0 || repository.Calls != 0) throw new InvalidOperationException("Empty batches must not write");
+        await useCase.ExecuteAsync([first, new(Guid.NewGuid(), new(4, 5, 6, 0), observedAt)]);
+        if (repository.Calls != 1 || repository.Count != 2) throw new InvalidOperationException("A batch must be saved with one repository call");
+        foreach (var invalid in new CharacterPositionUpdate[][] { [first, first], [new(Guid.Empty, first.Position, observedAt)], Enumerable.Repeat(first, 4097).ToArray(), [first with { ObservedAtUnixMilliseconds = 0 }], [first with { ObservedAtUnixMilliseconds = observedAt + 120000 }] })
+        {
+            try { await useCase.ExecuteAsync(invalid); throw new InvalidOperationException("Invalid batch accepted"); }
+            catch (CharacterPositionInvalidException) { }
+        }
+        foreach (double invalid in new[] {double.NaN, double.PositiveInfinity, double.NegativeInfinity})
+        {
+            try { _ = new CharacterPosition(invalid, 1, 2, 0); throw new InvalidOperationException("Non-finite coordinate accepted"); }
+            catch (CharacterPositionInvalidException) { }
+        }
+        if (!database) return;
+        string connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Postgres") ?? throw new InvalidOperationException("Database connection not configured");
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        var transaction = new PostgreSqlTransaction(dataSource, NullLogger<PostgreSqlTransaction>.Instance);
+        var assembly = typeof(Character).Assembly;
+        Type characterType = assembly.GetType("ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence.CharacterPersistence", true)!;
+        var persistence = (ICharacterRepository)Activator.CreateInstance(characterType, [dataSource, transaction, null, null, null, null])!;
+        string insertSql = (string)characterType.GetField("InsertSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
+        string updateSql = (string)characterType.GetField("UpdateSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
+        var map = typeof(CharacterModel).GetMethod("FromDomain", BindingFlags.NonPublic | BindingFlags.Static, [typeof(Character)])!;
+        await transaction.ExecuteAsync(async token =>
+        {
+            var connection = transaction.Connection!;
+            await connection.ExecuteAsync("CREATE TEMP TABLE characters (LIKE public.characters INCLUDING DEFAULTS) ON COMMIT DROP;", transaction: transaction.Transaction);
+            var (ready, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Male), CharacterGender.Male, new ClothingOutfit(), DateTimeOffset.UtcNow);
+            ready.CompleteCreation(DateTimeOffset.UtcNow);
+            var (creating, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Female), CharacterGender.Female, new ClothingOutfit(), DateTimeOffset.UtcNow);
+            var stale = (CharacterModel)map.Invoke(null, [ready])!;
+            await connection.ExecuteAsync(insertSql, stale, transaction.Transaction);
+            await connection.ExecuteAsync(insertSql, (CharacterModel)map.Invoke(null, [creating])!, transaction.Transaction);
+            var savedIds = await persistence.SavePositionsAsync([new(ready.Id, new(10,20,30,45), observedAt), new(creating.Id, new(11,22,33,44), observedAt), new(Guid.NewGuid(), new(1,1,1,1), observedAt)], DateTimeOffset.UtcNow, token);
+            if (savedIds.Count != 1 || savedIds[0] != ready.Id) throw new InvalidOperationException("Only existing Ready characters may be updated");
+            var newer = await persistence.SavePositionsAsync([new(ready.Id, new(11,20,30,45), observedAt + 1)], DateTimeOffset.UtcNow, token);
+            if (newer.Count != 1 || newer[0] != ready.Id) throw new InvalidOperationException("A newer observation must be accepted");
+            var late = await persistence.SavePositionsAsync([new(ready.Id, new(999,999,999,90), observedAt - 1)], DateTimeOffset.UtcNow, token);
+            if (late.Count != 0) throw new InvalidOperationException("Late packets must not overwrite newer coordinates");
+            var repeated = await persistence.SavePositionsAsync([new(ready.Id, new(999,999,999,90), observedAt + 1)], DateTimeOffset.UtcNow, token);
+            if (repeated.Count != 0) throw new InvalidOperationException("Retries must not overwrite an already accepted observation");
+            var parameters = new DynamicParameters(stale);
+            parameters.Add("HasPositionChanges", false);
+            await connection.ExecuteAsync(updateSql, parameters, transaction.Transaction);
+            double x = await connection.QuerySingleAsync<double>("SELECT position_x FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
+            if (x != 11) throw new InvalidOperationException("Appearance saves must not roll back a batch position");
+            string findSql = (string)characterType.GetField("FindSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
+            var current = await connection.QuerySingleAsync<CharacterModel>(findSql, new {ready.Id}, transaction.Transaction);
+            if (current.PositionX != 11 || current.FirstName != stale.FirstName)
+                throw new InvalidOperationException("A complete character read must include the latest saved position");
+            parameters.Add("HasPositionChanges", true);
+            await connection.ExecuteAsync(updateSql, parameters, transaction.Transaction);
+            x = await connection.QuerySingleAsync<double>("SELECT position_x FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
+            if (x != stale.PositionX) throw new InvalidOperationException("An explicit domain position change must remain supported");
+            var beforeTeleport = await persistence.SavePositionsAsync([new(ready.Id, new(999,999,999,90), observedAt - 1)], DateTimeOffset.UtcNow, token);
+            if (beforeTeleport.Count != 0) throw new InvalidOperationException("A late packet must not undo an explicit position change");
+            await persistence.SaveAsync(creating, token);
+        });
+        Console.WriteLine("PASS: PostgreSQL batch updates, confirmed IDs, late/repeated packet rejection, Ready-only filtering, appearance isolation, explicit position updates (temporary tables only)");
+    }
+    private sealed class PositionRepository : Repository
+    {
+        public int Calls, Count;
+        public override Task<IReadOnlyList<Guid>> SavePositionsAsync(IReadOnlyList<CharacterPositionUpdate> positions, DateTimeOffset now, CancellationToken cancellationToken = default)
+        { Calls++; Count = positions.Count; return Task.FromResult<IReadOnlyList<Guid>>(positions.Select(item => item.CharacterId).ToArray()); }
+    }
+}

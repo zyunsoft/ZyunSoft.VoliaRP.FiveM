@@ -6,7 +6,7 @@ local CharacterAppearance = Volia.Player.CharacterAppearance or {}
 Volia.Player.CharacterAppearance = CharacterAppearance
 
 local defaultHeritageByGender = {
-	-- Mirrors CharacterAppearances.DefaultFor in the service.
+	-- Відповідає CharacterAppearances.DefaultFor у сервісі.
 	[1] = 0,
 	[2] = 21,
 }

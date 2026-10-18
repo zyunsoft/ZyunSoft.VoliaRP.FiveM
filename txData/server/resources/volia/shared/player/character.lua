@@ -14,7 +14,7 @@ Volia.Player.CharacterModels = {
 
 local Catalog = {}
 
--- Stable GTA hairstyle identity: collection name plus its local drawable index.
+-- Сталий ідентифікатор зачіски GTA: назва колекції та локальний індекс моделі.
 function Catalog.hairCode(collection, index)
 	return ('gta:%s:%s'):format(collection == '' and 'base' or collection, tostring(index))
 end
@@ -27,9 +27,9 @@ function Catalog.parseHairCode(code)
 	return collection == 'base' and '' or collection, index
 end
 
--- Official Gunrunning variants repeat earlier silhouettes. Keep their codes valid,
--- but expose one choice per silhouette in editors. Never filter custom collections.
--- Reference: https://forum.cfx.re/t/4794727/12 (tested drawable pairs).
+-- Офіційні варіанти Gunrunning повторюють попередні силуети. Зберігаємо підтримку їхніх кодів,
+-- але в редакторах показуємо один варіант кожного силуету. Власні колекції не фільтруємо.
+-- Джерело: https://forum.cfx.re/t/4794727/12 (перевірені пари моделей).
 local repeatedHairDrawables = {
 	mp_m_freemode_01 = {},
 	mp_f_freemode_01 = {},

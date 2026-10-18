@@ -324,7 +324,7 @@ function State.setUiScreen(playerSource, screenId, data)
 		id = screenId,
 		data = data,
 	}
-	-- Keep only the screen ID in replicated state; full screen data goes to its owner.
+	-- У синхронізованому стані зберігаємо лише ідентифікатор екрана; повні дані отримує його власник.
 	if not State.set(playerSource, stateKeys.UI_SCREEN, { id = screenId }, true) then return false end
 	uiScreens[playerSource] = screen
 	TriggerClientEvent('volia:ui:screen:changed', playerSource, screen)
@@ -367,7 +367,7 @@ local function copyFields(source, fields)
 	return result
 end
 
--- State bags serve streamed players; the owner receives one complete revision.
+-- Стан синхронізується для гравців у зоні завантаження; власник отримує одну повну ревізію.
 local function publishVisualCore(playerSource, player, core)
 	player.state:set(composeKey(stateKeys.CHARACTER_VISUAL_CORE), core, true)
 	local values = {}

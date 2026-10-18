@@ -1,6 +1,7 @@
 using System.Text.Json;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Outfits;
 
@@ -19,8 +20,14 @@ internal static class StarterOutfitCatalog
 		return JsonSerializer.Deserialize<Catalog>(stream, SerializerOptions)
 			?? throw new InvalidOperationException("Некоректний каталог стартового одягу.");
 	}
-	internal static Outfit Find(string? code, CharacterGender gender) =>
-		Definitions.Outfits.SingleOrDefault(item => item.Code == code && item.Gender == (int)gender)
+	internal static Outfit Find(string? code, CharacterGender gender)
+	{
+		return Definitions.Outfits.SingleOrDefault(item => item.Code == code && item.Gender == (int)gender)
 		?? throw new CharacterStarterOutfitInvalidException();
-	internal static Item FindItem(string code) => Definitions.Items.Single(item => item.Code == code);
+	}
+
+	internal static Item FindItem(string code)
+	{
+		return Definitions.Items.Single(item => item.Code == code);
+	}
 }

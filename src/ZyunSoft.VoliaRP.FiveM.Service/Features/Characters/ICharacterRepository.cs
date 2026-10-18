@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 
@@ -25,6 +26,12 @@ public interface ICharacterRepository
 	/// </summary>
 	Task SaveAsync(
 		Character character,
+		CancellationToken cancellationToken = default);
+
+	/// <summary>Масово зберігає позиції без завантаження зовнішності та інвентарів персонажів.</summary>
+	Task<IReadOnlyList<Guid>> SavePositionsAsync(
+		IReadOnlyList<CharacterPositionUpdate> positions,
+		DateTimeOffset now,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>Зберігає інвентар персонажа та пов'язаний запис операції.</summary>
