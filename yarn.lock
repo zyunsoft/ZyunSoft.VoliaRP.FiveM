@@ -5,6 +5,13 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
+"@alpinejs/mask@npm:^3.17.4":
+  version: 3.17.4
+  resolution: "@alpinejs/mask@npm:3.17.4"
+  checksum: 10c0/785fe83022f7ea6a46f74c59b0004553bc1d0acb2069839b33165b52085c9471506e20fd440d009dcb0247626737f2a8cbbce213e5d148c5de56b40f8412235b
+  languageName: node
+  linkType: hard
+
 "@alpinejs/persist@npm:^3.17.4":
   version: 3.17.4
   resolution: "@alpinejs/persist@npm:3.17.4"
@@ -1171,6 +1178,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/alpinejs__mask@npm:^3":
+  version: 3.13.4
+  resolution: "@types/alpinejs__mask@npm:3.13.4"
+  dependencies:
+    "@types/alpinejs": "npm:*"
+  checksum: 10c0/b0f2116b55ed86861f7be670f877a94319f4ef877f5399f5a5b566acaaa513200364b33f7da2fbef7e6cd6865fca98f57f6c82576dca3ccb2115b9fee6789a42
+  languageName: node
+  linkType: hard
+
 "@types/alpinejs__persist@npm:^3.17.0":
   version: 3.17.0
   resolution: "@types/alpinejs__persist@npm:3.17.0"
@@ -1370,6 +1386,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@zyunsoft/voliarp-fivem@workspace:."
   dependencies:
+    "@alpinejs/mask": "npm:^3.17.4"
     "@alpinejs/persist": "npm:^3.17.4"
     "@csstools/postcss-color-mix-function": "npm:^4.0.15"
     "@csstools/postcss-oklab-function": "npm:^5.0.15"
@@ -1377,6 +1394,7 @@ __metadata:
     "@fontsource-variable/oswald": "npm:^5.3.0"
     "@tailwindcss/vite": "npm:^4.3.3"
     "@types/alpinejs": "npm:^3.17.0"
+    "@types/alpinejs__mask": "npm:^3"
     "@types/alpinejs__persist": "npm:^3.17.0"
     "@types/ejs": "npm:^3.1.5"
     "@types/html-minifier-terser": "npm:^7.0.2"

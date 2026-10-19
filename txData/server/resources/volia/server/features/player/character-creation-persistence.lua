@@ -146,7 +146,7 @@ function Persistence.changeGender(entry, gender, callback)
 	enqueue(entry, 'gender', {gender = gender}, callback)
 end
 
-function Persistence.complete(entry, gender, values, firstName, lastName, callback, starterOutfitCode)
+function Persistence.complete(entry, gender, values, firstName, lastName, dateOfBirth, callback, starterOutfitCode)
 	entry.dirty = false
 	entry.pending = nil
 	for index = #entry.jobs, 1, -1 do
@@ -156,6 +156,7 @@ function Persistence.complete(entry, gender, values, firstName, lastName, callba
 	local body = appearanceBody(entry, gender, values)
 	body.firstName = firstName
 	body.lastName = lastName
+	body.dateOfBirth = dateOfBirth
 	body.starterOutfitCode = starterOutfitCode
 	enqueue(entry, 'complete', body, callback)
 end

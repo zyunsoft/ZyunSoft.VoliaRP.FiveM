@@ -94,6 +94,7 @@ RUN --mount=type=cache,target=/usr/local/share/.cache/yarn,sharing=locked \
     yarn install --immutable
 
 COPY src/ZyunSoft.VoliaRP.FiveM.Service/ src/ZyunSoft.VoliaRP.FiveM.Service/
+COPY txData/server/resources/volia/shared/player/starter-outfits.json txData/server/resources/volia/shared/player/
 
 RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj \

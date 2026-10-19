@@ -37,6 +37,8 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 			.WithColumn("item_id").AsGuid().NotNullable()
 			.WithColumn("first_name").AsString(64).NotNullable()
 			.WithColumn("last_name").AsString(64).NotNullable()
+			.WithColumn("date_of_birth").AsDate().NotNullable()
+				.WithDefaultValue(RawSql.Insert("(CURRENT_DATE - INTERVAL '25 years')::date"))
 			.WithColumn("gender").AsInt16().NotNullable()
 			.WithColumn("status").AsInt16().NotNullable()
 			.WithColumn("position_x").AsDouble().NotNullable()

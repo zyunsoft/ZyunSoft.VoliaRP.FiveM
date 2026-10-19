@@ -24,7 +24,7 @@
 		max-[600px]:[--creation-panel-width:min(340px,calc(100vw-1.5rem))]
 	'
 	x-data='characterCreation'
-	x-init='$watch("activeCategoryId", () => previewOutfit(true)); $watch("gender", () => previewOutfit())'
+	x-init='$watch("activeCategoryId", () => onCategoryChanged()); $watch("gender", () => previewOutfit())'
 	:inert='finishing'
 	:aria-busy='finishing'
 >
@@ -162,6 +162,50 @@
 					<span id='character-last-name-error' class='flex items-start gap-2 text-sm text-red-300' x-show='lastNameError' role='alert'>
 						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
 						<span x-text='lastNameError'></span>
+					</span>
+				</label>
+				<label class='block space-y-2'>
+					<span class='block text-base font-semibold text-slate-200'>Дата народження</span>
+					<input
+						class='
+							min-h-12
+							w-full
+							rounded-lg
+							border
+							border-white/15
+							bg-slate-950/60
+							px-3
+							text-base
+							text-white
+							outline-none
+							transition
+							placeholder:text-slate-500
+							focus:border-volia
+							focus:ring-2
+							focus:ring-volia/20
+						'
+						type='text'
+						inputmode='numeric'
+						autocomplete='bday'
+						x-mask='99.99.9999'
+						maxlength='10'
+						placeholder='ДД.ММ.РРРР'
+						aria-label='Дата народження, день, місяць і рік'
+						aria-describedby='character-date-of-birth-error'
+						:aria-invalid='!!dateOfBirthError'
+						required
+						x-model='dateOfBirthInput'
+						x-on:input='onDateOfBirthInput($event.target.value)'
+						:class='dateOfBirthError ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20" : ""'
+					/>
+					<span
+						id='character-date-of-birth-error'
+						class='flex items-start gap-2 text-sm text-red-300'
+						x-show='dateOfBirthError'
+						role='alert'
+					>
+						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
+						<span x-text='dateOfBirthError'></span>
 					</span>
 				</label>
 				<div
@@ -455,6 +499,8 @@
 			'
 			role='dialog'
 			aria-modal='true'
+			data-appearance-picker='color'
+			x-on:keydown='trapPickerFocus($event)'
 			:class='activeColorPicker?.palette === "eyes" ? "max-w-3xl" : "max-w-xl"'
 			:aria-label='activeColorPicker ? `Вибір кольору: ${activeColorPicker.label}` : "Вибір кольору"'
 		>
@@ -493,6 +539,7 @@
 						:style='colorStyle(color)'
 						:aria-label='`Колір ${color.value + 1}`'
 						:aria-pressed='selectedColor(color.value)'
+						data-picker-option
 						:title='`Колір ${color.value + 1}`'
 						x-on:pointerenter='setPickerHover(`color:${activeColorPicker?.palette}:${color.value}`)'
 						x-on:pointerleave='clearPickerHover(`color:${activeColorPicker?.palette}:${color.value}`)'

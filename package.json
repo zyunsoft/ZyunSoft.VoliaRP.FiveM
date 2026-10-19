@@ -18,6 +18,7 @@
 		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.render.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/RenderUI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\""
 	},
 	"dependencies": {
+		"@alpinejs/mask": "^3.17.4",
 		"@alpinejs/persist": "^3.17.4",
 		"@fontsource-variable/montserrat": "^5.3.0",
 		"@fontsource-variable/oswald": "^5.3.0",
@@ -29,6 +30,7 @@
 		"@csstools/postcss-oklab-function": "^5.0.15",
 		"@tailwindcss/vite": "^4.3.3",
 		"@types/alpinejs": "^3.17.0",
+		"@types/alpinejs__mask": "^3",
 		"@types/alpinejs__persist": "^3.17.0",
 		"@types/ejs": "^3.1.5",
 		"@types/html-minifier-terser": "^7.0.2",

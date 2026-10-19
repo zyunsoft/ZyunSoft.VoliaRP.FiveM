@@ -57,6 +57,7 @@ function CharacterAppearance.createPreview(character, appearanceOverrides, previ
 		id = character.id,
 		firstName = character.firstName,
 		lastName = character.lastName,
+		dateOfBirth = character.dateOfBirth,
 		gender = gender,
 		outfit = useSavedAppearance and character.outfit or nil,
 		appearanceTattooCodes = useSavedAppearance and character.appearanceTattooCodes or {},

@@ -33,6 +33,7 @@ public sealed class Character : Inventory
 		Guid id,
 		long inventoryRevision,
 		CharacterName name,
+		CharacterDateOfBirth dateOfBirth,
 		CharacterGender gender,
 		CharacterStatus status,
 		CharacterPosition position,
@@ -42,6 +43,7 @@ public sealed class Character : Inventory
 		: base(id, InventoryOwnerTypeCodes.Character, inventoryRevision)
 	{
 		ArgumentNullException.ThrowIfNull(name);
+		ArgumentNullException.ThrowIfNull(dateOfBirth);
 		ArgumentNullException.ThrowIfNull(appearances);
 
 		if (!Enum.IsDefined(gender))
@@ -55,6 +57,7 @@ public sealed class Character : Inventory
 		}
 
 		Name = name;
+		DateOfBirth = dateOfBirth;
 		Gender = gender;
 		Status = status;
 		Position = position;
@@ -67,6 +70,11 @@ public sealed class Character : Inventory
 	/// Ім’я та прізвище персонажа.
 	/// </summary>
 	public CharacterName Name { get; private set; }
+
+	/// <summary>
+	/// Дата народження персонажа.
+	/// </summary>
+	public CharacterDateOfBirth DateOfBirth { get; private set; }
 
 	/// <summary>
 	/// Стать персонажа.
@@ -199,6 +207,7 @@ public sealed class Character : Inventory
 			Guid.NewGuid(),
 			0,
 			name,
+			CharacterDateOfBirth.DefaultFor(DateOnly.FromDateTime(now.UtcDateTime)),
 			gender,
 			CharacterStatus.Creating,
 			CharacterPosition.Default,
@@ -216,6 +225,7 @@ public sealed class Character : Inventory
 		Guid id,
 		long inventoryRevision,
 		CharacterName name,
+		CharacterDateOfBirth dateOfBirth,
 		CharacterGender gender,
 		CharacterStatus status,
 		CharacterPosition position,
@@ -227,6 +237,7 @@ public sealed class Character : Inventory
 			id,
 			inventoryRevision,
 			name,
+			dateOfBirth,
 			gender,
 			status,
 			position,
@@ -284,6 +295,22 @@ public sealed class Character : Inventory
 	{
 		ArgumentNullException.ThrowIfNull(name);
 		Name = name;
+		UpdatedAt = now;
+	}
+
+	/// <summary>
+	/// Змінює дату народження персонажа.
+	/// </summary>
+	public void ChangeDateOfBirth(CharacterDateOfBirth dateOfBirth, DateTimeOffset now)
+	{
+		ArgumentNullException.ThrowIfNull(dateOfBirth);
+
+		if (DateOfBirth == dateOfBirth)
+		{
+			return;
+		}
+
+		DateOfBirth = dateOfBirth;
 		UpdatedAt = now;
 	}
 

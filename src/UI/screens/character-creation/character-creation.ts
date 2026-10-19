@@ -84,6 +84,7 @@ interface AppearanceSection {
 interface AppearanceCategory {
 	id: string;
 	layout?: 'styles';
+	cameraFocus: 'face' | 'torso';
 	label: string;
 	icon: string;
 	controls: AppearanceControl[];
@@ -147,6 +148,7 @@ const faceFeatureControls: AppearanceControl[] = [
 const categories: AppearanceCategory[] = [
 	{
 		id: 'heritage',
+		cameraFocus: 'face',
 		label: 'Спадковість',
 		icon: 'lucide:users-round',
 		controls: [
@@ -161,10 +163,26 @@ const categories: AppearanceCategory[] = [
 			{ field: 'appearanceHeadThirdMix', label: 'Вплив третього предка', min: 0, max: 1, step: 0.01, section: 'Вплив третього предка' },
 		],
 	},
-	{ id: 'face', label: 'Риси обличчя', icon: 'lucide:scan-face', controls: faceFeatureControls },
+	{
+		id: 'face',
+		layout: 'styles',
+		cameraFocus: 'face',
+		label: 'Риси обличчя',
+		icon: 'lucide:scan-face',
+		controls: [
+			{
+				...catalogControl('appearanceSkinAgeingCode', 'Вікові лінії', 'skinAgeing'),
+				section: 'Вікові зміни',
+				opacityField: 'appearanceSkinAgeingOpacity',
+			},
+			{ field: 'appearanceSkinAgeingOpacity', label: 'Виразність', min: 0, max: 1, step: 0.01, section: 'Вікові зміни', defaultValue: 1 },
+			...faceFeatureControls,
+		],
+	},
 	{
 		id: 'grooming',
 		layout: 'styles',
+		cameraFocus: 'face',
 		label: 'Рослинність',
 		icon: 'lucide:scissors',
 		controls: [
@@ -196,12 +214,14 @@ const categories: AppearanceCategory[] = [
 	},
 	{
 		id: 'outfits',
+		cameraFocus: 'torso',
 		label: 'Стартовий одяг',
 		icon: 'lucide:shirt',
 		controls: [],
 	},
 	{
 		id: 'identity',
+		cameraFocus: 'torso',
 		label: 'Особисті дані',
 		icon: 'lucide:id-card',
 		controls: [],
@@ -241,6 +261,14 @@ class CharacterCreationController {
 			frame: frame && this.activeCategoryId === 'outfits',
 		});
 	}
+	onCategoryChanged(): void {
+		if (this.activeCategoryId === 'outfits') {
+			this.previewOutfit(true);
+			return;
+		}
+		this.focusCamera(this.activeCategory.cameraFocus);
+		this.previewOutfit();
+	}
 	activeCategoryId = categories[0]!.id;
 	collapsedSections: Record<string, boolean> = {};
 	activeCameraFocus: 'face' | 'torso' = 'face';
@@ -252,14 +280,18 @@ class CharacterCreationController {
 	gender = 1;
 	firstName = '';
 	lastName = '';
+	dateOfBirth = '';
+	dateOfBirthInput = '';
 	firstNameTouched = false;
 	lastNameTouched = false;
+	dateOfBirthTouched = false;
 	mode: 'create' | 'edit' = 'create';
 	appearance: Record<string, number | string> = {};
 	catalogs: Record<string, AppearanceCatalogOption[]> = {};
 	colorPalettes: Record<AppearanceColorPalette, AppearanceColorSample[]> = { hair: [], makeup: [], eyes: eyeColors };
 	stylePickerControl: AppearanceControl | null = null;
 	private colorPickerPalette: AppearanceColorPalette = 'eyes';
+	private pickerOpener: HTMLElement | null = null;
 	private picker: { kind: 'color'; color: AppearanceColorPicker } | { kind: 'style' | 'heritage'; control: AppearanceControl } | null =
 		null;
 
@@ -298,6 +330,39 @@ class CharacterCreationController {
 
 	get defaultLastName(): string {
 		return defaultCharacterNames[this.gender]!.lastName;
+	}
+
+	get maximumDateOfBirth(): string {
+		return new Date().toISOString().slice(0, 10);
+	}
+
+	private dateYearsAgo(years: number): string {
+		const [year, month, day] = this.maximumDateOfBirth.split('-').map(Number);
+		const targetYear = year! - years;
+		const targetDay = Math.min(day!, new Date(Date.UTC(targetYear, month!, 0)).getUTCDate());
+		return new Date(Date.UTC(targetYear, month! - 1, targetDay)).toISOString().slice(0, 10);
+	}
+
+	get minimumDateOfBirth(): string {
+		return this.dateYearsAgo(100);
+	}
+
+	private get defaultDateOfBirth(): string {
+		return this.dateYearsAgo(25);
+	}
+
+	private setDateOfBirth(value: string): void {
+		const [year, month, day] = value.split('-').map(Number);
+		this.dateOfBirth = value;
+		this.dateOfBirthInput = `${String(day!).padStart(2, '0')}.${String(month!).padStart(2, '0')}.${String(year!).padStart(4, '0')}`;
+	}
+
+	onDateOfBirthInput(value: string): void {
+		this.dateOfBirthInput = value;
+		const match = /^(\d{2})\.(\d{2})\.(\d{4})$/u.exec(value);
+		this.dateOfBirth = match === null ? '' : `${match[3]}-${match[2]}-${match[1]}`;
+		this.dateOfBirthTouched = true;
+		this.identitySaveError = '';
 	}
 
 	positionCategoryTooltip(event: PointerEvent): void {
@@ -376,7 +441,7 @@ class CharacterCreationController {
 	}
 
 	applyState(payload: CharacterCreationPayload): void {
-		this.closePicker();
+		this.closePicker(false);
 		this.clearPendingChanges();
 		const previousCategoryId = this.activeCategoryId;
 		const character = payload.character ?? {};
@@ -398,6 +463,9 @@ class CharacterCreationController {
 		}
 		if (!this.lastNameTouched) {
 			this.lastName = hasDefaultName ? '' : typeof character.lastName === 'string' ? character.lastName : '';
+		}
+		if (!this.dateOfBirthTouched) {
+			this.setDateOfBirth(typeof character.dateOfBirth === 'string' ? character.dateOfBirth : this.defaultDateOfBirth);
 		}
 		if (gender !== this.gender) this.catalogs = {};
 		this.gender = gender;
@@ -442,12 +510,24 @@ class CharacterCreationController {
 		return index < 0 ? '—' : index + 1;
 	}
 
+	stepStyle(control: AppearanceControl, direction: -1 | 1): void {
+		if (control.catalog === undefined) return;
+		const options = this.catalogOptions(control);
+		if (options.length < 2) return;
+
+		const currentIndex = options.findIndex((option) => option.value === this.catalogValue(control.field));
+		const nextIndex =
+			currentIndex < 0 ? (direction === 1 ? 0 : options.length - 1) : (currentIndex + direction + options.length) % options.length;
+		this.setCatalogValue(control.field, options[nextIndex]!.value);
+	}
+
 	styleIcon(control: AppearanceControl): string {
 		const icons: Record<string, string> = {
 			hair: 'lucide:scissors',
 			eyebrows: 'lucide:eye',
 			beard: 'lucide:user-round',
 			chestHair: 'lucide:shirt',
+			skinAgeing: 'lucide:clock',
 		};
 		return icons[control.catalog ?? ''] ?? 'lucide:user-round';
 	}
@@ -458,9 +538,10 @@ class CharacterCreationController {
 
 	openStylePicker(control: AppearanceControl): void {
 		if (control.catalog === undefined || this.catalogOptions(control).length === 0) return;
-		this.closePicker();
+		this.beginPicker();
 		this.stylePickerControl = control;
 		this.picker = { kind: 'style', control };
+		this.focusPickerSelection('style');
 	}
 
 	selectStyle(value: string): void {
@@ -492,6 +573,18 @@ class CharacterCreationController {
 		const value = Number(this.appearance[field] ?? 0);
 		const color = this.colorPalettes[control.colorPalette].find((option) => option.value === value);
 		return color === undefined ? '' : this.colorStyle(color);
+	}
+
+	stepColor(field: string, direction: -1 | 1): void {
+		const control = this.findControl(field);
+		if (control?.colorPalette === undefined) return;
+		const colors = this.colorPalettes[control.colorPalette];
+		if (colors.length < 2) return;
+
+		const currentIndex = colors.findIndex((color) => color.value === Number(this.appearance[field] ?? 0));
+		const nextIndex =
+			currentIndex < 0 ? (direction === 1 ? 0 : colors.length - 1) : (currentIndex + direction + colors.length) % colors.length;
+		this.setValue(field, String(colors[nextIndex]!.value));
 	}
 
 	colorNumber(field: string): number {
@@ -540,10 +633,11 @@ class CharacterCreationController {
 
 	openHeritagePicker(control: AppearanceControl): void {
 		if (!control.heritage) return;
-		this.closePicker();
+		this.beginPicker();
 		const selected = this.heritageOption(control.field);
 		this.activeHeritageGroupId = this.heritageGroups.find((group) => group.options.some((option) => option.value === selected.value))!.id;
 		this.picker = { kind: 'heritage', control };
+		this.focusPickerSelection('heritage');
 	}
 
 	selectHeritage(value: number): void {
@@ -556,13 +650,20 @@ class CharacterCreationController {
 		return this.activeHeritagePicker !== null && Number(this.appearance[this.activeHeritagePicker.field] ?? 0) === value;
 	}
 
-	closePicker(): void {
+	closePicker(restoreFocus = true): void {
+		const opener = this.pickerOpener;
+		this.pickerOpener = null;
 		this.hoveredPickerOption = null;
 		if (typeof document !== 'undefined') {
 			const focused = document.activeElement;
 			if (focused instanceof HTMLElement && focused.closest('[role="dialog"]')) focused.blur();
 		}
 		this.picker = null;
+		if (restoreFocus && opener?.isConnected) {
+			void Alpine.nextTick(() => {
+				if (this.picker === null && opener.isConnected) opener.focus({ preventScroll: true });
+			});
+		}
 	}
 
 	openFieldColorPicker(field: string): void {
@@ -572,7 +673,7 @@ class CharacterCreationController {
 
 	openColorPicker(control: AppearanceControl): void {
 		if (control.colorPalette === undefined || this.colorPalettes[control.colorPalette].length === 0) return;
-		this.closePicker();
+		this.beginPicker();
 		this.colorPickerPalette = control.colorPalette;
 		this.picker = {
 			kind: 'color',
@@ -582,6 +683,7 @@ class CharacterCreationController {
 				palette: control.colorPalette,
 			},
 		};
+		this.focusPickerSelection('color');
 	}
 
 	closePickerFromBackdrop(event: MouseEvent): void {
@@ -758,8 +860,62 @@ class CharacterCreationController {
 
 	destroy(): void {
 		++this.catalogRequestId;
-		this.closePicker();
+		this.closePicker(false);
 		this.clearPendingChanges();
+	}
+
+	private beginPicker(): void {
+		const focused = typeof document === 'undefined' ? null : document.activeElement;
+		const opener = focused instanceof HTMLElement && focused.closest('[role="dialog"]') === null ? focused : this.pickerOpener;
+		this.closePicker(false);
+		this.pickerOpener = opener;
+	}
+
+	private focusPickerSelection(kind: 'color' | 'heritage' | 'style'): void {
+		void Alpine.nextTick(() => {
+			if (this.picker?.kind !== kind) return;
+			const dialog = document.querySelector<HTMLElement>(`[data-appearance-picker="${kind}"]`);
+			const target =
+				dialog?.querySelector<HTMLButtonElement>('[data-picker-option][aria-pressed="true"]:not(:disabled)') ??
+				dialog?.querySelector<HTMLButtonElement>('[data-picker-option]:not(:disabled)');
+			if (target === null || target === undefined) return;
+			target.focus({ preventScroll: true });
+			target.scrollIntoView({ block: 'nearest' });
+		});
+	}
+
+	trapPickerFocus(event: KeyboardEvent): void {
+		if (event.key !== 'Tab' || this.picker === null) return;
+
+		const dialog = document.querySelector<HTMLElement>(`[data-appearance-picker="${this.picker.kind}"]`);
+		if (dialog === null) return;
+
+		const focusableElements = Array.from(
+			dialog.querySelectorAll<HTMLElement>(
+				'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]',
+			),
+		).filter(
+			(element) =>
+				element.tabIndex >= 0 && element.getClientRects().length > 0 && element.closest('[hidden], [inert], [aria-hidden="true"]') === null,
+		);
+
+		if (focusableElements.length === 0) {
+			event.preventDefault();
+			dialog.tabIndex = -1;
+			dialog.focus({ preventScroll: true });
+			return;
+		}
+
+		const first = focusableElements[0]!;
+		const last = focusableElements[focusableElements.length - 1]!;
+		const active = document.activeElement;
+		if (event.shiftKey && (active === first || !dialog.contains(active))) {
+			event.preventDefault();
+			last.focus({ preventScroll: true });
+		} else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+			event.preventDefault();
+			first.focus({ preventScroll: true });
+		}
 	}
 
 	focusCamera(focus: 'face' | 'torso'): void {
@@ -900,17 +1056,29 @@ class CharacterCreationController {
 		return this.nameError(this.lastName);
 	}
 
+	get dateOfBirthError(): string {
+		if (!this.identitySubmitted) return '';
+		if (!/^\d{4}-\d{2}-\d{2}$/u.test(this.dateOfBirth)) return 'Вкажіть дату народження.';
+		const parsedDate = new Date(`${this.dateOfBirth}T00:00:00.000Z`);
+		if (Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== this.dateOfBirth) {
+			return 'Вкажіть коректну дату народження.';
+		}
+		if (this.dateOfBirth > this.maximumDateOfBirth) return 'Дата народження не може бути в майбутньому.';
+		return this.dateOfBirth < this.minimumDateOfBirth ? 'Вік персонажа не може перевищувати 100 років.' : '';
+	}
+
 	async finish(): Promise<void> {
 		if (this.finishing) return;
 		this.identitySubmitted = true;
 		this.identitySaveError = '';
-		if (this.firstNameError || this.lastNameError) return;
+		if (this.firstNameError || this.lastNameError || this.dateOfBirthError) return;
 		this.finishing = true;
 		try {
 			await this.flushAppearanceChanges();
 			const response = await postNui('character-creation-complete', {
 				firstName: this.firstName.trim(),
 				lastName: this.lastName.trim(),
+				dateOfBirth: this.dateOfBirth,
 				starterOutfitCode: this.mode === 'create' ? this.selectedOutfit.code : undefined,
 				values: Object.fromEntries(
 					this.categories

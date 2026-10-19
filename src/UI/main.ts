@@ -2,6 +2,7 @@ import '@fontsource-variable/montserrat';
 import '@fontsource-variable/oswald';
 
 import Alpine from 'alpinejs';
+import mask from '@alpinejs/mask';
 import persist from '@alpinejs/persist';
 import 'iconify-icon';
 
@@ -12,6 +13,7 @@ import { characterSelectionModule } from './screens/character-selection/characte
 import { characterCreationModule } from './screens/character-creation/character-creation';
 
 Alpine.plugin(persist);
+Alpine.plugin(mask);
 
 const application = new UiApplication([characterSelectionModule, characterCreationModule]);
 const applicationHost = document.getElementById('app')!;

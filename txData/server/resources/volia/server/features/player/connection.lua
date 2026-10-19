@@ -939,7 +939,7 @@ RegisterNetEvent('volia:player:character-creation:appearance', function(values, 
 	end
 end)
 
-RegisterNetEvent('volia:player:character-creation:complete', function(firstName, lastName, values, starterOutfitCode)
+RegisterNetEvent('volia:player:character-creation:complete', function(firstName, lastName, dateOfBirth, values, starterOutfitCode)
 	local playerSource = source
 	local selection = selectionSessions[tostring(playerSource)]
 	local connection = PlayerConnection.get(playerSource)
@@ -955,6 +955,10 @@ RegisterNetEvent('volia:player:character-creation:complete', function(firstName,
 		result(false, 'Некоректне ім’я або прізвище.')
 		return
 	end
+	if type(dateOfBirth) ~= 'string' or not dateOfBirth:match('^%d%d%d%d%-%d%d%-%d%d$') then
+		result(false, 'Некоректна дата народження.')
+		return
+	end
 	local entry = selection.creationPersistence
 	local gender = selection.previewGender or entry.character.gender
 	if type(values) ~= 'table' or not getCharacterAppearance().setFields(playerSource, values, gender) then
@@ -965,7 +969,7 @@ RegisterNetEvent('volia:player:character-creation:complete', function(firstName,
 	for field, value in pairs(values) do selection.appearanceDraft.values[field] = value end
 	selection.finishing = true
 	CreationPersistence.complete(entry, selection.previewGender or entry.character.gender,
-		selection.appearanceDraft ~= nil and selection.appearanceDraft.values or nil, firstName, lastName, function(error)
+		selection.appearanceDraft ~= nil and selection.appearanceDraft.values or nil, firstName, lastName, dateOfBirth, function(error)
 			if selectionSessions[tostring(playerSource)] ~= selection then return end
 			selection.finishing = false
 			if error ~= nil then result(false, 'Не вдалося зберегти персонажа. Спробуйте ще раз.') return end

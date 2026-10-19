@@ -5,6 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="CharacterNameInvalid" xml:space="preserve"><value>Ім’я та прізвище персонажа мають містити від 1 до 64 символів.</value></data>
+  <data name="CharacterDateOfBirthInvalid" xml:space="preserve"><value>Вік персонажа має бути від 0 до 100 років.</value></data>
   <data name="CharacterGenderInvalid" xml:space="preserve"><value>Стать персонажа не підтримується.</value></data>
   <data name="CharacterAppearanceInvalid" xml:space="preserve"><value>Параметри зовнішності персонажа виходять за допустимі межі.</value></data>
   <data name="CharacterAppearanceTattooAlreadyAdded" xml:space="preserve"><value>Це татуювання вже встановлене на персонажі.</value></data>

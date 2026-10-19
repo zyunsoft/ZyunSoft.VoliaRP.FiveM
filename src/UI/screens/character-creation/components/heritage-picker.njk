@@ -14,6 +14,8 @@
 			role='dialog'
 			aria-modal='true'
 			aria-labelledby='heritage-picker-title'
+			data-appearance-picker='heritage'
+			x-on:keydown='trapPickerFocus($event)'
 		>
 			<header class='flex items-center justify-between gap-4 border-b border-white/10 px-6 py-5'>
 				<div>
@@ -82,6 +84,7 @@
 									'
 									type='button'
 									:aria-pressed='selectedHeritage(ancestor.value)'
+									data-picker-option
 									:aria-label='ancestor.label'
 									:title='ancestor.label'
 									:class='hoveredPickerOption === `heritage:${ancestor.value}` ? "bg-white/10" : ""'

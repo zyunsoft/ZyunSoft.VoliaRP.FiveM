@@ -2,61 +2,114 @@
 {% from 'screens/character-creation/components/slider-actions.njk' import sliderResetButton, sliderArrowButtons %}
 
 {% macro appearanceStyle() %}
-	<div class='grid gap-3 py-4'>
+	<div :class='section.styleGroup.variant.catalog === "skinAgeing" ? "flex items-center gap-4 py-5" : "grid gap-3 py-4"'>
 		<div class='flex items-center gap-5'>
-			<button
-				class='
-					group
-					relative
-					block
-					size-28
-					shrink-0
-					cursor-pointer
-					overflow-hidden
-					rounded-xl
-					bg-white/5
-					p-2
-					text-slate-100
-					shadow-inner
-					transition-colors
-					hover:bg-white/10
-					disabled:cursor-wait
-					disabled:opacity-50
-					focus-visible:outline-2
-					focus-visible:outline-volia
-				'
-				type='button'
-				aria-haspopup='dialog'
-				:aria-label='`${section.label}: ${catalogLabel(section.styleGroup.variant)}. Обрати варіант`'
-				:title='catalogLabel(section.styleGroup.variant)'
-				:disabled='!catalogOptions(section.styleGroup.variant).length'
-				x-on:click='openStylePicker(section.styleGroup.variant)'
-			>
-				{{ appearanceStylePreview(
-					'section.styleGroup.variant',
-					'catalogValue(section.styleGroup.variant.field)',
-					'styleNumber(section.styleGroup.variant, catalogValue(section.styleGroup.variant.field))'
-				) }}
-				<span
+			<div class='flex shrink-0 items-center gap-1'>
+				<button
 					class='
-						absolute
-						right-2
-						top-2
 						grid
-						size-6
+						shrink-0
+						cursor-pointer
 						place-items-center
-						rounded-md
-						bg-slate-950/60
+						rounded-lg
+						border
+						border-white/15
 						text-slate-400
 						transition-colors
-						group-hover:text-volia
+						hover:border-volia/50
+						hover:bg-volia/10
+						hover:text-volia
+						disabled:cursor-not-allowed
+						disabled:opacity-40
+						focus-visible:outline-2
+						focus-visible:outline-volia
 					'
-					aria-hidden='true'
+					type='button'
+					:class='section.styleGroup.variant.catalog === "skinAgeing" ? "size-7" : "size-8"'
+					:aria-label='`${section.label}: попередній варіант`'
+					:title='`${section.label}: попередній варіант`'
+					:disabled='catalogOptions(section.styleGroup.variant).length < 2'
+					x-on:click='stepStyle(section.styleGroup.variant, -1)'
 				>
-					<iconify-icon class='block' icon='lucide:grid-2x2' width='14' height='14'></iconify-icon>
-				</span>
-			</button>
-			<div class='flex min-w-0 flex-1 flex-wrap items-center justify-center gap-4'>
+					<iconify-icon class='block' icon='lucide:chevron-left' width='16' height='16' aria-hidden='true'></iconify-icon>
+				</button>
+				<button
+					class='
+						group
+						relative
+						block
+						shrink-0
+						cursor-pointer
+						overflow-hidden
+						text-slate-100
+						transition-colors
+						disabled:cursor-wait
+						disabled:opacity-50
+						focus-visible:outline-2
+						focus-visible:outline-volia
+					'
+					type='button'
+					:class='section.styleGroup.variant.catalog === "skinAgeing" ? "size-20 rounded-xl border border-white/20 shadow-inner hover:border-volia/70" : "size-28 rounded-xl border border-white/20 p-2 shadow-inner hover:border-volia/70"'
+					aria-haspopup='dialog'
+					:aria-label='`${section.label}: ${catalogLabel(section.styleGroup.variant)}. Обрати варіант`'
+					:title='catalogLabel(section.styleGroup.variant)'
+					:disabled='!catalogOptions(section.styleGroup.variant).length'
+					x-on:click='openStylePicker(section.styleGroup.variant)'
+				>
+					{{ appearanceStylePreview(
+						'section.styleGroup.variant',
+						'catalogValue(section.styleGroup.variant.field)',
+						'styleNumber(section.styleGroup.variant, catalogValue(section.styleGroup.variant.field))'
+					) }}
+					<span
+						class='
+							absolute
+							right-1.5
+							top-1.5
+							grid
+							size-6
+							place-items-center
+							rounded-md
+							bg-slate-950/60
+							text-slate-400
+							transition-colors
+							group-hover:text-volia
+						'
+						aria-hidden='true'
+					>
+						<iconify-icon class='block' icon='lucide:grid-2x2' width='14' height='14'></iconify-icon>
+					</span>
+				</button>
+				<button
+					class='
+						grid
+						shrink-0
+						cursor-pointer
+						place-items-center
+						rounded-lg
+						border
+						border-white/15
+						text-slate-400
+						transition-colors
+						hover:border-volia/50
+						hover:bg-volia/10
+						hover:text-volia
+						disabled:cursor-not-allowed
+						disabled:opacity-40
+						focus-visible:outline-2
+						focus-visible:outline-volia
+					'
+					type='button'
+					:class='section.styleGroup.variant.catalog === "skinAgeing" ? "size-7" : "size-8"'
+					:aria-label='`${section.label}: наступний варіант`'
+					:title='`${section.label}: наступний варіант`'
+					:disabled='catalogOptions(section.styleGroup.variant).length < 2'
+					x-on:click='stepStyle(section.styleGroup.variant, 1)'
+				>
+					<iconify-icon class='block' icon='lucide:chevron-right' width='16' height='16' aria-hidden='true'></iconify-icon>
+				</button>
+			</div>
+			<div class='flex min-w-0 flex-1 flex-wrap items-center justify-center gap-4' x-show='section.styleGroup.colors.length > 0'>
 				<template x-for='color in section.styleGroup.colors' :key='color.field'>
 					<button
 						class='
@@ -98,7 +151,9 @@
 			</div>
 		</div>
 		<template x-if='section.styleGroup.intensity'>
-			<div class='grid gap-3 border-t border-white/10 pt-4'>
+			<div
+				:class='section.styleGroup.variant.catalog === "skinAgeing" ? "grid min-w-0 flex-1 gap-3" : "grid gap-3 border-t border-white/10 pt-4"'
+			>
 				<span class='flex items-center justify-between gap-3 text-base font-semibold text-slate-300'>
 					<span x-text='section.styleGroup.intensity.label'></span>
 					<span class='flex items-center gap-2'>

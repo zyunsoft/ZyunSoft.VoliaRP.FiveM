@@ -2,29 +2,107 @@
 
 {% macro appearanceShapeColor() %}
 	<div class='flex items-center gap-4 py-5'>
-		<button
-			class='
-				block
-				size-20
-				shrink-0
-				cursor-pointer
-				rounded-xl
-				border
-				border-white/20
-				shadow-inner
-				transition-colors
-				hover:border-volia/70
-				focus-visible:outline-2
-				focus-visible:outline-offset-2
-				focus-visible:outline-volia
-			'
-			type='button'
-			:style='colorSwatchStyle(control.colorField)'
-			:aria-label='`Змінити колір очей: колір ${colorNumber(control.colorField)}`'
-			aria-haspopup='dialog'
-			title='Змінити колір очей'
-			x-on:click='openFieldColorPicker(control.colorField)'
-		></button>
+		<div class='flex shrink-0 items-center gap-1'>
+			<button
+				class='
+					grid
+					size-7
+					cursor-pointer
+					place-items-center
+					rounded-md
+					border
+					border-white/15
+					text-slate-400
+					transition-colors
+					hover:border-volia/50
+					hover:bg-volia/10
+					hover:text-volia
+					focus-visible:outline-2
+					focus-visible:outline-volia
+					disabled:cursor-not-allowed
+					disabled:opacity-40
+				'
+				type='button'
+				aria-label='Попередній колір очей'
+				title='Попередній колір очей'
+				:disabled='colorPalettes.eyes.length < 2'
+				x-on:click='stepColor(control.colorField, -1)'
+			>
+				<iconify-icon class='block' icon='lucide:chevron-left' width='16' height='16' aria-hidden='true'></iconify-icon>
+			</button>
+			<button
+				class='
+					group
+					relative
+					block
+					size-20
+					shrink-0
+					cursor-pointer
+					overflow-hidden
+					rounded-xl
+					border
+					border-white/20
+					shadow-inner
+					transition-colors
+					hover:border-volia/70
+					focus-visible:outline-2
+					focus-visible:outline-offset-2
+					focus-visible:outline-volia
+				'
+				type='button'
+				:style='colorSwatchStyle(control.colorField)'
+				:aria-label='`Змінити колір очей: колір ${colorNumber(control.colorField)}`'
+				aria-haspopup='dialog'
+				title='Змінити колір очей'
+				x-on:click='openFieldColorPicker(control.colorField)'
+			>
+				<span
+					class='
+						absolute
+						right-1.5
+						top-1.5
+						grid
+						size-6
+						place-items-center
+						rounded-md
+						bg-slate-950/70
+						text-slate-300
+						transition-colors
+						group-hover:text-volia
+					'
+					aria-hidden='true'
+				>
+					<iconify-icon class='block' icon='lucide:grid-2x2' width='14' height='14'></iconify-icon>
+				</span>
+			</button>
+			<button
+				class='
+					grid
+					size-7
+					cursor-pointer
+					place-items-center
+					rounded-md
+					border
+					border-white/15
+					text-slate-400
+					transition-colors
+					hover:border-volia/50
+					hover:bg-volia/10
+					hover:text-volia
+					focus-visible:outline-2
+					focus-visible:outline-volia
+					disabled:cursor-not-allowed
+					disabled:opacity-40
+				'
+				type='button'
+				aria-label='Наступний колір очей'
+				title='Наступний колір очей'
+				:disabled='colorPalettes.eyes.length < 2'
+				x-on:click='stepColor(control.colorField, 1)'
+			>
+				<iconify-icon class='block' icon='lucide:chevron-right' width='16' height='16' aria-hidden='true'></iconify-icon>
+			</button>
+		</div>
 		<div class='grid min-w-0 flex-1 gap-3'>
 			<div class='flex items-center justify-between gap-3 text-base font-semibold text-slate-100'>
 				<span x-text='control.label'></span>

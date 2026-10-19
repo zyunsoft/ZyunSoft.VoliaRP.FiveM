@@ -304,7 +304,7 @@ RegisterNUICallback('character-creation-complete', function(data, callback)
 		return
 	end
 	completionCallback = callback
-	TriggerServerEvent('volia:player:character-creation:complete', data.firstName, data.lastName, data.values, data.starterOutfitCode)
+	TriggerServerEvent('volia:player:character-creation:complete', data.firstName, data.lastName, data.dateOfBirth, data.values, data.starterOutfitCode)
 	SetTimeout(65000, function()
 		if completionCallback ~= callback then return end
 		completionCallback = nil

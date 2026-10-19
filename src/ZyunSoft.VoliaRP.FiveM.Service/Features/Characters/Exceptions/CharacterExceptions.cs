@@ -32,6 +32,17 @@ public sealed class CharacterNameInvalidException()
 }
 
 /// <summary>
+/// Дата народження персонажа виходить за допустимий вік.
+/// </summary>
+public sealed class CharacterDateOfBirthInvalidException()
+	: CharacterException(
+		"character_date_of_birth_invalid",
+		"CharacterDateOfBirthInvalid",
+		"Вік персонажа має бути від 0 до 100 років.")
+{
+}
+
+/// <summary>
 /// Стать персонажа не підтримується.
 /// </summary>
 public sealed class CharacterGenderInvalidException()

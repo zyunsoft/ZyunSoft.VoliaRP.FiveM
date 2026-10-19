@@ -11,7 +11,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCr
 public sealed class CharacterCreationCompleteUseCase(ICharacterRepository characterRepository, IUnitOfWork unitOfWork, TimeProvider timeProvider, StarterOutfitGrantOperation starterOutfitGrant)
 {
 	public Task<Character> ExecuteAsync(User user, Guid characterId, CharacterGender gender, CharacterAppearances appearances, CharacterName name,
-		string? starterOutfitCode = null, CancellationToken cancellationToken = default)
+		DateOnly dateOfBirth, string? starterOutfitCode = null, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(user);
 		return unitOfWork.ExecuteAsync(async token =>
@@ -31,6 +31,7 @@ public sealed class CharacterCreationCompleteUseCase(ICharacterRepository charac
 
 			character.ChangeAppearances(appearances, now);
 			character.Rename(name, now);
+			character.ChangeDateOfBirth(new CharacterDateOfBirth(dateOfBirth, DateOnly.FromDateTime(now.UtcDateTime)), now);
 			character.CompleteCreation(now);
 			await characterRepository.SaveAsync(character, token);
 			return character;

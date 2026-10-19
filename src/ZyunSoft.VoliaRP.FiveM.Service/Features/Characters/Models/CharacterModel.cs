@@ -10,6 +10,7 @@ public record CharacterModel : CharacterAppearanceModel
 	public Guid Id { get; init; }
 	public string FirstName { get; init; } = string.Empty;
 	public string LastName { get; init; } = string.Empty;
+	public DateOnly DateOfBirth { get; init; }
 	public short Gender { get; init; }
 	public short Status { get; init; }
 	public double PositionX { get; init; }
@@ -27,6 +28,7 @@ public record CharacterModel : CharacterAppearanceModel
 			Id,
 			0,
 			new CharacterName(FirstName, LastName),
+			CharacterDateOfBirth.Restore(DateOfBirth),
 			(CharacterGender)Gender,
 			(CharacterStatus)Status,
 			new CharacterPosition(PositionX, PositionY, PositionZ, PositionHeading),
@@ -43,6 +45,7 @@ public record CharacterModel : CharacterAppearanceModel
 			Id = character.Id,
 			FirstName = character.Name.FirstName,
 			LastName = character.Name.LastName,
+			DateOfBirth = character.DateOfBirth.Value,
 			Gender = (short)character.Gender,
 			Status = (short)character.Status,
 			PositionX = character.Position.X,
