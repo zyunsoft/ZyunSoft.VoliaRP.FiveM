@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
 const directory = path.resolve(__dirname, '../../src/UI/screens/character-creation');
+const coreDirectory = path.resolve(__dirname, '../../src/UI/core');
 const source = (name) =>
 	fs
 		.readFileSync(path.join(directory, name), 'utf8')
@@ -18,7 +19,16 @@ for (const file of ['components/style-picker.njk', 'components/heritage-picker.n
 		}
 	}
 }
+const colorPicker = fs.readFileSync(path.join(directory, 'character-creation.njk'), 'utf8');
+assert.match(
+	colorPicker,
+	/:class='selectedColor\(color\.value\) \? "border-volia ring-2 ring-volia/,
+	'Selected color options must have a visible accent border as well as a ring',
+);
 const blend = new Function(compile(source('heritage-blend.ts')) + ';return {heritageBlends, linkedHeritageFields};')();
+const cameraControls = new Function(
+	compile(fs.readFileSync(path.join(coreDirectory, 'camera-controls.ts'), 'utf8').replace(/^export /gm, '')) + ';return CameraControls;',
+)();
 const sent = [];
 let cancelled = false;
 global.requestAnimationFrame = () => 123;
@@ -33,6 +43,7 @@ const controller = new Function(
 	'linkedHeritageFields',
 	'postNui',
 	'starterOutfitCatalog',
+	'CameraControls',
 	compile(source('character-creation.ts').split('const postNui =')[0]) +
 		';return new CharacterCreationController({notifications: {warning() {}}});',
 )(
@@ -45,9 +56,11 @@ const controller = new Function(
 		return Promise.resolve({ ok: true });
 	},
 	JSON.parse(fs.readFileSync('txData/server/resources/volia/shared/player/starter-outfits.json', 'utf8')),
+	cameraControls,
 );
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
+	global.Alpine = { nextTick() {} };
 	global.HTMLElement = class {
 		constructor(kind) {
 			this.kind = kind;

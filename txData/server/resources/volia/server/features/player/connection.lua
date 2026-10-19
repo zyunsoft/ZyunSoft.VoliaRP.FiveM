@@ -429,6 +429,45 @@ local function startCharacterSelection(playerSource, connection)
 	return true
 end
 
+function PlayerConnection.openCharacterSelection(playerSource)
+	local connection = PlayerConnection.get(playerSource)
+	if connection == nil then return false end
+	return startCharacterSelection(playerSource, connection)
+end
+
+---@param playerSource number
+---@param characterId string
+---@param expectedScreenId string|nil
+---@return boolean
+function PlayerConnection.resumeCharacter(playerSource, characterId, expectedScreenId)
+	local screen = State.get(playerSource, 'player:ui:screen')
+	local isExpectedScreen = expectedScreenId == nil and screen == nil
+		or (type(expectedScreenId) == 'string' and expectedScreenId ~= ''
+			and type(screen) == 'table' and screen.id == expectedScreenId)
+	if type(characterId) ~= 'string' or characterId == ''
+		or not isExpectedScreen
+		or not Dimension.isPrivate(playerSource)
+		or State.getSelectedCharacterId(playerSource) ~= characterId then
+		return false
+	end
+	local connection = PlayerConnection.get(playerSource)
+	local character = connection ~= nil and findCharacter(connection, characterId) or nil
+	local appearance = getCharacterAppearance()
+	if character == nil or tonumber(character.status) ~= 2 or appearance == nil
+		or not appearance.apply(playerSource, character) then
+		return false
+	end
+	if not Dimension.enterShared(playerSource) then
+		return false
+	end
+	if not State.setUiScreen(playerSource, nil) then
+		Dimension.enterPrivate(playerSource)
+		return false
+	end
+	TriggerEvent('volia:player:character:playing', playerSource, characterId)
+	return true
+end
+
 ---@param playerSource number
 ---@param oldPlayerSource number|string
 ---@return boolean

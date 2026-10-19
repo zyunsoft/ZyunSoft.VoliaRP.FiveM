@@ -3,155 +3,48 @@ Volia.Player = Volia.Player or {}
 
 local active = false
 local editorGender
-local camera
-local focusedPart = 'face'
-local orbitAngle = 0.0
-local orbitElevation = 0.0
-local defaultCameraDistance = 1.25
-local cameraDistance = defaultCameraDistance
-local cameraDistanceLimits = { minimum = 0.75, maximum = 4.5 }
-local focusBones = { face = 31086, torso = 24818, outfit = 11816 }
-local wasFrozen
-local poseRequestId = 0
-local poseDictionariesLoaded = false
-local bodyPosePed
-local poseLockedPed
-local bodyPoseDictionary = 'amb@world_human_stand_impatient@male@no_sign@base'
-local bodyPoseAnimation = 'base'
 
-local function requestPoseDictionaries()
-	if poseDictionariesLoaded then return end
+local presentationProfile = {
+	camera = {
+		fov = 35.0,
+		initialFocus = 'face',
+		initialAngle = 0.0,
+		initialElevation = 0.0,
+		distance = 1.25,
+		targetRightOffset = 0.1,
+		horizontalSensitivity = 0.006,
+		verticalSensitivity = 0.004,
+		zoomStep = 0.35,
+		transitionMilliseconds = 450,
+		limits = { minimumDistance = 0.75, maximumDistance = 4.5, minimumElevation = -0.3, maximumElevation = 0.5 },
+		focusPoints = {
+			face = { boneId = 31086, distance = 1.25 },
+			torso = { boneId = 24818, distance = 2.4 },
+			outfit = { boneId = 11816, distance = 3.6, elevation = 0.0 },
+		},
+	},
+	ped = {
+		freeze = true,
+		stopVelocity = true,
+		pose = {
+			kind = 'animation',
+			dictionary = 'amb@world_human_stand_impatient@male@no_sign@base',
+			name = 'base',
+			flags = 9,
+			speed = 0.0,
+			frame = 0.0,
+			lockAmbient = true,
+			skipInWater = true,
+		},
+	},
+}
 
-	poseRequestId = poseRequestId + 1
-	local requestId = poseRequestId
-	bodyPosePed = nil
-	RequestAnimDict(bodyPoseDictionary)
-
-	CreateThread(function()
-		local deadline = GetGameTimer() + 5000
-		while not HasAnimDictLoaded(bodyPoseDictionary) do
-			if requestId ~= poseRequestId or GetGameTimer() >= deadline then
-				if requestId == poseRequestId then
-					Volia.Logger.error('Не вдалося завантажити нерухому позу персонажа для екрана створення.')
-				end
-				return
-			end
-			Wait(0)
-		end
-
-		if requestId == poseRequestId then poseDictionariesLoaded = true end
-	end)
-end
-
-local function applyStaticPose(ped)
-	if not poseDictionariesLoaded then return end
-
-	if bodyPosePed ~= ped or not IsEntityPlayingAnim(ped, bodyPoseDictionary, bodyPoseAnimation, 3) then
-		TaskPlayAnim(ped, bodyPoseDictionary, bodyPoseAnimation, 8.0, -8.0, -1, 1 + 8, 0.0, true, true, true)
-		bodyPosePed = ped
+local function updatePreview()
+	if not active or Volia.Player.Character.isSpawning() then return false end
+	if not Volia.Presentation.isActive('character-creation') then
+		if not Volia.Presentation.start('character-creation', presentationProfile) then return false end
 	end
-	SetEntityAnimCurrentTime(ped, bodyPoseDictionary, bodyPoseAnimation, 0.0)
-	SetEntityAnimSpeed(ped, bodyPoseDictionary, bodyPoseAnimation, 0.0)
-end
-
-local function getPed()
-	local ped = PlayerPedId()
-	if ped == 0 or not DoesEntityExist(ped) then return nil end
-	return ped
-end
-
-local function getCameraTarget(ped)
-	local pedPosition = GetEntityCoords(ped)
-	local target = GetPedBoneCoords(ped, focusBones[focusedPart] or focusBones.torso, 0.0, 0.0, 0.0)
-	local targetRightOffset = cameraDistance * 0.1
-	local targetOffset = GetOffsetFromEntityInWorldCoords(
-		ped,
-		math.cos(orbitAngle) * targetRightOffset,
-		-math.sin(orbitAngle) * targetRightOffset,
-		0.0)
-	target = vector3(
-		target.x + targetOffset.x - pedPosition.x,
-		target.y + targetOffset.y - pedPosition.y,
-		target.z + targetOffset.z - pedPosition.z)
-	local horizontalDistance = math.cos(orbitElevation) * cameraDistance
-	local position = GetOffsetFromEntityInWorldCoords(
-		ped,
-		math.sin(orbitAngle) * horizontalDistance,
-		math.cos(orbitAngle) * horizontalDistance,
-		target.z - pedPosition.z + math.sin(orbitElevation) * cameraDistance)
-	return position, target
-end
-
-local function ensureCamera()
-	if camera ~= nil and DoesCamExist(camera) then return true end
-	camera = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
-	if camera == nil or camera == 0 then
-		camera = nil
-		Volia.Logger.error('Не вдалося створити камеру створення персонажа.')
-		return false
-	end
-	SetCamFov(camera, 35.0)
-	SetCamActive(camera, true)
-	RenderScriptCams(true, true, 450, true, true)
-	return true
-end
-
-local function lockPedPose(ped)
-	poseLockedPed = ped
-	SetPedCanPlayAmbientAnims(ped, false)
-	SetPedCanPlayAmbientBaseAnims(ped, false)
-	SetPedCanPlayGestureAnims(ped, false)
-	SetPedCanPlayVisemeAnims(ped, false, false)
-	SetPedCanPlayAmbientIdles(ped, false, false)
-	SetPedCanRagdoll(ped, false)
-	SetPedCanHeadIk(ped, false)
-	SetPedCanArmIk(ped, false)
-	SetPedCanTorsoIk(ped, false)
-	SetPedCanTorsoReactIk(ped, false)
-	SetPedCanUseAutoConversationLookat(ped, false)
-	SetPedMoveRateOverride(ped, 0.0)
-	SetBlockingOfNonTemporaryEvents(ped, true)
-end
-
-local function restorePedPose(ped)
-	poseLockedPed = nil
-	ClearPedTasksImmediately(ped)
-	bodyPosePed = nil
-	SetPedCanPlayAmbientAnims(ped, true)
-	SetPedCanPlayAmbientBaseAnims(ped, true)
-	SetPedCanPlayGestureAnims(ped, true)
-	SetPedCanPlayVisemeAnims(ped, true, false)
-	SetPedCanPlayAmbientIdles(ped, true, true)
-	SetPedCanHeadIk(ped, true)
-	SetPedCanArmIk(ped, true)
-	SetPedCanTorsoIk(ped, true)
-	SetPedCanTorsoReactIk(ped, true)
-	SetPedCanUseAutoConversationLookat(ped, true)
-	SetPedMoveRateOverride(ped, 1.0)
-	SetBlockingOfNonTemporaryEvents(ped, false)
-	SetPedCanRagdoll(ped, true)
-end
-
-local function updateCamera()
-	if not active or Volia.Player.Character.isSpawning() then return end
-	local ped = getPed()
-	if ped == nil then return end
-	if wasFrozen == nil then
-		wasFrozen = IsEntityPositionFrozen(ped)
-	end
-	if IsEntityInWater(ped) then
-		if poseLockedPed == ped then restorePedPose(ped) end
-		FreezeEntityPosition(ped, false)
-	else
-		lockPedPose(ped)
-		FreezeEntityPosition(ped, true)
-		SetEntityVelocity(ped, 0.0, 0.0, 0.0)
-		applyStaticPose(ped)
-	end
-	if not ensureCamera() then return end
-	local position, target = getCameraTarget(ped)
-	SetCamCoord(camera, position.x, position.y, position.z)
-	PointCamAtCoord(camera, target.x, target.y, target.z)
+	return Volia.Presentation.update('character-creation')
 end
 
 local function closeCreation()
@@ -160,22 +53,9 @@ local function closeCreation()
 	editorGender = nil
 	Volia.Player.Character.setOutfitPreview(nil)
 	Volia.Player.Character.clearAppearancePreview()
-	if camera ~= nil then
-		Volia.Player.Character.releasePreviewCamera(camera)
-		camera = nil
-	end
-	local ped = getPed()
-	if ped ~= nil then
-		if poseLockedPed == ped then restorePedPose(ped) end
-		if wasFrozen ~= nil then FreezeEntityPosition(ped, wasFrozen and not IsEntityInWater(ped)) end
-	end
-	poseRequestId = poseRequestId + 1
-	RemoveAnimDict(bodyPoseDictionary)
-	poseDictionariesLoaded = false
-	bodyPosePed = nil
+	Volia.Presentation.stop('character-creation')
 	Volia.World.Time.clearPresentationOverride('character-creation')
 	Volia.World.Weather.clearPresentationOverride('character-creation')
-	wasFrozen = nil
 end
 
 local function openCreation(screen)
@@ -187,25 +67,19 @@ local function openCreation(screen)
 	active = true
 	editorGender = screen.data.character ~= nil and tonumber(screen.data.character.gender) or nil
 	if not wasActive then Volia.Player.Character.setOutfitPreview({}) end
-	if not wasActive then
-		focusedPart = 'face'
-		orbitAngle = 0.0
-		orbitElevation = 0.0
-		cameraDistance = 1.25
-	end
-	requestPoseDictionaries()
 	Volia.World.Time.setPresentationOverride('character-creation', 12, 0, 0)
 	Volia.World.Weather.setPresentationOverride('character-creation', 'EXTRASUNNY')
+	if not Volia.Presentation.isActive('character-creation') then
+		if not Volia.Presentation.start('character-creation', presentationProfile) then return end
+	end
 	if Volia.Player.Character.isSpawning() then return end
-	local ped = getPed()
-	if ped == nil then
+	local ped = PlayerPedId()
+	if ped == 0 or not DoesEntityExist(ped) then
 		Volia.Logger.warn('Екран створення персонажа відкрито без завантаженої моделі для попереднього перегляду.')
 		return
 	end
-	if wasFrozen == nil then wasFrozen = IsEntityPositionFrozen(ped) end
 	if not wasActive and not IsEntityInWater(ped) then ClearPedTasksImmediately(ped) end
-	if not ensureCamera() then return end
-	updateCamera()
+	updatePreview()
 	Volia.Logger.info(('Відкрито створення персонажа гравця %s.'):format(tostring(GetPlayerServerId(PlayerId()))))
 end
 
@@ -215,7 +89,7 @@ Volia.UI.registerScreen('character-creation', {
 	disableControls = true,
 	onState = openCreation,
 	onClose = closeCreation,
-	onFrame = updateCamera,
+	onFrame = updatePreview,
 })
 
 RegisterNUICallback('character-creation-outfit-preview', function(data, callback)
@@ -237,55 +111,10 @@ RegisterNUICallback('character-creation-outfit-preview', function(data, callback
     if preset == nil then callback({ok = false}) return end
     Volia.Player.Character.setOutfitPreview(preset.items, Volia.Player.CharacterModels.byGender[preset.gender])
     if data.frame == true then
-        focusedPart = 'outfit'
-        cameraDistance = 3.6
-        orbitElevation = 0.0
-        updateCamera()
+		Volia.Presentation.focus('character-creation', 'outfit')
+		updatePreview()
     end
     callback({ok = true})
-end)
-
-RegisterNUICallback('character-creation-camera-focus', function(data, callback)
-	if active and type(data) == 'table' and (data.focus == 'face' or data.focus == 'torso') then
-		focusedPart = data.focus
-		cameraDistance = data.focus == 'face' and 1.25 or 2.4
-		updateCamera()
-	end
-	callback({ ok = true })
-end)
-
-RegisterNUICallback('character-creation-camera-orbit', function(data, callback)
-	if active and type(data) == 'table'
-		and type(data.deltaX) == 'number'
-		and type(data.deltaY) == 'number' then
-		local deltaX = math.max(-200, math.min(200, data.deltaX))
-		local deltaY = math.max(-200, math.min(200, data.deltaY))
-		orbitAngle = orbitAngle + deltaX * 0.006
-		orbitElevation = math.max(-0.3, math.min(0.5, orbitElevation - deltaY * 0.004))
-		updateCamera()
-	end
-	callback({ ok = true })
-end)
-
-RegisterNUICallback('character-creation-camera-zoom', function(data, callback)
-	if active and type(data) == 'table' and type(data.delta) == 'number' and math.abs(data.delta) <= 1 then
-		cameraDistance = math.max(cameraDistanceLimits.minimum, math.min(
-			cameraDistanceLimits.maximum,
-			cameraDistance + data.delta * 0.35))
-		updateCamera()
-	end
-	callback({ ok = true })
-end)
-
-RegisterNUICallback('character-creation-camera-reset', function(_, callback)
-	if active then
-		focusedPart = 'face'
-		orbitAngle = 0.0
-		orbitElevation = 0.0
-		cameraDistance = defaultCameraDistance
-		updateCamera()
-	end
-	callback({ ok = true })
 end)
 
 RegisterNUICallback('character-creation-appearance-preview', function(data, callback)

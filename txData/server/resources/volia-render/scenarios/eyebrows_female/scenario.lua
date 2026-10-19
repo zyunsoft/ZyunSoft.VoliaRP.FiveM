@@ -2,7 +2,6 @@
 VoliaRegisterPreviewScenario({
     id = 'eyebrows_female',
     label = 'Брови — жіночий персонаж',
-    logCatalog = true,
     subject = {
         type = 'ped', model = 'mp_f_freemode_01',
         position = { x = -1037.50, y = -2737.50, z = 1120.05, heading = 0.0 },

@@ -6,6 +6,19 @@ import { UiNotificationManager } from '../ui-notification-manager';
 import { UiOverlayManager } from '../ui-overlay-manager';
 import { UiScreenManager } from '../ui-screen-manager';
 
+interface NotificationPalette {
+	accent: string;
+	background: string;
+	border: string;
+}
+
+const notificationPalettes: Record<string, NotificationPalette> = {
+	info: { accent: '#5ee9b5', background: 'rgba(94, 233, 181, 0.12)', border: 'rgba(94, 233, 181, 0.42)' },
+	success: { accent: '#6ee7b7', background: 'rgba(110, 231, 183, 0.15)', border: 'rgba(110, 231, 183, 0.42)' },
+	warning: { accent: '#fde047', background: 'rgba(253, 224, 71, 0.15)', border: 'rgba(253, 224, 71, 0.42)' },
+	error: { accent: '#f87171', background: 'rgba(248, 113, 113, 0.15)', border: 'rgba(248, 113, 113, 0.52)' },
+};
+
 export class UiApplication {
 	readonly screens = new UiScreenManager();
 
@@ -113,6 +126,10 @@ export class UiApplicationController {
 			default:
 				return 'lucide:info';
 		}
+	}
+
+	notificationPalette(type: string): NotificationPalette {
+		return notificationPalettes[type] ?? notificationPalettes.info!;
 	}
 
 	notificationQueueLabel(): string {

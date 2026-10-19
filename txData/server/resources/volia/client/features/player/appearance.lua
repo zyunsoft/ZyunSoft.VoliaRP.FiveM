@@ -559,7 +559,10 @@ function Appearance.getStandardCatalogs(model, ped, gender)
 		local maleOnly = definition.group == 'beard' or definition.group == 'chestHair'
 		if not maleOnly or gender == 1 then
 			for style = 0, GetNumHeadOverlayValues(overlaySlots[definition.overlay]) - 1 do
-				options[#options + 1] = { value = ('native:%s'):format(style), label = tostring(style + 1) }
+				-- Стиль 16 волосся на грудях дублює «Без стилю»; не показуємо його в каталогах.
+				if definition.group ~= 'chestHair' or style ~= 16 then
+					options[#options + 1] = { value = ('native:%s'):format(style), label = tostring(style + 1) }
+				end
 			end
 		end
 		catalogs[definition.group] = options

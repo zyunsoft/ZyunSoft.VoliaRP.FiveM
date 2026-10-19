@@ -74,7 +74,6 @@ VoliaPreviewActor = VoliaPreviewActor or {}
 ---@field catalog fun(entity: number, subject: VoliaPreviewSubjectContext): table
 ---@field apply fun(entity: number, item: table, subject: VoliaPreviewSubjectContext)
 ---@field validate? fun(item: table): boolean
----@field logCatalog? boolean
 
 ---@type table<string, VoliaPreviewScenario>
 VoliaPreviewScenarios = {}

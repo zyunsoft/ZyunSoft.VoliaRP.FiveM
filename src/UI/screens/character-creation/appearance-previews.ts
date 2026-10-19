@@ -1,3 +1,5 @@
+import photographedPreviews from '../../images/appearance/index.json';
+
 export interface AppearancePreview {
 	src: string;
 	crop?: { x: number; y: number; width: number; height: number; atlasWidth: number; atlasHeight: number };
@@ -12,7 +14,23 @@ export interface AppearancePreviewFrame {
 // Реєструйте фото за статтю, каталогом і сталим кодом варіанта (наприклад gta:base:3).
 // Для фото достатньо { src }; для спрайта також потрібні межі обрізання в пікселях і розміри атласу.
 // Ці визначення спільні для вибраного елемента керування та карток у модальному вікні.
+const photographedImages = import.meta.glob('../../images/appearance/**/*.webp', {
+	eager: true,
+	query: '?url',
+	import: 'default',
+}) as Record<string, string>;
+
 export const appearancePreviews: Record<1 | 2, Record<string, Record<string, AppearancePreview>>> = { 1: {}, 2: {} };
+
+for (const gender of [1, 2] as const) {
+	for (const [catalog, variants] of Object.entries(photographedPreviews[String(gender) as '1' | '2'])) {
+		appearancePreviews[gender][catalog] = {};
+		for (const [code, file] of Object.entries(variants)) {
+			const src = photographedImages[`../../images/appearance/${file}`];
+			if (src !== undefined) appearancePreviews[gender][catalog][code] = { src };
+		}
+	}
+}
 
 export function getAppearancePreview(gender: 1 | 2, catalog: string, value: string): AppearancePreviewFrame | null {
 	const preview = appearancePreviews[gender][catalog]?.[value];

@@ -87,6 +87,8 @@ local applyCharacter
 local applyOwnerSnapshotChanges
 
 pcall(function()
+	-- Експорт приймає прапорець, але LuaLS не підтягує сигнатуру spawnmanager.
+	---@diagnostic disable-next-line: redundant-parameter
 	exports.spawnmanager:setAutoSpawn(false)
 end)
 
@@ -354,6 +356,8 @@ local function applyPendingSpawn()
 	activeSpawn = attempt
 
 	local success, errorMessage = pcall(function()
+		-- Експорт приймає прапорець, але LuaLS не підтягує сигнатуру spawnmanager.
+		---@diagnostic disable-next-line: redundant-parameter
 		exports.spawnmanager:setAutoSpawn(false)
 		exports.spawnmanager:spawnPlayer({
 			x = x,
@@ -810,13 +814,6 @@ Volia.Player.Character.setOutfitPreview = function(outfit, expectedModel)
 		else code = State.getPlayer(playerServerId, key) end
 		Clothing.applySlot(slot, code, modelName, ped)
 	end
-end
-Volia.Player.Character.releasePreviewCamera = function(camera)
-	-- Завершуємо передавання керування перед знищенням камери попереднього перегляду.
-	RenderScriptCams(false, false, 0, true, true)
-	DestroyCam(camera, false)
-	SetGameplayCamRelativeHeading(0.0)
-	SetGameplayCamRelativePitch(0.0, 1.0)
 end
 Volia.Player.Character.applyAppearancePreview = applyLocalAppearancePreview
 Volia.Player.Character.applyAppearanceValues = applyLocalAppearanceValues

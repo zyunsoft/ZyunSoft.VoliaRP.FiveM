@@ -4,6 +4,7 @@ game 'gta5'
 author 'ZyunSoft'
 description 'Інтеграція із сервісом Volia RP'
 version '0.1.0'
+node_version '22'
 
 dependencies {
 	'volia-assets',
@@ -21,6 +22,7 @@ shared_scripts {
 }
 
 server_scripts {
+	'server/features/admin/photo-studio-capture-storage.js',
 	'server/core/player/state.lua',
 	'server/core/player/character-appearance.lua',
 	'server/core/player/dimension.lua',
@@ -44,6 +46,7 @@ server_scripts {
 	'server/features/player/character-creation-persistence.lua',
 	'server/features/player/connection.lua',
 	'server/features/player/character-position-persistence.lua',
+	'server/features/admin/photo-studio.lua',
 	'server/features/synchronization/time.lua',
 	'server/features/synchronization/weather.lua',
 	'server/features/synchronization/forecast.lua',
@@ -52,6 +55,7 @@ server_scripts {
 client_scripts {
 	'client/core/player/state.lua',
 	'client/core/ui/screens.lua',
+	'client/core/presentation/preview.lua',
 	'client/features/player/appearance.lua',
 	'client/features/player/clothing.lua',
 	'client/features/player/clothing/catalog.lua',
@@ -61,6 +65,7 @@ client_scripts {
 	'client/features/synchronization/weather.lua',
 	'client/features/player/character-selection.lua',
 	'client/features/player/character-creation.lua',
+	'client/features/admin/photo-studio.lua',
 }
 
 files {

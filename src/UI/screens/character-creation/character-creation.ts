@@ -3,6 +3,7 @@ import starterOutfitCatalog from '../../../../txData/server/resources/volia/shar
 
 import template from './character-creation.njk?template';
 import eyeColorSprite from '../../images/mp_eye_colour.webp';
+import { CameraControls, type CameraKeyboardAction } from '../../core/camera-controls';
 import { getAppearancePreview, type AppearancePreviewFrame } from './appearance-previews';
 import { heritageGroups, heritageOptions, type HeritageOption } from './heritage-catalog';
 import { heritageBlends, linkedHeritageFields, type HeritageBlend } from './heritage-blend';
@@ -230,12 +231,6 @@ const categories: AppearanceCategory[] = [
 
 const controlsByField = new Map(categories.flatMap((category) => category.controls).map((control) => [control.field, control]));
 
-interface CameraDragState {
-	pointerId: number;
-	clientX: number;
-	clientY: number;
-}
-
 class CharacterCreationController {
 	get categories(): AppearanceCategory[] {
 		return categories.filter((category) => category.id !== 'outfits' || this.mode === 'create');
@@ -253,7 +248,7 @@ class CharacterCreationController {
 		this.previewOutfit();
 	}
 	previewOutfit(frame = false): void {
-		if (frame && this.activeCategoryId === 'outfits') this.activeCameraFocus = 'torso';
+		if (frame && this.activeCategoryId === 'outfits') this.cameraControls.rememberFocus('torso');
 		void postNui('character-creation-outfit-preview', {
 			visible: this.activeCategoryId === 'outfits' || this.activeCategoryId === 'identity',
 			code: this.selectedOutfit.code,
@@ -271,11 +266,9 @@ class CharacterCreationController {
 	}
 	activeCategoryId = categories[0]!.id;
 	collapsedSections: Record<string, boolean> = {};
-	activeCameraFocus: 'face' | 'torso' = 'face';
 	focusedSliderField: string | null = null;
 	finishing = false;
 	identitySubmitted = false;
-	identitySaveError = '';
 	hoveredPickerOption: string | null = null;
 	gender = 1;
 	firstName = '';
@@ -311,14 +304,33 @@ class CharacterCreationController {
 	skinHeritageOverride = false;
 	thirdAncestorEnabled = false;
 	private catalogRequestId = 0;
-	private cameraDrag: CameraDragState | null = null;
-	private pendingOrbitDelta = 0;
-	private pendingOrbitVerticalDelta = 0;
-	private orbitFrame: number | null = null;
+	private readonly cameraControls: CameraControls;
 	private readonly pendingAppearanceValues = new Map<string, number | string>();
 	private appearanceFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
-	constructor(private readonly context: UiModuleContext) {}
+	constructor(private readonly context: UiModuleContext) {
+		this.cameraControls = new CameraControls({
+			initialFocus: 'face',
+			focusCycle: ['face', 'torso'],
+			canControl: () => this.picker === null,
+			onFocus: (focus) => {
+				void postNui('preview-camera-focus', { owner: 'character-creation', focus });
+			},
+			onOrbit: (deltaX, deltaY) => {
+				void postNui('preview-camera-orbit', { owner: 'character-creation', deltaX, deltaY });
+			},
+			onZoom: (delta) => {
+				void postNui('preview-camera-zoom', { owner: 'character-creation', delta });
+			},
+			onReset: () => {
+				void postNui('preview-camera-reset', { owner: 'character-creation' });
+			},
+		});
+	}
+
+	get activeCameraFocus(): 'face' | 'torso' {
+		return this.cameraControls.activeFocus as 'face' | 'torso';
+	}
 
 	get activeCategory(): AppearanceCategory {
 		return this.categories.find((category) => category.id === this.activeCategoryId) ?? this.categories[0]!;
@@ -362,7 +374,6 @@ class CharacterCreationController {
 		const match = /^(\d{2})\.(\d{2})\.(\d{4})$/u.exec(value);
 		this.dateOfBirth = match === null ? '' : `${match[3]}-${match[2]}-${match[1]}`;
 		this.dateOfBirthTouched = true;
-		this.identitySaveError = '';
 	}
 
 	positionCategoryTooltip(event: PointerEvent): void {
@@ -450,7 +461,6 @@ class CharacterCreationController {
 		if (gender !== this.gender) this.selectedOutfitCode = '';
 		if (this.mode === 'create' && gender !== this.gender) {
 			this.identitySubmitted = false;
-			this.identitySaveError = '';
 			this.firstNameTouched = false;
 			this.lastNameTouched = false;
 		}
@@ -533,7 +543,11 @@ class CharacterCreationController {
 	}
 
 	stylePreview(control: AppearanceControl, value: string): AppearancePreviewFrame | null {
-		return control.catalog === undefined ? null : getAppearancePreview(this.gender === 2 ? 2 : 1, control.catalog, value);
+		if (control.catalog === undefined) return null;
+		const code = value === 'base' && control.catalog === 'hair'
+			? this.catalogOptions(control).find((option) => option.isDefault)?.value ?? value
+			: value;
+		return getAppearancePreview(this.gender === 2 ? 2 : 1, control.catalog, code);
 	}
 
 	openStylePicker(control: AppearanceControl): void {
@@ -749,11 +763,7 @@ class CharacterCreationController {
 		if (this.appearanceFlushTimer !== null) clearTimeout(this.appearanceFlushTimer);
 		this.appearanceFlushTimer = null;
 		this.pendingAppearanceValues.clear();
-		if (this.orbitFrame !== null) cancelAnimationFrame(this.orbitFrame);
-		this.orbitFrame = null;
-		this.pendingOrbitDelta = 0;
-		this.pendingOrbitVerticalDelta = 0;
-		this.cameraDrag = null;
+		this.cameraControls.cancelPendingMotion();
 	}
 
 	private scheduleAppearanceFlush(): void {
@@ -861,6 +871,7 @@ class CharacterCreationController {
 	destroy(): void {
 		++this.catalogRequestId;
 		this.closePicker(false);
+		this.cameraControls.destroy();
 		this.clearPendingChanges();
 	}
 
@@ -919,83 +930,27 @@ class CharacterCreationController {
 	}
 
 	focusCamera(focus: 'face' | 'torso'): void {
-		this.activeCameraFocus = focus;
-		postNui('character-creation-camera-focus', { focus });
+		this.cameraControls.focus(focus);
 	}
 
-	navigateCameraWithKey(
-		event: KeyboardEvent,
-		action: 'left' | 'right' | 'up' | 'down' | 'zoom-in' | 'zoom-out' | 'toggle-focus' | 'reset',
-	): boolean {
-		const target = event.target;
-		if (
-			this.picker !== null ||
-			(target instanceof HTMLElement &&
-				target.closest('[data-camera-control], [data-slider-action]') === null &&
-				target.closest('button, input, textarea, select, a, [contenteditable="true"]') !== null)
-		) {
-			return false;
-		}
-
-		if (action === 'toggle-focus') {
-			this.focusCamera(this.activeCameraFocus === 'face' ? 'torso' : 'face');
-			return true;
-		}
-		if (action === 'reset') {
-			this.activeCameraFocus = 'face';
-			postNui('character-creation-camera-reset');
-			return true;
-		}
-		if (action === 'zoom-in' || action === 'zoom-out') {
-			postNui('character-creation-camera-zoom', { delta: action === 'zoom-out' ? 1 : -1 });
-			return true;
-		}
-
-		const movement = {
-			left: { deltaX: -20, deltaY: 0 },
-			right: { deltaX: 20, deltaY: 0 },
-			up: { deltaX: 0, deltaY: -20 },
-			down: { deltaX: 0, deltaY: 20 },
-		}[action];
-		postNui('character-creation-camera-orbit', movement);
-		return true;
+	navigateCameraWithKey(event: KeyboardEvent, action: CameraKeyboardAction): boolean {
+		return this.cameraControls.navigateWithKey(event, action);
 	}
 
 	startCameraDrag(event: PointerEvent): void {
-		if (event.button !== 0) return;
-		this.cameraDrag = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		this.cameraControls.startDrag(event);
 	}
 
 	moveCamera(event: PointerEvent): void {
-		if (this.cameraDrag?.pointerId !== event.pointerId) return;
-		const deltaX = event.clientX - this.cameraDrag.clientX;
-		const deltaY = event.clientY - this.cameraDrag.clientY;
-		this.cameraDrag.clientX = event.clientX;
-		this.cameraDrag.clientY = event.clientY;
-		if (deltaX === 0 && deltaY === 0) return;
-		this.pendingOrbitDelta += deltaX;
-		this.pendingOrbitVerticalDelta += deltaY;
-		if (this.orbitFrame !== null) return;
-		this.orbitFrame = requestAnimationFrame(() => {
-			this.orbitFrame = null;
-			const pendingDelta = this.pendingOrbitDelta;
-			const pendingVerticalDelta = this.pendingOrbitVerticalDelta;
-			this.pendingOrbitDelta = 0;
-			this.pendingOrbitVerticalDelta = 0;
-			if (pendingDelta !== 0 || pendingVerticalDelta !== 0) {
-				postNui('character-creation-camera-orbit', { deltaX: pendingDelta, deltaY: pendingVerticalDelta });
-			}
-		});
+		this.cameraControls.moveDrag(event);
 	}
 
 	endCameraDrag(event: PointerEvent): void {
-		if (this.cameraDrag?.pointerId === event.pointerId) this.cameraDrag = null;
+		this.cameraControls.endDrag(event);
 	}
 
 	zoomCamera(event: WheelEvent): void {
-		event.preventDefault();
-		postNui('character-creation-camera-zoom', { delta: Math.max(-1, Math.min(1, event.deltaY / 100)) });
+		this.cameraControls.zoomWithWheel(event);
 	}
 
 	async back(): Promise<void> {
@@ -1070,8 +1025,11 @@ class CharacterCreationController {
 	async finish(): Promise<void> {
 		if (this.finishing) return;
 		this.identitySubmitted = true;
-		this.identitySaveError = '';
-		if (this.firstNameError || this.lastNameError || this.dateOfBirthError) return;
+		const validationError = this.firstNameError || this.lastNameError || this.dateOfBirthError;
+		if (validationError) {
+			this.context.notifications.error?.(validationError, { title: 'Особисті дані' });
+			return;
+		}
 		this.finishing = true;
 		try {
 			await this.flushAppearanceChanges();
@@ -1088,10 +1046,12 @@ class CharacterCreationController {
 				),
 			});
 			if (response?.ok !== true) {
-				this.identitySaveError = response?.error ?? 'Не вдалося зберегти персонажа. Спробуйте ще раз.';
+				this.context.notifications.error?.(response?.error ?? 'Не вдалося зберегти персонажа. Спробуйте ще раз.', {
+					title: 'Особисті дані',
+				});
 			}
 		} catch {
-			this.identitySaveError = 'Не вдалося зберегти персонажа. Спробуйте ще раз.';
+			this.context.notifications.error?.('Не вдалося зберегти персонажа. Спробуйте ще раз.', { title: 'Особисті дані' });
 		} finally {
 			this.finishing = false;
 		}

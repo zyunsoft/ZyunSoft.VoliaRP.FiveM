@@ -88,6 +88,21 @@ local function flush()
 	end)
 end
 
+Volia.Player.CharacterPositionPersistence = {}
+
+function Volia.Player.CharacterPositionPersistence.suspend(playerSource)
+	playerSource = tonumber(playerSource)
+	local entry = active[playerSource]
+	if entry == nil then return nil end
+	local position = sample(playerSource, entry)
+	if position == nil then return nil end
+	pending[entry.characterId] = {source = playerSource, entry = entry, position = position}
+	updateConnection(playerSource, entry, position)
+	active[playerSource] = nil
+	flush()
+	return position
+end
+
 -- Локальна серверна подія: не реєструйте її як мережеву подію, доступну клієнту.
 AddEventHandler('volia:player:character:playing', function(playerSource, characterId)
 	if type(characterId) ~= 'string' or characterId == '' then return end

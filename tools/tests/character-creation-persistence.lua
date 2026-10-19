@@ -47,7 +47,7 @@ requests[3].callback({id='character',gender=2,appearanceNoseWidth=0},nil)
 assert(genderReady and character.gender==2)
 persistence.save(entry,2,{appearanceNoseWidth=0.4})
 local finished=false
-persistence.complete(entry,2,{appearanceNoseWidth=0.6},'Леся','Українка',function(error) assert(error==nil); finished=true end, 'female.2')
+persistence.complete(entry,2,{appearanceNoseWidth=0.6},'Леся','Українка','2001-10-19',function(error) assert(error==nil); finished=true end, 'female.2')
 assert(#requests==4 and requests[4].operation.body.firstName=='Леся')
 assert(requests[4].operation.body.appearance.appearanceNoseWidth==0.6)
 assert(requests[4].operation.body.starterOutfitCode=='female.2', 'Completion must forward the selected starter outfit')
@@ -86,7 +86,7 @@ tick()
 requests[9].callback({id='character',gender=2,appearanceNoseWidth=0.4},nil)
 assert(not fresh.dirty)
 local completionError
-persistence.complete(fresh,2,{appearanceNoseWidth=0.5},'','',function(error) completionError=error end)
+persistence.complete(fresh,2,{appearanceNoseWidth=0.5},'','','2001-10-19',function(error) completionError=error end)
 requests[10].callback(nil,{message='invalid name'})
 assert(completionError~=nil and fresh.dirty)
 tick()
@@ -124,6 +124,25 @@ local env=setmetatable({
 },{__index=_G})
 local transitionHandlers={}
 env.Volia={Logger={info=noop,warn=noop,error=noop},Player={},ServiceClient={Server={},Core={}}}
+local resumeState={bucket=7,selected='resumed',screen={id='photo-studio'},restoredCharacter=nil,playingCharacter=nil}
+env.Volia.Player.State={
+	get=function() return resumeState.screen end,
+	getSelectedCharacterId=function() return resumeState.selected end,
+  setSelectedCharacterId=function(_,id) resumeState.selected=id; return true end,
+  setUiScreen=function(_,id) resumeState.screen=id and {id=id} or nil; return true end,
+}
+env.Volia.Player.Dimension={
+  isPrivate=function() return resumeState.bucket==7 end,
+  enterShared=function() resumeState.bucket=0; return true end,
+  enterPrivate=function() resumeState.bucket=7; return 7 end,
+}
+env.Volia.Player.CharacterAppearance={apply=function(playerSource,character)
+  resumeState.restoredCharacter=character.id
+  return true
+end}
+env.TriggerEvent=function(name,playerSource,characterId)
+  if name=='volia:player:character:playing' then resumeState.playingCharacter=characterId end
+end
 env.RegisterNetEvent=function(name, callback) transitionHandlers[name]=callback end
 env.AddEventHandler=noop
 assert(loadfile(root..'server/features/player/connection.lua','t',env))()
@@ -136,6 +155,28 @@ local function findUpvalue(fn, wanted)
     index=index+1
   end
 end
+local playerConnection=env.Volia.ServiceClient.Server.PlayerConnection
+local privateConnections=findUpvalue(playerConnection.get,'connections')
+privateConnections['2']={characters={{id='resumed',gender=1,status=2}}}
+assert(playerConnection.resumeCharacter(2,'resumed','photo-studio'))
+assert(resumeState.restoredCharacter=='resumed' and resumeState.selected=='resumed'
+  and resumeState.bucket==0 and resumeState.screen==nil and resumeState.playingCharacter=='resumed',
+	'Returning from a private studio must keep the active character identity and resume shared-world tracking')
+resumeState.bucket=0
+assert(not playerConnection.resumeCharacter(2,'resumed','photo-studio'),
+  'A private-preview return must not move a character when the player is already in the shared dimension')
+resumeState.bucket=7
+resumeState.screen={id='character-selection'}
+assert(not playerConnection.resumeCharacter(2,'resumed','photo-studio'),
+	'A photo-studio return must not consume another screen transition')
+resumeState.screen=nil
+assert(playerConnection.resumeCharacter(2,'resumed',nil) and resumeState.bucket==0,
+	'Rolling back a failed screen opening must return the character when no UI screen was published')
+resumeState.bucket=7
+resumeState.screen={id='photo-studio'}
+resumeState.selected='another-character'
+assert(not playerConnection.resumeCharacter(2,'resumed','photo-studio'),
+	'A stale studio session must not restore a character other than the one still active in player state')
 local setAction=findUpvalue(transitionHandlers['volia:player:character-selection:create'],'setSelectionAction')
 local index=1
 while true do

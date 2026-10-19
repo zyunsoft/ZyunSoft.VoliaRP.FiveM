@@ -11,8 +11,8 @@ Dev-ресурс для пакетної генерації WebP-прев’ю �
 2. Один раз при старті сервера запустіть асети: `ensure volia-assets`.
 3. Запустіть залежність захоплення кадру: `ensure screencapture`.
 4. Запустіть ресурс: `ensure volia-render`.
-5. Меню відкриється автоматично після готовності NUI. Повторно його можна
-   відкрити командою `/volia_preview_menu` або клавішею F7.
+   Керування фотозйомкою виконується з інтерфейсу `/photostudio` у ресурсі
+   `volia`; окремих команд і меню генератора немає.
 
 NUI має власний TypeScript + Alpine + Tailwind entrypoint у `src/RenderUI/`.
 Збірка записує готові файли до `txData/server/resources/volia-render/ui/`; ці
@@ -22,10 +22,8 @@ NUI має власний TypeScript + Alpine + Tailwind entrypoint у `src/Rend
 час генерації: так YMAP, моделі та texture replacement не вивантажуються, коли
 перезапускається `volia` або `volia-render`.
 
-Для тимчасового збору параметрів зовнішності з клієнта доступна команда
-`/volia_log_appearance_catalog`. Вона виводить у серверний лог каталоги волосся,
-бороди та брів разом із metadata. Це діагностична команда для підготовки seed-
-даних, а не частина ігрового runtime.
+Сценарії фотозйомки визначають перелік варіантів і налаштування кадрування.
+Керування ними зосереджене у фотостудії.
 
 ## Межі відповідальності
 
@@ -77,6 +75,6 @@ VoliaRegisterPreviewScenario({
 елемент. Валідатор `validate(item)` виконується в захищеному server-side
 контексті й має повертати саме `true` для дозволеного елемента.
 
-Перед job очищуються тільки `scenarios/<id>/images/*` і manifest цього самого
-сценарію. `manifest.json` містить `category`, `gender`, `id`, `metadata` та
-шлях до зображення.
+Перед запуском очищуються тільки `captures/<scenario-id>/images/*` і manifest
+самого вибраного сценарію. `manifest.json` містить `category`, `gender`, `id`,
+`metadata` та відносний шлях до зображення.

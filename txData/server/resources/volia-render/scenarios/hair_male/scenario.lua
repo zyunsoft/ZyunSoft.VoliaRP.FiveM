@@ -8,7 +8,6 @@ end
 VoliaRegisterPreviewScenario({
     id = 'hair_male',
     label = 'Волосся — чоловічий персонаж',
-    logCatalog = true,
     subject = {
         type = 'ped', model = 'mp_m_freemode_01',
         position = { x = -2037.50, y = -3737.50, z = 100.05, heading = 180.0 },

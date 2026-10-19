@@ -7,6 +7,7 @@ version '0.2.0'
 node_version '22'
 
 dependencies {
+    'volia',
     'volia-assets',
     'screencapture'
 }

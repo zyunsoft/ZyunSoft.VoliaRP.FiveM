@@ -107,8 +107,22 @@ HasCollisionLoadedAroundEntity = function() return true end
 RequestCollisionAtCoord = noop
 local entityFrozen = false
 FreezeEntityPosition = function(_, frozen) entityFrozen = frozen end
+IsEntityPositionFrozen = function() return entityFrozen end
+GetPlayerInvincible = function() return false end
 local positionZ = 3
 GetEntityCoords = function() return {x=1,y=2,z=positionZ} end
+vector3 = function(x,y,z) return {x=x,y=y,z=z} end
+GetOffsetFromEntityInWorldCoords = function(_,x,y,z) return {x=1+x,y=2+y,z=positionZ+z} end
+CreateCam = function() return 42 end
+DoesCamExist = function(camera) return camera == 42 end
+SetCamFov = noop
+SetCamActive = noop
+SetCamCoord = noop
+PointCamAtCoord = noop
+RenderScriptCams = noop
+DestroyCam = noop
+SetGameplayCamRelativeHeading = noop
+SetGameplayCamRelativePitch = noop
 local forcedPlacements = 0
 local waterPlacements = 0
 local shapeHit, inWater, hasWater, waterZ = true, false, false, 0
@@ -192,8 +206,9 @@ GetPedPropIndex = function() return -1 end
 dofile(root .. 'client/features/player/clothing.lua')
 dofile(root .. 'client/features/player/spawn-surface.lua')
 dofile(root .. 'client/features/player/character.lua')
-Volia.UI = {registerScreen=function(_, screen) selectionPresentation=screen end}
 RegisterNUICallback = noop
+dofile(root .. 'client/core/presentation/preview.lua')
+Volia.UI = {registerScreen=function(_, screen) selectionPresentation=screen end}
 dofile(root .. 'client/features/player/character-selection.lua')
 threads={}
 local function deliver(event)
@@ -488,25 +503,4 @@ assert(forcedPlacements==beforeMissingFloor+2, 'A local bridge floor above water
 Volia.Player.Appearance.applyHair = originalApplyHair
 Volia.Player.Appearance.applyFace = originalApplyFace
 Volia.Player.Clothing.applySlot = originalApplySlot
-local cameraHandoff = {}
-RenderScriptCams = function(render, ease, duration)
-  assert(render == false and ease == false and duration == 0,
-    'Preview exit must finish rendering before its camera is destroyed')
-  cameraHandoff[#cameraHandoff+1] = 'gameplay'
-end
-DestroyCam = function(camera)
-  assert(camera == 42 and cameraHandoff[1] == 'gameplay')
-  cameraHandoff[#cameraHandoff+1] = 'destroy'
-end
-SetGameplayCamRelativeHeading = function(heading)
-  assert(heading == 0)
-  cameraHandoff[#cameraHandoff+1] = 'heading'
-end
-SetGameplayCamRelativePitch = function(pitch, speed)
-  assert(pitch == 0 and speed == 1)
-  cameraHandoff[#cameraHandoff+1] = 'pitch'
-end
-Volia.Player.Character.releasePreviewCamera(42)
-assert(table.concat(cameraHandoff, ',') == 'gameplay,destroy,heading,pitch',
-  'Preview exit must restore the gameplay camera behind the character')
-print('PASS: character outfits, male and female underwear, clothing removal, snapshots, appearance recovery, and camera handoff')
+print('PASS: character outfits, male and female underwear, clothing removal, snapshots, and appearance recovery')

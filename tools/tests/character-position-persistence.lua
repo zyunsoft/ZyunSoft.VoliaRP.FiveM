@@ -98,4 +98,16 @@ ack(7)
 assert(#requests==8 and #requests[8].operation.body.positions==3, 'The remaining backlog must be drained serially')
 ack(8)
 assert(#errors==1, 'Valid partial and empty responses must not trigger retries')
+players[1].x=123
+local suspended=env.Volia.Player.CharacterPositionPersistence.suspend(1)
+assert(suspended.x==123 and connection.characters[1].positionX==123,
+  'Entering a presentation must retain the last game position for immediate character selection')
+assert(#requests==9 and requests[9].operation.body.positions[1].x==123)
+players[1].bucket=9
+players[1].x=999
+tick(1)
+drop(1)
+assert(#requests==9,'A suspended photo session must never enqueue its temporary position')
+ack(9)
+assert(connection.characters[1].positionX==123,'Late confirmations must not replace the retained game position')
 print('PASS: shared-only batches, thirty-second interval, serial disconnect writes, retry supersession, source reuse, cached disconnect sample, partial acknowledgements, monotonic timestamps, backlog chunking')

@@ -34,6 +34,16 @@ export class UiNotificationManager {
 	private nextId = 0;
 
 	push(input: UiNotificationInput): string {
+		const duplicate = this.snapshot().find(
+			(notification) =>
+				notification.type === input.type &&
+				notification.title === input.title &&
+				notification.message === input.message &&
+				notification.action === undefined &&
+				input.action === undefined,
+		);
+		if (duplicate !== undefined) return duplicate.id;
+
 		const id = `notification:${++this.nextId}`;
 		const durationMs = input.durationMs ?? UiNotificationManager.defaultDurationMs;
 		this.notifications.push({ id, ...input, durationMs });

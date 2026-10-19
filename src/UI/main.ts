@@ -11,11 +11,12 @@ import { registerUiApplication, UiApplication } from './core/application/ui-appl
 import './styles.css';
 import { characterSelectionModule } from './screens/character-selection/character-selection';
 import { characterCreationModule } from './screens/character-creation/character-creation';
+import { photoStudioModule } from './screens/photo-studio/photo-studio';
 
 Alpine.plugin(persist);
 Alpine.plugin(mask);
 
-const application = new UiApplication([characterSelectionModule, characterCreationModule]);
+const application = new UiApplication([characterSelectionModule, characterCreationModule, photoStudioModule]);
 const applicationHost = document.getElementById('app')!;
 applicationHost.style.visibility = typeof GetParentResourceName === 'function' ? 'hidden' : 'visible';
 applicationHost.innerHTML = applicationTemplate;
@@ -59,6 +60,26 @@ const postNui = (endpoint: string, payload: unknown = {}): void => {
 };
 
 window.addEventListener('message', (event: MessageEvent<{ type?: string; payload?: unknown; visible?: boolean }>) => {
+	if (event.data?.type === 'ui:notification') {
+		const payload = event.data.payload;
+		if (typeof payload !== 'object' || payload === null) return;
+
+		const notification = payload as { type?: unknown; title?: unknown; message?: unknown };
+		if (typeof notification.message !== 'string' || notification.message.trim() === '') return;
+
+		const candidateType = notification.type;
+		const type =
+			candidateType === 'success' || candidateType === 'warning' || candidateType === 'error' || candidateType === 'info'
+				? candidateType
+				: 'info';
+		application.notifications.push({
+			type,
+			message: notification.message,
+			...(typeof notification.title === 'string' ? { title: notification.title } : {}),
+		});
+		return;
+	}
+
 	if (event.data?.type !== 'ui:screen') {
 		return;
 	}

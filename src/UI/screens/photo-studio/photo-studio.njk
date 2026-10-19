@@ -1,0 +1,385 @@
+{% from 'components/modal-close.njk' import modalClose %}
+<main class='relative h-full w-full pointer-events-auto text-slate-100' x-data='photoStudio' x-init='initialize()' x-cloak>
+	<div
+		class='absolute inset-0'
+		aria-label='Обертання камери'
+		x-on:pointerdown='startDrag($event)'
+		x-on:pointermove='moveDrag($event)'
+		x-on:pointerup='endDrag($event)'
+		x-on:pointercancel='endDrag($event)'
+		x-on:wheel='zoom($event)'
+	></div>
+	<div class='pointer-events-none absolute inset-0 z-30 grid place-items-center' x-show='!capturing' aria-hidden='true'>
+		<div
+			class='relative aspect-square w-[62vmin] border-2 border-volia shadow-[0_0_0_9999px_rgba(2,6,23,0.38),0_0_24px_rgba(71,230,188,0.35)]'
+		>
+			<span class='absolute -top-8 left-1/2 -translate-x-1/2 rounded bg-slate-950/90 px-2 py-1 text-xs font-bold tracking-wider text-volia'>
+				КАДР 1:1
+			</span>
+		</div>
+	</div>
+	<aside
+		class='
+			ui-scrollbar
+			absolute
+			z-40
+			bottom-5
+			left-5
+			top-5
+			flex
+			w-[380px]
+			max-w-[calc(100vw-40px)]
+			flex-col
+			overflow-hidden
+			rounded-2xl
+			border
+			border-white/15
+			bg-[#07111f]/95
+			shadow-2xl
+		'
+	>
+		<header class='flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-4'>
+			<div>
+				<h1 class='m-0 font-display text-2xl font-bold'>ЗЙОМКА СЦЕНАРІЇВ</h1>
+				<p class='m-0 text-sm text-slate-400'>Адміністративний інструмент</p>
+			</div>
+			{{ modalClose('close()', 'Завершити режим зйомки') }}
+		</header>
+		<div class='ui-scrollbar min-h-0 flex-1 overflow-y-auto p-5' :inert='blocked || batchRunning'>
+			<div class='flex flex-col gap-5'>
+				<section class='flex flex-col gap-3'>
+					<h2 class='m-0 text-base font-bold'>Сценарій</h2>
+					<label class='flex flex-col gap-2 text-sm font-semibold text-slate-300'>
+						<span>Що фотографуємо</span>
+						<select
+							class='w-full rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 text-base text-white focus:border-volia focus:outline-none'
+							:value='selectedDefinitionId'
+							x-on:change='chooseScenario($event.target.value)'
+						>
+							<template x-for='item in scenarioDefinitions' :key='item.id'>
+								<option :value='item.id' :disabled='item.kind === "vehicle"' x-text='item.label'></option>
+							</template>
+						</select>
+					</label>
+					<div class='flex flex-col gap-2' x-show='selectedDefinition?.kind === "character"'>
+						<span class='text-sm font-semibold text-slate-300'>Персонаж</span>
+						<div class='grid grid-cols-2 gap-2'>
+							<template x-for='item in [{id:1,label:"Чоловік"},{id:2,label:"Жінка"}]' :key='item.id'>
+								<button
+									class='rounded-lg border px-3 py-2 text-sm font-semibold'
+									:class='gender === item.id ? "border-volia text-volia bg-volia/10" : "border-white/20 hover:bg-white/5"'
+									type='button'
+									:disabled='!selectedGenderOptions.includes(item.id)'
+									:aria-pressed='gender === item.id'
+									x-on:click='chooseGender(item.id)'
+								>
+									<span x-text='item.label'></span>
+								</button>
+							</template>
+						</div>
+					</div>
+					<div class='flex items-center gap-2'>
+						<button
+							class='grid size-10 shrink-0 place-items-center rounded-lg border border-white/20 hover:border-volia disabled:opacity-30'
+							:disabled='options.length < 2'
+							aria-label='Попередній варіант'
+							type='button'
+							x-on:click='step(-1)'
+						>
+							<iconify-icon icon='lucide:chevron-left'></iconify-icon>
+						</button>
+						<div class='min-w-0 flex-1 text-center'>
+							<p class='m-0 truncate text-base font-semibold' x-text='optionLabel'></p>
+							<p class='m-0 truncate text-xs text-slate-400' x-text='code'></p>
+						</div>
+						<button
+							class='grid size-10 shrink-0 place-items-center rounded-lg border border-white/20 hover:border-volia disabled:opacity-30'
+							:disabled='options.length < 2'
+							aria-label='Наступний варіант'
+							type='button'
+							x-on:click='step(1)'
+						>
+							<iconify-icon icon='lucide:chevron-right'></iconify-icon>
+						</button>
+					</div>
+					<label class='flex items-center justify-between gap-3 text-sm text-slate-300'>
+						Номер варіанта
+						<span class='flex items-center gap-2'>
+							<input
+								class='w-20 rounded-lg border border-white/20 bg-slate-950 px-2 py-1.5 text-center text-base text-white'
+								type='number'
+								min='1'
+								:max='options.length'
+								:value='optionIndex + 1'
+								x-on:change='selectIndex(Number($event.target.value) - 1)'
+								aria-label='Номер варіанта'
+							/>
+							<span x-text='`/ ${options.length}`'></span>
+						</span>
+					</label>
+					<button
+						class='
+							flex
+							min-h-10
+							w-full
+							items-center
+							justify-center
+							gap-2
+							rounded-lg
+							border
+							border-volia/50
+							px-3
+							py-2
+							text-sm
+							font-semibold
+							text-volia
+							hover:bg-volia/10
+							disabled:cursor-not-allowed
+							disabled:opacity-40
+						'
+						type='button'
+						:disabled='blocked || batchRunning || !ready'
+						x-on:click='addScenario()'
+					>
+						<iconify-icon icon='lucide:plus' aria-hidden='true'></iconify-icon>
+						<span>Додати сценарій до черги</span>
+					</button>
+				</section>
+				<section class='flex flex-col gap-3 border-t border-white/10 pt-4'>
+					<h2 class='m-0 text-base font-bold'>Черга сценаріїв</h2>
+					<div class='ui-scrollbar flex max-h-56 flex-col gap-2 overflow-y-auto pr-1'>
+						<template x-for='item in batchScenarios' :key='item.id'>
+							<article
+								class='rounded-lg border p-3 transition-colors'
+								:class='selectedScenarioId === item.id ? "border-volia/60 bg-volia/5" : "border-white/10"'
+							>
+								<div class='flex items-start gap-2'>
+									<button
+										class='min-w-0 flex-1 text-left'
+										type='button'
+										:aria-pressed='selectedScenarioId === item.id'
+										x-on:click='previewScenario(item.id)'
+									>
+										<span class='block truncate text-sm font-bold text-slate-100' x-text='getScenarioLabel(item)'></span>
+										<span
+											class='mt-1 block text-xs text-slate-400'
+											x-text='item.variantCount === null ? "Перегляньте сценарій для підрахунку варіантів" : item.variantCount + " варіантів · натисніть для перегляду"'
+										></span>
+									</button>
+									<button
+										class='grid size-8 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white'
+										type='button'
+										:aria-label='`Прибрати ${getScenarioLabel(item)}`'
+										:disabled='batchRunning'
+										x-on:click='removeScenario(item.id)'
+									>
+										<iconify-icon icon='lucide:x' aria-hidden='true'></iconify-icon>
+									</button>
+								</div>
+								<label class='mt-3 flex items-center justify-between gap-3 text-xs text-slate-400'>
+									<span>Стать у сценарії</span>
+									<select
+										class='rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm font-semibold text-slate-100'
+										:value='item.gender'
+										x-on:change='updateScenarioGender(item.id,Number($event.target.value))'
+									>
+										<option value='1'>Чоловік</option>
+										<option value='2' :disabled='!scenarioDefinitions.find(definition => definition.id === item.definitionId)?.genderOptions?.includes(2)'>Жінка</option>
+									</select>
+								</label>
+							</article>
+						</template>
+					</div>
+					<p class='m-0 text-sm text-slate-400' x-show='batchScenarios.length === 0'>
+						Додайте сценарії до черги. Камера налаштовується спільно для всіх сценаріїв.
+					</p>
+				</section>
+				<section class='flex flex-col gap-3 border-t border-white/10 pt-4'>
+					<div class='flex items-center justify-between'>
+						<h2 class='m-0 text-base font-bold'>Камера</h2>
+						<button
+							class='grid size-8 place-items-center rounded-md border border-white/20 hover:text-volia'
+							type='button'
+							title='Скинути камеру — T'
+							aria-label='Скинути камеру'
+							x-on:click='resetCamera()'
+						>
+							<iconify-icon icon='lucide:rotate-ccw'></iconify-icon>
+						</button>
+					</div>
+					<template x-for='group in cameraGroups' :key='group.label'>
+						<div class='flex flex-col gap-3'>
+							<h3 class='m-0 text-sm font-bold text-slate-400' x-text='group.label'></h3>
+							<template x-for='field in group.fields' :key='field.id'>
+								<label class='flex flex-col gap-2'>
+									<span class='flex items-center justify-between gap-3'>
+										<span class='text-sm font-semibold text-slate-300' x-text='field.label'></span>
+										<input
+											class='w-24 rounded-md border border-white/20 bg-slate-950 px-2 py-1 text-right text-sm tabular-nums text-volia'
+											type='number'
+											:min='field.min'
+											:max='field.max'
+											:step='field.step'
+											:value='Number(camera[field.id].toFixed(2))'
+											x-on:change='queueCameraValue(field.id,$event.target.value)'
+											:aria-label='field.label'
+										/>
+									</span>
+									<div class='flex items-center gap-2'>
+										<button
+											class='
+												grid
+												size-7
+												shrink-0
+												place-items-center
+												rounded-md
+												border
+												border-white/20
+												text-slate-400
+												hover:border-volia
+												hover:text-volia
+												disabled:opacity-40
+											'
+											type='button'
+											:aria-label='`${field.label}: зменшити`'
+											:disabled='blocked || batchRunning || camera[field.id] <= field.min'
+											x-on:click='stepCameraValue(field.id,-1)'
+										>
+											<iconify-icon icon='lucide:chevron-left' aria-hidden='true'></iconify-icon>
+										</button>
+										<input
+											class='w-full accent-volia'
+											type='range'
+											:min='field.min'
+											:max='field.max'
+											:step='field.step'
+											:value='camera[field.id]'
+											x-on:input='queueCameraValue(field.id,$event.target.value)'
+											:aria-label='field.label'
+										/>
+										<button
+											class='
+												grid
+												size-7
+												shrink-0
+												place-items-center
+												rounded-md
+												border
+												border-white/20
+												text-slate-400
+												hover:border-volia
+												hover:text-volia
+												disabled:opacity-40
+											'
+											type='button'
+											:aria-label='`${field.label}: збільшити`'
+											:disabled='blocked || batchRunning || camera[field.id] >= field.max'
+											x-on:click='stepCameraValue(field.id,1)'
+										>
+											<iconify-icon icon='lucide:chevron-right' aria-hidden='true'></iconify-icon>
+										</button>
+									</div>
+								</label>
+							</template>
+						</div>
+					</template>
+				</section>
+			</div>
+		</div>
+		<footer class='flex shrink-0 flex-col gap-3 border-t border-white/10 p-5'>
+			<button
+				class='
+					flex
+					min-h-12
+					w-full
+					items-center
+					justify-center
+					gap-3
+					rounded-lg
+					border
+					border-volia
+					bg-volia
+					px-4
+					text-sm
+					font-extrabold
+					text-slate-950
+					hover:bg-[#72f0c7]
+					disabled:cursor-wait
+					disabled:opacity-45
+				'
+				type='button'
+				:disabled='blocked || batchRunning || batchScenarios.length === 0'
+				x-on:click='captureBatch()'
+			>
+				<iconify-icon
+					:icon='batchRunning ? "lucide:loader-circle" : "lucide:images"'
+					:class='batchRunning ? "animate-spin" : ""'
+				></iconify-icon>
+				<span x-text='batchRunning ? "Фотографування сценаріїв" : "Запустити пакетну зйомку"'></span>
+				<span
+					class='rounded-full bg-slate-950/15 px-2 py-0.5 text-xs tabular-nums'
+					x-show='batchRunning'
+					x-text='`${batchProgress} / ${batchTotal}`'
+				></span>
+				<span
+					class='rounded-full bg-slate-950/15 px-2 py-0.5 text-xs tabular-nums'
+					x-show='!batchRunning'
+					x-text='batchScenarios.length'
+				></span>
+			</button>
+			<button
+				class='
+					flex
+					min-h-12
+					items-center
+					justify-center
+					gap-2
+					rounded-lg
+					border
+					border-volia
+					bg-volia/15
+					px-4
+					text-base
+					font-bold
+					text-volia
+					hover:bg-volia/25
+					disabled:cursor-wait
+					disabled:opacity-50
+				'
+				type='button'
+				:disabled='blocked || batchRunning || !ready'
+				x-on:click='capture()'
+			>
+				<iconify-icon
+					:icon='busy || closing ? "lucide:loader-circle" : "lucide:camera"'
+					:class='busy || closing ? "animate-spin" : ""'
+				></iconify-icon>
+				<span x-text='busy ? "Підготовка сцени…" : closing ? "Повернення…" : "Зняти кадр"'></span>
+				<kbd class='ml-1 text-xs opacity-60'>Enter</kbd>
+			</button>
+		</footer>
+	</aside>
+	<div
+		class='
+			pointer-events-none
+			absolute
+			bottom-5
+			right-5
+			rounded-lg
+			border
+			border-white/10
+			bg-slate-950/80
+			px-4
+			py-3
+			text-sm
+			font-semibold
+			text-slate-300
+		'
+	>
+		A / D — обертання · W / S — переміщення вгору / вниз
+		<br />
+		Q / E — масштаб · T — скинути
+		<br />
+		Enter — зняти · Esc — вийти
+	</div>
+</main>

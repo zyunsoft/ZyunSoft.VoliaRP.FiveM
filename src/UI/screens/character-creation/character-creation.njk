@@ -116,16 +116,11 @@
 						maxlength='64'
 						required
 						:placeholder='defaultFirstName'
-						x-on:input='firstNameTouched = true; identitySaveError = ""'
+						x-on:input='firstNameTouched = true'
 						:class='firstNameError ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20" : ""'
 						:aria-invalid='!!firstNameError'
-						aria-describedby='character-first-name-error'
 						x-model='firstName'
 					/>
-					<span id='character-first-name-error' class='flex items-start gap-2 text-sm text-red-300' x-show='firstNameError' role='alert'>
-						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
-						<span x-text='firstNameError'></span>
-					</span>
 				</label>
 				<label class='block space-y-2'>
 					<span class='block text-base font-semibold text-slate-200'>Прізвище</span>
@@ -153,16 +148,11 @@
 						maxlength='64'
 						required
 						:placeholder='defaultLastName'
-						x-on:input='lastNameTouched = true; identitySaveError = ""'
+						x-on:input='lastNameTouched = true'
 						:class='lastNameError ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20" : ""'
 						:aria-invalid='!!lastNameError'
-						aria-describedby='character-last-name-error'
 						x-model='lastName'
 					/>
-					<span id='character-last-name-error' class='flex items-start gap-2 text-sm text-red-300' x-show='lastNameError' role='alert'>
-						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
-						<span x-text='lastNameError'></span>
-					</span>
 				</label>
 				<label class='block space-y-2'>
 					<span class='block text-base font-semibold text-slate-200'>Дата народження</span>
@@ -191,31 +181,13 @@
 						maxlength='10'
 						placeholder='ДД.ММ.РРРР'
 						aria-label='Дата народження, день, місяць і рік'
-						aria-describedby='character-date-of-birth-error'
 						:aria-invalid='!!dateOfBirthError'
 						required
 						x-model='dateOfBirthInput'
 						x-on:input='onDateOfBirthInput($event.target.value)'
 						:class='dateOfBirthError ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/20" : ""'
 					/>
-					<span
-						id='character-date-of-birth-error'
-						class='flex items-start gap-2 text-sm text-red-300'
-						x-show='dateOfBirthError'
-						role='alert'
-					>
-						<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='16' aria-hidden='true'></iconify-icon>
-						<span x-text='dateOfBirthError'></span>
-					</span>
 				</label>
-				<div
-					class='flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-300'
-					x-show='identitySaveError'
-					role='alert'
-				>
-					<iconify-icon class='mt-0.5 shrink-0' icon='lucide:circle-alert' width='18' aria-hidden='true'></iconify-icon>
-					<span x-text='identitySaveError'></span>
-				</div>
 				<button
 					class='
 						min-h-12
@@ -535,7 +507,7 @@
 							focus-visible:outline-offset-2
 							focus-visible:outline-white
 						'
-						:class='selectedColor(color.value) ? "ring-2 ring-volia ring-offset-2 ring-offset-slate-950" : (hoveredPickerOption === `color:${activeColorPicker?.palette}:${color.value}` ? "scale-105" : "")'
+						:class='selectedColor(color.value) ? "border-volia ring-2 ring-volia ring-offset-2 ring-offset-slate-950" : (hoveredPickerOption === `color:${activeColorPicker?.palette}:${color.value}` ? "scale-105" : "")'
 						:style='colorStyle(color)'
 						:aria-label='`Колір ${color.value + 1}`'
 						:aria-pressed='selectedColor(color.value)'

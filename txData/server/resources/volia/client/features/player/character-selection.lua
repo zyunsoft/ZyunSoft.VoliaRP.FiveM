@@ -3,59 +3,40 @@ Volia.Player = Volia.Player or {}
 
 local selectionActive = false
 local selectedCharacterId
-local camera
-local wasInvincible
-local cameraDistance = 3.2
-local cameraHeight = 1.7
-local cameraTargetHeight = 0.0
+
+local presentationProfile = {
+	camera = {
+		fov = 45.0,
+		initialFocus = 'character',
+		initialAngle = 0.0,
+		initialElevation = math.atan(1.7 / 3.2),
+		distance = math.sqrt(3.2 * 3.2 + 1.7 * 1.7),
+		transitionMilliseconds = 500,
+		idleMotion = { rightAmplitude = 0.3, rightSpeed = 0.18, heightAmplitude = 0.05, heightSpeed = 0.7 },
+		focusPoints = { character = { offset = { x = 0.0, y = 0.0, z = 0.0 } } },
+	},
+	ped = { freeze = true, invincible = true, restoreFrozen = false },
+}
 
 local function closeSelection()
 	if not selectionActive then return end
 	selectionActive = false
 	selectedCharacterId = nil
-	SetPlayerInvincible(PlayerId(), wasInvincible == true)
-	wasInvincible = nil
-	if camera ~= nil then
-		Volia.Player.Character.releasePreviewCamera(camera)
-		camera = nil
-	end
-	local ped = PlayerPedId()
-	if ped ~= 0 and DoesEntityExist(ped) then
-		FreezeEntityPosition(ped, false)
-	end
+	Volia.Presentation.stop('character-selection')
 end
 
 local function updateCamera()
 	if Volia.Player.Character.isSpawning() then return end
 	local ped = PlayerPedId()
 	if ped == 0 or not DoesEntityExist(ped) then return end
-	FreezeEntityPosition(ped, not IsEntityInWater(ped))
-	SetPlayerInvincible(PlayerId(), true)
-	if camera == nil then return end
-	local time = GetGameTimer() / 1000
-	local horizontalOffset = math.sin(time * 0.18) * 0.3
-	local height = cameraHeight + math.sin(time * 0.7) * 0.05
-	local position = GetOffsetFromEntityInWorldCoords(ped, horizontalOffset, cameraDistance, height)
-	local target = GetOffsetFromEntityInWorldCoords(ped, 0.0, 0.0, cameraTargetHeight)
-	SetCamCoord(camera, position.x, position.y, position.z)
-	PointCamAtCoord(camera, target.x, target.y, target.z)
+	if not Volia.Presentation.isActive('character-selection') then
+		if not Volia.Presentation.start('character-selection', presentationProfile) then return end
+	end
+	Volia.Presentation.update('character-selection')
 end
 
 local function openCamera()
 	if not selectionActive then return end
-	local ped = PlayerPedId()
-	if ped == 0 or not DoesEntityExist(ped) then return end
-	if camera == nil then
-		camera = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
-		if camera == nil or camera == 0 then
-			camera = nil
-			Volia.Logger.error('Не вдалося створити камеру вибору персонажа.')
-			return
-		end
-		SetCamFov(camera, 45.0)
-		SetCamActive(camera, true)
-		RenderScriptCams(true, true, 500, true, true)
-	end
 	updateCamera()
 end
 
@@ -68,7 +49,6 @@ local function openSelection(screen)
 	local wasActive = selectionActive
 	local previousCharacterId = selectedCharacterId
 	local selection = screen.data
-	if not wasActive then wasInvincible = GetPlayerInvincible(PlayerId()) end
 	selectionActive = true
 	selectedCharacterId = selection.selectedCharacterId
 	if not wasActive or previousCharacterId ~= selectedCharacterId then

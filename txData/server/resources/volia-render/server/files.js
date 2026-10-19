@@ -1,8 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const resourceRoot = path.resolve(GetResourcePath(GetCurrentResourceName()));
-const scenariosRoot = path.join(resourceRoot, 'scenarios');
+const capturesRoot = path.resolve(GetResourcePath('volia'), 'captures');
 const maximumImageBytes = 1536 * 1024;
 let temporaryFileSequence = 0;
 
@@ -10,8 +9,8 @@ function scenarioDirectory(scenarioId) {
     if (typeof scenarioId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(scenarioId)) {
         throw new Error('Invalid scenario id');
     }
-    const directory = path.resolve(scenariosRoot, scenarioId);
-    if (!directory.startsWith(`${scenariosRoot}${path.sep}`)) throw new Error('Unsafe scenario path');
+    const directory = path.resolve(capturesRoot, scenarioId);
+    if (!directory.startsWith(`${capturesRoot}${path.sep}`)) throw new Error('Unsafe scenario path');
     return directory;
 }
 
@@ -57,6 +56,23 @@ global.exports('writeScenarioImage', (scenarioId, itemId, data) => {
     const temporaryPath = `${targetPath}.${process.pid}.${temporaryFileSequence}.tmp`;
     try {
         fs.writeFileSync(temporaryPath, image, { flag: 'wx' });
+        fs.renameSync(temporaryPath, targetPath);
+    } finally {
+        if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);
+    }
+    return true;
+});
+
+global.exports('writeScenarioManifest', (scenarioId, data) => {
+    const directory = scenarioDirectory(scenarioId);
+    if (typeof data !== 'string' || data.length > 8 * 1024 * 1024) throw new Error('Invalid manifest');
+    JSON.parse(data);
+    fs.mkdirSync(directory, { recursive: true });
+    const targetPath = path.join(directory, 'manifest.json');
+    temporaryFileSequence += 1;
+    const temporaryPath = `${targetPath}.${process.pid}.${temporaryFileSequence}.tmp`;
+    try {
+        fs.writeFileSync(temporaryPath, data, { encoding: 'utf8', flag: 'wx' });
         fs.renameSync(temporaryPath, targetPath);
     } finally {
         if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);

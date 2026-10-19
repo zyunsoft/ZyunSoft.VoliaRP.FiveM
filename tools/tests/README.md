@@ -30,6 +30,36 @@ It checks mutually exclusive modals, linked inheritance, numeric steps, overlay 
 and cancellation of pending edits when a character snapshot arrives or the screen closes.
 It does not verify browser layout or GTA rendering.
 
+## Reusable presentation preview
+
+```sh
+npx --yes --package fengari-node-cli fengari tools/tests/preview-presentation.lua
+```
+
+Екран задає профіль точок фокуса, параметрів камери та за потреби пози чи блокування педа.
+`Volia.Presentation.start(owner, profile)` починає сеанс, `update(owner)` оновлює кадр,
+`focus/orbit/zoom/reset` керують камерою, а `stop(owner)` відновлює стан педа й ігрову камеру.
+Для фотосесії профіль може передати `getTarget`, щоб показувати вибрану сутність; якщо її ще
+немає, камера чекатиме замість автоматичного показу педа гравця.
+
+Тест перевіряє спільний фокус/обертання/масштаб, власника екрана, позу й розморожування педа,
+воду та повернення ігрової камери. Він не перевіряє композицію кадру в запущеній грі.
+`configureCamera(owner, values)` приймає перевірені відстань, кути в градусах, FOV і висоту фокуса;
+`cameraState(owner)` повертає поточні параметри для інтерфейсу й запису кадру.
+
+## Адмінська фотостудія
+
+```sh
+npx --yes --package fengari-node-cli fengari tools/tests/photo-studio.lua
+npx --yes --package fengari-node-cli fengari tools/tests/photo-studio-client.lua
+node tools/tests/photo-studio.cjs
+```
+
+Перевіряються серверні ACE-права й власник сеансу, приватний вимір, шлях кадру,
+захист від виходу під час збереження кадру, повернення до того самого персонажа
+у спільний вимір і обмежений перелік сценаріїв.
+Збереження ігрової позиції перед фотосесією перевіряє `character-position-persistence.lua`.
+
 ## Character creation persistence
 
 ```sh

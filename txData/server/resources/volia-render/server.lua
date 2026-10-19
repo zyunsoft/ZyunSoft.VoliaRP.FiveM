@@ -42,7 +42,7 @@ end
 
 local function relativeImagePath(item, scenario)
     local id = item.id ~= nil and item.id or item.value
-    return ('scenarios/%s/images/%s.webp'):format(scenario.id, tostring(id))
+    return ('%s/images/%s.webp'):format(scenario.id, tostring(id))
 end
 
 local function scenarioAllowsItem(scenario, item)
@@ -50,15 +50,6 @@ local function scenarioAllowsItem(scenario, item)
     if type(scenario.validate) ~= 'function' then return true end
     local validated, allowed = pcall(scenario.validate, item)
     return validated and allowed == true
-end
-
-local function logCatalog(scenario, catalog)
-    if scenario == nil or scenario.logCatalog ~= true then return end
-
-    print(('[Volia catalog] %s: %d елементів'):format(scenario.id, #catalog))
-    for index, item in ipairs(catalog) do
-        print(('[Volia catalog] %s[%d] %s'):format(scenario.id, index, json.encode(item)))
-    end
 end
 
 local function validMetadata(metadata)
@@ -85,10 +76,6 @@ local function sameItem(left, right)
     return tostring(leftId) == tostring(rightId)
 end
 
-local function scenarioManifestPath(scenario)
-    return ('scenarios/%s/manifest.json'):format(scenario.id)
-end
-
 local function clearScenarioImages(scenario)
     return exports[resourceName]:clearScenarioOutput(scenario.id)
 end
@@ -111,7 +98,10 @@ local function writeManifest(job)
     end
     local encoded, payload = pcall(json.encode, manifest)
     if not encoded then return false end
-    return SaveResourceFile(resourceName, scenarioManifestPath(scenario), payload, -1)
+    local written, result = pcall(function()
+        return exports[resourceName]:writeScenarioManifest(scenario.id, payload)
+    end)
+    return written and result == true
 end
 
 ---@param playerSource integer
@@ -207,34 +197,9 @@ local function startJob(playerSource, requestedScenarioIds)
     end)
 end
 
-RegisterCommand('volia_generate_previews', function(source)
-    local playerSource = tonumber(source)
-    if playerSource == nil or playerSource <= 0 then
-        print('[Volia previews] Запустіть команду від імені підключеного клієнта')
-        return
-    end
-    startJob(math.floor(playerSource), { 'hair_male' })
-end, true)
-
-RegisterCommand('volia_log_appearance_catalog', function(source)
-    local playerSource = tonumber(source)
-    if playerSource == nil or playerSource <= 0 then
-        print('[Volia previews] Запустіть команду від імені підключеного клієнта')
-        return
-    end
-
-    startJob(math.floor(playerSource), {
-        'hair_male',
-        'hair_female',
-        'beard_male',
-        'eyebrows_male',
-        'eyebrows_female'
-    })
-end, true)
-
 RegisterNetEvent('volia:preview-generator:start', function(scenarioIds)
     local playerSource = eventPlayerSource()
-    if playerSource == nil or not IsPlayerAceAllowed(tostring(playerSource), 'command.volia_generate_previews') then
+    if playerSource == nil or not IsPlayerAceAllowed(tostring(playerSource), 'command.photostudio') then
         if playerSource ~= nil then
             TriggerClientEvent('volia:preview-generator:busy', playerSource, 'Немає дозволу на запуск генератора')
         end
@@ -266,7 +231,6 @@ RegisterNetEvent('volia:preview-generator:catalog', function(jobId, scenarioId, 
     end
 
     job.catalog = normalizedCatalog
-    logCatalog(scenario, normalizedCatalog)
     local invoked, cleared, clearError = pcall(clearScenarioImages, scenario)
     if not invoked or type(cleared) ~= 'number' then
         finish(playerSource, job, 'Помилка очистки сценарію: ' .. tostring(clearError or cleared))
