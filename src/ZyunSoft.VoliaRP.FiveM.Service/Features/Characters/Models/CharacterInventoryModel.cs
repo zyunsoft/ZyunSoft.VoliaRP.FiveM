@@ -8,17 +8,17 @@ public sealed record CharacterInventoryModel : InventoryModel
 	/// <summary>Екіпірований рюкзак або <see langword="null"/>, якщо його немає.</summary>
 	public InventorySlotModel<InventoryItemModel>? Backpack { get; init; }
 
-	/// <summary>Екіпірований предмет або <see langword="null"/>, якщо слот порожній.</summary>
-	public InventorySlotModel<InventoryItemModel>? EquippedItem { get; init; }
-
 	/// <summary>Слот вдягненої лінзи або <see langword="null"/>, якщо його не зайнято.</summary>
 	public InventorySlotModel<InventoryItemModel>? Lens { get; init; }
 
-	/// <summary>Усі слоти кишень, включно з вільними.</summary>
-	public IReadOnlyList<InventorySlotModel<InventoryItemModel>> Pockets { get; init; } = [];
+	/// <summary>Екіпірований предмет або <see langword="null"/>, якщо слот порожній.</summary>
+	public InventorySlotModel<InventoryItemModel>? EquippedItem { get; init; }
 
 	/// <summary>Усі хотслоти, включно з вільними.</summary>
 	public IReadOnlyList<InventorySlotModel<InventoryItemModel>> HotSlots { get; init; } = [];
+
+	/// <summary>Усі слоти кишень, включно з вільними.</summary>
+	public IReadOnlyList<InventorySlotModel<InventoryItemModel>> Pockets { get; init; } = [];
 
 	internal static CharacterInventoryModel FromDomain(
 		Character character,
@@ -34,15 +34,12 @@ public sealed record CharacterInventoryModel : InventoryModel
 			Backpack = character.GetItem(Character.BackpackSlot) is { } backpack
 				? factory.MapSlot(Character.BackpackSlot, backpack)
 				: null,
-			EquippedItem = character.GetEquippedItem() is { } equippedItem
-				? factory.MapSlot(Character.EquippedItemSlot, equippedItem)
-				: null,
 			Lens = character.GetLens() is { } lens
 				? factory.MapSlot(Character.LensSlot, lens)
 				: null,
-			Pockets = factory.MapSlots(
-				character,
-				Enumerable.Range(Character.FirstPocketSlot, Character.PocketSlotCount)),
+			EquippedItem = character.GetEquippedItem() is { } equippedItem
+				? factory.MapSlot(Character.EquippedItemSlot, equippedItem)
+				: null,
 			HotSlots = factory.MapSlots(
 				character,
 				[
@@ -51,7 +48,10 @@ public sealed record CharacterInventoryModel : InventoryModel
 					Character.HotSlot3,
 					Character.HotSlot4,
 					Character.HotSlot5
-				])
+				]),
+			Pockets = factory.MapSlots(
+				character,
+				Enumerable.Range(Character.FirstPocketSlot, Character.PocketSlotCount))
 		};
 	}
 }

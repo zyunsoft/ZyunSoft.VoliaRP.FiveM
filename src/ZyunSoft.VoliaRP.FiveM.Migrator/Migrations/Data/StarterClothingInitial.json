@@ -6,7 +6,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 0,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.undershirt",
@@ -15,7 +16,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 15,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.footwear",
@@ -24,7 +26,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 1,
 		"texture": 0,
-		"weightGrams": 600
+		"weightGrams": 600,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.top.0",
@@ -33,7 +36,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 0,
 		"texture": 0,
-		"weightGrams": 250
+		"weightGrams": 250,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.trousers",
@@ -42,7 +46,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 0,
 		"texture": 0,
-		"weightGrams": 500
+		"weightGrams": 500,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.top.1",
@@ -51,7 +56,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 0,
 		"texture": 1,
-		"weightGrams": 250
+		"weightGrams": 250,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.top.2",
@@ -60,7 +66,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 0,
 		"texture": 2,
-		"weightGrams": 250
+		"weightGrams": 250,
+		"gender": 1
 	},
 	{
 		"code": "starter.female.upperBody",
@@ -69,7 +76,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 0,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.undershirt",
@@ -78,7 +86,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 14,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.footwear",
@@ -87,7 +96,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 1,
 		"texture": 0,
-		"weightGrams": 600
+		"weightGrams": 600,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.top.0",
@@ -96,7 +106,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 0,
 		"texture": 0,
-		"weightGrams": 250
+		"weightGrams": 250,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.trousers",
@@ -105,7 +116,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 0,
 		"texture": 0,
-		"weightGrams": 500
+		"weightGrams": 500,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.top.1",
@@ -114,7 +126,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 0,
 		"texture": 1,
-		"weightGrams": 250
+		"weightGrams": 250,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.top.2",
@@ -123,6 +136,7 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 0,
 		"texture": 2,
-		"weightGrams": 250
+		"weightGrams": 250,
+		"gender": 2
 	}
 ]

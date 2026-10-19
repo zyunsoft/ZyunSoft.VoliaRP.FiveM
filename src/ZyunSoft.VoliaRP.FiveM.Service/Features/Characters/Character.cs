@@ -9,6 +9,8 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Lenses;
 
+using ClothingItem = ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Clothing;
+
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 
 /// <summary>
@@ -17,21 +19,22 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 public sealed class Character : Inventory
 {
 	public const int OutfitSlot = 1;
-	public const int BackpackSlot = 2;
-	public const int FirstPocketSlot = 3;
-	public const int PocketSlotCount = 10;
-	public const int LastPocketSlot = FirstPocketSlot + PocketSlotCount - 1;
-	public const int HotSlot1 = LastPocketSlot + 1;
+	public const int BackpackSlot = OutfitSlot + 1;
+	public const int LensSlot = BackpackSlot + 1;
+	public const int EquippedItemSlot = LensSlot + 1;
+	public const int HotSlot1 = EquippedItemSlot + 1;
 	public const int HotSlot2 = HotSlot1 + 1;
 	public const int HotSlot3 = HotSlot2 + 1;
 	public const int HotSlot4 = HotSlot3 + 1;
 	public const int HotSlot5 = HotSlot4 + 1;
-	public const int EquippedItemSlot = HotSlot5 + 1;
-	public const int LensSlot = EquippedItemSlot + 1;
+	public const int PocketSlotCount = 10;
+	public const int FirstPocketSlot = HotSlot5 + 1;
+	public const int LastPocketSlot = FirstPocketSlot + PocketSlotCount - 1;
 
 	private Character(
 		Guid id,
 		long inventoryRevision,
+		int? equippedItemReturnSlot,
 		CharacterName name,
 		CharacterDateOfBirth dateOfBirth,
 		CharacterGender gender,
@@ -55,7 +58,13 @@ public sealed class Character : Inventory
 		{
 			throw new CharacterStatusInvalidException();
 		}
+		if (equippedItemReturnSlot is { } returnSlot
+			&& !IsEquippedItemSourceSlot(returnSlot))
+		{
+			throw new InventorySlotUnavailableException();
+		}
 
+		EquippedItemReturnSlot = equippedItemReturnSlot;
 		Name = name;
 		DateOfBirth = dateOfBirth;
 		Gender = gender;
@@ -86,6 +95,9 @@ public sealed class Character : Inventory
 	/// </summary>
 	public CharacterStatus Status { get; private set; }
 
+	/// <summary>Слот, звідки взяли поточний екіпірований предмет.</summary>
+	public int? EquippedItemReturnSlot { get; private set; }
+
 	/// <summary>
 	/// Остання збережена позиція персонажа у світі.
 	/// </summary>
@@ -109,20 +121,80 @@ public sealed class Character : Inventory
 	/// <summary>Повертає аутфіт, який обов’язково вдягнений на персонажа.</summary>
 	public ClothingOutfit GetOutfit()
 	{
-		return GetItem(OutfitSlot) as ClothingOutfit
+		ClothingOutfit outfit = GetItem(OutfitSlot) as ClothingOutfit
 			?? throw new InventoryItemNotPlacedException();
+		if (!outfit.Gender.IsCompatibleWith(Gender))
+		{
+			throw new CharacterOutfitGenderInvalidException();
+		}
+
+		return outfit;
+	}
+
+	/// <summary>Розміщує у вдягненому аутфіті лише одяг, сумісний зі статтю персонажа.</summary>
+	public InventoryOperationItemChange PlaceClothingInOutfit(ClothingItem clothing)
+	{
+		ArgumentNullException.ThrowIfNull(clothing);
+		if (!clothing.Gender.IsCompatibleWith(Gender))
+		{
+			throw new CharacterOutfitGenderInvalidException();
+		}
+
+		return GetOutfit().PlaceItem(clothing);
 	}
 
 	/// <summary>Повертає вдягнений рюкзак або <see langword="null"/>, якщо слот порожній.</summary>
 	public ClothingBackpack? GetBackpack()
 	{
-		return GetItem(BackpackSlot) as ClothingBackpack;
+		if (GetItem(BackpackSlot) is not ClothingBackpack backpack)
+		{
+			return null;
+		}
+
+		if (!backpack.Gender.IsCompatibleWith(Gender))
+		{
+			throw new CharacterOutfitGenderInvalidException();
+		}
+
+		return backpack;
 	}
 
 	/// <summary>Повертає екіпірований предмет або <see langword="null"/>, якщо слот порожній.</summary>
 	public InventoryItem? GetEquippedItem()
 	{
 		return GetItem(EquippedItemSlot);
+	}
+
+	/// <summary>Екіпірує предмет із кишені або швидкого доступу та запам’ятовує його слот.</summary>
+	public IReadOnlyList<InventoryOperationItemChange> EquipItemFromSlot(int sourceSlot)
+	{
+		if (!IsEquippedItemSourceSlot(sourceSlot)
+			|| GetItem(sourceSlot) is not IEquippableInventoryItem)
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		IReadOnlyList<InventoryOperationItemChange> changes = GetEquippedItem() is null
+			? [MoveItemTo(this, sourceSlot, EquippedItemSlot)]
+			: SwapItemsWith(this, sourceSlot, EquippedItemSlot);
+		EquippedItemReturnSlot = sourceSlot;
+		return changes;
+	}
+
+	/// <summary>Знімає предмет і повертає у початковий слот або в першу вільну кишеню.</summary>
+	public InventoryOperationItemChange UnequipEquippedItem()
+	{
+		if (GetEquippedItem() is not IEquippableInventoryItem)
+		{
+			throw new InventorySlotUnavailableException();
+		}
+
+		var destinationSlot = EquippedItemReturnSlot is { } returnSlot && GetItem(returnSlot) is null
+			? returnSlot
+			: GetFreePocketSlot();
+		InventoryOperationItemChange change = MoveItemTo(this, EquippedItemSlot, destinationSlot);
+		EquippedItemReturnSlot = null;
+		return change;
 	}
 
 	/// <summary>Повертає вдягнену лінзу або <see langword="null"/>.</summary>
@@ -134,9 +206,13 @@ public sealed class Character : Inventory
 	/// <summary>Екіпірує аутфіт із кишені, поклавши попередній активний аутфіт на його місце.</summary>
 	public IReadOnlyList<InventoryOperationItemChange> EquipOutfitFromPocket(int pocketSlot)
 	{
-		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not ClothingOutfit)
+		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not ClothingOutfit outfit)
 		{
 			throw new InventorySlotUnavailableException();
+		}
+		if (!outfit.Gender.IsCompatibleWith(Gender))
+		{
+			throw new CharacterOutfitGenderInvalidException();
 		}
 
 		return SwapItemsWith(this, pocketSlot, OutfitSlot);
@@ -145,9 +221,13 @@ public sealed class Character : Inventory
 	/// <summary>Екіпірує рюкзак із кишені, поклавши попередній рюкзак на його місце.</summary>
 	public IReadOnlyList<InventoryOperationItemChange> EquipBackpackFromPocket(int pocketSlot)
 	{
-		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not ClothingBackpack)
+		if (pocketSlot is < FirstPocketSlot or > LastPocketSlot || GetItem(pocketSlot) is not ClothingBackpack backpack)
 		{
 			throw new InventorySlotUnavailableException();
+		}
+		if (!backpack.Gender.IsCompatibleWith(Gender))
+		{
+			throw new CharacterOutfitGenderInvalidException();
 		}
 
 		return GetBackpack() is null
@@ -206,6 +286,7 @@ public sealed class Character : Inventory
 		Character character = new(
 			Guid.NewGuid(),
 			0,
+			equippedItemReturnSlot: null,
 			name,
 			CharacterDateOfBirth.DefaultFor(DateOnly.FromDateTime(now.UtcDateTime)),
 			gender,
@@ -224,6 +305,7 @@ public sealed class Character : Inventory
 	internal static Character Restore(
 		Guid id,
 		long inventoryRevision,
+		int? equippedItemReturnSlot,
 		CharacterName name,
 		CharacterDateOfBirth dateOfBirth,
 		CharacterGender gender,
@@ -236,6 +318,7 @@ public sealed class Character : Inventory
 		return new Character(
 			id,
 			inventoryRevision,
+			equippedItemReturnSlot,
 			name,
 			dateOfBirth,
 			gender,
@@ -349,7 +432,7 @@ public sealed class Character : Inventory
 	}
 
 	/// <inheritdoc />
-	protected override int? MaximumSlotCount => LensSlot;
+	protected override int? MaximumSlotCount => LastPocketSlot;
 
 	/// <inheritdoc />
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
@@ -362,14 +445,22 @@ public sealed class Character : Inventory
 
 		return slot switch
 		{
-			OutfitSlot => item is ClothingOutfit,
-			BackpackSlot => item is ClothingBackpack,
-			>= FirstPocketSlot and <= LastPocketSlot => item is not Character,
+			OutfitSlot => item is ClothingOutfit outfit && outfit.Gender.IsCompatibleWith(Gender),
+			BackpackSlot => item is ClothingBackpack backpack && backpack.Gender.IsCompatibleWith(Gender),
+			>= FirstPocketSlot and <= LastPocketSlot => item is not Character
+				&& (item is not ClothingOutfit outfit || outfit.Gender.IsCompatibleWith(Gender))
+				&& (item is not ClothingBackpack backpack || backpack.Gender.IsCompatibleWith(Gender)),
 			>= HotSlot1 and <= HotSlot5 => item is IUsableInventoryItem,
 			EquippedItemSlot => item is IEquippableInventoryItem,
 			LensSlot => item is Lens,
 			_ => false
 		};
+	}
+
+	private static bool IsEquippedItemSourceSlot(int slot)
+	{
+		return slot is (>= FirstPocketSlot and <= LastPocketSlot)
+			or (>= HotSlot1 and <= HotSlot5);
 	}
 
 	/// <inheritdoc />

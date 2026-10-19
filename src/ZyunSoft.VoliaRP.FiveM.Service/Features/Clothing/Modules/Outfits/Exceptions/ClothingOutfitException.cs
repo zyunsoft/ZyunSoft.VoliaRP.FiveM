@@ -26,3 +26,12 @@ public sealed class ClothingOutfitNameInvalidException()
 		"Назва аутфіта має містити від 1 до 64 символів.")
 {
 }
+
+/// <summary>Аутфіт містить одяг, призначений для різних статей.</summary>
+public sealed class ClothingOutfitGenderConflictException()
+	: ClothingOutfitException(
+		"outfit_gender_conflict",
+		"OutfitGenderConflict",
+		"Аутфіт не може містити одяг, призначений для різних статей.")
+{
+}

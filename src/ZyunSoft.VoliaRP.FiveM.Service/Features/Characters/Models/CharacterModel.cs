@@ -13,6 +13,7 @@ public record CharacterModel : CharacterAppearanceModel
 	public DateOnly DateOfBirth { get; init; }
 	public short Gender { get; init; }
 	public short Status { get; init; }
+	public int? EquippedItemReturnSlot { get; init; }
 	public double PositionX { get; init; }
 	public double PositionY { get; init; }
 	public double PositionZ { get; init; }
@@ -27,6 +28,7 @@ public record CharacterModel : CharacterAppearanceModel
 		return Character.Restore(
 			Id,
 			0,
+			EquippedItemReturnSlot,
 			new CharacterName(FirstName, LastName),
 			CharacterDateOfBirth.Restore(DateOfBirth),
 			(CharacterGender)Gender,
@@ -48,6 +50,7 @@ public record CharacterModel : CharacterAppearanceModel
 			DateOfBirth = character.DateOfBirth.Value,
 			Gender = (short)character.Gender,
 			Status = (short)character.Status,
+			EquippedItemReturnSlot = character.EquippedItemReturnSlot,
 			PositionX = character.Position.X,
 			PositionY = character.Position.Y,
 			PositionZ = character.Position.Z,

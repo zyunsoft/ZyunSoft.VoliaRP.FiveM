@@ -27,6 +27,15 @@ public sealed class ClothingTypeInvalidException()
 {
 }
 
+/// <summary>Стать одягу не підтримується.</summary>
+public sealed class ClothingGenderInvalidException()
+	: ClothingException(
+		"clothing_gender_invalid",
+		"ClothingGenderInvalid",
+		"Стать одягу не підтримується.")
+{
+}
+
 /// <summary>Для коду предмета не зареєстровано визначення одягу.</summary>
 public sealed class ClothingDefinitionNotFoundException()
 	: ClothingException(

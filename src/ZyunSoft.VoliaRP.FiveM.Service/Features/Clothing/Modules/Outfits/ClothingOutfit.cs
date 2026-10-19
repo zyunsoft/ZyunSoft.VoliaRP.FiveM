@@ -1,6 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 
@@ -36,6 +37,31 @@ public sealed class ClothingOutfit : Inventory
 	/// <summary>Назва аутфіта.</summary>
 	public ClothingOutfitName Name { get; private set; }
 
+	/// <summary>Стать комплекту задають його речі; універсальні речі не обмежують сумісність.</summary>
+	public ClothingGender Gender
+	{
+		get
+		{
+			ClothingGender? gender = null;
+			foreach (Clothing item in GetItems())
+			{
+				if (item.Gender == ClothingGender.Unisex)
+				{
+					continue;
+				}
+
+				if (gender is not null && gender != item.Gender)
+				{
+					throw new ClothingOutfitGenderConflictException();
+				}
+
+				gender = item.Gender;
+			}
+
+			return gender ?? ClothingGender.Unisex;
+		}
+	}
+
 	/// <summary>Змінює назву аутфіта.</summary>
 	public void Rename(ClothingOutfitName name)
 	{
@@ -70,8 +96,16 @@ public sealed class ClothingOutfit : Inventory
 	/// <inheritdoc />
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
 	{
-		return Enum.IsDefined((ClothingType)slot)
-			&& item is Clothing clothingItem
-			&& (int)clothingItem.Type == slot;
+		if (!Enum.IsDefined((ClothingType)slot)
+			|| item is not Clothing clothingItem
+			|| (int)clothingItem.Type != slot)
+		{
+			return false;
+		}
+
+		ClothingGender outfitGender = Gender;
+		return clothingItem.Gender == ClothingGender.Unisex
+			|| outfitGender == ClothingGender.Unisex
+			|| clothingItem.Gender == outfitGender;
 	}
 }

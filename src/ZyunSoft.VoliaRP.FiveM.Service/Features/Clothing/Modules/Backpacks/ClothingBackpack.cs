@@ -1,5 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Catalogs;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
@@ -38,6 +39,9 @@ public sealed class ClothingBackpack : Inventory
 
 	/// <summary>Код предмета, за яким FiveM знаходить його модель та вигляд.</summary>
 	public CatalogCode Code => definition.InventoryTemplate.Code;
+
+	/// <summary>Стать, для якої призначено цей рюкзак.</summary>
+	public ClothingGender Gender => definition.Gender;
 
 	/// <summary>Початковий тип, визначений для коду предмета.</summary>
 	public ClothingBackpackType DefaultType => definition.DefaultType;

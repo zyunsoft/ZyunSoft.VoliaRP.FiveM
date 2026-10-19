@@ -6,7 +6,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 1,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.urban.trousers",
@@ -15,7 +16,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 26,
 		"texture": 11,
-		"weightGrams": 500
+		"weightGrams": 500,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.urban.footwear",
@@ -24,7 +26,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 22,
 		"texture": 8,
-		"weightGrams": 600
+		"weightGrams": 600,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.urban.undershirt",
@@ -33,7 +36,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 38,
 		"texture": 0,
-		"weightGrams": 200
+		"weightGrams": 200,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.urban.top",
@@ -42,7 +46,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 35,
 		"texture": 0,
-		"weightGrams": 450
+		"weightGrams": 450,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.business.upperBody",
@@ -51,7 +56,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 4,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.business.trousers",
@@ -60,7 +66,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 23,
 		"texture": 0,
-		"weightGrams": 500
+		"weightGrams": 500,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.business.footwear",
@@ -69,7 +76,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 20,
 		"texture": 4,
-		"weightGrams": 600
+		"weightGrams": 600,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.business.undershirt",
@@ -78,7 +86,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 26,
 		"texture": 0,
-		"weightGrams": 200
+		"weightGrams": 200,
+		"gender": 1
 	},
 	{
 		"code": "starter.male.business.top",
@@ -87,7 +96,8 @@
 		"model": "mp_m_freemode_01",
 		"drawable": 23,
 		"texture": 2,
-		"weightGrams": 450
+		"weightGrams": 450,
+		"gender": 1
 	},
 	{
 		"code": "starter.female.urban.upperBody",
@@ -96,7 +106,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 6,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.urban.trousers",
@@ -105,7 +116,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 27,
 		"texture": 2,
-		"weightGrams": 500
+		"weightGrams": 500,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.urban.footwear",
@@ -114,7 +126,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 3,
 		"texture": 10,
-		"weightGrams": 600
+		"weightGrams": 600,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.urban.undershirt",
@@ -123,7 +136,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 28,
 		"texture": 3,
-		"weightGrams": 200
+		"weightGrams": 200,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.urban.top",
@@ -132,7 +146,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 34,
 		"texture": 0,
-		"weightGrams": 450
+		"weightGrams": 450,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.business.upperBody",
@@ -141,7 +156,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 5,
 		"texture": 0,
-		"weightGrams": 0
+		"weightGrams": 0,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.business.trousers",
@@ -150,7 +166,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 23,
 		"texture": 0,
-		"weightGrams": 500
+		"weightGrams": 500,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.business.footwear",
@@ -159,7 +176,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 19,
 		"texture": 3,
-		"weightGrams": 600
+		"weightGrams": 600,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.business.undershirt",
@@ -168,7 +186,8 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 23,
 		"texture": 2,
-		"weightGrams": 200
+		"weightGrams": 200,
+		"gender": 2
 	},
 	{
 		"code": "starter.female.business.top",
@@ -177,6 +196,7 @@
 		"model": "mp_f_freemode_01",
 		"drawable": 24,
 		"texture": 0,
-		"weightGrams": 450
+		"weightGrams": 450,
+		"gender": 2
 	}
 ]

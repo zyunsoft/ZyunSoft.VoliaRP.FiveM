@@ -56,6 +56,7 @@ client_scripts {
 	'client/core/player/state.lua',
 	'client/core/ui/screens.lua',
 	'client/core/presentation/preview.lua',
+	'client/features/player/idle-camera.lua',
 	'client/features/player/appearance.lua',
 	'client/features/player/clothing.lua',
 	'client/features/player/clothing/catalog.lua',

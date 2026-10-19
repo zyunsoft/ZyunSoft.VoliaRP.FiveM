@@ -46,6 +46,7 @@ internal sealed class CharacterPersistence(
 		date_of_birth AS DateOfBirth,
 		gender AS Gender,
 		status AS Status,
+		equipped_item_return_slot AS EquippedItemReturnSlot,
 		position_x AS PositionX,
 		position_y AS PositionY,
 		position_z AS PositionZ,
@@ -140,6 +141,7 @@ internal sealed class CharacterPersistence(
 			date_of_birth,
 			gender,
 			status,
+			equipped_item_return_slot,
 			position_x,
 			position_y,
 			position_z,
@@ -226,6 +228,7 @@ internal sealed class CharacterPersistence(
 			@DateOfBirth,
 			@Gender,
 			@Status,
+			@EquippedItemReturnSlot,
 			@PositionX,
 			@PositionY,
 			@PositionZ,
@@ -315,6 +318,7 @@ internal sealed class CharacterPersistence(
 			date_of_birth = @DateOfBirth,
 			gender = @Gender,
 			status = @Status,
+			equipped_item_return_slot = @EquippedItemReturnSlot,
 			position_x = CASE WHEN @HasPositionChanges THEN @PositionX ELSE position_x END,
 			position_y = CASE WHEN @HasPositionChanges THEN @PositionY ELSE position_y END,
 			position_z = CASE WHEN @HasPositionChanges THEN @PositionZ ELSE position_z END,
@@ -521,11 +525,22 @@ internal sealed class CharacterPersistence(
 		}
 
 		return ExecuteInTransactionAsync(
-			(_, _, transactionCancellationToken) => SaveInventoriesAndOperationAsync(
-				changedInventories,
-				context,
-				changes,
-				transactionCancellationToken),
+			async (_, _, transactionCancellationToken) =>
+			{
+				await SaveInventoriesAndOperationAsync(
+					changedInventories,
+					context,
+					changes,
+					transactionCancellationToken);
+				_ = await ExecuteAsync(
+					"UPDATE characters SET equipped_item_return_slot = @EquippedItemReturnSlot WHERE item_id = @CharacterId;",
+					new
+					{
+						CharacterId = character.Id,
+						character.EquippedItemReturnSlot
+					},
+					transactionCancellationToken);
+			},
 			cancellationToken);
 	}
 }

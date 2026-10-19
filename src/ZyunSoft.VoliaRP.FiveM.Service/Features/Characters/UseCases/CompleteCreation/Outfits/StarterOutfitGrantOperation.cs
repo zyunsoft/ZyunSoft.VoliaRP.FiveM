@@ -33,10 +33,9 @@ public sealed class StarterOutfitGrantOperation(IClothingRepository clothingRepo
 			{
 				throw new InvalidOperationException("Тип стартового одягу не відповідає каталогу.");
 			}
-
 			items.Add(new ClothingItem(definition));
 		}
-		InventoryOperationItemChange[] changes = [.. items.Select(outfit.PlaceItem)];
+		InventoryOperationItemChange[] changes = [.. items.Select(character.PlaceClothingInOutfit)];
 		outfit.Rename(new ClothingOutfitName(preset.Label));
 		InventoryOperationContext context = new(InventoryOperationTypeCodes.ItemCreation,
 			new(InventoryOwnerTypeCodes.User, userId), new(InventoryOwnerTypeCodes.User, userId));

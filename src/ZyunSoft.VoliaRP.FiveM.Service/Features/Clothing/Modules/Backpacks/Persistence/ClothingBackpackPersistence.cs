@@ -27,6 +27,7 @@ internal sealed class ClothingBackpackPersistence(
 			backpack.code AS Code,
 			backpack.type AS Type,
 			backpack_template.default_type AS DefaultType,
+			clothing.gender AS Gender,
 			template.weight_grams AS WeightGrams,
 			template.maximum_stack_size AS MaximumStackSize,
 			items.quantity AS Quantity
@@ -42,6 +43,7 @@ internal sealed class ClothingBackpackPersistence(
 	private const string FindDefinitionSql = """
 		SELECT
 			backpack_template.default_type AS DefaultType,
+			clothing.gender AS Gender,
 			template.code AS Code,
 			template.weight_grams AS WeightGrams,
 			template.maximum_stack_size AS MaximumStackSize
@@ -142,6 +144,7 @@ internal sealed class ClothingBackpackPersistence(
 	private sealed class ClothingBackpackDefinitionPersistenceModel
 	{
 		public short DefaultType { get; init; }
+		public short Gender { get; init; }
 		public string Code { get; init; } = string.Empty;
 		public long WeightGrams { get; init; }
 		public int MaximumStackSize { get; init; }
@@ -154,7 +157,8 @@ internal sealed class ClothingBackpackPersistence(
 				MaximumStackSize);
 			return new ClothingBackpackDefinition(
 				inventoryTemplate,
-				(ClothingBackpackType)DefaultType);
+				(ClothingBackpackType)DefaultType,
+				ClothingGender.From(Gender));
 		}
 	}
 }

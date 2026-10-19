@@ -124,3 +124,12 @@ public sealed class CharacterNotFoundException()
 public sealed class CharacterStarterOutfitInvalidException()
 		: CharacterException("character_starter_outfit_invalid", "CharacterStarterOutfitInvalid",
 				"Оберіть стартовий одяг для поточної статі персонажа.");
+
+/// <summary>Аутфіт містить одяг, несумісний зі статтю персонажа.</summary>
+public sealed class CharacterOutfitGenderInvalidException()
+	: CharacterException(
+		"character_outfit_gender_invalid",
+		"CharacterOutfitGenderInvalid",
+		"Комплект містить одяг, не призначений для статі цього персонажа.")
+{
+}

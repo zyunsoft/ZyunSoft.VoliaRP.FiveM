@@ -26,11 +26,15 @@ public sealed class Clothing : InventoryItem
 			quantity)
 	{
 		Type = definition.Type;
+		Gender = definition.Gender;
 		template = definition.InventoryTemplate;
 	}
 
 	/// <summary>Тип одягу та слот, у якому його можна розмістити.</summary>
 	public ClothingType Type { get; }
+
+	/// <summary>Стать, для якої призначений предмет.</summary>
+	public ClothingGender Gender { get; }
 
 	/// <summary>Глобально унікальний код шаблону з каталогу FiveM.</summary>
 	public CatalogCode Code => template.Code;

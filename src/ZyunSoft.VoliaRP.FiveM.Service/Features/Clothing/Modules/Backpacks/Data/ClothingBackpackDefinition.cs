@@ -10,8 +10,9 @@ public sealed class ClothingBackpackDefinition : ClothingDefinition
 	/// <summary>Створює визначення рюкзака.</summary>
 	public ClothingBackpackDefinition(
 		InventoryItemTemplate inventoryTemplate,
-		ClothingBackpackType defaultType)
-		: base(inventoryTemplate, ClothingType.Backpack)
+		ClothingBackpackType defaultType,
+		ClothingGender gender)
+		: base(inventoryTemplate, ClothingType.Backpack, gender)
 	{
 		if (!Enum.IsDefined(defaultType))
 		{

@@ -20,6 +20,7 @@ internal sealed class ClothingPersistence(
 		SELECT
 			clothing.item_id AS Id,
 			clothing_template.clothing_type AS Type,
+			clothing_template.gender AS Gender,
 			clothing.code AS Code,
 			template.weight_grams AS WeightGrams,
 			template.maximum_stack_size AS MaximumStackSize,
@@ -42,6 +43,7 @@ internal sealed class ClothingPersistence(
 	private const string FindDefinitionSql = """
 		SELECT
 			clothing.clothing_type AS Type,
+			clothing.gender AS Gender,
 			template.code AS Code,
 			template.weight_grams AS WeightGrams,
 			template.maximum_stack_size AS MaximumStackSize
@@ -103,6 +105,7 @@ internal sealed class ClothingPersistence(
 	private sealed class ClothingDefinitionPersistenceModel
 	{
 		public short Type { get; init; }
+		public short Gender { get; init; }
 		public string Code { get; init; } = string.Empty;
 		public long WeightGrams { get; init; }
 		public int MaximumStackSize { get; init; }
@@ -113,7 +116,7 @@ internal sealed class ClothingPersistence(
 				new CatalogCode(Code),
 				new InventoryWeight(WeightGrams),
 				MaximumStackSize);
-			return new ClothingDefinition(inventoryTemplate, (ClothingType)Type);
+			return new ClothingDefinition(inventoryTemplate, (ClothingType)Type, ClothingGender.From(Gender));
 		}
 	}
 
@@ -121,6 +124,7 @@ internal sealed class ClothingPersistence(
 	{
 		public Guid Id { get; init; }
 		public short Type { get; init; }
+		public short Gender { get; init; }
 		public string Code { get; init; } = string.Empty;
 		public long WeightGrams { get; init; }
 		public int MaximumStackSize { get; init; }
@@ -134,7 +138,7 @@ internal sealed class ClothingPersistence(
 				MaximumStackSize);
 			return new Clothing(
 				Id,
-				new ClothingDefinition(inventoryTemplate, (ClothingType)Type),
+				new ClothingDefinition(inventoryTemplate, (ClothingType)Type, ClothingGender.From(Gender)),
 				Quantity);
 		}
 
