@@ -86,6 +86,7 @@ end
 Volia.UI.registerScreen('character-creation', {
 	focus = true,
 	hideRadar = true,
+	suppressNativeFrontend = true,
 	disableControls = true,
 	onState = openCreation,
 	onClose = closeCreation,

@@ -1,9 +1,19 @@
 export type UiOverlayPresentation = 'dialog' | 'sheet' | 'subpage';
+export type UiHudVisibility = 'all' | 'persistent-only' | 'none';
+
+export interface UiOverlayRuntimeState {
+	focus: boolean;
+	hideRadar: boolean;
+	hudVisibility: UiHudVisibility;
+}
 
 export interface UiOverlayDefinition {
 	id: string;
 	template: string;
 	presentation: UiOverlayPresentation;
+	focus?: boolean;
+	hideRadar?: boolean;
+	hudVisibility: UiHudVisibility;
 	closeOnBackdrop?: boolean;
 	closeOnEscape?: boolean;
 }
@@ -13,6 +23,9 @@ export interface UiOverlayState {
 	definitionId: string;
 	template: string;
 	presentation: UiOverlayPresentation;
+	focus: boolean;
+	hideRadar: boolean;
+	hudVisibility: UiHudVisibility;
 	closeOnBackdrop: boolean;
 	closeOnEscape: boolean;
 	data: unknown;
@@ -49,6 +62,9 @@ export class UiOverlayManager {
 			definitionId,
 			template: definition.template,
 			presentation: definition.presentation,
+			focus: definition.focus ?? true,
+			hideRadar: definition.hideRadar ?? false,
+			hudVisibility: definition.hudVisibility,
 			closeOnBackdrop: definition.closeOnBackdrop ?? definition.presentation === 'dialog',
 			closeOnEscape: definition.closeOnEscape ?? true,
 			data,
@@ -56,6 +72,18 @@ export class UiOverlayManager {
 		this.notify();
 
 		return instanceId;
+	}
+
+	toggle(definitionId: string, data: unknown = undefined): void {
+		for (let index = this.overlays.length - 1; index >= 0; index -= 1) {
+			if (this.overlays[index]?.definitionId !== definitionId) continue;
+
+			this.overlays.splice(index, 1);
+			this.notify();
+			return;
+		}
+
+		this.open(definitionId, data);
 	}
 
 	close(instanceId?: string): void {
@@ -98,6 +126,20 @@ export class UiOverlayManager {
 
 	get current(): UiOverlayState | null {
 		return this.overlays.at(-1) ?? null;
+	}
+
+	get runtimeState(): UiOverlayRuntimeState {
+		const hudVisibility: UiHudVisibility = this.overlays.some((overlay) => overlay.hudVisibility === 'none')
+			? 'none'
+			: this.overlays.some((overlay) => overlay.hudVisibility === 'persistent-only')
+				? 'persistent-only'
+				: 'all';
+
+		return {
+			focus: this.overlays.some((overlay) => overlay.focus),
+			hideRadar: this.overlays.some((overlay) => overlay.hideRadar),
+			hudVisibility,
+		};
 	}
 
 	snapshot(): readonly UiOverlayState[] {

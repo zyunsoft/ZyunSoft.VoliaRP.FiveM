@@ -15,9 +15,12 @@ dependencies {
 
 shared_scripts {
 	'shared/core/logger.lua',
+	'shared/player/dimension.lua',
 	'shared/player/character.lua',
 	'shared/world/weather.lua',
 	'shared/world/time.lua',
+	'shared/world/air-alert.lua',
+	'shared/world/online-count.lua',
 	'shared/world/water-surfaces.lua',
 }
 
@@ -26,6 +29,8 @@ server_scripts {
 	'server/core/player/state.lua',
 	'server/core/player/character-appearance.lua',
 	'server/core/player/dimension.lua',
+	'server/core/world/air-alert.lua',
+	'server/core/world/online-count.lua',
 	'server/core/player/spawn-position.lua',
 	'server/core/service/init.lua',
 	'server/core/service/config.lua',
@@ -55,6 +60,8 @@ server_scripts {
 client_scripts {
 	'client/core/player/state.lua',
 	'client/core/ui/screens.lua',
+	'client/features/player/game-menu.lua',
+	'client/features/player/hud.lua',
 	'client/core/presentation/preview.lua',
 	'client/features/player/idle-camera.lua',
 	'client/features/player/appearance.lua',

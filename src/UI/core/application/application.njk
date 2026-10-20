@@ -1,15 +1,27 @@
 <div class='relative isolate grid h-full w-full grid-cols-1 grid-rows-1' x-data='uiApplication'>
 	<main id='active-screen' class='relative z-0 min-h-0 min-w-0 [grid-area:1/1] pointer-events-none'></main>
+	<div
+		id='gameplay-hud-layer'
+		class='relative z-10 [grid-area:1/1] pointer-events-none'
+		x-show='hud.visible && hudVisibility === "all"'
+		x-cloak
+	></div>
+	<div
+		id='persistent-hud-layer'
+		class='relative z-[150] [grid-area:1/1] pointer-events-none'
+		x-show='hud.visible && hudVisibility !== "none"'
+		x-cloak
+	></div>
 
 	<div class='relative z-100 [grid-area:1/1] pointer-events-none' aria-live='polite'>
 		<template x-for='overlay in overlays' :key='overlay.instanceId'>
 			<section
-				class='absolute inset-0 grid pointer-events-auto bg-slate-950/48'
-				:class="{ 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' }"
+				class='absolute inset-0 grid pointer-events-auto'
+				:class="{ 'bg-slate-950/48': overlay.presentation !== 'subpage', 'bg-slate-950/90 backdrop-blur-[2px]': overlay.presentation === 'subpage', 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' }"
 				:aria-label='overlay.definitionId'
 				x-on:click='if ($event.target === $event.currentTarget && overlay.closeOnBackdrop) closeOverlay(overlay.instanceId)'
 			>
-				<div class='max-h-full max-w-full' x-html='overlay.template'></div>
+				<div class='max-h-full max-w-full' :class="{ 'h-full w-full': overlay.presentation === 'subpage' }" x-html='overlay.template'></div>
 			</section>
 		</template>
 	</div>
@@ -31,6 +43,8 @@
 			max-[640px]:items-center
 			max-[640px]:p-4
 		'
+		x-show='hudVisibility === "all"'
+		x-cloak
 		aria-live='polite'
 		aria-atomic='false'
 	>
@@ -74,12 +88,12 @@
 					py-3.5
 					pointer-events-auto
 				'
-				:style="`border-color: ${notificationPalette(notification.type).border}`"
+				:style='`border-color: ${notificationPalette(notification.type).border}`'
 				:role="notification.type === 'error' ? 'alert' : 'status'"
 			>
 				<div
 					class='grid h-9 w-9 shrink-0 place-items-center rounded-lg'
-					:style="`background-color: ${notificationPalette(notification.type).background}; color: ${notificationPalette(notification.type).accent}`"
+					:style='`background-color: ${notificationPalette(notification.type).background}; color: ${notificationPalette(notification.type).accent}`'
 				>
 					<iconify-icon :icon='notificationIcon(notification.type)' width='18' height='18'></iconify-icon>
 				</div>
@@ -120,7 +134,7 @@
 							rounded-full
 							animate-[ui-notification-progress_linear_forwards]
 						'
-						:style="`animation-duration: ${notification.durationMs}ms; background-color: ${notificationPalette(notification.type).accent}`"
+						:style='`animation-duration: ${notification.durationMs}ms; background-color: ${notificationPalette(notification.type).accent}`'
 					></span>
 				</template>
 			</article>

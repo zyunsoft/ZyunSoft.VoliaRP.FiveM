@@ -2,8 +2,9 @@ import Alpine from 'alpinejs';
 
 import type { UiModule } from '../ui-module';
 import { UiKeyboardManager } from '../ui-keyboard-manager';
+import { UiHudManager, type HudState } from '../ui-hud-manager';
 import { UiNotificationManager } from '../ui-notification-manager';
-import { UiOverlayManager } from '../ui-overlay-manager';
+import { UiOverlayManager, type UiHudVisibility } from '../ui-overlay-manager';
 import { UiScreenManager } from '../ui-screen-manager';
 
 interface NotificationPalette {
@@ -21,6 +22,8 @@ const notificationPalettes: Record<string, NotificationPalette> = {
 
 export class UiApplication {
 	readonly screens = new UiScreenManager();
+
+	readonly hud = new UiHudManager();
 
 	readonly overlays = new UiOverlayManager();
 
@@ -67,7 +70,11 @@ export class UiApplication {
 export class UiApplicationController {
 	screenActionPending = false;
 
+	hud: HudState;
+
 	overlays: ReturnType<UiOverlayManager['snapshot']> = [];
+
+	hudVisibility: UiHudVisibility;
 
 	notifications: ReturnType<UiNotificationManager['snapshot']> = [];
 
@@ -77,13 +84,17 @@ export class UiApplicationController {
 
 	private unsubscribeScreen?: () => void;
 
+	private unsubscribeHud?: () => void;
+
 	private unsubscribeOverlays?: () => void;
 
 	private unsubscribeNotifications?: () => void;
 
 	constructor(application: UiApplication) {
 		this.application = application;
+		this.hud = application.hud.snapshot();
 		this.overlays = [...application.overlays.snapshot()];
+		this.hudVisibility = application.overlays.runtimeState.hudVisibility;
 		this.notifications = [...application.notifications.snapshot()];
 		this.pendingNotificationCount = application.notifications.pendingCount();
 	}
@@ -92,8 +103,12 @@ export class UiApplicationController {
 		this.unsubscribeScreen = this.application.screens.subscribe((screen) => {
 			this.screenActionPending = screen?.actionPending ?? false;
 		});
+		this.unsubscribeHud = this.application.hud.subscribe((state) => {
+			this.hud = state;
+		});
 		this.unsubscribeOverlays = this.application.overlays.subscribe((overlays) => {
 			this.overlays = [...overlays];
+			this.hudVisibility = this.application.overlays.runtimeState.hudVisibility;
 		});
 		this.unsubscribeNotifications = this.application.notifications.subscribe((notifications) => {
 			this.notifications = [...notifications];
@@ -103,6 +118,7 @@ export class UiApplicationController {
 
 	destroy(): void {
 		this.unsubscribeScreen?.();
+		this.unsubscribeHud?.();
 		this.unsubscribeOverlays?.();
 		this.unsubscribeNotifications?.();
 	}

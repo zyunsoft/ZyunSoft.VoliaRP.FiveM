@@ -9,6 +9,9 @@ local screenDisplayed = false
 local characterSpawned = false
 local characterFailed = false
 local lastAcknowledgedScreenId
+local pauseMenuActive
+local overlayHasFocus = false
+local overlayHidesRadar = false
 
 local function invokeScreenCallback(callback, screen, stage, screenId)
 	if callback == nil then return true end
@@ -26,6 +29,59 @@ local function sendCurrentScreen(screen)
 		payload = screen,
 		visible = loadscreenClosed,
 	})
+end
+
+local function isGameFrontendActive()
+	local ok, active = pcall(IsPauseMenuActive)
+	if ok and active == true then return true end
+
+	ok, active = pcall(GetPauseMenuState)
+	if ok and type(active) == 'number' and active ~= 0 then return true end
+
+	ok, active = pcall(IsFrontendReadyForControl)
+	return ok and active == true
+end
+
+local function syncPauseMenuState(force)
+	local isFrontendActive = false
+	if currentScreenDefinition == nil or currentScreenDefinition.suppressNativeFrontend ~= true then
+		isFrontendActive = isGameFrontendActive()
+	end
+	if force ~= true and isFrontendActive == pauseMenuActive then return end
+
+	pauseMenuActive = isFrontendActive
+	SendNUIMessage({ type = 'ui:pause-state', active = pauseMenuActive })
+end
+
+local function closeNativeFrontendForScreen(definition)
+	if definition ~= nil and definition.suppressNativeFrontend == true then
+		SetFrontendActive(false)
+	end
+end
+
+local function syncNuiFocus()
+	local screenHasFocus = currentScreenDefinition ~= nil and currentScreenDefinition.focus == true
+	local hasFocus = overlayHasFocus or screenHasFocus
+	SetNuiFocus(hasFocus, hasFocus)
+end
+
+local function syncRadar()
+	local screenHidesRadar = currentScreenDefinition ~= nil and currentScreenDefinition.hideRadar == true
+	DisplayRadar(not screenHidesRadar and not overlayHidesRadar)
+end
+
+function Volia.UI.isScreenActive(screenId)
+	return type(currentScreen) == 'table' and currentScreen.id == screenId
+end
+
+function Volia.UI.toggleOverlay(overlayId)
+	if type(overlayId) ~= 'string' or overlayId:match('%S') == nil then
+		Volia.Logger.error(('Некоректний ідентифікатор оверлею NUI: %s.'):format(tostring(overlayId)))
+		return false
+	end
+
+	SendNUIMessage({ type = 'ui:overlay-toggle', payload = { id = overlayId } })
+	return true
 end
 
 local function closeLoadscreenWhenReady()
@@ -46,6 +102,9 @@ local function closeLoadscreenWhenReady()
 end
 
 local function applyScreen(screen)
+	if screen == nil and characterSpawned then
+		screen = { id = 'game', data = {} }
+	end
 	local previousScreen = currentScreen
 	local previousDefinition = currentScreenDefinition
 	local nextId = type(screen) == 'table' and screen.id or nil
@@ -63,13 +122,12 @@ local function applyScreen(screen)
 
 	currentScreen = screen
 	currentScreenDefinition = nextId ~= nil and screenDefinitions[nextId] or nil
-
 	if isTransition then
+		closeNativeFrontendForScreen(currentScreenDefinition)
 		lastAcknowledgedScreenId = nil
 		screenDisplayed = false
-		local hasFocus = currentScreenDefinition ~= nil and currentScreenDefinition.focus == true
-		SetNuiFocus(hasFocus, hasFocus)
-		DisplayRadar(currentScreenDefinition == nil or currentScreenDefinition.hideRadar ~= true)
+		syncNuiFocus()
+		syncRadar()
 	end
 
 	sendCurrentScreen(screen)
@@ -83,6 +141,7 @@ end
 ---@class VoliaUiScreenDefinition
 ---@field focus boolean|nil
 ---@field hideRadar boolean|nil
+---@field suppressNativeFrontend boolean|nil
 ---@field disableControls boolean|nil
 ---@field onState fun(screen: table)|nil
 ---@field onClose fun(screen: table)|nil
@@ -102,8 +161,9 @@ function Volia.UI.registerScreen(screenId, definition)
 	screenDefinitions[screenId] = definition
 	if type(currentScreen) == 'table' and currentScreen.id == screenId then
 		currentScreenDefinition = definition
-		SetNuiFocus(definition.focus == true, definition.focus == true)
-		DisplayRadar(definition.hideRadar ~= true)
+		closeNativeFrontendForScreen(definition)
+		syncNuiFocus()
+		syncRadar()
 		invokeScreenCallback(definition.onState, currentScreen, 'відкриття', screenId)
 	end
 	return true
@@ -114,7 +174,17 @@ RegisterNetEvent('volia:ui:screen:changed', function(value)
 end)
 
 RegisterNUICallback('ui-ready', function(_, callback)
+	syncPauseMenuState(true)
+	TriggerEvent('volia:ui:ready')
 	sendCurrentScreen(currentScreen)
+	callback({ ok = true })
+end)
+
+RegisterNUICallback('ui-overlay-state', function(data, callback)
+	overlayHasFocus = type(data) == 'table' and data.focus == true
+	overlayHidesRadar = type(data) == 'table' and data.hideRadar == true
+	syncNuiFocus()
+	syncRadar()
 	callback({ ok = true })
 end)
 
@@ -145,6 +215,10 @@ end)
 
 AddEventHandler('volia:player:character:loading', function()
 	characterFailed = false
+	characterSpawned = false
+	if type(currentScreen) == 'table' and currentScreen.id == 'game' then
+		applyScreen(nil)
+	end
 end)
 
 AddEventHandler('volia:player:character:failed', function()
@@ -155,6 +229,9 @@ end)
 AddEventHandler('volia:player:character:spawned', function()
 	characterFailed = false
 	characterSpawned = true
+	if currentScreen == nil or currentScreen.id == 'game' then
+		applyScreen(nil)
+	end
 	closeLoadscreenWhenReady()
 end)
 
@@ -171,6 +248,7 @@ AddEventHandler('onClientResourceStop', function(resourceName)
 	if currentScreenDefinition ~= nil and currentScreenDefinition.onClose ~= nil then
 		currentScreenDefinition.onClose(currentScreen)
 	end
+	overlayHasFocus = false
 	SetNuiFocus(false, false)
 	DisplayRadar(true)
 end)
@@ -178,7 +256,14 @@ end)
 CreateThread(function()
 	while true do
 		local definition = currentScreenDefinition
-		if definition ~= nil and (definition.disableControls == true or definition.onFrame ~= nil) then
+		if definition ~= nil and definition.suppressNativeFrontend == true then
+			if isGameFrontendActive() then SetFrontendActive(false) end
+			DisableFrontendThisFrame()
+		end
+
+		syncPauseMenuState()
+
+		if not pauseMenuActive and definition ~= nil and (definition.disableControls == true or definition.onFrame ~= nil) then
 			if definition.disableControls == true then
 				DisableAllControlActions(0)
 				DisableAllControlActions(1)
@@ -189,7 +274,7 @@ CreateThread(function()
 			end
 			Wait(0)
 		else
-			Wait(250)
+			Wait(50)
 		end
 	end
 end)

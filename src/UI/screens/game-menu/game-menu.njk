@@ -1,0 +1,51 @@
+<div class='relative h-full w-full overflow-hidden text-white'>
+	<div
+		class='
+			absolute
+			inset-0
+			bg-[radial-gradient(ellipse_at_15%_20%,rgba(94,233,181,0.12),transparent_48%),linear-gradient(135deg,rgba(8,15,27,0.28),rgba(8,15,27,0.12))]
+		'
+	></div>
+
+	<div class='relative flex h-full flex-col justify-start p-10 max-[640px]:p-5'>
+		<header class='flex flex-col items-start gap-1.5'>
+			<h1 class='m-0 font-display text-5xl font-extrabold uppercase leading-none tracking-[.06em] max-[640px]:text-3xl'>Панель гравця</h1>
+			<button
+				class='
+					inline-flex
+					min-h-0
+					items-center
+					gap-2
+					text-lg
+					font-bold
+					leading-none
+					tracking-wide
+					text-white/75
+					text-shadow-[0_2px_5px_rgb(0_0_0/90%)]
+					transition
+					hover:text-white
+					focus-visible:outline-2
+					focus-visible:outline-offset-2
+					focus-visible:outline-volia
+				'
+				type='button'
+				aria-label='Закрити меню'
+				x-on:click='closeOverlay()'
+			>
+				<kbd
+					class='
+						font-sans
+						text-lg
+						font-bold
+						leading-none
+						tracking-wide
+						text-white/80
+					'
+				>
+					ESC
+				</kbd>
+				<span>ЗАКРИТИ</span>
+			</button>
+		</header>
+	</div>
+</div>

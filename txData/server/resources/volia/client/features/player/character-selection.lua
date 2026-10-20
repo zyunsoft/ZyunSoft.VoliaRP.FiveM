@@ -61,6 +61,7 @@ end
 Volia.UI.registerScreen('character-selection', {
 	focus = true,
 	hideRadar = true,
+	suppressNativeFrontend = true,
 	disableControls = true,
 	onState = openSelection,
 	onClose = closeSelection,

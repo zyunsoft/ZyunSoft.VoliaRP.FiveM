@@ -4,7 +4,8 @@ Volia.Player = Volia.Player or {}
 local Dimension = Volia.Player.Dimension or {}
 Volia.Player.Dimension = Dimension
 
-local sharedBucket = 0
+local sharedBucket = Dimension.SharedBucket
+local dimensionStateKey = Dimension.StateKey
 local maximumPlayers = math.max(1, GetConvarInt('sv_maxclients', 2048))
 local nextPrivateBucket = 1
 local availablePrivateBuckets = {}
@@ -42,6 +43,48 @@ local function disableBucketPopulation(bucket)
 	return true
 end
 
+---@param playerSource number
+---@param bucket number
+---@return boolean, number|nil
+local function restorePlayerBucket(playerSource, bucket)
+	local setSucceeded, setError = pcall(SetPlayerRoutingBucket, playerSource, bucket)
+	local readSucceeded, actualBucket = pcall(GetPlayerRoutingBucket, playerSource)
+	if readSucceeded and actualBucket == bucket then return true, actualBucket end
+
+	local reason = readSucceeded
+		and ('фактичний bucket=%s'):format(tostring(actualBucket))
+		or ('не вдалося прочитати bucket: %s'):format(tostring(actualBucket))
+	if not setSucceeded then
+		reason = ('%s; помилка встановлення: %s'):format(reason, tostring(setError))
+	end
+	Volia.Logger.error(('Не вдалося відновити вимір %s для гравця %s: %s.'):format(
+		tostring(bucket), tostring(playerSource), reason))
+	return false, readSucceeded and actualBucket or nil
+end
+
+---@param playerSource number
+---@param bucket number
+---@return boolean
+local function setDimensionState(playerSource, bucket)
+	local callSucceeded, stateUpdated = pcall(
+		Volia.Player.State.set, playerSource, dimensionStateKey, bucket, true)
+	if callSucceeded and stateUpdated == true then return true end
+
+	local reason = callSucceeded and ('результат=%s'):format(tostring(stateUpdated)) or tostring(stateUpdated)
+	Volia.Logger.error(('Не вдалося записати state виміру %s для гравця %s: %s.'):format(
+		tostring(bucket), tostring(playerSource), reason))
+	return false
+end
+
+---@param playerSource number
+---@param fallbackBucket number
+---@return boolean, number
+local function reconcileDimensionState(playerSource, fallbackBucket)
+	local readSucceeded, actualBucket = pcall(GetPlayerRoutingBucket, playerSource)
+	local stateBucket = readSucceeded and actualBucket or fallbackBucket
+	return setDimensionState(playerSource, stateBucket), stateBucket
+end
+
 ---@return number|nil
 local function allocatePrivateBucket()
 	local bucket = table.remove(availablePrivateBuckets)
@@ -74,15 +117,34 @@ end
 ---@return boolean
 local function setPlayerBucket(playerSource, bucket)
 	if not configureBucket(bucket) then return false end
+	local previousBucketRead, previousBucket = pcall(GetPlayerRoutingBucket, playerSource)
+	if not previousBucketRead then
+		Volia.Logger.error(('Не вдалося прочитати поточний вимір гравця %s: %s.'):format(
+			tostring(playerSource), tostring(previousBucket)))
+		return false
+	end
 
 	local success, actualBucket = pcall(function()
 		SetPlayerRoutingBucket(playerSource, bucket)
 		return GetPlayerRoutingBucket(playerSource)
 	end)
 	if not success or actualBucket ~= bucket then
-		Volia.Logger.error(('Не вдалося перевести гравця %s у вимір %s: %s.'):format(
+		local routingRestored, restoredBucket = restorePlayerBucket(playerSource, previousBucket)
+		local stateSynchronized, finalBucket = reconcileDimensionState(playerSource, restoredBucket or previousBucket)
+		if stateSynchronized and finalBucket == bucket then return true end
+		Volia.Logger.error(('Не вдалося перевести гравця %s у вимір %s: %s; маршрут відновлено=%s, state узгоджено=%s.'):format(
 			tostring(playerSource), tostring(bucket),
-			success and ('фактичний bucket=%s'):format(tostring(actualBucket)) or tostring(actualBucket)))
+			success and ('фактичний bucket=%s'):format(tostring(actualBucket)) or tostring(actualBucket),
+			tostring(routingRestored), tostring(stateSynchronized)))
+		return false
+	end
+
+	if not setDimensionState(playerSource, bucket) then
+		local routingRestored, restoredBucket = restorePlayerBucket(playerSource, previousBucket)
+		local stateRestored, finalBucket = reconcileDimensionState(playerSource, restoredBucket or previousBucket)
+		if stateRestored and finalBucket == bucket then return true end
+		Volia.Logger.error(('Не вдалося узгодити вимір %s для гравця %s: маршрут відновлено=%s, state відновлено=%s.'):format(
+			tostring(bucket), tostring(playerSource), tostring(routingRestored), tostring(stateRestored)))
 		return false
 	end
 	return true
@@ -104,6 +166,7 @@ end
 function Dimension.enterPrivate(playerSource)
 	local playerKey = tostring(playerSource)
 	local bucket = privateBuckets[playerKey]
+	local allocatedNow = false
 	if bucket == nil then
 		bucket = allocatePrivateBucket()
 		if bucket == nil then
@@ -112,12 +175,14 @@ function Dimension.enterPrivate(playerSource)
 			return nil
 		end
 		privateBuckets[playerKey] = bucket
+		allocatedNow = true
 	end
 
-	if not disableBucketPopulation(bucket) or not setPlayerBucket(playerSource, bucket) then
-		releasePrivateBucket(playerKey)
+	if not disableBucketPopulation(bucket) then
+		if allocatedNow then releasePrivateBucket(playerKey) end
 		return nil
 	end
+	if not setPlayerBucket(playerSource, bucket) then return nil end
 
 	Volia.Logger.info(('Гравець %s переведений у приватний вимір %s.'):format(
 		tostring(playerSource), tostring(bucket)))
