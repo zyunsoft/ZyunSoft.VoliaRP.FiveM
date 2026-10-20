@@ -22,7 +22,7 @@ ServiceClient.Core.Config = {
 	playerRateLimitMaxRequests = readNumber('Service__PlayerRateLimitMaxRequests', 20),
 	eventsPollIntervalMilliseconds = readNumber(
 		'Service__Events__PollIntervalMilliseconds',
-		100),
+		1000),
 	eventsPollRetryDelayMilliseconds = readNumber(
 		'Service__Events__PollRetryDelayMilliseconds',
 		5000),
