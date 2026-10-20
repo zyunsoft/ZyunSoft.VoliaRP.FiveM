@@ -4,6 +4,7 @@ local players = {
   [2]={id='two',bucket=7,x=100,y=200,z=300,heading=90},
 }
 local source
+local gameTimer, unixTime = 4294966000, 5000
 local connection = {characters={{id='one'}}}
 local env = setmetatable({
   Volia = {
@@ -13,7 +14,8 @@ local env = setmetatable({
       requests[#requests+1]={operation=operation,callback=callback}
     end}}, Server={PlayerConnection={get=function() return connection end}}},
   },
-  GetGameTimer=function() return 1000 end,
+  GetGameTimer=function() return gameTimer end,
+  os={time=function() return unixTime end},
   AddEventHandler=function(name, handler) handlers[name]=handler end,
   CreateThread=function(fn) threads[#threads+1]=coroutine.create(fn) end,
   Wait=function() coroutine.yield() end,
@@ -25,7 +27,11 @@ local env = setmetatable({
 }, {__index=_G})
 assert(loadfile('txData/server/resources/volia/server/features/player/character-position-persistence.lua','t',env))()
 local function tick(count)
-  for _=1,count do for _, thread in ipairs(threads) do local ok,error=coroutine.resume(thread); assert(ok,error) end end
+  for _=1,count do
+    gameTimer=(gameTimer+1000)%4294967296
+    unixTime=unixTime+1
+    for _, thread in ipairs(threads) do local ok,error=coroutine.resume(thread); assert(ok,error) end
+  end
 end
 local function drop(id) env.source=id; handlers.playerDropped() end
 local function ack(index)
@@ -40,6 +46,8 @@ assert(#requests==0, 'Periodic saves must wait thirty seconds')
 tick(1)
 assert(#requests==1 and #requests[1].operation.body.positions==1, 'Only shared-dimension playing characters belong in the batch')
 assert(requests[1].operation.scope=='server' and requests[1].operation.body.positions[1].z==-5, 'Negative Z must be preserved for tunnels and water')
+local firstTimestamp=requests[1].operation.body.positions[1].observedAtUnixMilliseconds
+assert(firstTimestamp >= 5029000, 'Position timestamps must continue advancing when the 32-bit game timer wraps')
 players[1].x=25
 drop(1)
 assert(#requests==1,'Disconnect must not create a parallel request')
@@ -74,7 +82,6 @@ assert(#requests==5 and #requests[5].operation.body.positions==2)
 requests[5].callback({updated=1,updatedCharacterIds={'one'}},nil)
 assert(connection.characters[1].positionX==80, 'Confirmed records must update their local cache')
 assert(connection.characters[2].positionX==55, 'Skipped records must keep their original local cache')
-local firstTimestamp=requests[1].operation.body.positions[1].observedAtUnixMilliseconds
 local latestTimestamp
 for _, position in ipairs(requests[5].operation.body.positions) do
   if position.characterId=='one' then latestTimestamp=position.observedAtUnixMilliseconds end

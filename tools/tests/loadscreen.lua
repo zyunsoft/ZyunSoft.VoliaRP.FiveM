@@ -1,11 +1,14 @@
 -- Запускайте з кореня репозиторію через Lua 5.3+ (або fengari-node-cli).
 local function fixture()
-  local events, callbacks = {}, {}
+  local events, callbacks, appliedScreens = {}, {}, {}
   local closed, nativeClosed = 0, 0
   local messages = {}
   Volia = {Logger={info=function() end,warn=function() end,error=error}}
   RegisterNetEvent=function(name,callback) events[name]=callback end
   AddEventHandler=RegisterNetEvent
+  TriggerEvent=function(name,screen)
+    if name == 'volia:ui:screen:applied' then appliedScreens[#appliedScreens+1]=screen end
+  end
   RegisterNUICallback=function(name,callback) callbacks[name]=callback end
   CreateThread=function() end -- Цикл кадрів не впливає на переходи готовності.
   SendNUIMessage=function(message)
@@ -25,7 +28,7 @@ local function fixture()
     if closed > 0 then assert(messages[#messages].visible == true, "Closing the loadscreen must reveal NUI") end
     return closed
   end
-  return screen,displayed,emit,count
+  return screen,displayed,emit,count,appliedScreens
 end
 local selection={characters={{id='test'}}}
 local screen,displayed,emit,count=fixture()
@@ -66,4 +69,11 @@ displayed('character-selection');assert(count()==1,'Empty account can display cr
 screen,displayed,emit,count=fixture()
 screen('character-selection',{characters=selection.characters,previewError=true})
 displayed('character-selection');assert(count()==1,'Server preview rejection must reveal the retry interface')
+
+local appliedScreens
+screen,displayed,emit,count,appliedScreens=fixture()
+screen('photo-studio',{})
+screen('game',{})
+assert(#appliedScreens==2 and appliedScreens[1].id=='photo-studio' and appliedScreens[2].id=='game',
+  'HUD consumers must be notified after each screen transition has been applied')
 print('PASS: NUI/spawn ordering, failure recovery, stale acknowledgements, empty account, single loadscreen closure')

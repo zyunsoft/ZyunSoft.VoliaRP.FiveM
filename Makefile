@@ -41,7 +41,6 @@ help:
 	@echo "  make shell      - Відкрити shell контейнера"
 	@echo "  make clean      - Видалити контейнери локального стека"
 	@echo "  make ui-build       - Зібрати Client UI"
-	@echo "  make ui-render-build - Зібрати UI генератора прев’ю"
 	@echo "  make ui-dev         - Запустити Vite та підключити UI з нього"
 	@echo "  make ui-prod        - Зупинити Vite та повернути зібраний UI"
 	@echo "  make ui-logs        - Перегляд логів Vite"
@@ -104,22 +103,9 @@ ifneq ($(IN_DEVCONTAINER),)
 	corepack yarn install --immutable
 	corepack yarn ui:client:typecheck
 	corepack yarn ui:client:build
-	corepack yarn ui:render:typecheck
-	corepack yarn ui:render:build
 else
 	$(COMPOSE) run --rm --build --no-deps ui \
-		sh -lc 'yarn install --immutable && yarn ui:client:typecheck && yarn ui:client:build && yarn ui:render:typecheck && yarn ui:render:build'
-endif
-
-.PHONY: ui-render-build
-ui-render-build:
-ifneq ($(IN_DEVCONTAINER),)
-	corepack yarn install --immutable
-	corepack yarn ui:render:typecheck
-	corepack yarn ui:render:build
-else
-	$(COMPOSE) run --rm --build --no-deps ui \
-		sh -lc 'yarn install --immutable && yarn ui:render:typecheck && yarn ui:render:build'
+		sh -lc 'yarn install --immutable && yarn ui:client:typecheck && yarn ui:client:build'
 endif
 
 .PHONY: ui-dev

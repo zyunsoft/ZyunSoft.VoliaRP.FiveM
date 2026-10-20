@@ -441,7 +441,8 @@ end
 ---@return boolean
 function PlayerConnection.resumeCharacter(playerSource, characterId, expectedScreenId)
 	local screen = State.get(playerSource, 'player:ui:screen')
-	local isExpectedScreen = expectedScreenId == nil and screen == nil
+	local isExpectedScreen = expectedScreenId == nil
+		and (screen == nil or (type(screen) == 'table' and screen.id == 'game'))
 		or (type(expectedScreenId) == 'string' and expectedScreenId ~= ''
 			and type(screen) == 'table' and screen.id == expectedScreenId)
 	if type(characterId) ~= 'string' or characterId == ''
@@ -460,7 +461,7 @@ function PlayerConnection.resumeCharacter(playerSource, characterId, expectedScr
 	if not Dimension.enterShared(playerSource) then
 		return false
 	end
-	if not State.setUiScreen(playerSource, nil) then
+	if not State.setUiScreen(playerSource, 'game', {}) then
 		Dimension.enterPrivate(playerSource)
 		return false
 	end
@@ -778,8 +779,13 @@ RegisterNetEvent('volia:player:character:play', function(characterId)
 		return
 	end
 
+	if not State.setUiScreen(playerSource, 'game', {}) then
+		Dimension.enterPrivate(playerSource)
+		transitionSelectionPhase(selection, selectionPhase.ENTERING_GAME, selectionPhase.SELECTING)
+		rejectPlay('не вдалося відкрити ігровий екран', true)
+		return
+	end
 	selectionSessions[tostring(playerSource)] = nil
-	State.setUiScreen(playerSource, nil)
 	TriggerEvent('volia:player:character:playing', playerSource, characterId)
 	Volia.Logger.info(('Гравець %s увійшов у гру персонажем %s.'):format(
 		tostring(playerSource), characterId))

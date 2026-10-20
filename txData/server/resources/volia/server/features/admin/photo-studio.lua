@@ -15,7 +15,20 @@ local function decodeImage(dataUrl)
 	if type(dataUrl) ~= 'string' or #dataUrl > 4 * 1024 * 1024 then return nil end
 	local encoded = dataUrl:match('^data:image/webp;base64,([A-Za-z0-9+/=]+)$')
 	if encoded == nil or #encoded % 4 ~= 0 then return nil end
-	local bytes = {}
+	local padding = encoded:sub(-2) == '==' and 2 or encoded:sub(-1) == '=' and 1 or 0
+	local decodedLength = (#encoded // 4) * 3 - padding
+	if decodedLength < 64 or decodedLength > 1536 * 1024 then return nil end
+	local chunks, bytes = {}, {}
+	local byteCount = 0
+	local function appendByte(byte)
+		byteCount = byteCount + 1
+		bytes[byteCount] = byte
+		if byteCount == 256 then
+			chunks[#chunks+1] = string.char(table.unpack(bytes, 1, byteCount))
+			bytes = {}
+			byteCount = 0
+		end
+	end
 	for index = 1, #encoded, 4 do
 		local a, b = encoded:sub(index,index), encoded:sub(index+1,index+1)
 		local c, d = encoded:sub(index+2,index+2), encoded:sub(index+3,index+3)
@@ -25,11 +38,12 @@ local function decodeImage(dataUrl)
 		if av == nil or bv == nil or cv == nil or dv == nil
 			or (c == '=' and d ~= '=') or ((c == '=' or d == '=') and not lastGroup) then return nil end
 		local value = (av << 18) | (bv << 12) | (cv << 6) | dv
-		bytes[#bytes+1] = string.char((value >> 16) & 255)
-		if c ~= '=' then bytes[#bytes+1] = string.char((value >> 8) & 255) end
-		if d ~= '=' then bytes[#bytes+1] = string.char(value & 255) end
+		appendByte((value >> 16) & 255)
+		if c ~= '=' then appendByte((value >> 8) & 255) end
+		if d ~= '=' then appendByte(value & 255) end
 	end
-	local image = table.concat(bytes)
+	if byteCount > 0 then chunks[#chunks+1] = string.char(table.unpack(bytes, 1, byteCount)) end
+	local image = table.concat(chunks)
 	if #image < 64 or #image > 1536 * 1024
 		or image:sub(1,4) ~= 'RIFF' or image:sub(9,12) ~= 'WEBP' then return nil end
 	return image
@@ -56,12 +70,13 @@ RegisterCommand('photostudio', function(playerSource)
 	if sessions[playerSource] ~= nil then return end
 	local connection = Connection.get(playerSource)
 	local characterId = State.getSelectedCharacterId(playerSource)
+	local screen = State.get(playerSource, 'player:ui:screen')
+	local isGameplayScreen = screen == nil or (type(screen) == 'table' and screen.id == 'game')
 	local character
 	for _, item in ipairs(connection and connection.characters or {}) do
 		if item.id == characterId and tonumber(item.status) == 2 then character = item break end
 	end
-	if character == nil or GetPlayerRoutingBucket(playerSource) ~= 0
-		or State.get(playerSource, 'player:ui:screen') ~= nil then
+	if character == nil or GetPlayerRoutingBucket(playerSource) ~= 0 or not isGameplayScreen then
 		replyError(playerSource, 'Спочатку увійдіть у гру готовим персонажем.')
 		return
 	end

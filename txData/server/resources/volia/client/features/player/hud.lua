@@ -1,11 +1,8 @@
 Volia = Volia or {}
 Volia.UI = Volia.UI or {}
 
-local Dimension = Volia.Player.Dimension
-local PlayerState = Volia.Player.State
 local weatherStateKey = Volia.World.Weather.StateKey
 local onlineCountStateKey = Volia.World.OnlineCount.StateKey
-local characterSpawned = false
 local lastPayload
 local demoAirAlertStatuses = { 'YELLOW', 'RED', 'NONE' }
 local demoAirAlertIntervalMs = 5000
@@ -65,12 +62,6 @@ local function getWeekdayLabel(year, month, day)
 	return weekdayLabels[weekday + 1]
 end
 
-local function getLocalDimension()
-	local playerServerId = GetPlayerServerId(PlayerId())
-	if playerServerId <= 0 then return nil end
-	return PlayerState.getPlayer(playerServerId, Dimension.StateKey)
-end
-
 local function getPresentationState()
 	local worldTime = Volia.World.Time.getCurrentDateTime()
 	local worldWeather = GlobalState[weatherStateKey]
@@ -104,7 +95,7 @@ local function getPresentationState()
 	end
 
 	return {
-		visible = characterSpawned and getLocalDimension() == Dimension.SharedBucket,
+		visible = Volia.UI.isScreenActive('game'),
 		date = date,
 		time = worldTime ~= nil
 			and ('%02d:%02d'):format(worldTime.hour, worldTime.minute)
@@ -136,18 +127,7 @@ AddEventHandler('volia:ui:ready', function()
 	syncHud(true)
 end)
 
-AddEventHandler('volia:player:character:loading', function()
-	characterSpawned = false
-	syncHud(true)
-end)
-
-AddEventHandler('volia:player:character:spawned', function()
-	characterSpawned = true
-	syncHud(true)
-end)
-
-PlayerState.onPlayerChange(Dimension.StateKey, function(playerServerId)
-	if playerServerId ~= GetPlayerServerId(PlayerId()) then return end
+AddEventHandler('volia:ui:screen:applied', function()
 	syncHud(true)
 end)
 

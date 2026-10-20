@@ -1,5 +1,5 @@
 local root = 'txData/server/resources/volia/'
-local commands, events, handlers, responses, screenshots, saved = {}, {}, {}, {}, {}, {}
+local commands, events, handlers, responses, saved = {}, {}, {}, {}, {}
 local now, bucket, selected, currentScreen = 1000, 0, 'character', nil
 local suspended, applied, played = 0, {}, {}
 local permissions = {[1]=true}
@@ -10,13 +10,13 @@ local playerConnection = {get=function() return connection end}
 playerConnection.resumeCharacter = function(playerSource, characterId, expectedScreenId)
 	if bucket ~= 7 or selected ~= characterId then return false end
 	if expectedScreenId == nil then
-		if currentScreen ~= nil then return false end
+		if currentScreen ~= nil and currentScreen.id ~= 'game' then return false end
 	elseif currentScreen == nil or currentScreen.id ~= expectedScreenId then
 		return false
 	end
 	applied[#applied+1] = characterId
 	bucket = 0
-	currentScreen = nil
+	currentScreen = {id='game',data={}}
 	played[#played+1] = characterId
 	return true
 end
@@ -63,9 +63,6 @@ env = setmetatable({
 		return value.noBlink and '{"noBlink":true}' or '{"noBlink":false}'
 	end},
   SetTimeout=noop,
-  exports={screencapture={requestClientScreenshot=function(_,player,options,callback)
-    screenshots[#screenshots+1]={player=player,options=options,callback=callback}
-  end}},
 }, {__index=_G})
 assert(loadfile(root..'server/features/admin/photo-studio.lua','t',env))()
 assert(commands.photostudio and commands.photostudio.restricted==true,'The command must require server ACE authorization')
@@ -86,38 +83,42 @@ local function request(player,requestId,token,action,data)
 end
 assert(not request(2,1,sessionId,'capture',{subject='hair',code='test'}).ok)
 assert(not request(1,2,sessionId+1,'capture',{subject='hair',code='test'}).ok)
-assert(#screenshots==0,'Neither a foreign player nor a stale session may capture screenshots')
+assert(#saved==0,'Neither a foreign player nor a stale session may save a capture')
 assert(not request(1,3,sessionId,'vehicle',{code='sultan'}).ok,
   'Vehicle actions must remain unavailable until vehicle photography is implemented')
-env.source=1
-events['volia:photo-studio:request'](4,sessionId,'capture',{subject='hair',code='../../outside',gender=1,camera={fov=35},noBlink=true,pose='waiting'})
-assert(#screenshots==1 and screenshots[1].options.encoding=='webp')
-assert(screenshots[1].options.fileName:match('^/resource/volia/captures/hair%-') and not screenshots[1].options.fileName:find('%.%.'),
-  'Capture filenames must stay inside the studio capture directory')
-assert(not request(1,5,sessionId,'close',{}).ok,
-	'A studio session cannot return to gameplay while its screenshot is still being written')
-assert(not request(1,6,sessionId,'capture',{subject='hair',code='next'}).ok and #screenshots==1,
-  'Only one screenshot may be in flight')
-screenshots[1].callback(false,'saved.webp')
-assert(responses[#responses].id==4 and responses[#responses].data.ok and #saved==1,
-  'Successful screenshots must save camera metadata and acknowledge the exact request')
-assert(saved[1].contents:find('true')~=nil,'The photo metadata must record the no-blink choice')
+local image='data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=='
+local capture=request(1,4,sessionId,'capture',{subject='hair',code='../../outside',gender=1,
+	camera={fov=35},noBlink=true,pose='waiting',image=image})
+assert(capture.ok and capture.path:match('^captures/hair%-') and not capture.path:find('/%.%./'),
+	  'A successful capture must be stored under the studio capture directory')
+assert(#saved==2 and saved[1].contents:sub(1,4)=='RIFF',
+	  'The server must decode and save the submitted WebP image')
+assert(saved[2].contents:find('true')~=nil,'The photo metadata must record the no-blink choice')
 assert(encodedMetadata.pose=='neutral','Captures must use the single supported static pose')
 local originFields=0
 for _ in pairs(encodedMetadata.origin) do originFields=originFields+1 end
 assert(originFields==4 and encodedMetadata.origin.characterId==nil
 	and encodedMetadata.origin.observedAtUnixMilliseconds==nil,
 	'Photo metadata must retain only the location fields needed to identify the scene')
+assert(not request(1,5,sessionId,'capture',{subject='hair',code='next',gender=1,image=image}).ok,
+	  'Captures must respect the server-side minimum interval')
+now=2500
+local oversizedImage='data:image/webp;base64,' .. string.rep('A',2200000)
+assert(not request(1,6,sessionId,'capture',{subject='hair',code='large',gender=1,image=oversizedImage}).ok
+	and #saved==2,'Oversized decoded images must be rejected without writing a capture')
+now=4000
+assert(request(1,7,sessionId,'capture',{subject='hair',code='recovery',gender=1,image=image}).ok
+	and #saved==4,'A rejected image must release the capture state for a later valid request')
 permissions[1]=false
-assert(request(1,7,sessionId,'close',{}).ok,'An existing session must remain escapable after admin access is revoked')
-assert(selected=='character' and bucket==0 and currentScreen==nil and applied[1]=='character' and played[1]=='character',
+assert(request(1,8,sessionId,'close',{}).ok,'An existing session must remain escapable after admin access is revoked')
+assert(selected=='character' and bucket==0 and currentScreen.id=='game' and applied[1]=='character' and played[1]=='character',
   'Exiting must restore the same character in the shared dimension and resume position persistence')
-assert(not request(1,8,sessionId,'capture',{subject='hair',code='test'}).ok and #screenshots==1,
+assert(not request(1,9,sessionId,'capture',{subject='hair',code='test'}).ok and #saved==4,
   'A closed studio session must reject later requests')
 permissions[1]=true
 failScreen=true
 commands.photostudio.handler(1)
-assert(suspended==2 and bucket==0 and selected=='character' and currentScreen==nil and applied[2]=='character',
+assert(suspended==2 and bucket==0 and selected=='character' and currentScreen.id=='game' and applied[2]=='character',
 	'If the photo-studio screen cannot open, the transition must return the same character to shared play')
 failScreen=false
 commands.photostudio.handler(1)
@@ -126,8 +127,8 @@ handlers.onResourceStop('another-resource')
 assert(bucket==7 and currentScreen.id=='photo-studio',
 	'Stopping an unrelated resource must not change the active studio session')
 handlers.onResourceStop('volia')
-assert(bucket==0 and selected=='character' and currentScreen==nil and applied[3]=='character',
+assert(bucket==0 and selected=='character' and currentScreen.id=='game' and applied[3]=='character',
 	'Stopping the game resource must restore the active character before losing the studio session')
-assert(not request(1,9,restartSessionId,'capture',{subject='hair',code='test'}).ok,
+assert(not request(1,10,restartSessionId,'capture',{subject='hair',code='test'}).ok,
 	'A resource stop must invalidate its session token')
-print('PASS: admin-only private photo studio, same-character return to shared play, supported subjects, capture paths, and serialized screenshots')
+print('PASS: admin-only photo studio, session lifecycle, capture validation, bounded image decoding, and same-character return')

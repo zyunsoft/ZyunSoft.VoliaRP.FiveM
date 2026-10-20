@@ -83,6 +83,7 @@ local appearancePreviewFieldRequests = {}
 local appearancePreviewRequestId = 0
 local ownerVisualRevision
 local ownerVisualSnapshot
+local pendingFullVisualRefresh
 local applyCharacter
 local applyOwnerSnapshotChanges
 
@@ -453,7 +454,7 @@ local function failAppearance(playerServerId, reason)
 	end
 end
 
-applyCharacter = function(playerServerId, visualCore, snapshot)
+applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnState)
 	if snapshot == nil and playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualSnapshot ~= nil then
 		visualCore = ownerVisualSnapshot.core
 		snapshot = ownerVisualSnapshot.values
@@ -471,13 +472,24 @@ applyCharacter = function(playerServerId, visualCore, snapshot)
 	local generation = (generations[playerKey] or 0) + 1
 	generations[playerKey] = generation
 	appearanceStatus[playerKey] = 'loading'
-	if playerServerId == GetPlayerServerId(PlayerId()) then
+	local isLocalPlayer = playerServerId == GetPlayerServerId(PlayerId())
+	local preservedRuntimeState
+	if isLocalPlayer and preserveSpawnState == true then
+		local ped = PlayerPedId()
+		if ped ~= 0 and DoesEntityExist(ped) then
+			preservedRuntimeState = {
+				visible = IsEntityVisible(ped),
+				invincible = GetPlayerInvincible(PlayerId()),
+				frozen = IsEntityPositionFrozen(ped),
+			}
+		end
+	end
+	if isLocalPlayer and preserveSpawnState ~= true then
 		TriggerEvent('volia:player:character:loading')
 	end
 
 	CreateThread(function()
 		local ok, failure = xpcall(function()
-			local isLocalPlayer = playerServerId == GetPlayerServerId(PlayerId())
 			local deadline = GetGameTimer() + 10000
 			while generations[playerKey] == generation
 				and (type(read(stateKeys.face)) ~= 'table'
@@ -524,8 +536,17 @@ applyCharacter = function(playerServerId, visualCore, snapshot)
 				if not pendingReapply[playerKey] then break end
 			until false
 			appearanceStatus[playerKey] = 'ready'
-			if isLocalPlayer then applyPendingSpawn() end
+			if isLocalPlayer and preserveSpawnState ~= true then applyPendingSpawn() end
 		end, debug.traceback)
+		if isLocalPlayer and preserveSpawnState == true and generations[playerKey] == generation
+			and preservedRuntimeState ~= nil then
+			local ped = PlayerPedId()
+			if ped ~= 0 and DoesEntityExist(ped) then
+				SetEntityVisible(ped, preservedRuntimeState.visible, false)
+				FreezeEntityPosition(ped, preservedRuntimeState.frozen)
+			end
+			SetPlayerInvincible(PlayerId(), preservedRuntimeState.invincible)
+		end
 		if not ok and generations[playerKey] == generation then
 			failAppearance(playerServerId, tostring(failure))
 		end
@@ -534,6 +555,7 @@ end
 
 RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
 	if core == nil and snapshot == nil then
+		pendingFullVisualRefresh = nil
 		ownerVisualRevision = nil
 		ownerVisualSnapshot = nil
 		appearancePreviewDrafts = {}
@@ -563,17 +585,35 @@ RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
 	ownerVisualSnapshot = { core = core, values = snapshot }
 	Volia.Logger.info(('Отримано повну зовнішність: ревізія=%s, модель=%s.'):format(
 		tostring(core.revision), core.model))
+	local playerServerId = GetPlayerServerId(PlayerId())
+	local preserveSpawnState = hasSpawned
+		and previousSnapshot ~= nil
+		and (core.change == 'full' or appearanceStatus[tostring(playerServerId)] == 'loading')
+	local isGameScreenActive = Volia.UI.isScreenActive('game')
+	if hasSpawned and not isGameScreenActive
+		and (pendingFullVisualRefresh ~= nil or preserveSpawnState) then
+		pendingFullVisualRefresh = ownerVisualSnapshot
+		return
+	end
 	if previousSnapshot ~= nil
 		and previousSnapshot.core.model == core.model
 		and appearanceStatus[tostring(GetPlayerServerId(PlayerId()))] == 'ready'
+		and core.change ~= 'full'
 		and applyOwnerSnapshotChanges ~= nil
 	then
 		applyOwnerSnapshotChanges(previousSnapshot, ownerVisualSnapshot)
 	else
 		appearancePreviewDrafts = {}
 		appearancePreviewFieldRequests = {}
-		applyCharacter(GetPlayerServerId(PlayerId()), core, snapshot)
+		applyCharacter(playerServerId, core, snapshot, preserveSpawnState)
 	end
+end)
+
+AddEventHandler('volia:ui:screen:applied', function(screen)
+	local snapshot = pendingFullVisualRefresh
+	if snapshot == nil or type(screen) ~= 'table' or screen.id ~= 'game' or not hasSpawned then return end
+	pendingFullVisualRefresh = nil
+	applyCharacter(GetPlayerServerId(PlayerId()), snapshot.core, snapshot.values, true)
 end)
 
 local function applyChangedState(playerServerId, kind, group, changedField, appearanceOverride)

@@ -5,7 +5,8 @@ local State = Volia.Player.State
 local Client = Volia.ServiceClient.Core.Client
 local active = {}
 local observedTimes = {}
-local clockBase = os.time() * 1000 - GetGameTimer()
+local lastGameTimer = GetGameTimer()
+local serverClockMilliseconds = os.time() * 1000
 local pending = {}
 local busy = false
 local elapsed = 0
@@ -15,6 +16,15 @@ local maximumBatchSize = 4096
 
 local function finite(value)
 	return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+local function currentTimestamp()
+	local gameTimer = GetGameTimer()
+	-- GetGameTimer wraps; carry its modular delta and re-anchor to the server wall clock.
+	local elapsedMilliseconds = (gameTimer - lastGameTimer) % 4294967296
+	lastGameTimer = gameTimer
+	serverClockMilliseconds = math.max(serverClockMilliseconds + elapsedMilliseconds, os.time() * 1000)
+	return serverClockMilliseconds
 end
 
 local function sample(playerSource, entry)
@@ -30,7 +40,7 @@ local function sample(playerSource, entry)
 	if position == nil or not finite(position.x) or not finite(position.y) or not finite(position.z) or not finite(heading) then
 		return entry.last
 	end
-	local observedAt = math.max(clockBase + GetGameTimer(), (observedTimes[entry.characterId] or 0) + 1)
+	local observedAt = math.max(currentTimestamp(), (observedTimes[entry.characterId] or 0) + 1)
 	observedTimes[entry.characterId] = observedAt
 	entry.last = {characterId = entry.characterId, x = position.x, y = position.y, z = position.z, heading = heading % 360,
 		observedAtUnixMilliseconds = observedAt}

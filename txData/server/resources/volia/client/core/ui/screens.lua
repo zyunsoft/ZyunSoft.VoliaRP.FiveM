@@ -102,6 +102,9 @@ local function closeLoadscreenWhenReady()
 end
 
 local function applyScreen(screen)
+	if type(screen) == 'table' and screen.id == 'game' then
+		characterSpawned = true
+	end
 	if screen == nil and characterSpawned then
 		screen = { id = 'game', data = {} }
 	end
@@ -135,6 +138,7 @@ local function applyScreen(screen)
 	if currentScreenDefinition ~= nil then
 		invokeScreenCallback(currentScreenDefinition.onState, screen, 'відкриття', nextId)
 	end
+	TriggerEvent('volia:ui:screen:applied', currentScreen)
 	closeLoadscreenWhenReady()
 end
 

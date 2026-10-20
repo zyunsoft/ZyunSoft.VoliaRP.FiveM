@@ -73,6 +73,8 @@ assert(#spawnCommands == 1 and spawnCommands[1].previewRequestId == 7,
 assert(spawnCommands[1] == bag['volia:player:character:spawnPosition'])
 
 local handlers, changes, threads, applied = {}, {}, {}, {}
+local localEventHandlers = {}
+local overlayApplications, tattooApplications = 0, 0
 local emitted, serverEmitted = {}, {}
 TriggerEvent=function(name) emitted[#emitted+1]=name end
 TriggerServerEvent=function(name) serverEmitted[#serverEmitted+1]=name end
@@ -91,8 +93,8 @@ Volia.Player.Appearance = {
   faceFromValues=function(values) return values end,
   applyFace=function(face) applied[#applied+1]='face:'..face[1]; return true end,
   applyHair=function(hair) applied[#applied+1]='hair:'..tostring(hair.appearanceHairCode); return true end,
-  applyOverlay=function() return true end,
-  applyTattoos=function() return true end,
+  applyOverlay=function() overlayApplications=overlayApplications+1; return true end,
+  applyTattoos=function() tattooApplications=tattooApplications+1; return true end,
 }
 RegisterNetEvent = function(name, cb) handlers[name]=cb end
 CreateThread = function(cb) threads[#threads+1]=cb end
@@ -109,6 +111,11 @@ local entityFrozen = false
 FreezeEntityPosition = function(_, frozen) entityFrozen = frozen end
 IsEntityPositionFrozen = function() return entityFrozen end
 GetPlayerInvincible = function() return false end
+local playerVisible, playerInvincible, resetRuntimeOnModelChange = true, false, false
+IsEntityVisible = function() return playerVisible end
+SetEntityVisible = function(_, value) playerVisible=value end
+GetPlayerInvincible = function() return playerInvincible end
+SetPlayerInvincible = function(_, value) playerInvincible=value end
 local positionZ = 3
 GetEntityCoords = function() return {x=1,y=2,z=positionZ} end
 vector3 = function(x,y,z) return {x=x,y=y,z=z} end
@@ -156,7 +163,6 @@ local groundChecks = 0
 local airborneChecksRemaining = 4
 local neverLands = false
 local selectionPresentation
-SetPlayerInvincible = noop
 IsEntityInAir = function()
   if selectionPresentation ~= nil then selectionPresentation.onFrame() end
   assert(not entityFrozen, 'Presentation must not refreeze the ped while waiting for ground contact')
@@ -188,7 +194,12 @@ HasModelLoaded = IsModelInCdimage
 RequestModel = noop
 SetModelAsNoLongerNeeded = noop
 GetEntityModel = function() return model end
-SetPlayerModel = function(_, value) model=value end
+SetPlayerModel = function(_, value)
+  model=value
+  if resetRuntimeOnModelChange then
+    playerVisible, playerInvincible, entityFrozen = false, true, true
+  end
+end
 local defaultVariationResets = 0
 SetPedDefaultComponentVariation = function()
   defaultVariationResets=defaultVariationResets+1
@@ -205,10 +216,19 @@ GetPedPropIndex = function() return -1 end
 
 dofile(root .. 'client/features/player/clothing.lua')
 dofile(root .. 'client/features/player/spawn-surface.lua')
+AddEventHandler=function(name, callback)
+  local handlersForEvent=localEventHandlers[name] or {}
+  localEventHandlers[name]=handlersForEvent
+  handlersForEvent[#handlersForEvent+1]=callback
+end
 dofile(root .. 'client/features/player/character.lua')
 RegisterNUICallback = noop
 dofile(root .. 'client/core/presentation/preview.lua')
-Volia.UI = {registerScreen=function(_, screen) selectionPresentation=screen end}
+local activeScreenId='game'
+Volia.UI = {
+  registerScreen=function(_, screen) selectionPresentation=screen end,
+  isScreenActive=function(id) return activeScreenId==id end,
+}
 dofile(root .. 'client/features/player/character-selection.lua')
 threads={}
 local function deliver(event)
@@ -327,12 +347,27 @@ local function clone(source)
   end
   return result
 end
+local function countAppliedPrefix(prefix)
+  local count = 0
+  for _, value in ipairs(applied) do
+    if value:match('^'..prefix) then count=count+1 end
+  end
+  return count
+end
+local function countAppliedValue(expected)
+  local count = 0
+  for _, value in ipairs(applied) do
+    if value == expected then count=count+1 end
+  end
+  return count
+end
 Volia.Player.Character.clearAppearancePreview()
 local prior = events[1]
 deliver(prior)
 hairApplications, faceApplications, clothingApplications = 0, 0, 0
 local faceOnly = {core=clone(prior.core), values=clone(prior.values)}
 faceOnly.core.revision = 200
+faceOnly.core.change = 'partial'
 faceOnly.core.face[1] = (faceOnly.core.face[1] or 0) + 1
 deliver(faceOnly)
 assert(faceApplications == 1 and hairApplications == 0 and clothingApplications == 0,
@@ -341,6 +376,7 @@ assert(faceApplications == 1 and hairApplications == 0 and clothingApplications 
 hairApplications, faceApplications, clothingApplications = 0, 0, 0
 local hairOnly = {core=clone(faceOnly.core), values=clone(faceOnly.values)}
 hairOnly.core.revision = 201
+hairOnly.core.change = 'partial'
 hairOnly.values['player:character:appearance:hair'].appearanceHairCode = 'native:4'
 deliver(hairOnly)
 assert(hairApplications == 1 and faceApplications == 0 and clothingApplications == 0,
@@ -354,6 +390,7 @@ end
 assert(Volia.Player.Character.applyAppearancePreview('appearanceHairPrimaryColorCode', 12))
 local delayedEcho = {core=clone(hairOnly.core), values=clone(hairOnly.values)}
 delayedEcho.core.revision = 202
+delayedEcho.core.change = 'partial'
 delayedEcho.values['player:character:appearance:hair'].appearanceHairPrimaryColorCode = 0
 deliver(delayedEcho)
 assert(lastHairColor == 12,
@@ -503,4 +540,87 @@ assert(forcedPlacements==beforeMissingFloor+2, 'A local bridge floor above water
 Volia.Player.Appearance.applyHair = originalApplyHair
 Volia.Player.Appearance.applyFace = originalApplyFace
 Volia.Player.Clothing.applySlot = originalApplySlot
+
+local hudMessages = {}
+SendNUIMessage = function(message)
+  if message.type == 'ui:hud' then hudMessages[#hudMessages+1] = message.payload end
+end
+GlobalState = {}
+json = {encode=function(payload) return tostring(payload.visible)..tostring(payload.time) end}
+AddStateBagChangeHandler = noop
+Volia.World = {
+  Time={getCurrentDateTime=function() return {year=2026,month=10,day=20,hour=12,minute=30} end},
+  Weather={StateKey='world:weather'},
+  OnlineCount={StateKey='world:onlineCount'},
+}
+local originalCreateThread = CreateThread
+CreateThread = noop -- Do not start the HUD's production timer in this event-driven test.
+dofile(root .. 'client/features/player/hud.lua')
+CreateThread = originalCreateThread
+for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do handler({id='game'}) end
+assert(hudMessages[#hudMessages].visible, 'The HUD must be visible after the character spawns in the game screen')
+
+local fullRefresh = clone(prior)
+fullRefresh.core.revision = 211
+fullRefresh.core.change = 'full'
+local fullRefreshFaceApplications = 0
+local applyFaceBeforeFullRefresh = Volia.Player.Appearance.applyFace
+Volia.Player.Appearance.applyFace = function(...)
+  fullRefreshFaceApplications=fullRefreshFaceApplications+1
+  return applyFaceBeforeFullRefresh(...)
+end
+activeScreenId = 'photo-studio'
+for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do
+  handler({id='photo-studio'})
+end
+assert(not hudMessages[#hudMessages].visible, 'The HUD must hide while the photo studio screen is active')
+model = 'mp_m_freemode_01'
+playerVisible, playerInvincible, entityFrozen = true, false, false
+resetRuntimeOnModelChange = true
+local appearanceCallsBeforeRefresh = #applied
+local hairCallsBeforeRefresh = countAppliedPrefix('hair:')
+local clothingCallsBeforeRefresh = countAppliedPrefix('component:')
+local overlayCallsBeforeRefresh = overlayApplications
+local tattooCallsBeforeRefresh = tattooApplications
+local lifecycleEventsBeforeRefresh = #emitted
+handlers['volia:player:character:visuals'](fullRefresh.core, fullRefresh.values)
+assert(model == 'mp_m_freemode_01' and #applied == appearanceCallsBeforeRefresh,
+  'A full appearance refresh must wait until the photo screen has closed')
+activeScreenId = 'game'
+for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do
+  handler({id='game'})
+end
+local appearanceUpdateDuringRestore = clone(fullRefresh)
+appearanceUpdateDuringRestore.core.revision = 212
+appearanceUpdateDuringRestore.core.change = 'partial'
+appearanceUpdateDuringRestore.values['player:character:appearance:hair'].appearanceHairCode = 'native:9'
+handlers['volia:player:character:visuals'](
+  appearanceUpdateDuringRestore.core, appearanceUpdateDuringRestore.values)
+while #threads>0 do table.remove(threads,1)() end
+resetRuntimeOnModelChange = false
+assert(model == fullRefresh.core.model and #applied > appearanceCallsBeforeRefresh,
+  'Returning from the photo screen must restore the saved model, face, and hair')
+assert(countAppliedValue('hair:native:9') > 0,
+  'A newer appearance snapshot must win if it arrives while the full refresh is still applying')
+assert(fullRefreshFaceApplications > 0
+  and countAppliedPrefix('hair:') > hairCallsBeforeRefresh
+  and countAppliedPrefix('component:') > clothingCallsBeforeRefresh
+  and overlayApplications > overlayCallsBeforeRefresh
+  and tattooApplications > tattooCallsBeforeRefresh,
+  ('Returning from the photo screen must reapply face, hair, overlays, tattoos, and clothing: face=%s hair=%s/%s clothing=%s/%s overlays=%s/%s tattoos=%s/%s'):format(
+    fullRefreshFaceApplications,
+    countAppliedPrefix('hair:'), hairCallsBeforeRefresh,
+    countAppliedPrefix('component:'), clothingCallsBeforeRefresh,
+    overlayApplications, overlayCallsBeforeRefresh, tattooApplications, tattooCallsBeforeRefresh))
+assert(playerVisible and not playerInvincible and not entityFrozen,
+  'A full appearance refresh must preserve normal gameplay visibility, invincibility, and freeze state')
+for index=lifecycleEventsBeforeRefresh+1,#emitted do
+  assert(emitted[index] ~= 'volia:player:character:loading',
+    'Restoring appearance in gameplay must not restart the character spawn lifecycle')
+  assert(emitted[index] ~= 'volia:player:character:spawned',
+    'Restoring appearance in gameplay must not create a duplicate character spawn lifecycle')
+end
+assert(hudMessages[#hudMessages].visible,
+  'The HUD must return as soon as the shared screen transition returns to the game')
+Volia.Player.Appearance.applyFace = applyFaceBeforeFullRefresh
 print('PASS: character outfits, male and female underwear, clothing removal, snapshots, and appearance recovery')

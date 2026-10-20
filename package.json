@@ -7,15 +7,12 @@
 		"ui:client:dev": "vite --mode client",
 		"ui:client:build": "vite build --mode client",
 		"ui:client:typecheck": "tsc --project .config/tsconfig.ui.client.json",
-		"ui:render:dev": "vite --mode render",
-		"ui:render:build": "vite build --mode render",
-		"ui:render:typecheck": "tsc --project .config/tsconfig.ui.render.json",
 		"ui:service:dev": "vite --mode service",
 		"ui:service:build": "vite build --mode service",
 		"ui:service:typecheck": "tsc --project .config/tsconfig.ui.service.json",
-		"ui:build": "yarn ui:client:build && yarn ui:render:build && yarn ui:service:build",
-		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.render.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/RenderUI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\"",
-		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.render.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/RenderUI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\""
+		"ui:build": "yarn ui:client:build && yarn ui:service:build",
+		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\"",
+		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\""
 	},
 	"dependencies": {
 		"@alpinejs/mask": "^3.17.4",
