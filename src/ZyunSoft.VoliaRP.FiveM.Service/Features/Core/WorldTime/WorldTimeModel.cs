@@ -5,6 +5,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.WorldTime;
 /// </summary>
 public sealed class WorldTimeModel
 {
+	public required long UnixTimeMilliseconds { get; init; }
+
+	public required int UtcOffsetMinutes { get; init; }
+
 	public required int Year { get; init; }
 
 	public required int Month { get; init; }
@@ -23,6 +27,8 @@ public sealed class WorldTimeModel
 	{
 		return new WorldTimeModel
 		{
+			UnixTimeMilliseconds = time.ToUnixTimeMilliseconds(),
+			UtcOffsetMinutes = checked((int)time.Offset.TotalMinutes),
 			Year = time.Year,
 			Month = time.Month,
 			Day = time.Day,

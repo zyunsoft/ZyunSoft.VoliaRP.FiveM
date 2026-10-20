@@ -1,12 +1,16 @@
 local ServiceClient = Volia.ServiceClient
 local stateKey = Volia.World.Time.StateKey
-local synchronizationIntervalMilliseconds = 30000
+local synchronizationIntervalMilliseconds = 60000
 local retryDelayMilliseconds = 5000
 local requestInProgress = false
 local lastFailure = nil
 
 local function isValidTime(response)
 	return type(response) == 'table'
+		and type(response.unixTimeMilliseconds) == 'number'
+		and response.unixTimeMilliseconds > 0
+		and type(response.utcOffsetMinutes) == 'number'
+		and response.utcOffsetMinutes >= -840 and response.utcOffsetMinutes <= 840
 		and type(response.year) == 'number'
 		and response.year >= 1
 		and type(response.month) == 'number'
@@ -61,7 +65,17 @@ synchronize = function()
 		end
 
 		lastFailure = nil
-		GlobalState[stateKey] = response
+		GlobalState[stateKey] = {
+			unixTimeMilliseconds = response.unixTimeMilliseconds,
+			utcOffsetMinutes = response.utcOffsetMinutes,
+			year = response.year,
+			month = response.month,
+			day = response.day,
+			hour = response.hour,
+			minute = response.minute,
+			second = response.second,
+			millisecond = response.millisecond,
+		}
 		scheduleNext(synchronizationIntervalMilliseconds)
 	end)
 end

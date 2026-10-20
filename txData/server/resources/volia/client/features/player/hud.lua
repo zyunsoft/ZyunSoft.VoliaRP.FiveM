@@ -3,7 +3,6 @@ Volia.UI = Volia.UI or {}
 
 local Dimension = Volia.Player.Dimension
 local PlayerState = Volia.Player.State
-local timeStateKey = Volia.World.Time.StateKey
 local weatherStateKey = Volia.World.Weather.StateKey
 local onlineCountStateKey = Volia.World.OnlineCount.StateKey
 local characterSpawned = false
@@ -73,7 +72,7 @@ local function getLocalDimension()
 end
 
 local function getPresentationState()
-	local worldTime = GlobalState[timeStateKey]
+	local worldTime = Volia.World.Time.getCurrentDateTime()
 	local worldWeather = GlobalState[weatherStateKey]
 	-- Тимчасова локальна демонстрація, доки сервіс не синхронізує тривогу.
 	local demoAirAlertIndex = math.floor(GetGameTimer() / demoAirAlertIntervalMs) % #demoAirAlertStatuses + 1
@@ -82,10 +81,7 @@ local function getPresentationState()
 	local weatherLabel = type(weatherType) == 'string' and weatherLabels[weatherType] or nil
 	local date = nil
 
-	if type(worldTime) == 'table'
-		and type(worldTime.year) == 'number'
-		and type(worldTime.month) == 'number'
-		and type(worldTime.day) == 'number' then
+	if worldTime ~= nil then
 		date = ('%s %02d.%02d.%04d'):format(
 			getWeekdayLabel(worldTime.year, worldTime.month, worldTime.day),
 			worldTime.day,
@@ -110,7 +106,9 @@ local function getPresentationState()
 	return {
 		visible = characterSpawned and getLocalDimension() == Dimension.SharedBucket,
 		date = date,
-		time = ('%02d:%02d'):format(GetClockHours(), GetClockMinutes()),
+		time = worldTime ~= nil
+			and ('%02d:%02d'):format(worldTime.hour, worldTime.minute)
+			or ('%02d:%02d'):format(GetClockHours(), GetClockMinutes()),
 		playerId = GetPlayerServerId(PlayerId()),
 		onlineCount = GlobalState[onlineCountStateKey],
 		weather = weatherLabel ~= nil and {
@@ -150,10 +148,6 @@ end)
 
 PlayerState.onPlayerChange(Dimension.StateKey, function(playerServerId)
 	if playerServerId ~= GetPlayerServerId(PlayerId()) then return end
-	syncHud(true)
-end)
-
-AddStateBagChangeHandler(timeStateKey, 'global', function()
 	syncHud(true)
 end)
 

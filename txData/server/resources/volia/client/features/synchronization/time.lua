@@ -1,9 +1,12 @@
 local stateKey = Volia.World.Time.StateKey
-local millisecondsPerDay = 86400000
 local receivedAt = nil
 local synchronizedTime = nil
 local lastLoggedMinute = nil
+local lastAppliedDate
 local presentationOverride
+local cachedDateTimeUnixSeconds
+local cachedDateTimeUtcOffsetMinutes
+local cachedDateTime
 
 local function applyPresentationClock(hour, minute, second)
 	SetClockTime(hour, minute, second)
@@ -41,37 +44,76 @@ function Volia.World.Time.clearPresentationOverride(owner)
 end
 
 local function setTime(value)
-	if value == nil then
+	if type(value) ~= 'table'
+		or type(value.unixTimeMilliseconds) ~= 'number'
+		or type(value.utcOffsetMinutes) ~= 'number' then
 		return
 	end
 
 	synchronizedTime = {
-		year = value.year,
-		month = value.month,
-		day = value.day,
-		millisecondsSinceMidnight = (((value.hour * 60) + value.minute) * 60
-			+ value.second) * 1000 + value.millisecond,
+		unixTimeMilliseconds = value.unixTimeMilliseconds,
+		utcOffsetMinutes = value.utcOffsetMinutes,
 	}
 	receivedAt = GetGameTimer()
-	SetClockDate(value.day, value.month, value.year)
+	lastAppliedDate = nil
 
-	local minuteKey = ('%04d-%02d-%02d %02d:%02d'):format(
-		value.year,
-		value.month,
-		value.day,
-		value.hour,
-		value.minute)
+	local currentTime = Volia.World.Time.getCurrentDateTime()
+	if currentTime ~= nil then
+		SetClockDate(currentTime.day, currentTime.month, currentTime.year)
+	end
+
+	local minuteKey = currentTime ~= nil and ('%04d-%02d-%02d %02d:%02d'):format(
+		currentTime.year,
+		currentTime.month,
+		currentTime.day,
+		currentTime.hour,
+		currentTime.minute) or 'unknown'
 	if minuteKey ~= lastLoggedMinute then
 		lastLoggedMinute = minuteKey
-		Volia.Logger.info(('Ігровий час синхронізовано: %04d-%02d-%02d %02d:%02d:%02d.%03d (Europe/Kyiv)'):format(
-			value.year,
-			value.month,
-			value.day,
-			value.hour,
-			value.minute,
-			value.second,
-			value.millisecond))
+		if currentTime ~= nil then
+			Volia.Logger.info(('Ігровий час синхронізовано: %04d-%02d-%02d %02d:%02d:%02d.%03d (Europe/Kyiv)'):format(
+				currentTime.year,
+				currentTime.month,
+				currentTime.day,
+				currentTime.hour,
+				currentTime.minute,
+				currentTime.second,
+				currentTime.millisecond))
+		end
 	end
+end
+
+function Volia.World.Time.getCurrentDateTime()
+	if synchronizedTime == nil or receivedAt == nil then
+		return nil
+	end
+
+	local elapsedMilliseconds = (GetGameTimer() - receivedAt) % 4294967296
+	local unixTimeMilliseconds = synchronizedTime.unixTimeMilliseconds + elapsedMilliseconds
+	local unixTimeSeconds = math.floor(unixTimeMilliseconds / 1000)
+	local utcOffsetMinutes = synchronizedTime.utcOffsetMinutes
+
+	if cachedDateTime == nil
+		or unixTimeSeconds ~= cachedDateTimeUnixSeconds
+		or utcOffsetMinutes ~= cachedDateTimeUtcOffsetMinutes then
+		cachedDateTime = Volia.World.Time.toLocalDateTime(unixTimeMilliseconds, utcOffsetMinutes)
+		cachedDateTimeUnixSeconds = unixTimeSeconds
+		cachedDateTimeUtcOffsetMinutes = utcOffsetMinutes
+	else
+		cachedDateTime.millisecond = math.floor(unixTimeMilliseconds % 1000)
+	end
+
+	return cachedDateTime
+end
+
+local function updateGameDate(currentTime)
+	if currentTime == nil then return end
+
+	local dateKey = ('%04d-%02d-%02d'):format(currentTime.year, currentTime.month, currentTime.day)
+	if dateKey == lastAppliedDate then return end
+
+	lastAppliedDate = dateKey
+	SetClockDate(currentTime.day, currentTime.month, currentTime.year)
 end
 
 AddStateBagChangeHandler(stateKey, 'global', function(_, _, value)
@@ -82,22 +124,16 @@ CreateThread(function()
 	setTime(GlobalState[stateKey])
 
 	while true do
+		local currentTime = Volia.World.Time.getCurrentDateTime()
+		updateGameDate(currentTime)
+
 		if presentationOverride ~= nil then
 			applyPresentationClock(
 				presentationOverride.hour,
 				presentationOverride.minute,
 				presentationOverride.second)
-		elseif synchronizedTime ~= nil then
-			local elapsedMilliseconds = (GetGameTimer() - receivedAt) % 4294967296
-			local millisecondsSinceMidnight =
-				(synchronizedTime.millisecondsSinceMidnight + elapsedMilliseconds)
-				% millisecondsPerDay
-			local secondsSinceMidnight = math.floor(millisecondsSinceMidnight / 1000)
-			local hour = math.floor(secondsSinceMidnight / 3600)
-			local minute = math.floor((secondsSinceMidnight % 3600) / 60)
-			local second = secondsSinceMidnight % 60
-
-			NetworkOverrideClockTime(hour, minute, second)
+		elseif currentTime ~= nil then
+			NetworkOverrideClockTime(currentTime.hour, currentTime.minute, currentTime.second)
 		end
 
 		Wait(0)

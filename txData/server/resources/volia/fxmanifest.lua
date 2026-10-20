@@ -60,6 +60,7 @@ server_scripts {
 client_scripts {
 	'client/core/player/state.lua',
 	'client/core/ui/screens.lua',
+	'client/features/synchronization/time.lua',
 	'client/features/player/game-menu.lua',
 	'client/features/player/hud.lua',
 	'client/core/presentation/preview.lua',
@@ -69,7 +70,6 @@ client_scripts {
 	'client/features/player/clothing/catalog.lua',
 	'client/features/player/spawn-surface.lua',
 	'client/features/player/character.lua',
-	'client/features/synchronization/time.lua',
 	'client/features/synchronization/weather.lua',
 	'client/features/player/character-selection.lua',
 	'client/features/player/character-creation.lua',
