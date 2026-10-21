@@ -16,12 +16,21 @@ button:not(:disabled) {
 	cursor: pointer;
 }
 
-input[type='range']:focus {
+:where(button, input, select, textarea, a[href], [role='tab'], [role='option'], [contenteditable='true']):focus-visible {
+	outline: 2px solid var(--color-volia);
+	outline-offset: 2px;
+}
+
+[role='listbox']:focus {
 	outline: none;
 }
 
-input[type='range']:focus-visible {
-	filter: drop-shadow(0 0 3px rgb(94 233 181 / 35%));
+.ui-focus-container:focus-within {
+	border-color: var(--color-volia);
+}
+
+.ui-focus-container input:focus-visible {
+	outline: none;
 }
 
 .ui-hud-shadow {
@@ -125,6 +134,10 @@ body {
 	scrollbar-color: rgb(148 163 184 / 32%) transparent;
 	scrollbar-width: thin;
 	scrollbar-gutter: stable;
+}
+
+.ui-game-menu .ui-scrollbar {
+	scrollbar-gutter: auto;
 }
 
 .ui-scrollbar::-webkit-scrollbar {

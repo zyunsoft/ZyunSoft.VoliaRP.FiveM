@@ -1,4 +1,8 @@
-<div class='relative h-full max-h-full min-h-0 w-full overflow-hidden p-6 max-[640px]:p-4' x-data='gameMenu'>
+<div
+	class='ui-game-menu relative h-full max-h-full min-h-0 w-full overflow-hidden p-6 max-[640px]:p-4'
+	x-data='gameMenu'
+	x-init='$nextTick(() => $refs.settingsTab.focus({ preventScroll: true }))'
+>
 	<div
 		class='
 			pointer-events-none
@@ -7,11 +11,6 @@
 			bg-[radial-gradient(ellipse_at_15%_20%,rgba(94,233,181,0.12),transparent_48%),linear-gradient(135deg,rgba(8,15,27,0.28),rgba(8,15,27,0.12))]
 		'
 	></div>
-	<div
-		class='pointer-events-none absolute inset-y-0 left-[calc(clamp(190px,20vw,280px)+24px)] z-20 w-px bg-white/10 max-[640px]:left-[184px]'
-		aria-hidden='true'
-	></div>
-
 	<div class='relative z-10 flex h-full min-h-0 flex-col overflow-hidden'>
 		<header
 			class='
@@ -86,13 +85,10 @@
 						ui-hud-secondary
 						transition
 						hover:text-white/85
-						focus-visible:outline-2
-						focus-visible:outline-offset-2
-						focus-visible:outline-volia
 					'
 					type='button'
 					aria-label='Закрити меню'
-					x-on:click='closeOverlay()'
+					x-on:click='close()'
 				>
 					<kbd class='font-sans text-lg font-bold leading-none tracking-wide text-white/90'>ESC</kbd>
 					<span>ЗАКРИТИ</span>
@@ -135,9 +131,6 @@
 							text-lg
 							font-bold
 							transition
-							focus-visible:outline-2
-							focus-visible:outline-offset-2
-							focus-visible:outline-volia
 							max-[640px]:min-h-12
 							max-[640px]:gap-2
 							max-[640px]:px-2
@@ -148,7 +141,7 @@
 						role='tab'
 						aria-controls='game-menu-settings-panel'
 						:aria-selected="activeTab === 'settings'"
-						:tabindex="activeTab === 'settings' ? 0 : -1"
+						tabindex='0'
 						x-ref='settingsTab'
 						x-on:click="setActiveTab('settings')"
 						x-on:keydown="if ($event.key === 'ArrowDown') { setActiveTab('help'); $refs.helpTab.focus() }"
@@ -179,9 +172,6 @@
 							text-lg
 							font-bold
 							transition
-							focus-visible:outline-2
-							focus-visible:outline-offset-2
-							focus-visible:outline-volia
 							max-[640px]:min-h-12
 							max-[640px]:gap-2
 							max-[640px]:px-2
@@ -192,7 +182,7 @@
 						role='tab'
 						aria-controls='game-menu-help-panel'
 						:aria-selected="activeTab === 'help'"
-						:tabindex="activeTab === 'help' ? 0 : -1"
+						tabindex='0'
 						x-ref='helpTab'
 						x-on:click="setActiveTab('help')"
 						x-on:keydown="if ($event.key === 'ArrowUp') { setActiveTab('settings'); $refs.settingsTab.focus() }"
@@ -211,18 +201,17 @@
 			</aside>
 
 			<main class='flex min-h-0 min-w-0 flex-1 flex-col pb-6 pl-6 pr-2 pt-0 max-[640px]:px-4 max-[640px]:pb-4 max-[640px]:pt-0'>
-				<div class='ui-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain'>
+				<div class='ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain'>
 					<section
 						id='game-menu-settings-panel'
-						class='flex h-full min-h-full flex-col'
+						class='flex flex-col'
 						role='tabpanel'
 						aria-labelledby='game-menu-settings-tab'
 						:aria-hidden="activeTab !== 'settings'"
-						:tabindex="activeTab === 'settings' ? 0 : -1"
 						x-cloak
 						x-show="activeTab === 'settings'"
 					>
-						<header class='hidden max-w-3xl items-start gap-5 max-[1200px]:flex max-[640px]:gap-3'>
+						<header class='hidden max-w-3xl items-start gap-3 max-[1200px]:flex max-[640px]:gap-2'>
 							<div
 								class='
 									grid
@@ -257,10 +246,10 @@
 							</header>
 
 							<div
-								id='air-alert-location-selector'
 								class='relative max-w-2xl'
 								x-data='airAlertLocationSelect'
-								x-on:keydown="if ($event.key === 'Escape') close()"
+								x-init='initialize($el)'
+								x-on:keydown='if ($event.key === "Escape" && isOpen) { close(); $refs.trigger.focus({ preventScroll: true }); $event.preventDefault(); $event.stopPropagation() }'
 							>
 								<label class='mb-2 block text-sm font-bold uppercase tracking-wide text-white/65' for='air-alert-location-trigger'>
 									Населений пункт
@@ -281,16 +270,14 @@
 										text-left
 										transition
 										hover:border-white/25
-										focus-visible:outline-2
-										focus-visible:outline-offset-2
-										focus-visible:outline-volia
 									'
+									x-ref='trigger'
 									type='button'
 									role='combobox'
 									aria-controls='air-alert-location-options'
 									aria-haspopup='listbox'
 									:aria-expanded='isOpen'
-									x-on:click='toggle()'
+									x-on:click='toggle(); if (isOpen) $nextTick(() => $refs.search.focus({ preventScroll: true }))'
 								>
 									<iconify-icon class='shrink-0 text-volia' icon='lucide:map-pin' width='21' height='21' aria-hidden='true'></iconify-icon>
 									<span class='min-w-0 flex-1 truncate text-base font-bold text-white/90' x-text='selectedLabel'></span>
@@ -324,10 +311,8 @@
 									x-show='isOpen'
 									x-transition
 								>
-									<div class='border-b border-white/10 p-3'>
-										<div
-											class='flex h-11 items-center gap-2 rounded-lg border border-white/10 bg-white/[.04] px-3 focus-within:border-volia/45'
-										>
+									<div class='p-3'>
+										<div class='ui-focus-container flex h-11 items-center gap-2 rounded-lg border border-white/10 bg-white/[.04] px-3'>
 											<iconify-icon
 												class='shrink-0 text-white/45'
 												icon='lucide:search'
@@ -336,15 +321,14 @@
 												aria-hidden='true'
 											></iconify-icon>
 											<input
-												id='air-alert-location-search'
-												class='h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/40'
+												class='h-full min-w-0 flex-1 bg-transparent text-base text-white placeholder:text-white/40'
+												x-ref='search'
 												type='search'
 												role='searchbox'
 												aria-label='Пошук населеного пункту'
 												placeholder='Введіть назву для пошуку'
 												autocomplete='off'
 												x-model='search'
-												x-on:keydown="if ($event.key === 'Escape') close()"
 											/>
 										</div>
 									</div>
@@ -352,6 +336,7 @@
 										id='air-alert-location-options'
 										class='ui-scrollbar max-h-64 overflow-y-auto p-2'
 										role='listbox'
+										tabindex='-1'
 										aria-label='Населені пункти'
 									>
 										<button
@@ -360,7 +345,7 @@
 											type='button'
 											role='option'
 											:aria-selected='$store.airAlertSettings.selectedLocationName === null'
-											x-on:click='select(null)'
+											x-on:click='select(null); $nextTick(() => $refs.trigger.focus({ preventScroll: true }))'
 										>
 											<iconify-icon
 												class='shrink-0 text-white/55'
@@ -386,7 +371,7 @@
 												type='button'
 												role='option'
 												:aria-selected='$store.airAlertSettings.selectedLocationName === locationName'
-												x-on:click='select(locationName)'
+												x-on:click='select(locationName); $nextTick(() => $refs.trigger.focus({ preventScroll: true }))'
 												x-text='locationName'
 											></button>
 										</template>
@@ -421,11 +406,10 @@
 						role='tabpanel'
 						aria-labelledby='game-menu-help-tab'
 						:aria-hidden="activeTab !== 'help'"
-						:tabindex="activeTab === 'help' ? 0 : -1"
 						x-cloak
 						x-show="activeTab === 'help'"
 					>
-						<header class='mb-8 hidden max-w-3xl items-start gap-5 max-[1200px]:flex max-[640px]:gap-3'>
+						<header class='mb-8 hidden max-w-3xl items-start gap-3 max-[1200px]:flex max-[640px]:gap-2'>
 							<div
 								class='
 									grid

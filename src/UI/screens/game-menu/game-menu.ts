@@ -84,15 +84,13 @@ const handleAirAlertSettingsMessage = (event: MessageEvent<{ type?: string; payl
 	}
 };
 
-window.addEventListener('message', handleAirAlertSettingsMessage);
-
 interface AirAlertLocationSelectController {
 	search: string;
 	isOpen: boolean;
-	outsideClickHandler: ((event: PointerEvent) => void) | null;
+	outsideClickController: AbortController | null;
 	get selectedLabel(): string;
 	get filteredLocations(): string[];
-	init(): void;
+	initialize(element: HTMLElement): void;
 	destroy(): void;
 	toggle(): void;
 	close(): void;
@@ -102,14 +100,16 @@ interface AirAlertLocationSelectController {
 interface GameMenuController {
 	activeTab: GameMenuTab;
 	init(): void;
+	close(): void;
 	setActiveTab(tab: GameMenuTab): void;
 }
 
-const createGameMenuController = (): GameMenuController => ({
+const createGameMenuController = (close: () => void): GameMenuController => ({
 	activeTab: 'settings',
 	init() {
 		getAirAlertSettingsStore().request();
 	},
+	close,
 	setActiveTab(tab) {
 		this.activeTab = tab;
 	},
@@ -119,38 +119,38 @@ export const gameMenuModule: UiModule = {
 	id: 'game-menu',
 	register(context) {
 		Alpine.store('airAlertSettings', airAlertSettingsStore);
-		Alpine.data('gameMenu', createGameMenuController);
+		window.addEventListener('message', handleAirAlertSettingsMessage);
+		Alpine.data('gameMenu', () => createGameMenuController(() => context.overlays.close()));
 		Alpine.data('airAlertLocationSelect', (): AirAlertLocationSelectController => ({
 			search: '',
 			isOpen: false,
-			outsideClickHandler: null,
-			init() {
-				this.outsideClickHandler = (event) => {
-					const selector = document.getElementById('air-alert-location-selector');
-					if (selector !== null && !selector.contains(event.target as Node)) this.close();
-				};
-				document.addEventListener('pointerdown', this.outsideClickHandler);
+			outsideClickController: null,
+			initialize(element) {
+				this.outsideClickController = new AbortController();
+				document.addEventListener(
+					'pointerdown',
+					(event) => {
+						if (event.target instanceof Node && !element.contains(event.target)) this.close();
+					},
+					{ signal: this.outsideClickController.signal },
+				);
 			},
 			destroy() {
-				if (this.outsideClickHandler !== null) {
-					document.removeEventListener('pointerdown', this.outsideClickHandler);
-				}
+				this.outsideClickController?.abort();
+				this.outsideClickController = null;
 			},
 			get selectedLabel() {
 				return getAirAlertSettingsStore().selectedLocationName ?? 'Не вибрано — без сповіщень';
 			},
 			get filteredLocations() {
+				if (!this.isOpen) return [];
+
 				const query = this.search.trim().toLocaleLowerCase('uk');
 				return getAirAlertSettingsStore().locations.filter((name) => name.toLocaleLowerCase('uk').includes(query));
 			},
 			toggle() {
 				this.isOpen = !this.isOpen;
-				if (this.isOpen) {
-					this.search = '';
-					window.setTimeout(() => {
-						(document.getElementById('air-alert-location-search') as HTMLInputElement | null)?.focus();
-					}, 0);
-				}
+				if (this.isOpen) this.search = '';
 			},
 			close() {
 				this.isOpen = false;
