@@ -17,6 +17,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
@@ -36,7 +37,7 @@ foreach (string invalid in new[] { "Taras", "Ъван", "Ёва", "Эва", "Ы�
 var now = DateTimeOffset.UtcNow;
 // Створення користувача належить його функціональному модулю; рефлексія використовується лише для підготовки тестових даних.
 var data = (UserData)Activator.CreateInstance(typeof(UserData), BindingFlags.Instance | BindingFlags.NonPublic,
-    null, ["test-fivem", "test-license", "test-discord", now, now], null)!;
+	null, ["test-fivem", "test-license", "test-discord", now, now, new Dictionary<string, JsonElement>(StringComparer.Ordinal)], null)!;
 var user = (User)Activator.CreateInstance(typeof(User), BindingFlags.Instance | BindingFlags.NonPublic,
     null, [data], null)!;
 var (character, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Male), CharacterGender.Male,
@@ -66,15 +67,15 @@ try { await saveAppearance.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Fe
 catch (UserAccessDeniedException) { }
 try { await changeGender.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Female, default); throw new InvalidOperationException("Foreign character gender change accepted"); }
 catch (UserAccessDeniedException) { }
-try { await completeCreation.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), default); throw new InvalidOperationException("Foreign character completion accepted"); }
+try { await completeCreation.ExecuteAsync(user, Guid.NewGuid(), CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), character.DateOfBirth.Value); throw new InvalidOperationException("Foreign character completion accepted"); }
 catch (UserAccessDeniedException) { }
-await completeCreation.ExecuteAsync(user, character.Id, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), "female.2");
+await completeCreation.ExecuteAsync(user, character.Id, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), character.DateOfBirth.Value, "female.2");
 Check(character.GetOutfit().GetItems().Count == 5 && clothingRepository.Items.Count == 5, "Completion must create real clothing items in the active outfit");
 Check(character.GetOutfit().GetItem(ClothingType.Top)!.Code.Value == "starter.female.urban.top", "The chosen gender-specific preset must be issued");
 Check(outfitRepository.Changes == 5, "Each granted item must have an inventory operation");
 Check(character.Status == CharacterStatus.Ready && character.Name.FirstName == "Марія", "Completion must save the explicit name and mark the character ready");
 var issuedIds = character.GetOutfit().GetItems().Select(item => item.Id).ToArray();
-await completeCreation.ExecuteAsync(user, character.Id, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"));
+await completeCreation.ExecuteAsync(user, character.Id, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), character.DateOfBirth.Value);
 Check(character.GetOutfit().GetItems().Select(item => item.Id).SequenceEqual(issuedIds), "Editing or repeating completion must not issue duplicate items");
 Check(clothingRepository.Items.Count == 5, "Repeated completion must not create additional clothing");
 foreach (var sex in new[] {CharacterGender.Male, CharacterGender.Female})
@@ -108,6 +109,7 @@ class Repository : ICharacterRepository
 {
     public int Saves { get; private set; }
     public virtual Task<IReadOnlyList<Guid>> SavePositionsAsync(IReadOnlyList<ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.CharacterPositionUpdate> positions, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<Dictionary<string, JsonElement>?> UpdateSettingAsync(Guid characterId, SettingName settingName, string valueJson, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task SaveAsync(Character character, CancellationToken cancellationToken = default) { Saves++; return Task.CompletedTask; }
     public Task<Character?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task CreateAsync(Character character, CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -122,7 +124,10 @@ sealed class ClothingRepository : IClothingRepository
     {
         using var catalog = JsonDocument.Parse(File.ReadAllText("txData/server/resources/volia/shared/player/starter-outfits.json"));
         var item = catalog.RootElement.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("code").GetString() == code.Value);
-        return Task.FromResult<ClothingDefinition?>(new(new InventoryItemTemplate(code, new InventoryWeight(item.GetProperty("weightGrams").GetInt64()), 1), (ClothingType)item.GetProperty("type").GetInt32()));
+        ClothingGender gender = item.GetProperty("model").GetString() == "mp_f_freemode_01"
+            ? ClothingGender.Female
+            : ClothingGender.Male;
+        return Task.FromResult<ClothingDefinition?>(new(new InventoryItemTemplate(code, new InventoryWeight(item.GetProperty("weightGrams").GetInt64()), 1), (ClothingType)item.GetProperty("type").GetInt32(), gender));
     }
     public Task SaveAsync(Clothing item, CancellationToken cancellationToken = default) { Items.Add(item); return Task.CompletedTask; }
     public Task<Clothing?> FindByIdAsync(Guid id, int quantity, CancellationToken cancellationToken = default) => throw new NotSupportedException();

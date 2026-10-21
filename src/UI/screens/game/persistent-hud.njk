@@ -4,6 +4,7 @@
 			absolute
 			right-8
 			top-8
+			ui-hud-shadow
 			flex
 			max-w-[calc(100vw-3.5rem)]
 			flex-wrap
@@ -12,7 +13,6 @@
 			justify-end
 			gap-x-5
 			gap-y-3
-			text-shadow-[0_2px_5px_rgb(0_0_0/90%)]
 		'
 	>
 		<div
@@ -56,29 +56,17 @@
 		<span class='h-10 w-px bg-white/45' aria-hidden='true'></span>
 
 		<div class='grid shrink-0 justify-items-end gap-1.5'>
-			<div class='flex h-[42px] items-center gap-1.5 font-display text-[42px] font-extrabold leading-none tracking-[.045em]'>
+			<div class='ui-hud-primary gap-1.5'>
 				<span class='text-volia'>VOLIA</span>
 				<span class='text-white'>RP</span>
 			</div>
-			<div class='flex items-center gap-2 text-lg font-bold leading-none tracking-wide text-white/90'>
+			<div class='ui-hud-secondary flex items-center gap-2'>
 				<span class='flex items-center gap-1.5' x-show='hud.playerId !== null'>
-					<iconify-icon
-						class='ui-hud-icon-shadow'
-						icon='fluent-emoji-high-contrast:id-button'
-						width='18'
-						height='18'
-						aria-hidden='true'
-					></iconify-icon>
+					<iconify-icon icon='fluent-emoji-high-contrast:id-button' width='18' height='18' aria-hidden='true'></iconify-icon>
 					<span x-text='hud.playerId'></span>
 				</span>
 				<span class='flex items-center gap-1.5' x-show='hud.onlineCount !== null'>
-					<iconify-icon
-						class='ui-hud-icon-shadow'
-						icon='lucide:users-round'
-						width='18'
-						height='18'
-						aria-hidden='true'
-					></iconify-icon>
+					<iconify-icon icon='lucide:users-round' width='18' height='18' aria-hidden='true'></iconify-icon>
 					<span x-text='hud.onlineCount'></span>
 				</span>
 			</div>

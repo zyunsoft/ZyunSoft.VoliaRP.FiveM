@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Models;
@@ -18,6 +21,7 @@ public class UserModel
 		FiveM = user.FiveM;
 		License = user.License;
 		Discord = user.Discord;
+		Settings = user.Settings;
 		CreatedAt = user.CreatedAt;
 		UpdatedAt = user.UpdatedAt;
 	}
@@ -30,6 +34,11 @@ public class UserModel
 
 	public string Discord { get; init; } = string.Empty;
 
+	public Dictionary<string, JsonElement> Settings { get; set; } = new(StringComparer.Ordinal);
+
+	[JsonIgnore]
+	public string? SettingsJson { get; set; }
+
 	public DateTimeOffset CreatedAt { get; init; }
 
 	public DateTimeOffset UpdatedAt { get; init; }
@@ -38,7 +47,7 @@ public class UserModel
 	{
 		return new User(
 			UserId,
-			new UserData(FiveM, License, Discord, CreatedAt, UpdatedAt));
+			new UserData(FiveM, License, Discord, CreatedAt, UpdatedAt, Settings));
 	}
 
 	internal static UserModel FromDomain(User user)
@@ -51,6 +60,7 @@ public class UserModel
 			FiveM = user.Data.FiveM,
 			License = user.Data.License,
 			Discord = user.Data.Discord,
+			Settings = user.Settings,
 			CreatedAt = user.Data.CreatedAt,
 			UpdatedAt = user.Data.UpdatedAt
 		};

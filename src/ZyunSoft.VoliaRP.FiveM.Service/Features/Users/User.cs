@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
@@ -20,6 +22,11 @@ public sealed class User : Inventory
 	/// Дані користувача.
 	/// </summary>
 	public UserData Data { get; }
+
+	/// <summary>
+	/// Налаштування облікового запису.
+	/// </summary>
+	public Dictionary<string, JsonElement> Settings => Data.Settings;
 
 	internal User(UserData data)
 		: base(InventoryOwnerTypeCodes.User)

@@ -64,7 +64,7 @@ drain = function(entry)
 	Volia.ServiceClient.Core.Client.execute({
 		scope = 'user', source = entry.source, userId = entry.userId,
 		operation = 'player.character.creation.' .. job.action,
-		path = '/api/fivem/players/' .. entry.userId .. '/characters/' .. entry.character.id .. '/creation/' .. job.action,
+		path = '/api/fivem/users/' .. entry.userId .. '/characters/' .. entry.character.id .. '/creation/' .. job.action,
 		method = job.action == 'complete' and 'POST' or 'PUT', body = job.body,
 	}, function(response, error)
 		entry.busy = false

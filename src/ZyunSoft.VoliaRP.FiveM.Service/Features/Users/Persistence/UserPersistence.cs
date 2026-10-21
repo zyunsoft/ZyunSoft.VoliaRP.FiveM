@@ -1,5 +1,8 @@
+using System.Text.Json;
+
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
@@ -16,6 +19,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Persistence;
 /// </summary>
 internal sealed class UserPersistence(
 	NpgsqlDataSource dataSource,
+	JsonSerializerOptions serializerOptions,
 	UserCache userCache,
 	ICharacterRepository characterRepository,
 	PostgreSqlTransaction postgreSqlTransaction)
@@ -26,6 +30,7 @@ internal sealed class UserPersistence(
 		fivem AS FiveM,
 		license AS License,
 		discord AS Discord,
+		settings::text AS SettingsJson,
 		created_at AS CreatedAt,
 		updated_at AS UpdatedAt
 		""";
@@ -56,6 +61,7 @@ internal sealed class UserPersistence(
 			fivem,
 			license,
 			discord,
+			settings,
 			created_at,
 			updated_at
 		)
@@ -64,6 +70,7 @@ internal sealed class UserPersistence(
 			@FiveM,
 			@License,
 			@Discord,
+			CAST(@SettingsJson AS jsonb),
 			@CreatedAt,
 			@UpdatedAt
 		)
@@ -84,6 +91,19 @@ internal sealed class UserPersistence(
 	private const string DeleteSql = """
 		DELETE FROM users
 		WHERE inventory_id = @Id;
+		""";
+
+	private const string UpdateSettingSql = """
+		UPDATE users
+		SET
+			settings = jsonb_set(
+				COALESCE(settings, '{}'::jsonb),
+				ARRAY[@SettingName]::text[],
+				CAST(@ValueJson AS jsonb),
+				true),
+			updated_at = @UpdatedAt
+		WHERE inventory_id = @UserId
+		RETURNING settings::text;
 		""";
 
 	private const string DeleteInventoryRootSql = """
@@ -133,6 +153,7 @@ internal sealed class UserPersistence(
 
 		foreach (UserModel model in models)
 		{
+			RestoreSettings(model);
 			await userCache.StoreAsync(model, cancellationToken);
 		}
 
@@ -179,8 +200,44 @@ internal sealed class UserPersistence(
 				throw new UserIdentifierAlreadyAssignedException();
 			}
 
-			UnitOfWork.RegisterPostCommit(() => userCache.StoreAsync(model, CancellationToken.None));
+			UnitOfWork.RegisterPostCommit(() => userCache.RemoveByIdAsync(user.Id, CancellationToken.None));
 		}, cancellationToken);
+	}
+
+	public async Task<Dictionary<string, JsonElement>?> UpdateSettingAsync(
+		Guid userId,
+		SettingName settingName,
+		string valueJson,
+		DateTimeOffset now,
+		CancellationToken cancellationToken = default)
+	{
+		if (userId == Guid.Empty)
+		{
+			throw new ArgumentException("Ідентифікатор користувача не може бути порожнім.", nameof(userId));
+		}
+
+		ArgumentNullException.ThrowIfNull(settingName);
+		ArgumentNullException.ThrowIfNull(valueJson);
+
+		var settingsJson = await QuerySingleOrDefaultAsync<string>(
+			UpdateSettingSql,
+			new
+			{
+				UserId = userId,
+				SettingName = settingName.Value,
+				ValueJson = valueJson,
+				UpdatedAt = now
+			},
+			cancellationToken);
+
+		if (settingsJson is null)
+		{
+			return null;
+		}
+
+		_ = await userCache.RemoveByIdAsync(userId, cancellationToken);
+		return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(settingsJson, serializerOptions)
+			?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 	}
 
 	public Task SaveInventoryAsync(
@@ -242,6 +299,7 @@ internal sealed class UserPersistence(
 			data.FiveM,
 			data.License,
 			data.Discord,
+			SettingsJson = JsonSerializer.Serialize(user.Settings, serializerOptions),
 			data.CreatedAt,
 			data.UpdatedAt
 		};
@@ -280,8 +338,18 @@ internal sealed class UserPersistence(
 			return null;
 		}
 
+		RestoreSettings(model);
 		await userCache.StoreAsync(model, cancellationToken);
 		return await RestoreUserAsync(model, cancellationToken);
+	}
+
+	private void RestoreSettings(UserModel model)
+	{
+		model.Settings = string.IsNullOrWhiteSpace(model.SettingsJson)
+			? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+			: JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(model.SettingsJson, serializerOptions)
+				?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+		model.SettingsJson = null;
 	}
 
 	private async Task<User> RestoreUserAsync(

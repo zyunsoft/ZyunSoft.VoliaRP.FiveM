@@ -10,6 +10,8 @@ local pendingConnections = {}
 local characterLensRefreshGenerations = {}
 local selectionSessions = {}
 local CreationPersistence = Volia.Player.CharacterCreationPersistence
+local connectionUpdatedEvent = 'volia:player:connection:updated'
+PlayerConnection.UpdatedEvent = connectionUpdatedEvent
 local selectionPhase = {
 	SELECTING = 'selection',
 	CREATING = 'creating',
@@ -99,12 +101,17 @@ end
 ---@field license2 string|nil
 ---@field discord string|nil
 
+---@class VoliaCharacterConnectionResponse
+---@field id string
+---@field settings table
+
 ---@class VoliaPlayerConnectionResponse
 ---@field userId string
 ---@field fiveM string
 ---@field license string
 ---@field discord string
----@field characters table[]
+---@field settings table
+---@field characters VoliaCharacterConnectionResponse[]
 
 ---@param playerSource number
 ---@return VoliaPlayerIdentifiers
@@ -139,6 +146,18 @@ local function hasRequiredIdentifiers(identifiers)
 		and identifiers.discord ~= ''
 end
 
+---@param characters any
+---@return boolean
+local function haveCharacterSettings(characters)
+	if type(characters) ~= 'table' then return false end
+	for _, character in ipairs(characters) do
+		if type(character) ~= 'table' or type(character.settings) ~= 'table' then
+			return false
+		end
+	end
+	return true
+end
+
 ---@param identifiers VoliaPlayerIdentifiers
 ---@param callback fun(response: VoliaPlayerConnectionResponse|nil, error: ServiceError|nil)|nil
 function PlayerConnection.resolve(identifiers, callback)
@@ -166,7 +185,8 @@ function PlayerConnection.resolve(identifiers, callback)
 	}, function(response, connectionError)
 		if connectionError == nil and (type(response) ~= 'table'
 			or type(response.userId) ~= 'string'
-			or type(response.characters) ~= 'table') then
+			or type(response.settings) ~= 'table'
+			or not haveCharacterSettings(response.characters)) then
 			response = nil
 			connectionError = ServiceClient.Core.Errors.create(
 				'invalid_connection_response', 'Сервіс повернув неповний контекст користувача.', nil, nil)
@@ -255,7 +275,8 @@ end
 
 ---@param playerSource number
 ---@param character table
----@return boolean
+---@param confirmed table|nil
+---@return boolean, table|nil
 local function isPlayerAtCharacterPosition(playerSource, character, confirmed)
 	if not Dimension.isPrivate(playerSource) then return false end
 	local ped = GetPlayerPed(playerSource)
@@ -495,6 +516,7 @@ function PlayerConnection.bind(playerSource, oldPlayerSource)
 
 	connections[tostring(playerSource)] = pending.response
 	pendingConnections[oldKey] = nil
+	TriggerEvent(connectionUpdatedEvent, playerSource, pending.response)
 	return true
 end
 
@@ -526,12 +548,14 @@ function PlayerConnection.refresh(playerSource, callback)
 		local success = connectionError == nil
 			and type(response) == 'table'
 			and type(response.userId) == 'string'
-			and type(response.characters) == 'table'
+			and type(response.settings) == 'table'
+			and haveCharacterSettings(response.characters)
 			and GetPlayerName(normalizedPlayerSource) ~= nil
 
 		if success and response ~= nil
 			and State.setUserId(normalizedPlayerSource, response.userId) then
 			connections[tostring(normalizedPlayerSource)] = response
+			TriggerEvent(connectionUpdatedEvent, normalizedPlayerSource, response)
 			local selectedCharacterId = State.getSelectedCharacterId(normalizedPlayerSource)
 			local selectedCharacter = selectedCharacterId ~= nil
 				and findCharacter(response, selectedCharacterId)

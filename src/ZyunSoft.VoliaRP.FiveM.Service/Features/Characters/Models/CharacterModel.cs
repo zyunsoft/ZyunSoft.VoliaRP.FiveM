@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
@@ -20,6 +23,10 @@ public record CharacterModel : CharacterAppearanceModel
 	public double PositionHeading { get; init; }
 	public DateTimeOffset CreatedAt { get; init; }
 	public DateTimeOffset UpdatedAt { get; init; }
+	public Dictionary<string, JsonElement> Settings { get; set; } = new(StringComparer.Ordinal);
+
+	[JsonIgnore]
+	public string? SettingsJson { get; set; }
 
 	internal Character ToDomain()
 	{
@@ -35,6 +42,7 @@ public record CharacterModel : CharacterAppearanceModel
 			(CharacterStatus)Status,
 			new CharacterPosition(PositionX, PositionY, PositionZ, PositionHeading),
 			appearances,
+			Settings,
 			CreatedAt,
 			UpdatedAt);
 	}
@@ -127,6 +135,7 @@ public record CharacterModel : CharacterAppearanceModel
 			AppearanceChestHairSecondaryColorCode = character.Appearances.ChestHair?.SecondaryColor.Value,
 			AppearanceChestHairOpacity = character.Appearances.ChestHair?.Opacity,
 			AppearanceTattooCodes = [.. character.Appearances.Tattoos.Select(static code => code.Value)],
+			Settings = character.Settings,
 			CreatedAt = character.CreatedAt,
 			UpdatedAt = character.UpdatedAt
 		};

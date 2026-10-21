@@ -1,7 +1,10 @@
+using System.Text.Json;
+
 using Dapper;
 
 using Npgsql;
 
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
@@ -22,6 +25,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence;
 internal sealed class CharacterPersistence(
 	NpgsqlDataSource dataSource,
 	PostgreSqlTransaction transaction,
+	JsonSerializerOptions serializerOptions,
 	ILensRepository lensRepository,
 	IClothingBackpackRepository backpackRepository,
 	IClothingOutfitRepository outfitRepository,
@@ -124,7 +128,8 @@ internal sealed class CharacterPersistence(
 		appearance_chest_hair_opacity AS AppearanceChestHairOpacity,
 		appearance_tattoo_codes AS AppearanceTattooCodes,
 		created_at AS CreatedAt,
-		updated_at AS UpdatedAt
+		updated_at AS UpdatedAt,
+		settings::text AS SettingsJson
 		""";
 
 	private const string FindSql = $"""
@@ -142,6 +147,7 @@ internal sealed class CharacterPersistence(
 			gender,
 			status,
 			equipped_item_return_slot,
+			settings,
 			position_x,
 			position_y,
 			position_z,
@@ -229,6 +235,7 @@ internal sealed class CharacterPersistence(
 			@Gender,
 			@Status,
 			@EquippedItemReturnSlot,
+			CAST(@SettingsJson AS jsonb),
 			@PositionX,
 			@PositionY,
 			@PositionZ,
@@ -400,6 +407,19 @@ internal sealed class CharacterPersistence(
 		WHERE item_id = @Id;
 		""";
 
+	private const string UpdateSettingSql = """
+		UPDATE characters
+		SET
+			settings = jsonb_set(
+				COALESCE(settings, '{}'::jsonb),
+				ARRAY[@SettingName]::text[],
+				CAST(@ValueJson AS jsonb),
+				true),
+			updated_at = GREATEST(updated_at, @UpdatedAt)
+		WHERE item_id = @CharacterId
+		RETURNING settings::text;
+		""";
+
 	public Task<IReadOnlyList<Guid>> SavePositionsAsync(IReadOnlyList<CharacterPositionUpdate> positions, DateTimeOffset now, CancellationToken cancellationToken = default)
 	{
 		return QueryManyAsync<Guid>(SavePositionsSql, new
@@ -427,9 +447,13 @@ internal sealed class CharacterPersistence(
 			FindSql,
 			new { Id = id },
 			cancellationToken);
-		return model is null
-			? null
-			: await RestoreInventoryAsync(model.ToDomain(), cancellationToken);
+		if (model is null)
+		{
+			return null;
+		}
+
+		RestoreSettings(model);
+		return await RestoreInventoryAsync(model.ToDomain(), cancellationToken);
 	}
 
 	public Task CreateAsync(
@@ -440,6 +464,7 @@ internal sealed class CharacterPersistence(
 		return ExecuteInTransactionAsync(async (connection, databaseTransaction, transactionCancellationToken) =>
 		{
 			CharacterModel model = CharacterModel.FromDomain(character);
+			model.SettingsJson = JsonSerializer.Serialize(model.Settings, serializerOptions);
 			_ = await ExecuteAsync(
 				InsertSql,
 				model,
@@ -502,6 +527,47 @@ internal sealed class CharacterPersistence(
 				});
 			}
 		}, cancellationToken);
+	}
+
+	public async Task<Dictionary<string, JsonElement>?> UpdateSettingAsync(
+		Guid characterId,
+		SettingName settingName,
+		string valueJson,
+		DateTimeOffset now,
+		CancellationToken cancellationToken = default)
+	{
+		if (characterId == Guid.Empty)
+		{
+			throw new ArgumentException("Ідентифікатор персонажа не може бути порожнім.", nameof(characterId));
+		}
+
+		ArgumentNullException.ThrowIfNull(settingName);
+		ArgumentNullException.ThrowIfNull(valueJson);
+
+		var settingsJson = await QuerySingleOrDefaultAsync<string>(
+			UpdateSettingSql,
+			new
+			{
+				CharacterId = characterId,
+				SettingName = settingName.Value,
+				ValueJson = valueJson,
+				UpdatedAt = now
+			},
+			cancellationToken);
+
+		return settingsJson is null
+			? null
+			: JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(settingsJson, serializerOptions)
+				?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+	}
+
+	private void RestoreSettings(CharacterModel model)
+	{
+		model.Settings = string.IsNullOrWhiteSpace(model.SettingsJson)
+			? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+			: JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(model.SettingsJson, serializerOptions)
+				?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+		model.SettingsJson = null;
 	}
 
 	public Task SaveInventoryAsync(

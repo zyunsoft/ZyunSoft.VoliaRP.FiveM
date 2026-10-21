@@ -9,16 +9,16 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Presentation;
 
 /// <summary>Приймає явне завершення створення персонажа.</summary>
-[Route("{characterId:guid}/creation")]
+[Route("creation")]
 public sealed class CharacterCreationCompleteController(IUserRepository userRepository, CharacterCreationCompleteUseCase useCase,
 	InventoryItemModelFactory inventoryItemModelFactory, TimeProvider timeProvider)
 	: CharacterControllerBase(userRepository)
 {
 	[HttpPost("complete")]
-	public async Task<ActionResult<CharacterModel>> ExecuteAsync([FromRoute] Guid playerId, [FromRoute] Guid characterId,
+	public async Task<ActionResult<CharacterModel>> ExecuteAsync([FromRoute] Guid userId, [FromRoute] Guid characterId,
 		[FromBody] CharacterCreationCompleteRequest request, CancellationToken cancellationToken)
 	{
-		User user = await ResolvePlayerAsync(playerId, cancellationToken);
+		User user = await ResolveUserAsync(userId, cancellationToken);
 		Character character = await useCase.ExecuteAsync(user, characterId,
 			request.Gender, request.Appearance.ToAppearances(), new CharacterName(request.FirstName, request.LastName),
 			request.DateOfBirth, request.StarterOutfitCode, cancellationToken);

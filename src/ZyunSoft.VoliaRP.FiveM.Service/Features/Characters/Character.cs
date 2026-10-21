@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
@@ -41,6 +43,7 @@ public sealed class Character : Inventory
 		CharacterStatus status,
 		CharacterPosition position,
 		CharacterAppearances appearances,
+		Dictionary<string, JsonElement> settings,
 		DateTimeOffset createdAt,
 		DateTimeOffset updatedAt)
 		: base(id, InventoryOwnerTypeCodes.Character, inventoryRevision)
@@ -48,6 +51,7 @@ public sealed class Character : Inventory
 		ArgumentNullException.ThrowIfNull(name);
 		ArgumentNullException.ThrowIfNull(dateOfBirth);
 		ArgumentNullException.ThrowIfNull(appearances);
+		ArgumentNullException.ThrowIfNull(settings);
 
 		if (!Enum.IsDefined(gender))
 		{
@@ -71,6 +75,7 @@ public sealed class Character : Inventory
 		Status = status;
 		Position = position;
 		Appearances = appearances;
+		Settings = settings;
 		CreatedAt = createdAt;
 		UpdatedAt = updatedAt;
 	}
@@ -107,6 +112,11 @@ public sealed class Character : Inventory
 	/// Явні параметри зовнішності персонажа.
 	/// </summary>
 	public CharacterAppearances Appearances { get; private set; }
+
+	/// <summary>
+	/// Налаштування конкретного персонажа.
+	/// </summary>
+	public Dictionary<string, JsonElement> Settings { get; private set; }
 
 	/// <summary>
 	/// Час створення персонажа.
@@ -293,6 +303,7 @@ public sealed class Character : Inventory
 			CharacterStatus.Creating,
 			CharacterPosition.Default,
 			CharacterAppearances.DefaultFor(gender),
+			new Dictionary<string, JsonElement>(StringComparer.Ordinal),
 			now,
 			now);
 		InventoryOperationItemChange outfitChange = character.PlaceItem(OutfitSlot, outfit);
@@ -312,6 +323,7 @@ public sealed class Character : Inventory
 		CharacterStatus status,
 		CharacterPosition position,
 		CharacterAppearances appearances,
+		Dictionary<string, JsonElement> settings,
 		DateTimeOffset createdAt,
 		DateTimeOffset updatedAt)
 	{
@@ -325,6 +337,7 @@ public sealed class Character : Inventory
 			status,
 			position,
 			appearances,
+			settings,
 			createdAt,
 			updatedAt);
 	}

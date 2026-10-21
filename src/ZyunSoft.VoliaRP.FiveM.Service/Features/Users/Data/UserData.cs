@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
@@ -53,6 +55,11 @@ public sealed class UserData
 	public string Discord { get; }
 
 	/// <summary>
+	/// Налаштування облікового запису.
+	/// </summary>
+	public Dictionary<string, JsonElement> Settings { get; }
+
+	/// <summary>
 	/// Час створення користувача.
 	/// </summary>
 	public DateTimeOffset CreatedAt { get; }
@@ -67,12 +74,14 @@ public sealed class UserData
 		string license,
 		string discord,
 		DateTimeOffset createdAt,
-		DateTimeOffset updatedAt)
+		DateTimeOffset updatedAt,
+		Dictionary<string, JsonElement>? settings = null)
 	{
 		FiveM = NormalizeRequiredIdentifier(fivem);
 		License = NormalizeRequiredIdentifier(license);
 		Discord = NormalizeRequiredIdentifier(discord);
 		CreatedAt = createdAt;
 		UpdatedAt = updatedAt < createdAt ? createdAt : updatedAt;
+		Settings = settings ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 	}
 }

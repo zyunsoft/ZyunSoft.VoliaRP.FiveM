@@ -24,6 +24,24 @@ input[type='range']:focus-visible {
 	filter: drop-shadow(0 0 3px rgb(94 233 181 / 35%));
 }
 
+.ui-hud-shadow {
+	text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.ui-hud-shadow iconify-icon {
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 40%));
+}
+
+@layer components {
+	.ui-hud-primary {
+		@apply font-display flex h-10.5 items-center text-[42px] leading-none font-extrabold tracking-[.045em];
+	}
+
+	.ui-hud-secondary {
+		@apply text-lg leading-none font-bold tracking-wide text-white/90;
+	}
+}
+
 .ui-appearance-slider {
 	position: relative;
 	display: flex;
@@ -128,10 +146,6 @@ body {
 .ui-scrollbar::-webkit-scrollbar-thumb:hover {
 	background: rgb(94 233 181 / 68%);
 	background-clip: padding-box;
-}
-
-.ui-hud-icon-shadow {
-	filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
 }
 
 @media (max-width: 600px) {

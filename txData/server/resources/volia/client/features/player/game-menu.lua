@@ -3,4 +3,4 @@ RegisterCommand('volia_game_menu', function()
 	Volia.UI.toggleOverlay('game-menu')
 end, false)
 
-RegisterKeyMapping('volia_game_menu', 'Відкрити меню гри', 'keyboard', 'F1')
+RegisterKeyMapping('volia_game_menu', 'Відкрити OOC меню', 'keyboard', 'F1')

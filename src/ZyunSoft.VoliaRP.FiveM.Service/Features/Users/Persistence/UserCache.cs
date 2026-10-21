@@ -36,7 +36,7 @@ internal sealed class UserCache(
 		return RemoveModelAsync(ComposeIdKey(id), cancellationToken);
 	}
 
-	private const string IdKeyPrefix = "users:v4:id:";
+	private const string IdKeyPrefix = "users:v5:id:";
 
 	private string ComposeIdKey(Guid id)
 	{
@@ -70,17 +70,17 @@ internal sealed class UserCache(
 
 	private string ComposeFiveMKey(string value)
 	{
-		return ComposeKey($"users:v4:fivem:{Escape(value)}");
+		return ComposeKey($"users:v5:fivem:{Escape(value)}");
 	}
 
 	private string ComposeLicenseKey(string value)
 	{
-		return ComposeKey($"users:v4:license:{Escape(value)}");
+		return ComposeKey($"users:v5:license:{Escape(value)}");
 	}
 
 	private string ComposeDiscordKey(string value)
 	{
-		return ComposeKey($"users:v4:discord:{Escape(value)}");
+		return ComposeKey($"users:v5:discord:{Escape(value)}");
 	}
 
 	private static string Escape(string value)

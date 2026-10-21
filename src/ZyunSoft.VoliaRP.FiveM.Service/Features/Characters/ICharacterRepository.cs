@@ -1,3 +1,6 @@
+using System.Text.Json;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
@@ -26,6 +29,14 @@ public interface ICharacterRepository
 	/// </summary>
 	Task SaveAsync(
 		Character character,
+		CancellationToken cancellationToken = default);
+
+	/// <summary>Атомарно оновлює один параметр налаштувань персонажа.</summary>
+	Task<Dictionary<string, JsonElement>?> UpdateSettingAsync(
+		Guid characterId,
+		SettingName settingName,
+		string valueJson,
+		DateTimeOffset now,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>Масово зберігає позиції без завантаження зовнішності та інвентарів персонажів.</summary>

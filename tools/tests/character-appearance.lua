@@ -75,12 +75,16 @@ assert(spawnCommands[1] == bag['volia:player:character:spawnPosition'])
 local handlers, changes, threads, applied = {}, {}, {}, {}
 local localEventHandlers = {}
 local overlayApplications, tattooApplications = 0, 0
+local damageCleanupCalls = {}
 local emitted, serverEmitted = {}, {}
 TriggerEvent=function(name) emitted[#emitted+1]=name end
 TriggerServerEvent=function(name) serverEmitted[#serverEmitted+1]=name end
 GetResourceState=function() return 'started' end
 SetTimeout=noop
 local gameTime = 0
+local collisionReadyAt = 0
+local staleCollisionUntil
+local refreshCollisionAfterPlacement = false
 GetGameTimer=function() return gameTime end
 Wait=function(milliseconds) gameTime=gameTime+math.max(milliseconds, 1) end
 local model = 'mp_m_freemode_01'
@@ -105,7 +109,10 @@ GetPlayerFromServerId = function() return 0 end
 GetPlayerPed = function() return 7 end
 PlayerPedId = GetPlayerPed
 DoesEntityExist = function(ped) return ped == 7 end
-HasCollisionLoadedAroundEntity = function() return true end
+HasCollisionLoadedAroundEntity = function()
+  if staleCollisionUntil ~= nil and gameTime < staleCollisionUntil then return true end
+  return gameTime >= collisionReadyAt
+end
 RequestCollisionAtCoord = noop
 local entityFrozen = false
 FreezeEntityPosition = function(_, frozen) entityFrozen = frozen end
@@ -151,6 +158,10 @@ SetEntityCoords = function(ped,x,y,z,_,_,_,clearArea)
   assert(ped==7 and x==1 and y==2 and z==2 and clearArea==false,
     'Ground correction must use the nearby surface without horizontal relocation or clearing objects')
   forcedPlacements=forcedPlacements+1
+  if refreshCollisionAfterPlacement then
+    staleCollisionUntil=gameTime+50
+    collisionReadyAt=gameTime+100
+  end
 end
 SetEntityCoordsNoOffset = function(ped,x,y,z)
   assert(ped==7 and x==1 and y==2 and z==waterZ and hasWater,
@@ -213,6 +224,18 @@ GetPedDrawableVariation = function(_, id) return components[id][1] end
 GetPedTextureVariation = function(_, id) return components[id][2] end
 ClearPedProp = noop
 GetPedPropIndex = function() return -1 end
+ClearPedBloodDamage = function(ped)
+  assert(ped == 7, 'Damage cleanup must target the local character only')
+  damageCleanupCalls[#damageCleanupCalls+1] = {kind='blood'}
+end
+ResetPedVisibleDamage = function(ped)
+  assert(ped == 7, 'Visible damage cleanup must target the local character only')
+  damageCleanupCalls[#damageCleanupCalls+1] = {kind='visible'}
+end
+ClearPedDamageDecalByZone = function(ped, zone, damagePack)
+  assert(ped == 7 and damagePack == 'ALL', 'Damage cleanup must clear each local ped decal zone')
+  damageCleanupCalls[#damageCleanupCalls+1] = {kind='decal',zone=zone}
+end
 
 dofile(root .. 'client/features/player/clothing.lua')
 dofile(root .. 'client/features/player/spawn-surface.lua')
@@ -237,11 +260,15 @@ local function deliver(event)
 end
 deliver(events[1])
 assert(model=='mp_f_freemode_01' and applied[1]=='face:21')
+assert(#damageCleanupCalls == 0,
+  'Appearance loading before the actual spawn must defer damage cleanup until the spawned ped is ready')
 assert(components[4][1]==15 and components[8][1]==14 and components[11][1]==15 and components[6][1]==35,
   'Empty female outfit must render underwear and bare feet')
 assert(defaultVariationResets==0, 'Applying clothing must never restore the GTA default dressed outfit')
 local count=#applied
+local damageCleanupCount=#damageCleanupCalls
 deliver(events[1]); assert(#applied==count, 'Duplicate revision must not apply')
+assert(#damageCleanupCalls==damageCleanupCount, 'A duplicate appearance revision must not repeat damage cleanup')
 changes['player:character:visualCore'](1,{revision=99,model='mp_m_freemode_01'},true)
 assert(#threads==0, 'Delayed owner state bags must not override the snapshot')
 deliver(events[2]); assert(applied[count+1]=='face:22')
@@ -280,11 +307,25 @@ Volia.Player.Appearance.applyHair=applyHair
 local recovered={core={revision=3,model='mp_f_freemode_01',face={21}},values=events[1].values}
 deliver(recovered)
 local beforeSpawn=#applied
+local damageCleanupCallsBeforeSpawn=#damageCleanupCalls
+refreshCollisionAfterPlacement = true
 exports.spawnmanager.spawnPlayer=function(_,_,callback) callback() end
 position.spawnId='retry'
 handlers['volia:player:character:spawn'](position)
 assert(emitted[#emitted]=='volia:player:character:spawned','A new valid revision must recover after failure')
+assert(#damageCleanupCalls == damageCleanupCallsBeforeSpawn + 8
+  and damageCleanupCalls[damageCleanupCallsBeforeSpawn+1].kind == 'blood'
+  and damageCleanupCalls[damageCleanupCallsBeforeSpawn+2].kind == 'visible',
+  'The successfully spawned local ped must clear blood and visible damage after landing')
+for zone=0,5 do
+  local cleanup = damageCleanupCalls[damageCleanupCallsBeforeSpawn+zone+3]
+  assert(cleanup.kind == 'decal' and cleanup.zone == zone,
+    'The spawned ped must clear face and body decals from all six damage zones')
+end
 assert(forcedPlacements == 1, 'The ped must be explicitly placed on the detected local floor')
+assert(gameTime >= collisionReadyAt,
+  'Spawn must request and wait for destination collision instead of trusting stale collision from the old position')
+refreshCollisionAfterPlacement = false
 assert(groundChecks == 17, 'Spawn must wait through airborne frames and confirm stable ground contact before marking it ready')
 assert(serverEmitted[#serverEmitted]=='volia:player:character:preview-ready')
 assert(#applied==beforeSpawn,'A ready appearance must not be reapplied just because spawn arrived')
@@ -365,6 +406,7 @@ Volia.Player.Character.clearAppearancePreview()
 local prior = events[1]
 deliver(prior)
 hairApplications, faceApplications, clothingApplications = 0, 0, 0
+local damageCleanupCountBeforePartial = #damageCleanupCalls
 local faceOnly = {core=clone(prior.core), values=clone(prior.values)}
 faceOnly.core.revision = 200
 faceOnly.core.change = 'partial'
@@ -381,6 +423,8 @@ hairOnly.values['player:character:appearance:hair'].appearanceHairCode = 'native
 deliver(hairOnly)
 assert(hairApplications == 1 and faceApplications == 0 and clothingApplications == 0,
   'A hair-only owner snapshot must not reapply face or clothing')
+assert(#damageCleanupCalls == damageCleanupCountBeforePartial,
+  'Partial appearance edits must not clear gameplay damage')
 local lastHairColor
 Volia.Player.Appearance.applyHair = function(hair)
   hairApplications=hairApplications+1
@@ -507,12 +551,31 @@ assert(serverEmitted[#serverEmitted] == 'volia:player:character:preview-failed'
   and #serverEmitted == beforeFailedLanding + 1,
   'A character still in the air must report failure instead of preview-ready')
 assert(not Volia.Player.Character.isSpawning(), 'Landing failure must release the spawn attempt')
+assert(entityFrozen, 'A spawn without a confirmed surface must stay frozen instead of falling through unloaded ground')
 assert(forcedPlacements == beforeMissingFloor, 'Missing ground must not trigger relocation to a distant fallback')
 exports.spawnmanager.spawnPlayer = function(_,_,callback) callback() end
 local function spawnScenario(id)
   positionZ=3
   handlers['volia:player:character:spawn']({x=1,y=2,z=3,heading=0,spawnId=id,previewRequestId=23,previewCharacterId='test'})
 end
+neverLands=false
+airborneChecksRemaining=0
+groundChecks=0
+verticalMotionChecksRemaining=0
+local originalPlaceSpawnSurface = Volia.Player.SpawnSurface.place
+local surfaceSearches = 0
+Volia.Player.SpawnSurface.place = function(_, isCurrent)
+	surfaceSearches=surfaceSearches+1
+	if surfaceSearches == 1 then return false end
+	assert(isCurrent(), 'The retry must still belong to the active spawn attempt')
+	collisionReadyAt=gameTime+100
+	return true
+end
+collisionReadyAt=gameTime+10000
+spawnScenario('surface-retry')
+assert(surfaceSearches == 2 and serverEmitted[#serverEmitted] == 'volia:player:character:preview-ready',
+	'A failed surface search must retry before waiting for collision at the destination')
+Volia.Player.SpawnSurface.place = originalPlaceSpawnSurface
 inWater=true
 hasWater=true
 waterZ=6
@@ -552,6 +615,10 @@ Volia.World = {
   Time={getCurrentDateTime=function() return {year=2026,month=10,day=20,hour=12,minute=30} end},
   Weather={StateKey='world:weather'},
   OnlineCount={StateKey='world:onlineCount'},
+  AirAlert={
+    getSelectedLocationName=function() return 'Запорізька область / Запорізький район' end,
+    getSelectedAlertType=function() return 'red' end,
+  },
 }
 local originalCreateThread = CreateThread
 CreateThread = noop -- Do not start the HUD's production timer in this event-driven test.
@@ -559,6 +626,8 @@ dofile(root .. 'client/features/player/hud.lua')
 CreateThread = originalCreateThread
 for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do handler({id='game'}) end
 assert(hudMessages[#hudMessages].visible, 'The HUD must be visible after the character spawns in the game screen')
+assert(hudMessages[#hudMessages].airAlert.subtitle == 'НЕБЕЗПЕКА',
+  'The air-alert HUD must show its status without the selected settlement name')
 
 local fullRefresh = clone(prior)
 fullRefresh.core.revision = 211
@@ -578,6 +647,7 @@ model = 'mp_m_freemode_01'
 playerVisible, playerInvincible, entityFrozen = true, false, false
 resetRuntimeOnModelChange = true
 local appearanceCallsBeforeRefresh = #applied
+local damageCleanupCallsBeforeRefresh = #damageCleanupCalls
 local hairCallsBeforeRefresh = countAppliedPrefix('hair:')
 local clothingCallsBeforeRefresh = countAppliedPrefix('component:')
 local overlayCallsBeforeRefresh = overlayApplications
@@ -614,6 +684,8 @@ assert(fullRefreshFaceApplications > 0
     overlayApplications, overlayCallsBeforeRefresh, tattooApplications, tattooCallsBeforeRefresh))
 assert(playerVisible and not playerInvincible and not entityFrozen,
   'A full appearance refresh must preserve normal gameplay visibility, invincibility, and freeze state')
+assert(#damageCleanupCalls == damageCleanupCallsBeforeRefresh + 8,
+  'A full appearance restoration must centrally clear damage once after all updates settle')
 for index=lifecycleEventsBeforeRefresh+1,#emitted do
   assert(emitted[index] ~= 'volia:player:character:loading',
     'Restoring appearance in gameplay must not restart the character spawn lifecycle')
@@ -623,4 +695,4 @@ end
 assert(hudMessages[#hudMessages].visible,
   'The HUD must return as soon as the shared screen transition returns to the game')
 Volia.Player.Appearance.applyFace = applyFaceBeforeFullRefresh
-print('PASS: character outfits, male and female underwear, clothing removal, snapshots, and appearance recovery')
+print('PASS: character outfits, clothing, snapshots, appearance recovery, and damage cleanup')

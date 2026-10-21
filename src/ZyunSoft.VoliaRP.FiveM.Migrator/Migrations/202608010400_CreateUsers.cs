@@ -25,6 +25,7 @@ public sealed class CreateUsersMigration : DatabaseMigration
 			.WithColumn("fivem").AsString(256).NotNullable()
 			.WithColumn("license").AsString(256).NotNullable()
 			.WithColumn("discord").AsString(256).NotNullable()
+			.WithColumn("settings").AsCustom("jsonb").NotNullable().WithDefaultValue("{}")
 			.WithColumn("created_at").AsDateTimeOffset().NotNullable()
 				.WithDefault(SystemMethods.CurrentUTCDateTime)
 			.WithColumn("updated_at").AsDateTimeOffset().NotNullable()

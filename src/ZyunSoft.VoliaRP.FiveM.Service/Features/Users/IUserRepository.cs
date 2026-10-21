@@ -1,3 +1,6 @@
+using System.Text.Json;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Data.Operations;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
@@ -47,6 +50,14 @@ public interface IUserRepository
 	/// </summary>
 	Task SaveAsync(
 		User user,
+		CancellationToken cancellationToken = default);
+
+	/// <summary>Атомарно оновлює один параметр налаштувань облікового запису.</summary>
+	Task<Dictionary<string, JsonElement>?> UpdateSettingAsync(
+		Guid userId,
+		SettingName settingName,
+		string valueJson,
+		DateTimeOffset now,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>Зберігає змінене дерево інвентаря користувача та запис операції.</summary>

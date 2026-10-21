@@ -3,9 +3,8 @@ Volia.UI = Volia.UI or {}
 
 local weatherStateKey = Volia.World.Weather.StateKey
 local onlineCountStateKey = Volia.World.OnlineCount.StateKey
+local airAlertDomain = Volia.World.AirAlert
 local lastPayload
-local demoAirAlertStatuses = { 'YELLOW', 'RED', 'NONE' }
-local demoAirAlertIntervalMs = 5000
 
 local weatherLabels = {
 	CLEAR = 'Ясно',
@@ -65,9 +64,14 @@ end
 local function getPresentationState()
 	local worldTime = Volia.World.Time.getCurrentDateTime()
 	local worldWeather = GlobalState[weatherStateKey]
-	-- Тимчасова локальна демонстрація, доки сервіс не синхронізує тривогу.
-	local demoAirAlertIndex = math.floor(GetGameTimer() / demoAirAlertIntervalMs) % #demoAirAlertStatuses + 1
-	local airAlert = { enabled = true, status = demoAirAlertStatuses[demoAirAlertIndex] }
+	local selectedLocationName = airAlertDomain ~= nil
+		and type(airAlertDomain.getSelectedLocationName) == 'function'
+		and airAlertDomain.getSelectedLocationName()
+		or nil
+	local selectedAlertType = airAlertDomain ~= nil
+		and type(airAlertDomain.getSelectedAlertType) == 'function'
+		and airAlertDomain.getSelectedAlertType()
+		or nil
 	local weatherType = type(worldWeather) == 'table' and worldWeather.weatherType or nil
 	local weatherLabel = type(weatherType) == 'string' and weatherLabels[weatherType] or nil
 	local date = nil
@@ -81,17 +85,15 @@ local function getPresentationState()
 	end
 
 	local alert = nil
-	if type(airAlert) == 'table' and airAlert.enabled == true then
-		local status = type(airAlert.status) == 'string' and airAlert.status:upper() or 'NONE'
-		local presentation = alertPresentations[status]
-		if presentation ~= nil then
-			alert = {
-				status = status,
-				title = presentation.title,
-				subtitle = presentation.subtitle,
-				icon = presentation.icon,
-			}
-		end
+	local status = type(selectedAlertType) == 'string' and selectedAlertType:upper() or nil
+	local presentation = status ~= nil and alertPresentations[status] or nil
+	if type(selectedLocationName) == 'string' and presentation ~= nil then
+		alert = {
+			status = status,
+			title = presentation.title,
+			subtitle = presentation.subtitle,
+			icon = presentation.icon,
+		}
 	end
 
 	return {
@@ -128,6 +130,10 @@ AddEventHandler('volia:ui:ready', function()
 end)
 
 AddEventHandler('volia:ui:screen:applied', function()
+	syncHud(true)
+end)
+
+AddEventHandler('volia:air-alert:selected-status:changed', function()
 	syncHud(true)
 end)
 

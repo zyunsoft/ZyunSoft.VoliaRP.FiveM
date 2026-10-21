@@ -47,6 +47,7 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 			.WithColumn("position_heading").AsDouble().NotNullable()
 			.WithColumn("position_observed_at").AsInt64().NotNullable().WithDefaultValue(0)
 			.WithColumn("equipped_item_return_slot").AsInt32().Nullable()
+			.WithColumn("settings").AsCustom("jsonb").NotNullable().WithDefaultValue("{}")
 			.WithColumn("appearance_head_shape_first_id").AsInt32().NotNullable()
 			.WithColumn("appearance_head_shape_second_id").AsInt32().NotNullable()
 			.WithColumn("appearance_head_shape_third_id").AsInt32().NotNullable()

@@ -1,3 +1,4 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.AirAlerts.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Extensions;
@@ -28,6 +29,7 @@ internal static class ServiceCollectionExtensions
 			.AddLenses()
 			.AddCharacters()
 			.AddUsers()
-			.AddWeather(configuration);
+			.AddWeather(configuration)
+			.AddAirAlerts(configuration);
 	}
 }

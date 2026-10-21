@@ -7,15 +7,15 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGender.Presentation;
 
 /// <summary>HTTP-вхід до сценарію gender персонажа.</summary>
-[Route("{characterId:guid}/creation")]
+[Route("creation")]
 public sealed class CharacterGenderChangeController(IUserRepository userRepository, CharacterGenderChangeUseCase useCase)
 	: CharacterControllerBase(userRepository)
 {
 	[HttpPut("gender")]
-	public async Task<ActionResult<CharacterModel>> ExecuteAsync([FromRoute] Guid playerId, [FromRoute] Guid characterId,
+	public async Task<ActionResult<CharacterModel>> ExecuteAsync([FromRoute] Guid userId, [FromRoute] Guid characterId,
 		[FromBody] CharacterGenderSaveRequest request, CancellationToken cancellationToken)
 	{
-		User user = await ResolvePlayerAsync(playerId, cancellationToken);
+		User user = await ResolveUserAsync(userId, cancellationToken);
 		Character character = await useCase.ExecuteAsync(user, characterId,
 			request.Gender, cancellationToken);
 		return Ok(CharacterModel.FromDomain(character));

@@ -17,6 +17,7 @@ shared_scripts {
 	'shared/core/logger.lua',
 	'shared/player/dimension.lua',
 	'shared/player/character.lua',
+	'shared/player/settings.lua',
 	'shared/world/weather.lua',
 	'shared/world/time.lua',
 	'shared/world/air-alert.lua',
@@ -29,7 +30,6 @@ server_scripts {
 	'server/core/player/state.lua',
 	'server/core/player/character-appearance.lua',
 	'server/core/player/dimension.lua',
-	'server/core/world/air-alert.lua',
 	'server/core/world/online-count.lua',
 	'server/core/player/spawn-position.lua',
 	'server/core/service/init.lua',
@@ -55,6 +55,7 @@ server_scripts {
 	'server/features/synchronization/time.lua',
 	'server/features/synchronization/weather.lua',
 	'server/features/synchronization/forecast.lua',
+	'server/features/synchronization/air-alert.lua',
 }
 
 client_scripts {
@@ -72,6 +73,7 @@ client_scripts {
 	'client/features/player/character.lua',
 	'client/features/synchronization/weather.lua',
 	'client/features/player/character-selection.lua',
+	'client/features/synchronization/air-alert.lua',
 	'client/features/player/character-creation.lua',
 	'client/features/admin/photo-studio.lua',
 }
