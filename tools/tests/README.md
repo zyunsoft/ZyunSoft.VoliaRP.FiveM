@@ -1,14 +1,14 @@
 # Player presentation regression tests
 
-Run from the repository root using Lua 5.3+:
+Run from the repository root using Node.js 22+ and the installed Yarn dependencies. The runner prepares the shared contract fixture and treats Lua stderr as a failed check:
 
 ```sh
-lua tools/tests/appearance-styles.lua
-lua tools/tests/character-appearance.lua
-lua tools/tests/loadscreen.lua
+node tools/tests/run-lua.mjs tools/tests/appearance-styles.lua
+node tools/tests/run-lua.mjs tools/tests/character-appearance.lua
+node tools/tests/run-lua.mjs tools/tests/loadscreen.lua
 ```
 
-If Lua is unavailable, replace `lua` with `npx --yes --package fengari-node-cli fengari`.
+Run the complete Lua suite, including module syntax checks, with `yarn test:lua`.
 
 The tests load the actual resource modules with mocked FiveM natives. They cover
 manifest initialization, native and collection hairstyles, overlay isolation,
@@ -33,7 +33,7 @@ It does not verify browser layout or GTA rendering.
 ## Reusable presentation preview
 
 ```sh
-npx --yes --package fengari-node-cli fengari tools/tests/preview-presentation.lua
+node tools/tests/run-lua.mjs tools/tests/preview-presentation.lua
 ```
 
 Екран задає профіль точок фокуса, параметрів камери та за потреби пози чи блокування педа.
@@ -50,8 +50,8 @@ npx --yes --package fengari-node-cli fengari tools/tests/preview-presentation.lu
 ## Адмінська фотостудія
 
 ```sh
-npx --yes --package fengari-node-cli fengari tools/tests/photo-studio.lua
-npx --yes --package fengari-node-cli fengari tools/tests/photo-studio-client.lua
+node tools/tests/run-lua.mjs tools/tests/photo-studio.lua
+node tools/tests/run-lua.mjs tools/tests/photo-studio-client.lua
 node tools/tests/photo-studio.cjs
 ```
 
@@ -63,7 +63,7 @@ node tools/tests/photo-studio.cjs
 ## Character creation persistence
 
 ```sh
-lua tools/tests/character-creation-persistence.lua
+node tools/tests/run-lua.mjs tools/tests/character-creation-persistence.lua
 dotnet run --project tools/tests/character-creation-service/CharacterCreationServiceChecks.csproj
 ```
 
@@ -81,7 +81,7 @@ UI показує заготовки, FiveM реєструє їхні компо
 Перевірка прев’ю одягу під час завантаження моделі:
 
 ```sh
-npx --yes --package fengari-node-cli fengari tools/tests/character-outfit-preview.lua
+node tools/tests/run-lua.mjs tools/tests/character-outfit-preview.lua
 ```
 
 Дані стартового одягу зберігаються в `Migrations/Data/StarterClothing*.json` і застосовуються
@@ -90,7 +90,7 @@ npx --yes --package fengari-node-cli fengari tools/tests/character-outfit-previe
 Пакетне збереження позицій:
 
 ```sh
-npx --yes --package fengari-node-cli fengari tools/tests/character-position-persistence.lua
+node tools/tests/run-lua.mjs tools/tests/character-position-persistence.lua
 dotnet run --project tools/tests/character-creation-service/CharacterCreationServiceChecks.csproj -- --position-database-check
 ```
 
@@ -113,8 +113,8 @@ FiveM змінює локальний кеш лише для підтвердж�
 Вертикальна стабілізація спавну:
 
 ```sh
-npx --yes --package fengari-node-cli fengari tools/tests/spawn-surface.lua
-npx --yes --package fengari-node-cli fengari tools/tests/spawn-position-validation.lua
+node tools/tests/run-lua.mjs tools/tests/spawn-surface.lua
+node tools/tests/run-lua.mjs tools/tests/spawn-position-validation.lua
 ```
 
 `client/features/player/spawn-surface.lua` шукає першу поверхню строго під збереженими X/Y,
@@ -129,3 +129,43 @@ npx --yes --package fengari-node-cli fengari tools/tests/spawn-position-validati
 Числові межі стандартних водних прямокутників взято з
 https://github.com/tofudeadeye/tofu-dynamic-water/blob/main/water.xml .
 Кастомні водойми, змінені рівні та водойми, яких немає в цьому наборі, потрібно додавати до таблиці окремо.
+
+## Узгоджені NUI операції
+
+`shared/ui/contracts.json` визначає callbacks, повідомлення, серверні/локальні операції,
+групи взаємного виключення, правила очікування та повідомлення про успіх.
+`NuiBridge` створює ідентифікатор команди. Клієнтський `UI.callback` зберігає її стан,
+а `UI.requestServer` та серверний `UI.Requests` доставляють команду й результат через
+одну пару подій. Обробник функції є власником завершення: `done` викликається після
+фактичного результату. Швидкі callbacks залишаються звичайними запитами.
+
+Завершення HTTP/NUI очікування не скасовує мутацію. Через 90 секунд інтерфейс показує
+попередження про незавершену дію; повтор приєднується до тієї самої команди.
+Втрачені відповіді відновлюються повторним запитом. Запізнілі результати надходять через
+`ui:operation-result`; централізовані toast усувають дублювання між подією та відповіддю.
+Невідомі прострочені команди відхиляються, але вже прийняті незавершені операції
+не видаляються через таймаут. Завершені результати зберігаються щонайменше 120 секунд.
+Є обмеження розміру, кількості команд, частоти й груп одночасних операцій.
+
+Створення передає `operationId` до сервісу. Міграція `202610220100` додає
+`character_creation_commands`: квитанція та персонаж записуються в одній транзакції
+під блокуванням рядка персонажа. Повтор команди не видає одяг знову й не перезаписує
+новіші дані. Інший payload із тим самим ID відхиляється. Невизначений HTTP результат
+повторюється з тим самим ID, черга збереження до підтвердження не звільняється.
+Транспортна пам'ять є сесійною; довготривала квитанція потрібна саме для створення.
+Невизначена операція може залишатися в очікуванні під час тривалої недоступності сервісу.
+Час браузера, FiveM та сервісу повинен бути синхронізованим (перевіряється вікно 120 секунд).
+
+Чат використовує цей самий транспорт. Сервер визначає автора, перевіряє UTF-8,
+тип, довжину, готовність персонажа, частоту та доставляє повідомлення гравцям
+у межах 20 метрів у тому самому routing bucket. UI відображає тільки серверні
+повідомлення; демонстраційний режим доступний лише поза FiveM.
+
+Нові перевірки: `tests/lua/ui-requests.spec.lua`, `tests/lua/chat.spec.lua`,
+`tests/ui/operations.test.ts`, `tests/ui/request-fingerprint.test.ts`, браузерні
+перевірки серверного echo та єдиного toast для запізнілого результату.
+Lua перевіряє виробничий маршрут NUI–клієнт–сервер із підміною FiveM natives;
+HTTP сервіс перевіряється окремо. PostgreSQL перевірка використовує тимчасові таблиці
+та ізольовану схему для двох конкурентних транзакцій, не змінюючи робочих персонажів.
+Це не замінює перевірку підключеним FiveM клієнтом: мережеву доставку, OneSync,
+завантаження Node export та фактичний spawn потрібно додатково перевіряти в грі.

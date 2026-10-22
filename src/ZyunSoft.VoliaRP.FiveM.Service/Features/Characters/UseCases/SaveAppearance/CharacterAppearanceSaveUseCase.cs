@@ -15,7 +15,13 @@ public sealed class CharacterAppearanceSaveUseCase(ICharacterRepository characte
 		ArgumentNullException.ThrowIfNull(user);
 		return unitOfWork.ExecuteAsync(async token =>
 		{
-			Character character = user.GetCharacters().SingleOrDefault(item => item.Id == characterId)
+			if (!user.GetCharacters().Any(item => item.Id == characterId))
+			{
+				throw new UserAccessDeniedException();
+			}
+			// A request may have waited behind a previous commit or a lost HTTP response.
+			// Never mutate the stale inventory loaded during controller authorization.
+			Character character = await characterRepository.FindByIdForUpdateAsync(characterId, token)
 				?? throw new UserAccessDeniedException();
 			if (character.Gender != gender)
 			{

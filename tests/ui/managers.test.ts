@@ -1,0 +1,164 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { UiScreenManager } from '../../src/UI/core/ui-screen-manager';
+import { UiOverlayManager } from '../../src/UI/core/ui-overlay-manager';
+import { UiHudComponentManager } from '../../src/UI/core/ui-hud-component-manager';
+import { UiModuleScope } from '../../src/UI/core/ui-module-scope';
+import { NuiBridge } from '../../src/UI/core/nui-bridge';
+import { UiConfirmationManager } from '../../src/UI/core/ui-confirmation-manager';
+
+test('screen transitions validate identity/data and dispose their active registration', () => {
+	const screens = new UiScreenManager();
+	let closed = 0;
+	const remove = screens.register({ id: 'game', template: '', onClose: () => closed++ });
+	screens.applyServerState({ id: 'game', data: { count: 1 } });
+	assert.equal(screens.beginAction(), true);
+	assert.equal(screens.beginAction(), false);
+	screens.applyServerState({ id: 'game', data: { count: 2 } });
+	assert.equal(screens.actionPending, false);
+	assert.throws(() => screens.applyServerState({ id: 'missing', data: {} }));
+	assert.throws(() => screens.applyServerState({ id: 'game', data: null }));
+	assert.equal(screens.current?.id, 'game');
+	remove();
+	remove();
+	assert.equal(closed, 1);
+	assert.equal(screens.current, null);
+	assert.equal(screens.registeredIds.length, 0);
+});
+test('all overlay entry points enforce screen, exclusivity and duplicate policies', () => {
+	const overlays = new UiOverlayManager();
+	overlays.register({ id: 'chat', screens: ['game'], presentation: 'floating', hudVisibility: 'all' });
+	const remove = overlays.register({
+		id: 'menu',
+		screens: ['game'],
+		presentation: 'subpage',
+		exclusive: true,
+		hideRadar: true,
+		hudVisibility: 'persistent-only',
+	});
+	assert.equal(overlays.open('chat'), null);
+	overlays.setScreen('game');
+	const chat = overlays.open('chat');
+	assert.equal(overlays.open('chat'), chat);
+	assert.equal(overlays.snapshot().length, 1);
+	overlays.open('menu');
+	assert.equal(overlays.snapshot().length, 1);
+	assert.equal(overlays.open('chat'), null);
+	assert.deepEqual(overlays.runtimeState, { focus: true, hideRadar: true, hudVisibility: 'persistent-only' });
+	remove();
+	assert.deepEqual(overlays.runtimeState, { focus: false, hideRadar: false, hudVisibility: 'all' });
+	overlays.open('chat');
+	overlays.setScreen('character-selection');
+	assert.equal(overlays.current, null);
+	overlays.setScreen('game');
+	overlays.open('chat');
+	assert.equal(overlays.handleEscape(), true);
+	assert.equal(overlays.current, null);
+});
+test('shared confirmations use the overlay stack, serialize requests and resolve dismissal as false', async () => {
+	const overlays = new UiOverlayManager();
+	const confirmations = new UiConfirmationManager(overlays, '<div role="dialog"></div>');
+	const first = confirmations.confirm({ title: 'Створити?', message: 'Підтвердити створення?' });
+	const firstOverlay = overlays.current;
+	assert.equal(firstOverlay?.definitionId, 'ui-confirmation');
+	assert.deepEqual(firstOverlay?.data, { title: 'Створити?', message: 'Підтвердити створення?' });
+
+	const second = confirmations.confirm({ title: 'Видалити?', message: 'Підтвердити видалення?', tone: 'danger' });
+	assert.equal(overlays.snapshot().length, 1);
+	confirmations.resolve(firstOverlay!.instanceId, true);
+	assert.equal(await first, true);
+	assert.equal(overlays.current?.data && (overlays.current.data as { title: string }).title, 'Видалити?');
+
+	assert.equal(overlays.handleEscape(), true);
+	assert.equal(await second, false);
+	assert.equal(overlays.current, null);
+	confirmations.destroy();
+});
+test('HUD components have deterministic order and independent registration cleanup', () => {
+	const hud = new UiHudComponentManager();
+	const remove = hud.register({ id: 'chat', region: 'top-left', order: 2, template: '' });
+	hud.register({ id: 'another', region: 'top-left', order: 1, template: '' });
+	hud.register({ id: 'bottom', region: 'bottom-left', order: 3, template: '' });
+	assert.deepEqual(
+		hud.snapshot().map((value) => value.id),
+		['another', 'chat', 'bottom'],
+	);
+	remove();
+	remove();
+	assert.deepEqual(
+		hud.snapshot().map((value) => value.id),
+		['another', 'bottom'],
+	);
+});
+test('module disposal aborts work and tears resources down once in reverse order', () => {
+	const scope = new UiModuleScope();
+	const order: number[] = [];
+	scope.own(() => order.push(1));
+	scope.own(() => order.push(2));
+	scope.destroy();
+	scope.destroy();
+	scope.own(() => order.push(3));
+	assert.deepEqual(order, [2, 1, 3]);
+	assert.equal(scope.controller.signal.aborted, true);
+});
+test('NUI routing delivers once, honors subscriptions and releases the window listener', () => {
+	const target = new EventTarget();
+	Object.assign(globalThis, { window: target });
+	const bridge = new NuiBridge();
+	let calls = 0;
+	const remove = bridge.on('ui:hud', () => calls++);
+	bridge.start();
+	bridge.start();
+	target.dispatchEvent(new MessageEvent('message', { data: { type: 'ui:hud' } }));
+	bridge.dispatch({ type: 'unknown' });
+	assert.equal(calls, 1);
+	remove();
+	bridge.dispatch({ type: 'ui:hud' });
+	assert.equal(calls, 1);
+	bridge.on('ui:hud', () => calls++);
+	bridge.destroy();
+	target.dispatchEvent(new MessageEvent('message', { data: { type: 'ui:hud' } }));
+	assert.equal(calls, 1);
+	assert.throws(() => bridge.on('unknown', () => {}));
+});
+
+test('NUI screen routing converts FiveM empty Lua tables back into empty objects', () => {
+	const bridge = new NuiBridge();
+	let received: unknown;
+	bridge.on('ui:screen', (message) => {
+		received = message.payload;
+	});
+	bridge.dispatch({ type: 'ui:screen', payload: { id: 'game', data: [] } });
+	assert.deepEqual(received, { id: 'game', data: {} });
+	bridge.destroy();
+});
+test('scoped NUI requests abort on teardown and reject invalid responses', async () => {
+	Object.assign(globalThis, { GetParentResourceName: () => 'volia-test' });
+	const original = globalThis.fetch;
+	let aborted = false;
+	globalThis.fetch = async (_url, options) =>
+		new Promise<Response>((_resolve, reject) =>
+			options?.signal?.addEventListener('abort', () => {
+				aborted = true;
+				reject(new Error('aborted'));
+			}),
+		);
+	const bridge = new NuiBridge();
+	const scope = new UiModuleScope();
+	const oldError = console.error;
+	console.error = () => {};
+	try {
+		const pending = bridge.post('ui-ready', {}, scope.controller.signal);
+		scope.destroy();
+		assert.equal((await pending).ok, false);
+		assert.equal(aborted, true);
+		globalThis.fetch = async () => new Response('[]', { status: 200 });
+		assert.equal((await bridge.post('ui-ready')).ok, false);
+		await assert.rejects(bridge.post('unknown'));
+	} finally {
+		console.error = oldError;
+		globalThis.fetch = original;
+		delete (globalThis as { GetParentResourceName?: unknown }).GetParentResourceName;
+		bridge.destroy();
+	}
+});

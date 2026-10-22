@@ -6,46 +6,62 @@ local Connection = Volia.ServiceClient.Server.PlayerConnection
 local Dimension = Volia.Player.Dimension
 local sessions = {}
 local sequence = 0
-local subjects = {hair=true,eyebrows=true,beard=true,chestHair=true,ageing=true}
+local subjects = { hair = true, eyebrows = true, beard = true, chestHair = true, ageing = true }
 local base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 local base64Values = {}
-for index = 1, #base64Alphabet do base64Values[base64Alphabet:sub(index,index)] = index - 1 end
+for index = 1, #base64Alphabet do
+	base64Values[base64Alphabet:sub(index, index)] = index - 1
+end
 
 local function decodeImage(dataUrl)
-	if type(dataUrl) ~= 'string' or #dataUrl > 4 * 1024 * 1024 then return nil end
+	if type(dataUrl) ~= 'string' or #dataUrl > 4 * 1024 * 1024 then
+		return nil
+	end
 	local encoded = dataUrl:match('^data:image/webp;base64,([A-Za-z0-9+/=]+)$')
-	if encoded == nil or #encoded % 4 ~= 0 then return nil end
+	if encoded == nil or #encoded % 4 ~= 0 then
+		return nil
+	end
 	local padding = encoded:sub(-2) == '==' and 2 or encoded:sub(-1) == '=' and 1 or 0
 	local decodedLength = (#encoded // 4) * 3 - padding
-	if decodedLength < 64 or decodedLength > 1536 * 1024 then return nil end
+	if decodedLength < 64 or decodedLength > 1536 * 1024 then
+		return nil
+	end
 	local chunks, bytes = {}, {}
 	local byteCount = 0
 	local function appendByte(byte)
 		byteCount = byteCount + 1
 		bytes[byteCount] = byte
 		if byteCount == 256 then
-			chunks[#chunks+1] = string.char(table.unpack(bytes, 1, byteCount))
+			chunks[#chunks + 1] = string.char(table.unpack(bytes, 1, byteCount))
 			bytes = {}
 			byteCount = 0
 		end
 	end
 	for index = 1, #encoded, 4 do
-		local a, b = encoded:sub(index,index), encoded:sub(index+1,index+1)
-		local c, d = encoded:sub(index+2,index+2), encoded:sub(index+3,index+3)
+		local a, b = encoded:sub(index, index), encoded:sub(index + 1, index + 1)
+		local c, d = encoded:sub(index + 2, index + 2), encoded:sub(index + 3, index + 3)
 		local av, bv = base64Values[a], base64Values[b]
 		local cv, dv = c == '=' and 0 or base64Values[c], d == '=' and 0 or base64Values[d]
 		local lastGroup = index + 3 == #encoded
-		if av == nil or bv == nil or cv == nil or dv == nil
-			or (c == '=' and d ~= '=') or ((c == '=' or d == '=') and not lastGroup) then return nil end
+		if av == nil or bv == nil or cv == nil or dv == nil or (c == '=' and d ~= '=') or ((c == '=' or d == '=') and not lastGroup) then
+			return nil
+		end
 		local value = (av << 18) | (bv << 12) | (cv << 6) | dv
 		appendByte((value >> 16) & 255)
-		if c ~= '=' then appendByte((value >> 8) & 255) end
-		if d ~= '=' then appendByte(value & 255) end
+		if c ~= '=' then
+			appendByte((value >> 8) & 255)
+		end
+		if d ~= '=' then
+			appendByte(value & 255)
+		end
 	end
-	if byteCount > 0 then chunks[#chunks+1] = string.char(table.unpack(bytes, 1, byteCount)) end
+	if byteCount > 0 then
+		chunks[#chunks + 1] = string.char(table.unpack(bytes, 1, byteCount))
+	end
 	local image = table.concat(chunks)
-	if #image < 64 or #image > 1536 * 1024
-		or image:sub(1,4) ~= 'RIFF' or image:sub(9,12) ~= 'WEBP' then return nil end
+	if #image < 64 or #image > 1536 * 1024 or image:sub(1, 4) ~= 'RIFF' or image:sub(9, 12) ~= 'WEBP' then
+		return nil
+	end
 	return image
 end
 
@@ -53,28 +69,31 @@ local function allowed(playerSource)
 	return playerSource > 0 and IsPlayerAceAllowed(playerSource, 'command.photostudio')
 end
 
-local function result(playerSource, requestId, data)
-	TriggerClientEvent('volia:photo-studio:result', playerSource, requestId, data)
-end
-
 local function replyError(playerSource, message)
 	TriggerClientEvent('volia:photo-studio:notice', playerSource, message)
 end
 
 local function returnToCharacter(playerSource, session, expectedScreenId)
-	return Connection.resumeCharacter(playerSource, session.characterId, expectedScreenId)
+	return Volia.Player.CharacterSelection.resume(playerSource, session.characterId, expectedScreenId)
 end
 
 RegisterCommand('photostudio', function(playerSource)
-	if not allowed(playerSource) then return end
-	if sessions[playerSource] ~= nil then return end
+	if not allowed(playerSource) then
+		return
+	end
+	if sessions[playerSource] ~= nil then
+		return
+	end
 	local connection = Connection.get(playerSource)
 	local characterId = State.getSelectedCharacterId(playerSource)
-	local screen = State.get(playerSource, 'player:ui:screen')
+	local screen = Volia.UI.Screens.get(playerSource)
 	local isGameplayScreen = screen == nil or (type(screen) == 'table' and screen.id == 'game')
 	local character
 	for _, item in ipairs(connection and connection.characters or {}) do
-		if item.id == characterId and tonumber(item.status) == 2 then character = item break end
+		if item.id == characterId and tonumber(item.status) == 2 then
+			character = item
+			break
+		end
 	end
 	if character == nil or GetPlayerRoutingBucket(playerSource) ~= 0 or not isGameplayScreen then
 		replyError(playerSource, 'Спочатку увійдіть у гру готовим персонажем.')
@@ -86,7 +105,10 @@ RegisterCommand('photostudio', function(playerSource)
 		return
 	end
 	local origin = {
-		x=savedPosition.x,y=savedPosition.y,z=savedPosition.z,heading=savedPosition.heading,
+		x = savedPosition.x,
+		y = savedPosition.y,
+		z = savedPosition.z,
+		heading = savedPosition.heading,
 	}
 	if Dimension.enterPrivate(playerSource) == nil then
 		TriggerEvent('volia:player:character:playing', playerSource, characterId)
@@ -95,49 +117,71 @@ RegisterCommand('photostudio', function(playerSource)
 	end
 	sequence = sequence + 1
 	local session = {
-		id=sequence,characterId=characterId,origin=origin,capture=nil,lastCaptureAt=nil,
-		batchManifests={},batchInitialized={},
+		id = sequence,
+		characterId = characterId,
+		origin = origin,
+		capture = nil,
+		lastCaptureAt = nil,
+		batchManifests = {},
+		batchInitialized = {},
 	}
 	sessions[playerSource] = session
-	if not State.setUiScreen(playerSource, 'photo-studio', {sessionId=session.id,gender=1}) then
-		if returnToCharacter(playerSource, session, nil) then sessions[playerSource] = nil end
+	if not Volia.UI.Screens.set(playerSource, 'photo-studio', { sessionId = session.id, gender = 1 }) then
+		if returnToCharacter(playerSource, session, nil) then
+			sessions[playerSource] = nil
+		end
 	end
 end, true)
 
-RegisterNetEvent('volia:photo-studio:request', function(requestId, sessionId, action, data)
-	local playerSource = tonumber(source)
+Volia.UI.Requests.register('photo-studio-request',function(playerSource,request,done)
+	sequence=sequence+1
+	local requestId,sessionId,action,data=sequence,request.sessionId,request.action,request.data
+	local function result(_,_,response) done(response) end
 	local session = sessions[playerSource]
-	if type(requestId) ~= 'number' or requestId ~= math.floor(requestId) or requestId < 1 or requestId > 2147483647 then return end
+	if type(requestId) ~= 'number' or requestId ~= math.floor(requestId) or requestId < 1 or requestId > 2147483647 then
+		return
+	end
 	if session == nil or session.id ~= sessionId or not Dimension.isPrivate(playerSource) then
-		result(playerSource, requestId, {ok=false,error='Режим зйомки недоступний.'})
+		result(playerSource, requestId, { ok = false, error = 'Режим зйомки недоступний.' })
 		return
 	end
 	if action == 'close' then
 		if session.capture ~= nil then
-			result(playerSource, requestId, {ok=false,error='Дочекайтеся завершення збереження кадру.'})
+			result(
+				playerSource,
+				requestId,
+				{ ok = false, error = 'Дочекайтеся завершення збереження кадру.' }
+			)
 			return
 		end
 		if not returnToCharacter(playerSource, session, 'photo-studio') then
-			result(playerSource, requestId, {ok=false,error='Не вдалося повернути вас до персонажа. Спробуйте ще раз.'})
+			result(
+				playerSource,
+				requestId,
+				{ ok = false, error = 'Не вдалося повернути вас до персонажа. Спробуйте ще раз.' }
+			)
 			return
 		end
 		sessions[playerSource] = nil
-		result(playerSource, requestId, {ok=true})
+		result(playerSource, requestId, { ok = true })
 		return
 	end
 	if not allowed(playerSource) then
-		result(playerSource, requestId, {ok=false,error='Недостатньо прав для зйомки сценаріїв.'})
+		result(playerSource, requestId, { ok = false, error = 'Недостатньо прав для зйомки сценаріїв.' })
 		return
 	end
 	if action == 'batch-start' then
 		if session.capture ~= nil then
-			result(playerSource, requestId, {ok=false,error='Дочекайтеся завершення поточного кадру.'})
+			result(playerSource, requestId, { ok = false, error = 'Дочекайтеся завершення поточного кадру.' })
 			return
 		end
-		if type(data) ~= 'table' or subjects[data.subject] ~= true
+		if
+			type(data) ~= 'table'
+			or subjects[data.subject] ~= true
 			or (data.gender ~= 1 and data.gender ~= 2)
-			or ((data.subject == 'beard' or data.subject == 'chestHair') and data.gender ~= 1) then
-			result(playerSource, requestId, {ok=false,error='Некоректний сценарій пакетної зйомки.'})
+			or ((data.subject == 'beard' or data.subject == 'chestHair') and data.gender ~= 1)
+		then
+			result(playerSource, requestId, { ok = false, error = 'Некоректний сценарій пакетної зйомки.' })
 			return
 		end
 		local scenarioId = ('%s_%s'):format(data.subject, data.gender == 1 and 'male' or 'female')
@@ -145,64 +189,86 @@ RegisterNetEvent('volia:photo-studio:request', function(requestId, sessionId, ac
 			return exports[GetCurrentResourceName()]:clearPhotoStudioScenario(scenarioId)
 		end)
 		if not cleared or clearResult ~= true then
-			result(playerSource, requestId, {ok=false,error='Не вдалося підготувати каталог сценарію.'})
+			result(playerSource, requestId, { ok = false, error = 'Не вдалося підготувати каталог сценарію.' })
 			return
 		end
 		session.batchManifests[scenarioId] = {}
 		session.batchInitialized[scenarioId] = true
-		result(playerSource, requestId, {ok=true,scenarioId=scenarioId})
+		result(playerSource, requestId, { ok = true, scenarioId = scenarioId })
 		return
 	end
-	if type(data) ~= 'table' then result(playerSource, requestId, {ok=false,error='Некоректний запит.'}) return end
-	if action ~= 'capture' then result(playerSource, requestId, {ok=false,error='Невідома дія.'}) return end
+	if type(data) ~= 'table' then
+		result(playerSource, requestId, { ok = false, error = 'Некоректний запит.' })
+		return
+	end
+	if action ~= 'capture' then
+		result(playerSource, requestId, { ok = false, error = 'Невідома дія.' })
+		return
+	end
 	local now = GetGameTimer()
 	local minimumCaptureInterval = type(data) == 'table' and data.batchScenarioId ~= nil and 250 or 1500
 	if session.capture ~= nil or (session.lastCaptureAt ~= nil and now - session.lastCaptureAt < minimumCaptureInterval) then
-		result(playerSource, requestId, {ok=false,error='Зачекайте перед наступним кадром.'}) return
+		result(playerSource, requestId, { ok = false, error = 'Зачекайте перед наступним кадром.' })
+		return
 	end
-	if subjects[data.subject] ~= true
-		or type(data.code) ~= 'string' or #data.code < 1 or #data.code > 100
+	if
+		subjects[data.subject] ~= true
+		or type(data.code) ~= 'string'
+		or #data.code < 1
+		or #data.code > 100
 		or (data.gender ~= 1 and data.gender ~= 2)
 		or ((data.subject == 'beard' or data.subject == 'chestHair') and data.gender ~= 1)
-		or type(data.image) ~= 'string' then
-		result(playerSource, requestId, {ok=false,error='Не обрано об’єкт зйомки.'}) return
+		or type(data.image) ~= 'string'
+	then
+		result(playerSource, requestId, { ok = false, error = 'Не обрано об’єкт зйомки.' })
+		return
 	end
 	local batchScenarioId = data.batchScenarioId
 	if batchScenarioId ~= nil then
 		local expectedScenarioId = ('%s_%s'):format(data.subject, data.gender == 1 and 'male' or 'female')
 		if batchScenarioId ~= expectedScenarioId or session.batchInitialized[batchScenarioId] ~= true then
-			result(playerSource, requestId, {ok=false,error='Пакетний сценарій не ініціалізований.'})
+			result(playerSource, requestId, { ok = false, error = 'Пакетний сценарій не ініціалізований.' })
 			return
 		end
 	end
 	if GetResourceState('screencapture') ~= 'started' then
-		result(playerSource, requestId, {ok=false,error='Сервіс знімків не запущений.'}) return
+		result(playerSource, requestId, { ok = false, error = 'Сервіс знімків не запущений.' })
+		return
 	end
 	session.lastCaptureAt = now
 	session.capture = requestId
 	sequence = sequence + 1
 	local genderName = data.gender == 1 and 'male' or 'female'
-	local safeCode = data.code:gsub('[^%w_-]+', '_'):gsub('_+', '_'):gsub('^[_-]', ''):sub(1,100)
+	local safeCode = data.code:gsub('[^%w_-]+', '_'):gsub('_+', '_'):gsub('^[_-]', ''):sub(1, 100)
 	if safeCode == '' then
 		session.capture = nil
-		result(playerSource, requestId, {ok=false,error='Код варіанта не можна використати для назви файлу.'})
+		result(
+			playerSource,
+			requestId,
+			{ ok = false, error = 'Код варіанта не можна використати для назви файлу.' }
+		)
 		return
 	end
 	local filename = ('%s-%s-%s-%s'):format(data.subject, safeCode, os.date('!%Y%m%d-%H%M%S'), sequence)
 	local imageName = ('%s_%s_%s'):format(data.subject, genderName, safeCode)
-	local relativePath = batchScenarioId ~= nil
-		and ('captures/%s/images/%s.webp'):format(batchScenarioId, imageName)
+	local relativePath = batchScenarioId ~= nil and ('captures/%s/images/%s.webp'):format(batchScenarioId, imageName)
 		or ('captures/' .. filename .. '.webp')
-	local metadata = {subject=data.subject,code=data.code,gender=data.gender,sessionId=session.id,origin=session.origin}
+	local metadata = { subject = data.subject, code = data.code, gender = data.gender, sessionId = session.id, origin = session.origin }
 	metadata.pose = 'neutral'
-	if type(data.noBlink) == 'boolean' then metadata.noBlink = data.noBlink end
+	if type(data.noBlink) == 'boolean' then
+		metadata.noBlink = data.noBlink
+	end
 	metadata.camera = {}
 	if type(data.camera) == 'table' then
 		local focus = data.camera.focus
-		if focus == 'head' or focus == 'body' or focus == 'torso' or focus == 'full' then metadata.camera.focus = focus end
-		for _, field in ipairs({'distance','horizontalOffset','angle','elevation','fov','height'}) do
+		if focus == 'head' or focus == 'body' or focus == 'torso' or focus == 'full' then
+			metadata.camera.focus = focus
+		end
+		for _, field in ipairs({ 'distance', 'horizontalOffset', 'angle', 'elevation', 'fov', 'height' }) do
 			local value = data.camera[field]
-			if type(value) == 'number' and value == value and math.abs(value) < 1000 then metadata.camera[field] = value end
+			if type(value) == 'number' and value == value and math.abs(value) < 1000 then
+				metadata.camera[field] = value
+			end
 		end
 	end
 	local imageDataUrl = data.image
@@ -210,58 +276,68 @@ RegisterNetEvent('volia:photo-studio:request', function(requestId, sessionId, ac
 	data.image = nil
 	if image == nil then
 		session.capture = nil
-		result(playerSource, requestId, {ok=false,error='Обрізаний кадр має некоректний формат або розмір.'})
+		result(
+			playerSource,
+			requestId,
+			{ ok = false, error = 'Обрізаний кадр має некоректний формат або розмір.' }
+		)
 		return
 	end
-	metadata.crop = {shape='square',width=1024,height=1024}
+	metadata.crop = { shape = 'square', width = 1024, height = 1024 }
 	if batchScenarioId ~= nil then
 		local items = session.batchManifests[batchScenarioId]
 		for _, item in ipairs(items) do
 			if item.id == data.code then
 				session.capture = nil
-				result(playerSource, requestId, {ok=false,error='Цей варіант уже є в маніфесті сценарію.'})
+				result(playerSource, requestId, { ok = false, error = 'Цей варіант уже є в маніфесті сценарію.' })
 				return
 			end
 		end
-		items[#items+1] = {id=data.code,metadata=metadata,image=('images/%s.webp'):format(imageName)}
-		local manifest = {version=1,generatedAt=os.date('!%Y-%m-%dT%H:%M:%SZ'),items=items}
+		items[#items + 1] = { id = data.code, metadata = metadata, image = ('images/%s.webp'):format(imageName) }
+		local manifest = { version = 1, generatedAt = os.date('!%Y-%m-%dT%H:%M:%SZ'), items = items }
 		local written, writeResult = pcall(function()
-			return exports[GetCurrentResourceName()]:writePhotoStudioBatchCapture(
-				batchScenarioId, imageName, imageDataUrl, json.encode(manifest))
+			return exports[GetCurrentResourceName()]:writePhotoStudioBatchCapture(batchScenarioId, imageName, imageDataUrl, json.encode(manifest))
 		end)
 		if not written or writeResult ~= true then
 			items[#items] = nil
 			session.capture = nil
-			result(playerSource, requestId, {ok=false,error='Не вдалося зберегти пакетний знімок.'})
+			result(playerSource, requestId, { ok = false, error = 'Не вдалося зберегти пакетний знімок.' })
 			return
 		end
 	else
 		if not SaveResourceFile(GetCurrentResourceName(), relativePath, image, #image) then
 			session.capture = nil
-			result(playerSource, requestId, {ok=false,error='Не вдалося зберегти квадратний кадр.'})
+			result(playerSource, requestId, { ok = false, error = 'Не вдалося зберегти квадратний кадр.' })
 			return
 		end
 		SaveResourceFile(GetCurrentResourceName(), 'captures/' .. filename .. '.json', json.encode(metadata), -1)
 	end
 	session.capture = nil
-	result(playerSource, requestId, {ok=true,path=relativePath})
+	result(playerSource, requestId, { ok = true, path = relativePath })
 end)
 
 AddEventHandler('playerDropped', function()
 	local playerSource = tonumber(source)
 	local session = sessions[playerSource]
-	if session ~= nil then sessions[playerSource] = nil end
+	if session ~= nil then
+		sessions[playerSource] = nil
+	end
 end)
 
 AddEventHandler('onResourceStop', function(resourceName)
-	if resourceName ~= GetCurrentResourceName() then return end
+	if resourceName ~= GetCurrentResourceName() then
+		return
+	end
 	for playerSource, session in pairs(sessions) do
 		if GetPlayerName(playerSource) ~= nil then
 			if returnToCharacter(playerSource, session, 'photo-studio') then
 				sessions[playerSource] = nil
 			else
-				Volia.Logger.error(('Не вдалося повернути персонажа %s після зупинки зйомки сценаріїв.'):format(
-					tostring(session.characterId)))
+				Volia.Logger.error(
+					('Не вдалося повернути персонажа %s після зупинки зйомки сценаріїв.'):format(
+						tostring(session.characterId)
+					)
+				)
 			end
 		end
 	end

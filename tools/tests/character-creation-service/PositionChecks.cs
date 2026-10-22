@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Dapper;
 using Npgsql;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -37,20 +38,34 @@ internal static class PositionChecks
         var transaction = new PostgreSqlTransaction(dataSource, NullLogger<PostgreSqlTransaction>.Instance);
         var assembly = typeof(Character).Assembly;
         Type characterType = assembly.GetType("ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Persistence.CharacterPersistence", true)!;
-        var persistence = (ICharacterRepository)Activator.CreateInstance(characterType, [dataSource, transaction, null, null, null, null])!;
+        var persistence = (ICharacterRepository)Activator.CreateInstance(characterType, [dataSource, transaction, null, null, null, null, null])!;
         string insertSql = (string)characterType.GetField("InsertSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
-        string updateSql = (string)characterType.GetField("UpdateSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
         var map = typeof(CharacterModel).GetMethod("FromDomain", BindingFlags.NonPublic | BindingFlags.Static, [typeof(Character)])!;
+        await CreationConcurrencyChecks.RunAsync(dataSource, characterType);
         await transaction.ExecuteAsync(async token =>
         {
             var connection = transaction.Connection!;
             await connection.ExecuteAsync("CREATE TEMP TABLE characters (LIKE public.characters INCLUDING DEFAULTS) ON COMMIT DROP;", transaction: transaction.Transaction);
             var (ready, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Male), CharacterGender.Male, new ClothingOutfit(), DateTimeOffset.UtcNow);
             ready.CompleteCreation(DateTimeOffset.UtcNow);
+            using var settings = JsonDocument.Parse("true");
+            ready.Settings["appearance-save-regression"] = settings.RootElement.Clone();
             var (creating, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Female), CharacterGender.Female, new ClothingOutfit(), DateTimeOffset.UtcNow);
             var stale = (CharacterModel)map.Invoke(null, [ready])!;
+            stale.SettingsJson = JsonSerializer.Serialize(stale.Settings);
             await connection.ExecuteAsync(insertSql, stale, transaction.Transaction);
-            await connection.ExecuteAsync(insertSql, (CharacterModel)map.Invoke(null, [creating])!, transaction.Transaction);
+            var creatingModel = (CharacterModel)map.Invoke(null, [creating])!;
+            creatingModel.SettingsJson = JsonSerializer.Serialize(creatingModel.Settings);
+            await connection.ExecuteAsync(insertSql, creatingModel, transaction.Transaction);
+            await connection.ExecuteAsync("CREATE TEMP TABLE character_creation_commands (character_id uuid, operation_id uuid, fingerprint text, PRIMARY KEY(character_id,operation_id)) ON COMMIT DROP;", transaction: transaction.Transaction);
+            var commandId = Guid.NewGuid();
+            await persistence.RecordCreationCommandAsync(ready.Id, commandId, "fingerprint", token);
+            if (await persistence.FindCreationCommandAsync(ready.Id, commandId, token) != "fingerprint") throw new InvalidOperationException("Command receipts must be readable in the same transaction");
+            await connection.ExecuteAsync("SAVEPOINT command_rollback", transaction: transaction.Transaction);
+            var rolledBackCommand = Guid.NewGuid();
+            await persistence.RecordCreationCommandAsync(ready.Id, rolledBackCommand, "rollback", token);
+            await connection.ExecuteAsync("ROLLBACK TO SAVEPOINT command_rollback", transaction: transaction.Transaction);
+            if (await persistence.FindCreationCommandAsync(ready.Id, rolledBackCommand, token) is not null) throw new InvalidOperationException("Rolled back mutations cannot leave a completed command receipt");
             var savedIds = await persistence.SavePositionsAsync([new(ready.Id, new(10,20,30,45), observedAt), new(creating.Id, new(11,22,33,44), observedAt), new(Guid.NewGuid(), new(1,1,1,1), observedAt)], DateTimeOffset.UtcNow, token);
             if (savedIds.Count != 1 || savedIds[0] != ready.Id) throw new InvalidOperationException("Only existing Ready characters may be updated");
             var newer = await persistence.SavePositionsAsync([new(ready.Id, new(11,20,30,45), observedAt + 1)], DateTimeOffset.UtcNow, token);
@@ -59,24 +74,26 @@ internal static class PositionChecks
             if (late.Count != 0) throw new InvalidOperationException("Late packets must not overwrite newer coordinates");
             var repeated = await persistence.SavePositionsAsync([new(ready.Id, new(999,999,999,90), observedAt + 1)], DateTimeOffset.UtcNow, token);
             if (repeated.Count != 0) throw new InvalidOperationException("Retries must not overwrite an already accepted observation");
-            var parameters = new DynamicParameters(stale);
-            parameters.Add("HasPositionChanges", false);
-            await connection.ExecuteAsync(updateSql, parameters, transaction.Transaction);
+            await persistence.SaveAsync(ready, token);
             double x = await connection.QuerySingleAsync<double>("SELECT position_x FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
             if (x != 11) throw new InvalidOperationException("Appearance saves must not roll back a batch position");
+            string savedSettingsJson = await connection.QuerySingleAsync<string>("SELECT settings::text FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
+            using var savedSettings = JsonDocument.Parse(savedSettingsJson);
+            if (!savedSettings.RootElement.GetProperty("appearance-save-regression").GetBoolean())
+                throw new InvalidOperationException("Appearance saves must preserve character settings");
             string findSql = (string)characterType.GetField("FindSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
             var current = await connection.QuerySingleAsync<CharacterModel>(findSql, new {ready.Id}, transaction.Transaction);
             if (current.PositionX != 11 || current.FirstName != stale.FirstName)
                 throw new InvalidOperationException("A complete character read must include the latest saved position");
-            parameters.Add("HasPositionChanges", true);
-            await connection.ExecuteAsync(updateSql, parameters, transaction.Transaction);
+            ready.UpdatePosition(new CharacterPosition(stale.PositionX + 20, stale.PositionY, stale.PositionZ, stale.PositionHeading), DateTimeOffset.UtcNow);
+            await persistence.SaveAsync(ready, token);
             x = await connection.QuerySingleAsync<double>("SELECT position_x FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
-            if (x != stale.PositionX) throw new InvalidOperationException("An explicit domain position change must remain supported");
+            if (x != stale.PositionX + 20) throw new InvalidOperationException("An explicit domain position change must remain supported");
             var beforeTeleport = await persistence.SavePositionsAsync([new(ready.Id, new(999,999,999,90), observedAt - 1)], DateTimeOffset.UtcNow, token);
             if (beforeTeleport.Count != 0) throw new InvalidOperationException("A late packet must not undo an explicit position change");
             await persistence.SaveAsync(creating, token);
         });
-        Console.WriteLine("PASS: PostgreSQL batch updates, confirmed IDs, late/repeated packet rejection, Ready-only filtering, appearance isolation, explicit position updates (temporary tables only)");
+        Console.WriteLine("PASS: PostgreSQL batch updates, confirmed IDs, late/repeated packet rejection, Ready-only filtering, appearance saves with settings, explicit position updates (temporary tables only)");
     }
     private sealed class PositionRepository : Repository
     {

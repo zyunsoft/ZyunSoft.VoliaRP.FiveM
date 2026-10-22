@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 
 author 'ZyunSoft'
-description 'Асети, профілі мапи й брендування Volia RP'
+description 'Асети, профілі мапи, керування й брендування Volia RP'
 version '0.1.0'
 
 dependencies {
@@ -11,6 +11,7 @@ dependencies {
 }
 
 client_scripts {
+    'client/features/interface/idle-camera.lua',
     'client/features/interface/branding.lua',
     'client/features/interface/controls.lua',
     'client/core/map.lua',

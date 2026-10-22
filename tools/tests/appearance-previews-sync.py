@@ -22,8 +22,11 @@ with tempfile.TemporaryDirectory() as temporary:
         source = sync.CAPTURES / scenario
         (source / "images").mkdir(parents=True)
         (source / "images/new.webp").write_bytes(b"new")
+        excluded_code = next(iter(sync.EXCLUDED_VARIANTS[scenario]))
+        (source / "images/excluded.webp").write_bytes(b"excluded")
         (source / "manifest.json").write_text(json.dumps({"items": [
-            {"metadata": {"code": "new"}, "image": "images/new.webp"}
+            {"metadata": {"code": "new"}, "image": "images/new.webp"},
+            {"metadata": {"code": excluded_code}, "image": "images/excluded.webp"},
         ]}))
     image = sync.CAPTURES / "hair_female/images/new.webp"
     image.unlink()
@@ -62,4 +65,8 @@ with tempfile.TemporaryDirectory() as temporary:
     assert not (sync.TARGET / "old.webp").exists()
     mapping = json.loads((sync.TARGET / "index.json").read_text())
     assert (sync.TARGET / mapping["2"]["hair"]["new"]).read_bytes() == b"new"
-print("PASS: invalid inputs and copy failures preserve existing previews; complete import replaces assets and index")
+    for gender, scenario in (("1", "hair_male"), ("2", "hair_female")):
+        excluded_code = next(iter(sync.EXCLUDED_VARIANTS[scenario]))
+        assert excluded_code not in mapping[gender]["hair"]
+        assert not (sync.TARGET / scenario / "excluded.webp").exists()
+print("PASS: invalid inputs and copy failures preserve existing previews; excluded hairstyles do not enter the rebuilt catalog")

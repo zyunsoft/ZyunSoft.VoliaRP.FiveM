@@ -3,40 +3,57 @@ Volia.UI = Volia.UI or {}
 
 local currentScreen
 local currentScreenDefinition
+local contracts = Volia.UI.Contracts
 local screenDefinitions = {}
+local registeredScreens = {}
+for id, policy in pairs(contracts.screens) do
+	screenDefinitions[id] = {}
+	for field, value in pairs(policy) do
+		screenDefinitions[id][field] = value
+	end
+end
+local screenRevision = 0
+local screenFailed = false
 local loadscreenClosed = false
 local screenDisplayed = false
 local characterSpawned = false
 local characterFailed = false
 local lastAcknowledgedScreenId
 local pauseMenuActive
-local overlayHasFocus = false
-local overlayHidesRadar = false
+local uiHasFocus = false
+local uiHidesRadar = false
+local uiSession
 
 local function invokeScreenCallback(callback, screen, stage, screenId)
-	if callback == nil then return true end
+	if callback == nil then
+		return true
+	end
 	local success, errorMessage = pcall(callback, screen)
 	if not success then
-		Volia.Logger.error(('Помилка %s екрана NUI %s: %s.'):format(
-			stage, tostring(screenId), tostring(errorMessage)))
+		Volia.Logger.error(('Помилка %s екрана NUI %s: %s.'):format(stage, tostring(screenId), tostring(errorMessage)))
 	end
 	return success
 end
 
 local function sendCurrentScreen(screen)
-	SendNUIMessage({
+	Volia.UI.send({
 		type = 'ui:screen',
 		payload = screen,
+		revision = screenRevision,
 		visible = loadscreenClosed,
 	})
 end
 
 local function isGameFrontendActive()
 	local ok, active = pcall(IsPauseMenuActive)
-	if ok and active == true then return true end
+	if ok and active == true then
+		return true
+	end
 
 	ok, active = pcall(GetPauseMenuState)
-	if ok and type(active) == 'number' and active ~= 0 then return true end
+	if ok and type(active) == 'number' and active ~= 0 then
+		return true
+	end
 
 	ok, active = pcall(IsFrontendReadyForControl)
 	return ok and active == true
@@ -47,10 +64,12 @@ local function syncPauseMenuState(force)
 	if currentScreenDefinition == nil or currentScreenDefinition.suppressNativeFrontend ~= true then
 		isFrontendActive = isGameFrontendActive()
 	end
-	if force ~= true and isFrontendActive == pauseMenuActive then return end
+	if force ~= true and isFrontendActive == pauseMenuActive then
+		return
+	end
 
 	pauseMenuActive = isFrontendActive
-	SendNUIMessage({ type = 'ui:pause-state', active = pauseMenuActive })
+	Volia.UI.send({ type = 'ui:pause-state', active = pauseMenuActive })
 end
 
 local function closeNativeFrontendForScreen(definition)
@@ -61,13 +80,13 @@ end
 
 local function syncNuiFocus()
 	local screenHasFocus = currentScreenDefinition ~= nil and currentScreenDefinition.focus == true
-	local hasFocus = overlayHasFocus or screenHasFocus
+	local hasFocus = uiHasFocus or screenHasFocus
 	SetNuiFocus(hasFocus, hasFocus)
 end
 
 local function syncRadar()
 	local screenHidesRadar = currentScreenDefinition ~= nil and currentScreenDefinition.hideRadar == true
-	DisplayRadar(not screenHidesRadar and not overlayHidesRadar)
+	DisplayRadar(not screenHidesRadar and not uiHidesRadar)
 end
 
 function Volia.UI.isScreenActive(screenId)
@@ -80,28 +99,47 @@ function Volia.UI.toggleOverlay(overlayId)
 		return false
 	end
 
-	SendNUIMessage({ type = 'ui:overlay-toggle', payload = { id = overlayId } })
+	Volia.UI.send({ type = 'ui:overlay-toggle', payload = { id = overlayId } })
 	return true
 end
 
-local function closeLoadscreenWhenReady()
-	if loadscreenClosed or not screenDisplayed or type(currentScreen) ~= 'table' then return end
+local function closeLoadscreenWhenReady(fallback)
+	if loadscreenClosed then
+		return
+	end
+	if fallback ~= true and (not screenDisplayed or type(currentScreen) ~= 'table') then
+		return
+	end
 
 	local screenData = type(currentScreen) == 'table' and currentScreen.data or nil
 	local characters = type(screenData) == 'table' and screenData.characters or nil
 	local hasCharacters = type(characters) == 'table' and #characters > 0
 	local previewFailed = type(screenData) == 'table' and screenData.previewError == true
-	if hasCharacters and not characterSpawned and not characterFailed and not previewFailed then return end
+	if fallback ~= true and hasCharacters and not characterSpawned and not characterFailed and not previewFailed and not screenFailed then
+		return
+	end
 
 	ShutdownLoadingScreen()
 	ShutdownLoadingScreenNui()
 	loadscreenClosed = true
 	sendCurrentScreen(currentScreen)
-	Volia.Logger.info(('Закрито лоадскрін: екран=%s, персонаж готовий=%s, помилка=%s.'):format(
-		currentScreen.id, tostring(characterSpawned), tostring(characterFailed or previewFailed)))
+	Volia.Logger.info(
+		('Закрито лоадскрін: екран=%s, персонаж готовий=%s, помилка=%s.'):format(
+			type(currentScreen) == 'table' and currentScreen.id or 'помилка запуску',
+			tostring(characterSpawned),
+			tostring(characterFailed or previewFailed)
+		)
+	)
 end
 
 local function applyScreen(screen)
+	if screen ~= nil and (type(screen) ~= 'table' or contracts.screens[screen.id] == nil or type(screen.data) ~= 'table') then
+		Volia.Logger.error('Отримано екран поза контрактом UI.')
+		return false
+	end
+	screenRevision = screenRevision + 1
+	screenFailed = false
+	screenDisplayed = false
 	if type(screen) == 'table' and screen.id == 'game' then
 		characterSpawned = true
 	end
@@ -115,8 +153,9 @@ local function applyScreen(screen)
 	local isTransition = nextId ~= previousId
 
 	if isTransition then
-		Volia.Logger.info(('Зміна екрана NUI: %s → %s.'):format(
-			tostring(previousId or 'немає'), tostring(nextId or 'немає')))
+		Volia.Logger.info(
+			('Зміна екрана NUI: %s → %s.'):format(tostring(previousId or 'немає'), tostring(nextId or 'немає'))
+		)
 	end
 
 	if isTransition and previousDefinition ~= nil then
@@ -142,27 +181,34 @@ local function applyScreen(screen)
 	closeLoadscreenWhenReady()
 end
 
----@class VoliaUiScreenDefinition
----@field focus boolean|nil
----@field hideRadar boolean|nil
----@field suppressNativeFrontend boolean|nil
----@field disableControls boolean|nil
+---@class VoliaUiScreenHooks
 ---@field onState fun(screen: table)|nil
 ---@field onClose fun(screen: table)|nil
 ---@field onFrame fun(screen: table)|nil
 ---@param screenId string
----@param definition VoliaUiScreenDefinition
+---@param definition VoliaUiScreenHooks
 function Volia.UI.registerScreen(screenId, definition)
 	if type(screenId) ~= 'string' or screenId:match('%S') == nil or type(definition) ~= 'table' then
 		Volia.Logger.error(('Некоректне визначення екрана інтерфейсу: %s.'):format(tostring(screenId)))
 		return false
 	end
-	if screenDefinitions[screenId] ~= nil then
+	if registeredScreens[screenId] then
 		Volia.Logger.error(('Екран інтерфейсу %s вже зареєстрований.'):format(screenId))
 		return false
 	end
 
-	screenDefinitions[screenId] = definition
+	local policy = contracts.screens[screenId]
+	if policy == nil then
+		return false
+	end
+	local registered = {}
+	for field, value in pairs(policy) do
+		registered[field] = value
+	end
+	registered.onState, registered.onClose, registered.onFrame = definition.onState, definition.onClose, definition.onFrame
+	screenDefinitions[screenId] = registered
+	registeredScreens[screenId] = true
+	definition = registered
 	if type(currentScreen) == 'table' and currentScreen.id == screenId then
 		currentScreenDefinition = definition
 		closeNativeFrontendForScreen(definition)
@@ -177,25 +223,62 @@ RegisterNetEvent('volia:ui:screen:changed', function(value)
 	applyScreen(value)
 end)
 
-RegisterNUICallback('ui-ready', function(_, callback)
+Volia.UI.callback('ui-ready', function(data, callback)
+	if type(data) == 'table' and type(data.sessionId) == 'string' and #data.sessionId > 0 and #data.sessionId <= 96 then
+		uiSession = data.sessionId
+	end
+	local advertised = {}
+	if
+		type(data) ~= 'table'
+		or data.version ~= contracts.version
+		or type(data.screenIds) ~= 'table'
+		or type(data.sessionId) ~= 'string'
+		or #data.sessionId == 0
+		or #data.sessionId > 96
+	then
+		return callback({ ok = false, error = 'Несумісний контракт інтерфейсу.' })
+	end
+	for _, id in ipairs(data.screenIds) do
+		if contracts.screens[id] == nil or advertised[id] then
+			return callback({ ok = false, error = 'Некоректний перелік екранів.' })
+		end
+		advertised[id] = true
+	end
+	for id in pairs(contracts.screens) do
+		if not advertised[id] then
+			return callback({ ok = false, error = 'Не зареєстровано екран ' .. id })
+		end
+	end
+	uiSession = data.sessionId
+	uiHasFocus, uiHidesRadar = false, false
+	syncNuiFocus()
+	syncRadar()
 	syncPauseMenuState(true)
 	TriggerEvent('volia:ui:ready')
 	sendCurrentScreen(currentScreen)
 	callback({ ok = true })
 end)
 
-RegisterNUICallback('ui-overlay-state', function(data, callback)
-	overlayHasFocus = type(data) == 'table' and data.focus == true
-	overlayHidesRadar = type(data) == 'table' and data.hideRadar == true
+Volia.UI.callback('ui-interaction-state', function(data, callback)
+	if type(data) ~= 'table' or (uiSession == nil or data.sessionId ~= uiSession) then
+		return callback({ ok = false, error = 'Застаріла сесія інтерфейсу.' })
+	end
+	uiHasFocus = type(data) == 'table' and data.focus == true
+	uiHidesRadar = type(data) == 'table' and data.hideRadar == true
 	syncNuiFocus()
 	syncRadar()
 	callback({ ok = true })
 end)
 
-RegisterNUICallback('ui-screen-displayed', function(data, callback)
-	if type(data) == 'table'
+Volia.UI.callback('ui-screen-displayed', function(data, callback)
+	if
+		type(data) == 'table'
 		and type(currentScreen) == 'table'
-		and currentScreen.id == data.screenId then
+		and currentScreen.id == data.screenId
+		and screenRevision == data.revision
+		and data.sessionId == uiSession
+		and uiSession ~= nil
+	then
 		screenDisplayed = true
 		if lastAcknowledgedScreenId ~= data.screenId then
 			lastAcknowledgedScreenId = data.screenId
@@ -203,16 +286,47 @@ RegisterNUICallback('ui-screen-displayed', function(data, callback)
 		end
 		closeLoadscreenWhenReady()
 	elseif type(data) == 'table' then
-		Volia.Logger.warn(('NUI підтвердила екран %s, але активним є %s.'):format(
-			tostring(data.screenId), tostring(type(currentScreen) == 'table' and currentScreen.id or nil)))
+		Volia.Logger.warn(
+			('NUI підтвердила екран %s, але активним є %s.'):format(
+				tostring(data.screenId),
+				tostring(type(currentScreen) == 'table' and currentScreen.id or nil)
+			)
+		)
 	end
 	callback({ ok = true })
 end)
 
-RegisterNUICallback('ui-screen-error', function(data, callback)
+Volia.UI.callback('ui-screen-error', function(data, callback)
+	if
+		type(data) == 'table'
+		and data.sessionId == uiSession
+		and uiSession ~= nil
+		and data.bootFailure == true
+		and data.fallbackDisplayed == true
+	then
+		closeLoadscreenWhenReady(true)
+		return callback({ ok = true })
+	end
 	if type(data) == 'table' and type(data.screenId) == 'string' then
-		Volia.Logger.error(('NUI не змогла відобразити екран %s: %s.'):format(
-			data.screenId, tostring(data.error or 'невідома помилка')))
+		Volia.Logger.error(
+			('NUI не змогла відобразити екран %s: %s.'):format(
+				data.screenId,
+				tostring(data.error or 'невідома помилка')
+			)
+		)
+	end
+	if
+		type(data) == 'table'
+		and data.fallbackDisplayed == true
+		and type(currentScreen) == 'table'
+		and data.screenId == currentScreen.id
+		and data.revision == screenRevision
+		and data.sessionId == uiSession
+		and uiSession ~= nil
+	then
+		screenFailed = true
+		screenDisplayed = true
+		closeLoadscreenWhenReady()
 	end
 	callback({ ok = true })
 end)
@@ -240,7 +354,9 @@ AddEventHandler('volia:player:character:spawned', function()
 end)
 
 AddEventHandler('onClientResourceStart', function(resourceName)
-	if resourceName ~= GetCurrentResourceName() then return end
+	if resourceName ~= GetCurrentResourceName() then
+		return
+	end
 	CreateThread(function()
 		Wait(0)
 		TriggerServerEvent('volia:ui:screen:request')
@@ -248,11 +364,13 @@ AddEventHandler('onClientResourceStart', function(resourceName)
 end)
 
 AddEventHandler('onClientResourceStop', function(resourceName)
-	if resourceName ~= GetCurrentResourceName() then return end
+	if resourceName ~= GetCurrentResourceName() then
+		return
+	end
 	if currentScreenDefinition ~= nil and currentScreenDefinition.onClose ~= nil then
 		currentScreenDefinition.onClose(currentScreen)
 	end
-	overlayHasFocus = false
+	uiHasFocus = false
 	SetNuiFocus(false, false)
 	DisplayRadar(true)
 end)
@@ -261,7 +379,9 @@ CreateThread(function()
 	while true do
 		local definition = currentScreenDefinition
 		if definition ~= nil and definition.suppressNativeFrontend == true then
-			if isGameFrontendActive() then SetFrontendActive(false) end
+			if isGameFrontendActive() then
+				SetFrontendActive(false)
+			end
 			DisableFrontendThisFrame()
 		end
 

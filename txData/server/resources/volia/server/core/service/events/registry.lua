@@ -7,6 +7,10 @@ local handlers = {}
 ---@param eventType string
 ---@param handler ServiceEventHandler
 function Events.register(eventType, handler)
+	assert(
+		type(eventType) == 'string' and type(handler) == 'function' and handlers[eventType] == nil,
+		'Invalid or duplicate service event handler'
+	)
 	handlers[eventType] = handler
 end
 
@@ -21,13 +25,16 @@ function Events.dispatch(event, callback)
 	local handler = handlers[event.type]
 
 	if handler == nil then
-		return callback(ServiceClient.Core.Errors.create(
-			'unknown_event',
-			'Не зареєстровано обробник події сервісу.',
-			nil,
-			{
-				eventType = event.type,
-			}))
+		return callback(
+			ServiceClient.Core.Errors.create(
+				'unknown_event',
+				'Не зареєстровано обробник події сервісу.',
+				nil,
+				{
+					eventType = event.type,
+				}
+			)
+		)
 	end
 
 	local completed = false
@@ -40,11 +47,7 @@ function Events.dispatch(event, callback)
 		completed = true
 
 		if error ~= nil and type(error) ~= 'table' then
-			error = ServiceClient.Core.Errors.create(
-				'event_handler_error',
-				tostring(error),
-				nil,
-				nil)
+			error = ServiceClient.Core.Errors.create('event_handler_error', tostring(error), nil, nil)
 		end
 
 		callback(error)
@@ -55,12 +58,15 @@ function Events.dispatch(event, callback)
 	end, debug.traceback)
 
 	if not ok then
-		done(ServiceClient.Core.Errors.create(
-			'event_handler_error',
-			'Обробник події сервісу завершився з помилкою.',
-			nil,
-			{
-				trace = invocationError,
-			}))
+		done(
+			ServiceClient.Core.Errors.create(
+				'event_handler_error',
+				'Обробник події сервісу завершився з помилкою.',
+				nil,
+				{
+					trace = invocationError,
+				}
+			)
+		)
 	end
 end

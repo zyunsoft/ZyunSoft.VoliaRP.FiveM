@@ -44,23 +44,17 @@ interface CharacterSelectionController {
 
 const getCharacterId = (character: CharacterSelectionCharacter): string => String(character.itemInstanceId);
 
-const postNui = (endpoint: string, payload: unknown = {}): Promise<void> | null => {
-	if (typeof GetParentResourceName !== 'function') {
-		return null;
-	}
-
-	return fetch(`https://${GetParentResourceName()}/${endpoint}`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(payload),
-	}).then(async (response) => {
-		if (!response.ok) throw new Error(`NUI request failed: ${endpoint}`);
-		const result = (await response.json()) as { ok?: boolean };
-		if (result.ok === false) throw new Error(`NUI request rejected: ${endpoint}`);
-	});
-};
-
 class CharacterSelectionControllerImpl implements CharacterSelectionController {
+	private readonly requests = new AbortController();
+	destroy(): void {
+		this.requests.abort();
+	}
+	private postNui = (endpoint: string, payload: unknown = {}): Promise<void> | null => {
+		if (!this.context.nui.isGame) return null;
+		return this.context.nui.post(endpoint, payload, this.requests.signal).then((result) => {
+			if (result.ok === false) throw new Error(result.error ?? `NUI request rejected: ${endpoint}`);
+		});
+	};
 	characters: CharacterSelectionCharacter[] = [];
 	selectedCharacterId: string | number | null = null;
 	pendingCharacterId: string | number | null = null;
@@ -68,9 +62,10 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 	previewError = false;
 	genderSelectionOpen = false;
 	private nextPreviewRequestId = 0;
+	private previewErrorNotified = false;
 
 	constructor(
-		private readonly context: UiModuleContext,
+		private readonly context: Pick<UiModuleContext, 'screens' | 'nui'>,
 		private readonly notifyAction: (message: string, title: string) => void,
 	) {}
 
@@ -136,16 +131,16 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 		this.pendingCharacterId = character.itemInstanceId;
 		this.previewError = false;
 		this.selectedCharacterId = character.itemInstanceId;
-		const request = postNui('character-selection-preview', {
+		const request = this.postNui('character-selection-preview', {
 			characterId: getCharacterId(character),
 			requestId: this.pendingPreviewRequestId,
 		});
 		void request?.catch(() => {
+			if (this.requests.signal.aborted) return;
 			if (this.pendingPreviewRequestId !== this.nextPreviewRequestId) return;
 			this.pendingCharacterId = null;
 			this.pendingPreviewRequestId = null;
 			this.previewError = true;
-			this.notifyAction('Не вдалося вибрати персонажа. Спробуйте ще раз.', 'Вибір персонажа');
 		});
 	}
 
@@ -210,6 +205,7 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 
 	applyState(payload: CharacterSelectionPayload): void {
 		this.characters = payload.characters ?? [];
+		if (!payload.previewError) this.previewErrorNotified = false;
 		const previewRequestId = Number.isSafeInteger(payload.previewRequestId) ? payload.previewRequestId! : null;
 		if (previewRequestId !== null) {
 			this.nextPreviewRequestId = Math.max(this.nextPreviewRequestId, previewRequestId);
@@ -234,7 +230,8 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 			this.previewError = payload.previewError === true;
 		}
 
-		if (payload.previewError === true) {
+		if (payload.previewError === true && (previewRequestId === null || previewRequestId === 0) && !this.previewErrorNotified) {
+			this.previewErrorNotified = true;
 			this.notifyAction('Не вдалося вибрати персонажа. Спробуйте ще раз.', 'Вибір персонажа');
 		}
 	}
@@ -242,15 +239,15 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 	private requestAction(endpoint: string, payload: unknown = {}): void {
 		if (!this.context.screens.beginAction()) return;
 
-		const request = postNui(endpoint, payload);
+		const request = this.postNui(endpoint, payload);
 		if (request === null) {
 			this.context.screens.finishAction();
 			return;
 		}
 
 		void request.catch(() => {
+			if (this.requests.signal.aborted) return;
 			this.context.screens.finishAction();
-			this.notifyAction('Не вдалося виконати дію. Спробуйте ще раз.', 'Вибір персонажа');
 		});
 	}
 }
@@ -259,10 +256,14 @@ export const characterSelectionModule: UiModule = {
 	id: 'character-selection',
 	register(context: UiModuleContext): void {
 		let controller: CharacterSelectionControllerImpl | null = null;
+		context.scope.own(() => {
+			controller?.destroy();
+			controller = null;
+		});
 		const createController = (): CharacterSelectionControllerImpl => {
 			const instance = Alpine.reactive(
 				new CharacterSelectionControllerImpl(context, (message, title) => {
-					context.notifications.warning(message, { title });
+					context.notifications.error(message, { title });
 				}),
 			);
 			controller = instance;
@@ -289,12 +290,11 @@ export const characterSelectionModule: UiModule = {
 			template,
 			onState: (state) => controller?.applyState(state as CharacterSelectionPayload),
 			onClose: () => {
+				controller?.destroy();
 				controller = null;
 			},
 		});
 
-		Alpine.data('characterSelection', createController);
+		context.data('characterSelection', createController);
 	},
 };
-
-declare function GetParentResourceName(): string;

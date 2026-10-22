@@ -6,7 +6,10 @@ local hairCodes = {}
 local overlayCodes = {}
 local tattooCodes = {}
 local defaultHair = {}
-local Catalog = assert(Volia.Player.AppearanceCatalog, 'Не завантажено спільний контракт зовнішності персонажа.')
+local Catalog = assert(
+	Volia.Player.AppearanceCatalog,
+	'Не завантажено спільний контракт зовнішності персонажа.'
+)
 
 local overlaySlots = {
 	blemish = 0,
@@ -182,8 +185,12 @@ for _, field in ipairs(headBlendFields) do
 	headBlendFieldSet[field] = true
 end
 local faceFieldOrder = {}
-for _, field in ipairs(headBlendFields) do faceFieldOrder[#faceFieldOrder + 1] = field end
-for _, field in ipairs(faceFeatureFields) do faceFieldOrder[#faceFieldOrder + 1] = field end
+for _, field in ipairs(headBlendFields) do
+	faceFieldOrder[#faceFieldOrder + 1] = field
+end
+for _, field in ipairs(faceFeatureFields) do
+	faceFieldOrder[#faceFieldOrder + 1] = field
+end
 faceFieldOrder[#faceFieldOrder + 1] = 'appearanceEyeColorCode'
 
 ---@param code string
@@ -192,11 +199,20 @@ faceFieldOrder[#faceFieldOrder + 1] = 'appearanceEyeColorCode'
 ---@param texture number
 ---@return boolean
 function Appearance.registerHair(code, model, drawable, texture)
-	if type(code) ~= 'string' or code == ''
-		or type(model) ~= 'string' or model == ''
+	if
+		type(code) ~= 'string'
+		or code == ''
+		or type(model) ~= 'string'
+		or model == ''
 		or type(drawable) ~= 'number'
-		or type(texture) ~= 'number' then
-		Volia.Logger.error(('Некоректні параметри реєстрації зачіски: код=%s, модель=%s.'):format(tostring(code), tostring(model)))
+		or type(texture) ~= 'number'
+	then
+		Volia.Logger.error(
+			('Некоректні параметри реєстрації зачіски: код=%s, модель=%s.'):format(
+				tostring(code),
+				tostring(model)
+			)
+		)
 		return false
 	end
 
@@ -210,10 +226,13 @@ end
 ---@param style number
 ---@return boolean
 function Appearance.registerOverlay(group, code, style)
-	if overlayGroups[group] == nil
-		or type(code) ~= 'string' or code == ''
-		or type(style) ~= 'number' then
-		Volia.Logger.error(('Некоректні параметри реєстрації шару зовнішності: група=%s, код=%s.'):format(tostring(group), tostring(code)))
+	if overlayGroups[group] == nil or type(code) ~= 'string' or code == '' or type(style) ~= 'number' then
+		Volia.Logger.error(
+			('Некоректні параметри реєстрації шару зовнішності: група=%s, код=%s.'):format(
+				tostring(group),
+				tostring(code)
+			)
+		)
 		return false
 	end
 
@@ -227,11 +246,21 @@ end
 ---@param overlayCode string
 ---@return boolean
 function Appearance.registerTattoo(code, collectionCode, overlayCode)
-	if type(code) ~= 'string' or code == ''
-		or type(collectionCode) ~= 'string' or collectionCode == ''
-		or type(overlayCode) ~= 'string' or overlayCode == '' then
-		Volia.Logger.error(('Некоректні параметри реєстрації татуювання: код=%s, колекція=%s, шар=%s.'):format(
-			tostring(code), tostring(collectionCode), tostring(overlayCode)))
+	if
+		type(code) ~= 'string'
+		or code == ''
+		or type(collectionCode) ~= 'string'
+		or collectionCode == ''
+		or type(overlayCode) ~= 'string'
+		or overlayCode == ''
+	then
+		Volia.Logger.error(
+			('Некоректні параметри реєстрації татуювання: код=%s, колекція=%s, шар=%s.'):format(
+				tostring(code),
+				tostring(collectionCode),
+				tostring(overlayCode)
+			)
+		)
 		return false
 	end
 
@@ -240,7 +269,9 @@ function Appearance.registerTattoo(code, collectionCode, overlayCode)
 end
 
 local function getOverlayStyle(group, code)
-	if code == nil then return 255 end
+	if code == nil then
+		return 255
+	end
 	local groupCodes = overlayCodes[group]
 	return groupCodes ~= nil and groupCodes[code] or nil
 end
@@ -250,11 +281,14 @@ end
 ---@param force boolean|nil
 function Appearance.captureDefaultHair(model, ped, force)
 	if type(model) ~= 'string' or model == '' or ped == nil or ped == 0 then
-		Volia.Logger.error(('Не можна зберегти базову зачіску: модель=%s, ped=%s.'):format(
-			tostring(model), tostring(ped)))
+		Volia.Logger.error(
+			('Не можна зберегти базову зачіску: модель=%s, ped=%s.'):format(tostring(model), tostring(ped))
+		)
 		return
 	end
-	if defaultHair[model] ~= nil and force ~= true then return end
+	if defaultHair[model] ~= nil and force ~= true then
+		return
+	end
 	defaultHair[model] = {
 		drawable = GetPedDrawableVariation(ped, 2),
 		texture = GetPedTextureVariation(ped, 2),
@@ -268,10 +302,14 @@ end
 ---@return boolean
 function Appearance.applyFace(appearance, ped, changedField, isCurrent)
 	if type(appearance) ~= 'table' or ped == nil or ped == 0 then
-		Volia.Logger.error(('Некоректні параметри застосування рис обличчя: ped=%s.'):format(tostring(ped)))
+		Volia.Logger.error(
+			('Некоректні параметри застосування рис обличчя: ped=%s.'):format(tostring(ped))
+		)
 		return false
 	end
-	if isCurrent ~= nil and not isCurrent() then return false end
+	if isCurrent ~= nil and not isCurrent() then
+		return false
+	end
 
 	if changedField == nil or headBlendFieldSet[changedField] then
 		SetPedHeadBlendData(
@@ -285,23 +323,35 @@ function Appearance.applyFace(appearance, ped, changedField, isCurrent)
 			appearance.appearanceHeadShapeMix,
 			appearance.appearanceHeadSkinMix,
 			appearance.appearanceHeadThirdMix,
-			false)
+			false
+		)
 		local blendDeadline = GetGameTimer() + 2000
-		while DoesEntityExist(ped)
+		while
+			DoesEntityExist(ped)
 			and (isCurrent == nil or isCurrent())
 			and not HasPedHeadBlendFinished(ped)
-			and GetGameTimer() < blendDeadline do
+			and GetGameTimer() < blendDeadline
+		do
 			Wait(0)
 		end
-		if isCurrent ~= nil and not isCurrent() then return false end
+		if isCurrent ~= nil and not isCurrent() then
+			return false
+		end
 		if DoesEntityExist(ped) and not HasPedHeadBlendFinished(ped) then
-			Volia.Logger.warn(('Head blend не завершився вчасно для ped=%s; застосовую риси обличчя.'):format(
-				tostring(ped)))
+			Volia.Logger.warn(
+				('Head blend не завершився вчасно для ped=%s; застосовую риси обличчя.'):format(
+					tostring(ped)
+				)
+			)
 		end
 	end
 
-	if isCurrent ~= nil and not isCurrent() then return false end
-	if not DoesEntityExist(ped) then return false end
+	if isCurrent ~= nil and not isCurrent() then
+		return false
+	end
+	if not DoesEntityExist(ped) then
+		return false
+	end
 	if changedField == nil then
 		for index, field in ipairs(faceFeatureFields) do
 			SetPedFaceFeature(ped, index - 1, appearance[field])
@@ -313,23 +363,30 @@ function Appearance.applyFace(appearance, ped, changedField, isCurrent)
 	if changedField == nil or changedField == 'appearanceEyeColorCode' then
 		SetPedEyeColor(ped, appearance.appearanceEyeColorCode)
 	end
-	Volia.Logger.info(('Застосовано риси обличчя: ped=%s, дані=%s.'):format(
-		tostring(ped), json.encode(changedField ~= nil and { [changedField] = appearance[changedField] } or appearance)))
+	Volia.Logger.info(
+		('Застосовано риси обличчя: ped=%s, дані=%s.'):format(
+			tostring(ped),
+			json.encode(changedField ~= nil and { [changedField] = appearance[changedField] } or appearance)
+		)
+	)
 	return true
 end
 
 ---@param values table
 ---@return table|nil
 function Appearance.faceFromValues(values)
-	if type(values) ~= 'table' then return nil end
+	if type(values) ~= 'table' then
+		return nil
+	end
 	local appearance = {}
 	for index, field in ipairs(faceFieldOrder) do
 		local value = values[index]
-		if value ~= false and value ~= nil then appearance[field] = value end
+		if value ~= false and value ~= nil then
+			appearance[field] = value
+		end
 	end
 	return appearance
 end
-
 
 ---@param appearance table
 ---@param model string
@@ -337,9 +394,13 @@ end
 ---@param changedField string|nil
 ---@return boolean
 function Appearance.applyHair(appearance, model, ped, changedField)
-	if type(appearance) ~= 'table' or ped == nil or ped == 0
-		or type(model) ~= 'string' or model == '' then
-		Volia.Logger.error(('Некоректні параметри застосування зачіски: модель=%s, ped=%s.'):format(tostring(model), tostring(ped)))
+	if type(appearance) ~= 'table' or ped == nil or ped == 0 or type(model) ~= 'string' or model == '' then
+		Volia.Logger.error(
+			('Некоректні параметри застосування зачіски: модель=%s, ped=%s.'):format(
+				tostring(model),
+				tostring(ped)
+			)
+		)
 		return false
 	end
 
@@ -378,20 +439,23 @@ function Appearance.applyHair(appearance, model, ped, changedField)
 			SetPedComponentVariation(ped, 2, hair.drawable, hair.texture, 0)
 		end
 	end
-	if changedField == nil
+	if
+		changedField == nil
 		or changedField == 'appearanceHairCode'
 		or changedField == 'appearanceHairPrimaryColorCode'
-		or changedField == 'appearanceHairHighlightColorCode' then
-		SetPedHairColor(
-			ped,
-			appearance.appearanceHairPrimaryColorCode,
-			appearance.appearanceHairHighlightColorCode)
+		or changedField == 'appearanceHairHighlightColorCode'
+	then
+		SetPedHairColor(ped, appearance.appearanceHairPrimaryColorCode, appearance.appearanceHairHighlightColorCode)
 	end
-	Volia.Logger.info(('Застосовано зачіску: модель=%s, ped=%s, дані=%s.'):format(
-		model, tostring(ped), json.encode(changedField ~= nil and { [changedField] = appearance[changedField] } or appearance)))
+	Volia.Logger.info(
+		('Застосовано зачіску: модель=%s, ped=%s, дані=%s.'):format(
+			model,
+			tostring(ped),
+			json.encode(changedField ~= nil and { [changedField] = appearance[changedField] } or appearance)
+		)
+	)
 	return true
 end
-
 
 ---@param group string
 ---@param appearance table|nil
@@ -400,29 +464,38 @@ end
 ---@return boolean
 function Appearance.applyOverlay(group, appearance, gender, ped)
 	if ped == nil or ped == 0 then
-		Volia.Logger.error(('Не можна застосувати шар зовнішності %s без персонажа.'):format(tostring(group)))
+		Volia.Logger.error(
+			('Не можна застосувати шар зовнішності %s без персонажа.'):format(tostring(group))
+		)
 		return false
 	end
 	if group == 'beard' or group == 'chestHair' then
 		if gender ~= 1 then
 			local definition
 			for _, item in ipairs(overlayDefinitions) do
-				if item.group == group then definition = item break end
+				if item.group == group then
+					definition = item
+					break
+				end
 			end
 			if definition == nil then
 				Volia.Logger.error(('Не визначено групу зовнішності %s.'):format(tostring(group)))
 				return false
 			end
 			SetPedHeadOverlay(ped, overlaySlots[definition.overlay], 255, 0)
-			Volia.Logger.info(('Приховано шар зовнішності %s для жіночої моделі: ped=%s.'):format(
-				group, tostring(ped)))
+			Volia.Logger.info(
+				('Приховано шар зовнішності %s для жіночої моделі: ped=%s.'):format(group, tostring(ped))
+			)
 			return true
 		end
 	end
 
 	local definition
 	for _, item in ipairs(overlayDefinitions) do
-		if item.group == group then definition = item break end
+		if item.group == group then
+			definition = item
+			break
+		end
 	end
 	if definition == nil then
 		Volia.Logger.error(('Не визначено групу зовнішності %s.'):format(tostring(group)))
@@ -433,7 +506,9 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 	local nativeStyle = type(code) == 'string' and code:match('^native:(%d+)$') or nil
 	local style = nativeStyle ~= nil and tonumber(nativeStyle) or getOverlayStyle(group, code)
 	if style == nil then
-		Volia.Logger.error(('Не зареєстровано стиль зовнішності %s для групи %s.'):format(tostring(code), tostring(group)))
+		Volia.Logger.error(
+			('Не зареєстровано стиль зовнішності %s для групи %s.'):format(tostring(code), tostring(group))
+		)
 		return false
 	end
 	local overlayId = overlaySlots[definition.overlay]
@@ -445,24 +520,19 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 	if code ~= nil and appearanceData ~= nil then
 		opacity = appearanceData[definition.opacity] or 1
 	end
-	SetPedHeadOverlay(
-		ped,
-		overlayId,
-		style,
-		opacity)
+	SetPedHeadOverlay(ped, overlayId, style, opacity)
 	if code ~= nil and definition.colorType ~= nil and appearanceData ~= nil then
-		SetPedHeadOverlayColor(
-			ped,
-			overlayId,
-			definition.colorType,
-			appearanceData[definition.color],
-			appearanceData[definition.secondary])
+		SetPedHeadOverlayColor(ped, overlayId, definition.colorType, appearanceData[definition.color], appearanceData[definition.secondary])
 	end
-	Volia.Logger.info(('Застосовано шар зовнішності %s: ped=%s, дані=%s.'):format(
-		group, tostring(ped), json.encode(appearanceData)))
+	Volia.Logger.info(
+		('Застосовано шар зовнішності %s: ped=%s, дані=%s.'):format(
+			group,
+			tostring(ped),
+			json.encode(appearanceData)
+		)
+	)
 	return true
 end
-
 
 ---@param codes table|nil
 ---@param ped number
@@ -491,7 +561,9 @@ end
 
 -- Спільне для створення персонажа й майбутніх редакторів у перукарнях; кількості беремо з поточної збірки гри.
 function Appearance.getStandardCatalogs(model, ped, gender)
-	if GetEntityModel(ped) ~= GetHashKey(model) then return nil end
+	if GetEntityModel(ped) ~= GetHashKey(model) then
+		return nil
+	end
 	local catalogs = {
 		hair = {},
 		colorPalettes = {
@@ -514,16 +586,17 @@ function Appearance.getStandardCatalogs(model, ped, gender)
 	end
 	appendPalette(catalogs.colorPalettes.hair, GetNumHairColors(), GetPedHairRgbColor)
 	appendPalette(catalogs.colorPalettes.makeup, GetNumMakeupColors(), GetPedMakeupRgbColor)
-	local capturedDefaultHair = defaultHair[model] or {
-		drawable = GetPedDrawableVariation(ped, 2),
-		texture = GetPedTextureVariation(ped, 2),
-	}
+	local capturedDefaultHair = defaultHair[model]
+		or {
+			drawable = GetPedDrawableVariation(ped, 2),
+			texture = GetPedTextureVariation(ped, 2),
+		}
 	local hasBaseHairOption = false
 	local hairByCode = {}
 	for drawable = 0, GetNumberOfPedDrawableVariations(ped, 2) - 1 do
 		local collection = GetPedCollectionNameFromDrawable(ped, 2, drawable)
 		local index = GetPedCollectionLocalIndexFromDrawable(ped, 2, drawable)
-		if collection ~= nil and index >= 0 then
+		if collection ~= nil and index >= 0 and Catalog.isStandardHairCollection(model, collection) then
 			local canonicalDrawable = Catalog.canonicalHairDrawable(model, drawable, collection)
 			local canonicalCollection = GetPedCollectionNameFromDrawable(ped, 2, canonicalDrawable)
 			local canonicalIndex = GetPedCollectionLocalIndexFromDrawable(ped, 2, canonicalDrawable)
@@ -534,6 +607,7 @@ function Appearance.getStandardCatalogs(model, ped, gender)
 					value = code,
 					legacyValue = ('native:%s'):format(canonicalDrawable),
 					label = tostring(canonicalDrawable + 1),
+					kind = 'standard',
 					collection = canonicalCollection,
 					aliases = {},
 					isDefault = false,
@@ -547,29 +621,53 @@ function Appearance.getStandardCatalogs(model, ped, gender)
 			end
 			local isDefault = drawable == capturedDefaultHair.drawable and capturedDefaultHair.texture == 0
 			option.isDefault = option.isDefault or isDefault
-			if option.isDefault then option.label = 'Стандартна' end
+			if option.isDefault then
+				option.label = 'Стандартна'
+			end
 			hasBaseHairOption = hasBaseHairOption or isDefault
 		end
 	end
 	if not hasBaseHairOption then
-		table.insert(catalogs.hair, 1, { value = 'base', label = 'Початкова зачіска' })
+		table.insert(catalogs.hair, 1, { value = 'base', label = 'Початкова зачіска', kind = 'standard' })
 	end
 	for _, definition in ipairs(overlayDefinitions) do
-		local options = { { value = 'native:255', label = 'Без стилю' } }
+		local options = { { value = 'native:255', label = 'Без стилю', kind = 'standard' } }
 		local maleOnly = definition.group == 'beard' or definition.group == 'chestHair'
 		if not maleOnly or gender == 1 then
 			for style = 0, GetNumHeadOverlayValues(overlaySlots[definition.overlay]) - 1 do
 				-- Стиль 16 волосся на грудях дублює «Без стилю»; не показуємо його в каталогах.
 				if definition.group ~= 'chestHair' or style ~= 16 then
-					options[#options + 1] = { value = ('native:%s'):format(style), label = tostring(style + 1) }
+					options[#options + 1] = { value = ('native:%s'):format(style), label = tostring(style + 1), kind = 'standard' }
 				end
 			end
 		end
 		catalogs[definition.group] = options
 	end
-	Volia.Logger.info(('Сформовано стандартні каталоги зовнішності: модель=%s, зачісок=%s, палітр волосся=%s, макіяжу=%s.'):format(
-		model, tostring(#catalogs.hair - 1), tostring(#catalogs.colorPalettes.hair), tostring(#catalogs.colorPalettes.makeup)))
+	Volia.Logger.info(
+		('Сформовано стандартні каталоги зовнішності: модель=%s, зачісок=%s, палітр волосся=%s, макіяжу=%s.'):format(
+			model,
+			tostring(#catalogs.hair - 1),
+			tostring(#catalogs.colorPalettes.hair),
+			tostring(#catalogs.colorPalettes.makeup)
+		)
+	)
 	return catalogs
 end
 
 Volia.Player.Appearance = Appearance
+
+function Volia.Player.Appearance.clearVisibleDamage(ped)
+	-- Повні застосування та відновлення зовнішності очищують бойові сліди; часткові зміни проходять окремо.
+	local ok, failure = xpcall(function()
+		ClearPedBloodDamage(ped)
+		ResetPedVisibleDamage(ped)
+		for damageZone = 0, 5 do
+			ClearPedDamageDecalByZone(ped, damageZone, 'ALL')
+		end
+	end, debug.traceback)
+	if not ok then
+		Volia.Logger.warn(
+			('Не вдалося очистити видимі ушкодження персонажа: %s.'):format(tostring(failure))
+		)
+	end
+end

@@ -19,20 +19,31 @@ local function setWaterPosition(ped, x, y, z)
 end
 
 local function getKnownWaterSurfaceZ(x, y, originZ)
-	if type(GetWaterQuadAtCoords) ~= 'function' then return nil end
+	if type(GetWaterQuadAtCoords) ~= 'function' then
+		return nil
+	end
 	local waterQuad = GetWaterQuadAtCoords(x, y)
-	if type(waterQuad) ~= 'number' or waterQuad < 0 then return nil end
+	if type(waterQuad) ~= 'number' or waterQuad < 0 then
+		return nil
+	end
 
 	local waterSurfaces = Volia.World ~= nil and Volia.World.WaterSurfaces or nil
-	if type(waterSurfaces) ~= 'table' then return nil end
+	if type(waterSurfaces) ~= 'table' then
+		return nil
+	end
 
 	local nearestSurfaceZ
 	for _, water in ipairs(waterSurfaces) do
-		if type(water) == 'table'
-			and x >= water[1] and x <= water[2]
-			and y >= water[3] and y <= water[4]
-			and type(water[5]) == 'number' and water[5] <= originZ
-			and (nearestSurfaceZ == nil or water[5] > nearestSurfaceZ) then
+		if
+			type(water) == 'table'
+			and x >= water[1]
+			and x <= water[2]
+			and y >= water[3]
+			and y <= water[4]
+			and type(water[5]) == 'number'
+			and water[5] <= originZ
+			and (nearestSurfaceZ == nil or water[5] > nearestSurfaceZ)
+		then
 			nearestSurfaceZ = water[5]
 		end
 	end
@@ -51,7 +62,9 @@ function SpawnSurface.place(ped, isCurrent)
 	local focused = false
 
 	local function focus(z)
-		if focusZ ~= nil and math.abs(focusZ - z) < 1.0 then return end
+		if focusZ ~= nil and math.abs(focusZ - z) < 1.0 then
+			return
+		end
 		focusZ = z
 		focused = true
 		RequestCollisionAtCoord(origin.x, origin.y, z)
@@ -70,20 +83,24 @@ function SpawnSurface.place(ped, isCurrent)
 			end
 
 			local hasGround, groundZ = GetGroundZFor_3dCoord(origin.x, origin.y, origin.z + 0.1, false)
-			if hasGround and groundZ <= origin.z then focus(groundZ) end
+			if hasGround and groundZ <= origin.z then
+				focus(groundZ)
+			end
 
-			local probe = StartShapeTestLosProbe(
-				origin.x, origin.y, origin.z,
-				origin.x, origin.y, math.min(minimumFocusZ, origin.z - 10000.0),
-				17, ped, 7)
+			local probe =
+				StartShapeTestLosProbe(origin.x, origin.y, origin.z, origin.x, origin.y, math.min(minimumFocusZ, origin.z - 10000.0), 17, ped, 7)
 			local status, hit, point, normal
 			repeat
 				status, hit, point, normal = GetShapeTestResult(probe)
-				if status ~= 1 then break end
+				if status ~= 1 then
+					break
+				end
 				Wait(0)
 			until not isCurrent() or GetGameTimer() >= deadline
 
-			if not isCurrent() then return false end
+			if not isCurrent() then
+				return false
+			end
 			if status == 2 and hit and normal.z >= 0.5 and point.z <= origin.z then
 				if waterZ ~= nil and waterZ <= origin.z and waterZ >= point.z then
 					setWaterPosition(ped, origin.x, origin.y, waterZ)
@@ -108,11 +125,10 @@ function SpawnSurface.place(ped, isCurrent)
 						return true
 					end
 				else
-					groundMisses = groundMisses + 1
-					if groundMisses >= 2 then
-						setWaterPosition(ped, origin.x, origin.y, waterZ)
-						return true
-					end
+					-- Water detection does not prove that bridge collision above it has loaded.
+					groundMisses = 0
+					scanZ = math.max(minimumFocusZ, scanZ - focusStep)
+					focus(scanZ)
 				end
 			elseif hasGround and groundZ <= origin.z then
 				-- Дайте raycast час побачити міст або іншу локальну поверхню перед запасним запитом землі.
@@ -134,7 +150,11 @@ function SpawnSurface.place(ped, isCurrent)
 	end
 
 	local ok, result = pcall(resolve)
-	if focused then ClearFocus() end
-	if not ok then error(result) end
+	if focused then
+		ClearFocus()
+	end
+	if not ok then
+		error(result)
+	end
 	return result
 end

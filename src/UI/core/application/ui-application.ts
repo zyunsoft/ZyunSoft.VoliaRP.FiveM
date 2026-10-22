@@ -1,11 +1,18 @@
 import Alpine from 'alpinejs';
 
-import type { UiModule } from '../ui-module';
+import { NuiBridge } from '../nui-bridge';
+import { UiModuleScope } from '../ui-module-scope';
+import { hudRegions } from '../ui-hud-component-manager';
+import type { UiModule, UiModuleContext } from '../ui-module';
 import { UiKeyboardManager } from '../ui-keyboard-manager';
+import { UiHudComponentManager, type UiHudComponentDefinition } from '../ui-hud-component-manager';
 import { UiHudManager, type HudState } from '../ui-hud-manager';
 import { UiNotificationManager } from '../ui-notification-manager';
+import { UiConfirmationManager } from '../ui-confirmation-manager';
 import { UiOverlayManager, type UiHudVisibility } from '../ui-overlay-manager';
 import { UiScreenManager } from '../ui-screen-manager';
+import { uiContracts, type NuiResponse } from '../ui-contracts';
+import confirmationTemplate from './confirmation.njk?template';
 
 interface NotificationPalette {
 	accent: string;
@@ -25,41 +32,186 @@ export class UiApplication {
 
 	readonly hud = new UiHudManager();
 
+	readonly hudComponents = new UiHudComponentManager();
+
 	readonly overlays = new UiOverlayManager();
+
+	readonly confirmations = new UiConfirmationManager(this.overlays, confirmationTemplate);
 
 	readonly notifications = new UiNotificationManager();
 
 	readonly keyboard = new UiKeyboardManager();
 
-	private readonly modules = new Set<string>();
+	private readonly modules = new Map<string, { module: UiModule; scope: UiModuleScope; context: UiModuleContext; initialized: boolean }>();
+	private initialized = false;
+	private disposed = false;
+	private readonly unsubscribeScreen: () => void;
 
 	private readonly unsubscribeEscape: () => void;
 
-	constructor(modules: readonly UiModule[] = []) {
-		this.unsubscribeEscape = this.keyboard.subscribe('Escape', () => this.overlays.closeTopOnEscape(), { allowInteractiveElement: true });
+	private readonly unsubscribeScreenErrors: () => void;
 
-		for (const module of modules) {
-			this.registerModule(module);
+	private readonly unsubscribeNuiErrors: () => void;
+	private readonly unsubscribeResults: () => void;
+	private readonly feedback = new Set<string>();
+	private notifyResult(endpoint: string, response: NuiResponse): void {
+		if (response.cancelled) return;
+		const key = response.operationId ? `${response.operationId}:${response.pending ? 'pending' : 'finished'}` : undefined;
+		if (key && this.feedback.has(key)) return;
+		if (key) {
+			this.feedback.add(key);
+			if (this.feedback.size > 1024) this.feedback.delete(this.feedback.values().next().value!);
+		}
+		if (response.ok === false) {
+			const message = response.error ?? 'Не вдалося виконати дію. Спробуйте ще раз.';
+			if (response.pending) this.notifications.warning(message);
+			else this.notifications.error(message, { title: 'Помилка' });
+		} else if (response.ok === true) {
+			const message = (uiContracts.feedback as Record<string, string>)[endpoint];
+			if (message) this.notifications.success(message);
+		}
+	}
+
+	constructor(
+		modules: readonly UiModule[] = [],
+		readonly bridge: NuiBridge = new NuiBridge(),
+	) {
+		this.unsubscribeScreen = this.screens.subscribe((screen) => this.overlays.setScreen(screen?.id ?? null));
+		const reportError = (message: string): void => {
+			this.notifications.error(message, { title: 'Інтерфейс' });
+		};
+		this.unsubscribeScreenErrors = this.screens.onError(reportError);
+		this.unsubscribeNuiErrors = this.bridge.onError(reportError);
+		this.unsubscribeResults = this.bridge.onOperationResult((endpoint, response) => this.notifyResult(endpoint, response));
+		this.unsubscribeEscape = this.keyboard.subscribe('Escape', () => this.overlays.handleEscape(), {
+			allowInteractiveElement: true,
+		});
+
+		try {
+			for (const module of modules) this.registerModule(module);
+		} catch (error: unknown) {
+			this.destroy();
+			throw error;
 		}
 	}
 
 	registerModule(module: UiModule): void {
+		if (this.disposed) throw new Error('UI application is disposed.');
 		if (this.modules.has(module.id)) {
 			throw new Error(`UI module '${module.id}' is already registered.`);
 		}
 
-		module.register({
-			screens: this.screens,
-			overlays: this.overlays,
-			notifications: this.notifications,
-			keyboard: this.keyboard,
-		});
-		this.modules.add(module.id);
+		const application = this;
+		const scope = new UiModuleScope((message) => this.notifications.error(message, { title: 'Інтерфейс' }));
+		const own = <T extends () => void>(dispose: T): T => scope.own(dispose);
+		const screens = this.screens;
+		try {
+			const context: UiModuleContext = {
+				scope,
+				hudComponents: { register: (definition) => own(this.hudComponents.register(definition)) },
+				screens: {
+					register: (definition) => own(screens.register(definition)),
+					get current() {
+						return screens.current;
+					},
+					get actionPending() {
+						return screens.actionPending;
+					},
+					beginAction: () => screens.beginAction(),
+					finishAction: () => screens.finishAction(),
+				},
+				overlays: {
+					register: (definition) => own(this.overlays.register(definition)),
+					subscribe: (listener) => own(this.overlays.subscribe(listener)),
+					open: (id, data) => this.overlays.open(id, data),
+					toggle: (id, data) => this.overlays.toggle(id, data),
+					closeByDefinition: (id) => this.overlays.closeByDefinition(id),
+					get current() {
+						return application.overlays.current;
+					},
+				},
+				confirmations: this.confirmations,
+				notifications: this.notifications,
+				keyboard: { subscribe: (key, handler, options) => own(this.keyboard.subscribe(key, handler, options)) },
+				nui: {
+					isGame: this.bridge.isGame,
+					post: async <T extends object = NuiResponse>(endpoint: string, payload?: unknown, signal?: AbortSignal) => {
+						const response = await this.bridge.post<T>(endpoint, payload, signal ?? scope.controller.signal);
+						this.notifyResult(endpoint, response);
+						return response;
+					},
+					on: (type, handler) => own(this.bridge.on(type, handler)),
+				},
+				data: (name, provider) => {
+					let factory: (() => object) | undefined = provider;
+					Alpine.data(name, () => factory?.() ?? {});
+					own(() => {
+						factory = undefined;
+					});
+				},
+				store: (name, value) => {
+					Alpine.store(name, value);
+					const instance = Alpine.store(name);
+					own(() => {
+						void Alpine.nextTick(() => {
+							if (Alpine.store(name) === instance) Alpine.store(name, {});
+						});
+					});
+				},
+			};
+			module.register(context);
+			this.modules.set(module.id, { module, scope, context, initialized: this.initialized });
+			if (this.initialized) module.initialize?.(context);
+		} catch (error: unknown) {
+			this.modules.delete(module.id);
+			scope.destroy();
+			throw error;
+		}
+	}
+
+	initialize(): void {
+		if (this.disposed) throw new Error('UI application is disposed.');
+		if (this.initialized) return;
+		this.initialized = true;
+		try {
+			for (const entry of this.modules.values()) {
+				if (entry.initialized) continue;
+				entry.initialized = true;
+				entry.module.initialize?.(entry.context);
+			}
+		} catch (error: unknown) {
+			this.destroy();
+			throw error;
+		}
+	}
+
+	unregisterModule(id: string): void {
+		const entry = this.modules.get(id);
+		if (entry === undefined) return;
+		this.modules.delete(id);
+		entry.scope.destroy();
+	}
+
+	get interactionState(): { focus: boolean; hideRadar: boolean } {
+		const overlays = this.overlays.runtimeState;
+		return {
+			focus: overlays.focus,
+			hideRadar: overlays.hideRadar,
+		};
 	}
 
 	destroy(): void {
+		if (this.disposed) return;
+		this.disposed = true;
+		for (const id of [...this.modules.keys()].reverse()) this.unregisterModule(id);
+		this.unsubscribeScreen();
 		this.unsubscribeEscape();
+		this.unsubscribeScreenErrors();
+		this.unsubscribeNuiErrors();
+		this.unsubscribeResults();
 		this.keyboard.destroy();
+		this.confirmations.destroy();
+		this.notifications.clear();
 	}
 
 	createController(): UiApplicationController {
@@ -71,6 +223,13 @@ export class UiApplicationController {
 	screenActionPending = false;
 
 	hud: HudState;
+
+	hudComponents: readonly UiHudComponentDefinition[] = [];
+	readonly hudRegions = hudRegions;
+
+	componentsIn(region: string): readonly UiHudComponentDefinition[] {
+		return this.hudComponents.filter((component) => component.region === region);
+	}
 
 	overlays: ReturnType<UiOverlayManager['snapshot']> = [];
 
@@ -86,6 +245,8 @@ export class UiApplicationController {
 
 	private unsubscribeHud?: () => void;
 
+	private unsubscribeHudComponents?: () => void;
+
 	private unsubscribeOverlays?: () => void;
 
 	private unsubscribeNotifications?: () => void;
@@ -93,6 +254,7 @@ export class UiApplicationController {
 	constructor(application: UiApplication) {
 		this.application = application;
 		this.hud = application.hud.snapshot();
+		this.hudComponents = [...application.hudComponents.snapshot()];
 		this.overlays = [...application.overlays.snapshot()];
 		this.hudVisibility = application.overlays.runtimeState.hudVisibility;
 		this.notifications = [...application.notifications.snapshot()];
@@ -105,6 +267,9 @@ export class UiApplicationController {
 		});
 		this.unsubscribeHud = this.application.hud.subscribe((state) => {
 			this.hud = state;
+		});
+		this.unsubscribeHudComponents = this.application.hudComponents.subscribe((components) => {
+			this.hudComponents = [...components];
 		});
 		this.unsubscribeOverlays = this.application.overlays.subscribe((overlays) => {
 			this.overlays = [...overlays];
@@ -119,12 +284,17 @@ export class UiApplicationController {
 	destroy(): void {
 		this.unsubscribeScreen?.();
 		this.unsubscribeHud?.();
+		this.unsubscribeHudComponents?.();
 		this.unsubscribeOverlays?.();
 		this.unsubscribeNotifications?.();
 	}
 
 	closeOverlay(instanceId?: string): void {
 		this.application.overlays.close(instanceId);
+	}
+
+	resolveConfirmation(instanceId: string, confirmed: boolean): void {
+		this.application.confirmations.resolve(instanceId, confirmed);
 	}
 
 	dismissNotification(id: string): void {

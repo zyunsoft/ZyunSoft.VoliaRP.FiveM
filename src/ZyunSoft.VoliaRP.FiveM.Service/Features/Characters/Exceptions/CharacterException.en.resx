@@ -15,4 +15,5 @@
   <data name="CharacterNotFound" xml:space="preserve"><value>The character was not found.</value></data>
   <data name="CharacterStarterOutfitInvalid" xml:space="preserve"><value>Choose a starter outfit for the character gender.</value></data>
   <data name="CharacterOutfitGenderInvalid" xml:space="preserve"><value>The outfit contains clothing not intended for this character's gender.</value></data>
+  <data name="CharacterCreationCommandInvalid" xml:space="preserve"><value>Invalid or reused character save command identifier.</value></data>
 </root>

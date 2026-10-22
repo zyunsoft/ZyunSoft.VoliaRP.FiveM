@@ -19,10 +19,7 @@ env.Volia.World = {
 		AlertTypes = { RED = 'red', YELLOW = 'yellow', NONE = 'none' },
 	},
 }
-env.Volia.Player.Settings = {
-	UpdateEvent = 'volia:user-settings:update',
-	UpdatedEvent = 'volia:user-settings:updated',
-}
+
 env.RegisterNUICallback = function(name, callback)
 	nuiCallbacks[name] = callback
 end
@@ -41,6 +38,14 @@ env.TriggerEvent = function(eventName, ...)
 	runtime.emit(eventName, 0, ...)
 end
 
+local requests={}
+env.Volia.UI = env.Volia.UI or {}
+env.Volia.UI.requestServer=function(name, data, callback)
+ assert(name=='user-setting-update')
+ requests[#requests+1]={data=data,callback=callback}
+end
+runtime.load('shared/player/settings.lua')
+runtime.load('client/features/player/user-settings.lua')
 runtime.load('client/features/synchronization/air-alert.lua')
 runtime.advance(1)
 
@@ -49,7 +54,7 @@ local locationStateKey = 'air-alerts:Львів'
 local updatedEvent = airAlert.LocationListUpdatedEvent
 local selectionResponse
 
-assert(runtime.sent[1].event == airAlert.LocationListRequestEvent)
+assert(runtime.sent[2].event == airAlert.LocationListRequestEvent)
 assert(airAlert.getSelectedLocationName() == nil)
 assert(airAlert.getSelectedAlertType() == nil)
 
@@ -66,12 +71,10 @@ assert(sentNuiMessages[#sentNuiMessages].payload.selectedLocationName == nil)
 nuiCallbacks['air-alert-location-select']({ locationName = 'Львів' }, function(response)
 	selectionResponse = response
 end)
-local firstRequest = runtime.sent[#runtime.sent]
-assert(firstRequest.event == env.Volia.Player.Settings.UpdateEvent)
-assert(firstRequest.args[1].settingName == 'airAlertLocationName')
-assert(firstRequest.args[1].value == 'Львів')
-runtime.emit(env.Volia.Player.Settings.UpdatedEvent, 1, {
-	requestId = firstRequest.args[1].requestId,
+local firstRequest = requests[#requests]
+assert(firstRequest.data.settingName == 'airAlertLocationName')
+assert(firstRequest.data.value == 'Львів')
+firstRequest.callback({
 	settingName = 'airAlertLocationName',
 	ok = true,
 	settings = { airAlertLocationName = 'Львів' },
@@ -88,9 +91,8 @@ assert(airAlert.getSelectedAlertType() == 'red')
 nuiCallbacks['air-alert-location-select']({ locationName = 'Київ' }, function(response)
 	selectionResponse = response
 end)
-local secondRequest = runtime.sent[#runtime.sent]
-runtime.emit(env.Volia.Player.Settings.UpdatedEvent, 1, {
-	requestId = secondRequest.args[1].requestId,
+local secondRequest = requests[#requests]
+secondRequest.callback({
 	settingName = 'airAlertLocationName',
 	ok = true,
 	settings = { airAlertLocationName = 'Київ' },
@@ -105,10 +107,9 @@ assert(airAlert.getSelectedAlertType() == 'none')
 nuiCallbacks['air-alert-location-select']({ locationName = '' }, function(response)
 	selectionResponse = response
 end)
-local thirdRequest = runtime.sent[#runtime.sent]
-assert(thirdRequest.args[1].value == nil and thirdRequest.args[1].valueIsNull == true)
-runtime.emit(env.Volia.Player.Settings.UpdatedEvent, 1, {
-	requestId = thirdRequest.args[1].requestId,
+local thirdRequest = requests[#requests]
+assert(thirdRequest.data.value == nil and thirdRequest.data.valueIsNull == true)
+thirdRequest.callback({
 	settingName = 'airAlertLocationName',
 	ok = true,
 	settings = { airAlertLocationName = env.json.null },

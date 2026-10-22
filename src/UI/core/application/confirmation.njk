@@ -1,0 +1,112 @@
+<section
+	class='
+		grid
+		w-[min(500px,calc(100vw-2rem))]
+		gap-5
+		rounded-2xl
+		border
+		border-white/12
+		bg-[#081321]/96
+		p-6
+		shadow-2xl
+		backdrop-blur-xl
+		max-[600px]:gap-4
+		max-[600px]:p-5
+	'
+	role='dialog'
+	aria-modal='true'
+	aria-labelledby='ui-confirmation-title'
+	aria-describedby='ui-confirmation-message'
+>
+	<div class='flex min-w-0 items-start gap-4'>
+		<div
+			class='grid size-12 shrink-0 place-items-center rounded-xl border border-volia/25 bg-volia/10 text-volia'
+			:class='overlay.data.tone === "danger" ? "border-red-400/25 bg-red-400/10 text-red-300" : ""'
+			aria-hidden='true'
+		>
+			<iconify-icon
+				:icon='overlay.data.tone === "danger" ? "lucide:triangle-alert" : "lucide:circle-help"'
+				width='22'
+				height='22'
+			></iconify-icon>
+		</div>
+		<div class='grid min-w-0 flex-1 gap-2 pt-0.5'>
+			<h2 id='ui-confirmation-title' class='m-0 font-display text-2xl font-bold leading-tight text-white' x-text='overlay.data.title'></h2>
+			<p id='ui-confirmation-message' class='m-0 text-base leading-relaxed text-slate-300' x-text='overlay.data.message'></p>
+		</div>
+	</div>
+
+	<div class='flex flex-wrap items-center justify-end gap-3 border-t border-white/10 pt-4'>
+		<button
+			class='
+				inline-flex
+				items-center
+				justify-center
+				gap-2
+				min-h-11
+				min-w-32
+				cursor-pointer
+				rounded-lg
+				border
+				border-white/15
+				bg-white/[.04]
+				px-4
+				font-semibold
+				text-slate-200
+				transition-colors
+				hover:border-white/30
+				hover:bg-white/[.08]
+				focus-visible:outline-2
+				focus-visible:outline-offset-2
+				focus-visible:outline-white/70
+			'
+			type='button'
+			data-ui-autofocus
+			x-on:click='resolveConfirmation(overlay.instanceId, false)'
+			:aria-label='overlay.data.cancelLabel || "Скасувати"'
+		>
+			<kbd class='rounded-md border border-white/15 bg-white/[.04] px-2 py-1 text-xs font-bold text-slate-300' title='Клавіша Escape'>
+				ESC
+			</kbd>
+			<span x-text='overlay.data.cancelLabel || "Скасувати"'></span>
+		</button>
+		<button
+			class='
+				inline-flex
+				items-center
+				justify-center
+				gap-2
+				min-h-11
+				min-w-32
+				cursor-pointer
+				rounded-lg
+				border
+				border-volia/70
+				bg-volia/15
+				px-4
+				font-bold
+				text-volia
+				transition-colors
+				hover:bg-volia/25
+				focus-visible:outline-2
+				focus-visible:outline-offset-2
+				focus-visible:outline-volia
+			'
+			:class='overlay.data.tone === "danger" ? "border-red-400/60 bg-red-400/10 text-red-200 hover:bg-red-400/20 focus-visible:outline-red-300" : ""'
+			type='button'
+			x-on:click='resolveConfirmation(overlay.instanceId, true)'
+			x-on:keydown='if ($event.key === "Enter") { $event.preventDefault(); resolveConfirmation(overlay.instanceId, true) }'
+			:aria-label='overlay.data.confirmLabel || "Підтвердити"'
+		>
+			<span x-text='overlay.data.confirmLabel || "Підтвердити"'></span>
+			<iconify-icon
+				class='shrink-0'
+				icon='icon-park-outline:enter-key'
+				width='20'
+				height='20'
+				title='Клавіша Enter'
+				aria-hidden='true'
+			></iconify-icon>
+		</button>
+	</div>
+</section>

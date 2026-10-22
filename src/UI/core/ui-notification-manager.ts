@@ -37,7 +37,6 @@ export class UiNotificationManager {
 		const duplicate = this.snapshot().find(
 			(notification) =>
 				notification.type === input.type &&
-				notification.title === input.title &&
 				notification.message === input.message &&
 				notification.action === undefined &&
 				input.action === undefined,

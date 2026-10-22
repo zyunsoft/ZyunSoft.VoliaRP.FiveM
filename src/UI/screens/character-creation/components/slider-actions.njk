@@ -7,9 +7,9 @@
 			cursor-pointer
 			place-items-center
 			rounded-md
+			bg-transparent
 			text-slate-400
 			transition-colors
-			hover:bg-white/5
 			hover:text-volia
 			focus-visible:outline-2
 			focus-visible:outline-volia
@@ -25,14 +25,10 @@
 {% endmacro %}
 
 {% macro sliderArrowButtons(field) %}
-	<span
-		class='pointer-events-none absolute inset-0 flex items-center justify-between transition-colors'
-		:class='focusedSliderField === {{ field }} ? "text-volia" : "text-slate-500"'
-	>
+	<span class='ui-appearance-slider-actions' :class='focusedSliderField === {{ field }} ? "text-volia" : "text-slate-500"'>
 		{% for direction in [-1, 1] %}
 			<button
 				class='
-					pointer-events-auto
 					grid
 					size-5
 					cursor-pointer

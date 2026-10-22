@@ -10,3 +10,6 @@ NuGet.config
 .env.local
 
 fivem/
+
+/test-results/
+/playwright-report/

@@ -11,8 +11,13 @@
 		"ui:service:build": "vite build --mode service",
 		"ui:service:typecheck": "tsc --project .config/tsconfig.ui.service.json",
 		"ui:build": "yarn ui:client:build && yarn ui:service:build",
-		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\"",
-		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\""
+		"ui:format": "prettier --write package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\" playwright.config.ts \"tests/ui/**/*.ts\" \"tests/browser/**/*.ts\" \"tools/tests/*.{cjs,mjs}\" txData/server/resources/volia/shared/ui/contracts.json txData/server/resources/volia/shared/player/chat-message-types.json txData/server/resources/volia/server/core/ui/request-fingerprint.js",
+		"ui:format:check": "prettier --check package.json frontend.targets.ts vite.config.ts tsconfig.json .config/tsconfig.ui.client.json .config/tsconfig.ui.service.json postcss.config.mjs .prettierrc.json .yarnrc.yml \"src/UI/**/*.{html,css,ts,d.ts,njk}\" \"src/**/Razor/**/*.{html,css,ts,d.ts}\" \"!src/**/Razor/wwwroot/**\" playwright.config.ts \"tests/ui/**/*.ts\" \"tests/browser/**/*.ts\" \"tools/tests/*.{cjs,mjs}\" txData/server/resources/volia/shared/ui/contracts.json txData/server/resources/volia/shared/player/chat-message-types.json txData/server/resources/volia/server/core/ui/request-fingerprint.js",
+		"test:ui": "tsx --test tests/ui/*.test.ts",
+		"test:contracts": "node tools/tests/ui-contracts.cjs",
+		"test:lua": "node tools/tests/run-lua.mjs",
+		"test:browser": "playwright test",
+		"test:controllers": "node tools/tests/character-creation.cjs && node tools/tests/photo-studio.cjs"
 	},
 	"dependencies": {
 		"@alpinejs/mask": "^3.17.4",
@@ -25,6 +30,7 @@
 	"devDependencies": {
 		"@csstools/postcss-color-mix-function": "^4.0.15",
 		"@csstools/postcss-oklab-function": "^5.0.15",
+		"@playwright/test": "^1.64.1",
 		"@tailwindcss/vite": "^4.3.3",
 		"@types/alpinejs": "^3.17.0",
 		"@types/alpinejs__mask": "^3",
@@ -34,6 +40,7 @@
 		"@types/node": "^26.6.5",
 		"@types/nunjucks": "^3.2.6",
 		"autoprefixer": "^10.6.1",
+		"fengari-node-cli": "^0.1.0",
 		"html-minifier-terser": "^7.2.0",
 		"nunjucks": "^3.2.4",
 		"postcss": "^8.5.30",
@@ -42,6 +49,7 @@
 		"prettier-plugin-nunjucks": "^0.2.3",
 		"prettier-plugin-tailwindcss": "^0.8.1",
 		"tailwindcss": "^4.3.3",
+		"tsx": "^4.23.15",
 		"typescript": "^7.0.2",
 		"vite": "^8.3.4",
 		"vite-plugin-html": "^3.2.2"

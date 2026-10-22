@@ -69,18 +69,12 @@
 										cursor-pointer
 										overflow-hidden
 										rounded-xl
-										border
-										border-white/15
-										aria-pressed:border-volia
-										aria-pressed:ring-1
-										aria-pressed:ring-volia
+										ui-appearance-picker-option
 										bg-white/5
-										p-2
+										p-0
 										text-slate-100
-										transition-colors
 										focus-visible:outline-2
 										focus-visible:outline-offset-2
-										focus-visible:outline-white/70
 									'
 									type='button'
 									:aria-pressed='selectedHeritage(ancestor.value)'
@@ -93,7 +87,7 @@
 									x-on:click='selectHeritage(ancestor.value)'
 								>
 									{{ heritagePortrait('ancestor') }}
-									<span class='mt-2 block truncate text-base font-semibold' x-text='ancestor.label'></span>
+									<span class='block truncate px-2 pb-2 text-base font-semibold' x-text='ancestor.label'></span>
 									<span
 										class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
 										x-show='selectedHeritage(ancestor.value)'

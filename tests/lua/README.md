@@ -1,31 +1,19 @@
 # Перевірки життєвого циклу Volia
 
-Запуск із кореня репозиторію з Lua 5.3/5.4:
+Після `yarn install --immutable` запустіть із кореня репозиторію:
 
 ```sh
-lua tests/lua/volia.spec.lua
+yarn test:lua
 ```
 
-Альтернатива без встановленого Lua:
+Вибрані сценарії:
 
 ```sh
-npx --yes --package fengari-node-cli fengari tests/lua/volia.spec.lua
+node tools/tests/run-lua.mjs tests/lua/volia.spec.lua tests/lua/air-alert-sync.spec.lua
 ```
 
-Окремі перевірки синхронізації та спавну можна запустити так:
+Runner готує fixture з реального shared JSON-контракту, перевіряє синтаксис усіх Lua-модулів і запускає сценарії у Fengari. Lua-помилки в stderr завершують перевірку невдало навіть тоді, коли CLI повертає код 0.
 
-```sh
-npx --yes --package fengari-node-cli fengari tests/lua/air-alert-sync.spec.lua
-npx --yes --package fengari-node-cli fengari tests/lua/air-alert-client.spec.lua
-npx --yes --package fengari-node-cli fengari tests/lua/spawn-surface.spec.lua
-```
+Перевіряються актуальні connection/session, NUI callback та screen lifecycle, user settings, state bag підписки, повторні запити синхронізації й безпечний пошук поверхні. Застарілі phase/environment/spawn модулі більше не завантажуються тестами.
 
-Перевірки виконують справжні Lua-файли ресурсу з підміненою мережею,
-таймерами, станами й native-функціями. Охоплюють синхронізацію повітряних
-тривог і налаштувань користувача, повторні запити погоди, HTTP-таймаути,
-перенесення tempID, повторну ініціалізацію, готовність оточення та скасування
-спавну, а також пошук поверхні й очищення streaming focus.
-Живий сервер не запускається й не перезапускається.
-
-Ігрова перевірка все одно потрібна: OneSync, реплікація state bags,
-завантаження моделей та реальні callback `spawnmanager` тут моделюються.
+OneSync, реальна реплікація, завантаження GTA-моделей і фізика перевіряються окремо у грі. Повна карта модулів та команд перевірки — у `docs/hud-architecture.md`.

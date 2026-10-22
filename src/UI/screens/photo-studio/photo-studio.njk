@@ -184,7 +184,12 @@
 										x-on:change='updateScenarioGender(item.id,Number($event.target.value))'
 									>
 										<option value='1'>Чоловік</option>
-										<option value='2' :disabled='!scenarioDefinitions.find(definition => definition.id === item.definitionId)?.genderOptions?.includes(2)'>Жінка</option>
+										<option
+											value='2'
+											:disabled='!scenarioDefinitions.find(definition => definition.id === item.definitionId)?.genderOptions?.includes(2)'
+										>
+											Жінка
+										</option>
 									</select>
 								</label>
 							</article>

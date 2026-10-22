@@ -1,3 +1,4 @@
+import './character-creation.css';
 import Alpine from 'alpinejs';
 import starterOutfitCatalog from '../../../../txData/server/resources/volia/shared/player/starter-outfits.json';
 
@@ -18,10 +19,16 @@ interface CharacterCreationPayload {
 interface AppearanceCatalogOption {
 	value: string;
 	label: string;
+	kind: 'standard' | 'custom';
 	collection?: string;
 	legacyValue?: string;
 	aliases?: string[];
 	isDefault?: boolean;
+}
+
+interface AppearanceStylePickerGroup {
+	catalog: string;
+	control: AppearanceControl;
 }
 
 type AppearanceColorPalette = 'hair' | 'makeup' | 'eyes';
@@ -41,6 +48,8 @@ interface AppearanceEyeColorOption {
 type AppearanceColorSample = AppearanceColorOption | AppearanceEyeColorOption;
 
 const eyeColors: AppearanceEyeColorOption[] = Array.from({ length: 32 }, (_, value) => ({ value, spriteIndex: value }));
+const stylePickerPageSize = 20;
+const eyeColorPickerPageSize = 12;
 const defaultCharacterNames: Record<number, { firstName: string; lastName: string }> = {
 	1: { firstName: 'Тарас', lastName: 'Шевченко' },
 	2: { firstName: 'Леся', lastName: 'Українка' },
@@ -49,12 +58,14 @@ const defaultCharacterNames: Record<number, { firstName: string; lastName: strin
 interface AppearanceColorPicker {
 	field: string;
 	label: string;
+	section?: string;
 	palette: AppearanceColorPalette;
 }
 
 interface AppearanceControl {
 	field: string;
 	label: string;
+	pickerLabel?: string;
 	shortLabel?: string;
 	min: number;
 	max: number;
@@ -67,12 +78,14 @@ interface AppearanceControl {
 	maleOnly?: boolean;
 	defaultValue?: number;
 	opacityField?: string;
+	compact?: boolean;
 }
 
 interface AppearanceStyleGroup {
 	variant: AppearanceControl;
 	colors: AppearanceControl[];
 	intensity?: AppearanceControl;
+	compact: boolean;
 }
 
 interface AppearanceSection {
@@ -85,6 +98,7 @@ interface AppearanceSection {
 interface AppearanceCategory {
 	id: string;
 	layout?: 'styles';
+	styleDensity?: 'compact' | 'default';
 	cameraFocus: 'face' | 'torso';
 	label: string;
 	icon: string;
@@ -126,7 +140,16 @@ const faceFeatureControls: AppearanceControl[] = [
 	{ field: 'appearanceEyebrowHeight', label: 'Висота надбрів’я', min: -1, max: 1, step: 0.01, section: 'Надбрів’я' },
 	{ field: 'appearanceEyebrowDepth', label: 'Глибина надбрів’я', min: -1, max: 1, step: 0.01, section: 'Надбрів’я' },
 	{ field: 'appearanceEyes', label: 'Форма очей', min: -1, max: 1, step: 0.01, section: 'Очі', colorField: 'appearanceEyeColorCode' },
-	{ field: 'appearanceEyeColorCode', label: 'Колір очей', min: 0, max: 31, step: 1, colorPalette: 'eyes', section: 'Очі' },
+	{
+		field: 'appearanceEyeColorCode',
+		label: 'Колір очей',
+		pickerLabel: 'Колір',
+		min: 0,
+		max: 31,
+		step: 1,
+		colorPalette: 'eyes',
+		section: 'Очі',
+	},
 	{ field: 'appearanceNoseWidth', label: 'Ширина носа', min: -1, max: 1, step: 0.01, section: 'Ніс' },
 	{ field: 'appearanceNosePeakHeight', label: 'Висота кінчика носа', min: -1, max: 1, step: 0.01, section: 'Ніс' },
 	{ field: 'appearanceNosePeakLength', label: 'Довжина носа', min: -1, max: 1, step: 0.01, section: 'Ніс' },
@@ -175,6 +198,7 @@ const categories: AppearanceCategory[] = [
 				...catalogControl('appearanceSkinAgeingCode', 'Вікові лінії', 'skinAgeing'),
 				section: 'Вікові зміни',
 				opacityField: 'appearanceSkinAgeingOpacity',
+				compact: true,
 			},
 			{ field: 'appearanceSkinAgeingOpacity', label: 'Виразність', min: 0, max: 1, step: 0.01, section: 'Вікові зміни', defaultValue: 1 },
 			...faceFeatureControls,
@@ -183,8 +207,9 @@ const categories: AppearanceCategory[] = [
 	{
 		id: 'grooming',
 		layout: 'styles',
+		styleDensity: 'compact',
 		cameraFocus: 'face',
-		label: 'Рослинність',
+		label: 'Волосся',
 		icon: 'lucide:scissors',
 		controls: [
 			{ ...catalogControl('appearanceHairCode', 'Зачіска', 'hair'), section: 'Зачіска' },
@@ -210,7 +235,6 @@ const categories: AppearanceCategory[] = [
 			},
 			...colorLayerControls('appearanceEyebrows', 'Брови', 'eyebrows', 'Брови'),
 			...colorLayerControls('appearanceBeard', 'Борода', 'beard', 'Борода', true),
-			...colorLayerControls('appearanceChestHair', 'Волосся на грудях', 'chestHair', 'Волосся на грудях', true),
 		],
 	},
 	{
@@ -230,8 +254,18 @@ const categories: AppearanceCategory[] = [
 ];
 
 const controlsByField = new Map(categories.flatMap((category) => category.controls).map((control) => [control.field, control]));
+const appearanceStylePickerGroups: AppearanceStylePickerGroup[] = [];
+for (const control of categories.flatMap((category) => category.controls)) {
+	if (!control.catalog || appearanceStylePickerGroups.some((group) => group.catalog === control.catalog)) continue;
+	appearanceStylePickerGroups.push({ catalog: control.catalog, control });
+}
 
 class CharacterCreationController {
+	private readonly requests = new AbortController();
+	private post<T extends object = import('../../core/ui-contracts').NuiResponse>(endpoint: string, payload: unknown = {}) {
+		return this.context.nui.post<T>(endpoint, payload, this.requests.signal);
+	}
+
 	get categories(): AppearanceCategory[] {
 		return categories.filter((category) => category.id !== 'outfits' || this.mode === 'create');
 	}
@@ -249,7 +283,7 @@ class CharacterCreationController {
 	}
 	previewOutfit(frame = false): void {
 		if (frame && this.activeCategoryId === 'outfits') this.cameraControls.rememberFocus('torso');
-		void postNui('character-creation-outfit-preview', {
+		void this.post('character-creation-outfit-preview', {
 			visible: this.activeCategoryId === 'outfits' || this.activeCategoryId === 'identity',
 			code: this.selectedOutfit.code,
 			useEquipped: this.mode === 'edit',
@@ -268,6 +302,7 @@ class CharacterCreationController {
 	collapsedSections: Record<string, boolean> = {};
 	focusedSliderField: string | null = null;
 	finishing = false;
+	confirming = false;
 	identitySubmitted = false;
 	hoveredPickerOption: string | null = null;
 	gender = 1;
@@ -282,7 +317,11 @@ class CharacterCreationController {
 	appearance: Record<string, number | string> = {};
 	catalogs: Record<string, AppearanceCatalogOption[]> = {};
 	colorPalettes: Record<AppearanceColorPalette, AppearanceColorSample[]> = { hair: [], makeup: [], eyes: eyeColors };
+	eyeColorPickerPage = 0;
 	stylePickerControl: AppearanceControl | null = null;
+	readonly stylePickerGroups = appearanceStylePickerGroups;
+	loadedStylePickerCatalogs: Record<string, boolean> = {};
+	stylePickerPages: Record<string, number> = {};
 	private colorPickerPalette: AppearanceColorPalette = 'eyes';
 	private pickerOpener: HTMLElement | null = null;
 	private picker: { kind: 'color'; color: AppearanceColorPicker } | { kind: 'style' | 'heritage'; control: AppearanceControl } | null =
@@ -308,22 +347,22 @@ class CharacterCreationController {
 	private readonly pendingAppearanceValues = new Map<string, number | string>();
 	private appearanceFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
-	constructor(private readonly context: UiModuleContext) {
+	constructor(private readonly context: Pick<UiModuleContext, 'nui' | 'notifications' | 'confirmations'>) {
 		this.cameraControls = new CameraControls({
 			initialFocus: 'face',
 			focusCycle: ['face', 'torso'],
 			canControl: () => this.picker === null,
 			onFocus: (focus) => {
-				void postNui('preview-camera-focus', { owner: 'character-creation', focus });
+				void this.post('preview-camera-focus', { owner: 'character-creation', focus });
 			},
 			onOrbit: (deltaX, deltaY) => {
-				void postNui('preview-camera-orbit', { owner: 'character-creation', deltaX, deltaY });
+				void this.post('preview-camera-orbit', { owner: 'character-creation', deltaX, deltaY });
 			},
 			onZoom: (delta) => {
-				void postNui('preview-camera-zoom', { owner: 'character-creation', delta });
+				void this.post('preview-camera-zoom', { owner: 'character-creation', delta });
 			},
 			onReset: () => {
-				void postNui('preview-camera-reset', { owner: 'character-creation' });
+				void this.post('preview-camera-reset', { owner: 'character-creation' });
 			},
 		});
 	}
@@ -414,6 +453,7 @@ class CharacterCreationController {
 						variant,
 						colors: item.controls.filter((control) => control.colorPalette !== undefined),
 						intensity: item.controls.find((control) => control.field === variant.opacityField),
+						compact: variant.compact ?? category.styleDensity === 'compact',
 					};
 				}
 			}
@@ -448,7 +488,18 @@ class CharacterCreationController {
 	}
 
 	get activeColorOptions(): AppearanceColorSample[] {
-		return this.colorPalettes[this.colorPickerPalette];
+		const options = this.colorPalettes[this.colorPickerPalette];
+		if (this.colorPickerPalette !== 'eyes') return options;
+		const start = this.eyeColorPickerPage * eyeColorPickerPageSize;
+		return options.slice(start, start + eyeColorPickerPageSize);
+	}
+
+	eyeColorPageCount(): number {
+		return Math.max(1, Math.ceil(this.colorPalettes.eyes.length / eyeColorPickerPageSize));
+	}
+
+	changeEyeColorPage(direction: -1 | 1): void {
+		this.eyeColorPickerPage = Math.max(0, Math.min(this.eyeColorPickerPage + direction, this.eyeColorPageCount() - 1));
 	}
 
 	applyState(payload: CharacterCreationPayload): void {
@@ -511,6 +562,26 @@ class CharacterCreationController {
 		return this.stylePickerControl === null ? [] : this.catalogOptions(this.stylePickerControl);
 	}
 
+	stylePage(control: AppearanceControl): number {
+		if (control.catalog === undefined) return 0;
+		const lastPage = this.stylePageCount(control) - 1;
+		return Math.max(0, Math.min(this.stylePickerPages[control.catalog] ?? 0, lastPage));
+	}
+
+	stylePageCount(control: AppearanceControl): number {
+		return Math.max(1, Math.ceil(this.catalogOptions(control).length / stylePickerPageSize));
+	}
+
+	stylePageOptions(control: AppearanceControl): AppearanceCatalogOption[] {
+		const start = this.stylePage(control) * stylePickerPageSize;
+		return this.catalogOptions(control).slice(start, start + stylePickerPageSize);
+	}
+
+	changeStylePage(control: AppearanceControl, direction: -1 | 1): void {
+		if (control.catalog === undefined) return;
+		this.stylePickerPages[control.catalog] = Math.max(0, Math.min(this.stylePage(control) + direction, this.stylePageCount(control) - 1));
+	}
+
 	catalogLabel(control: AppearanceControl): string {
 		return this.catalogOptions(control).find((option) => option.value === this.catalogValue(control.field))?.label ?? 'Обрати варіант';
 	}
@@ -536,7 +607,6 @@ class CharacterCreationController {
 			hair: 'lucide:scissors',
 			eyebrows: 'lucide:eye',
 			beard: 'lucide:user-round',
-			chestHair: 'lucide:shirt',
 			skinAgeing: 'lucide:clock',
 		};
 		return icons[control.catalog ?? ''] ?? 'lucide:user-round';
@@ -544,15 +614,20 @@ class CharacterCreationController {
 
 	stylePreview(control: AppearanceControl, value: string): AppearancePreviewFrame | null {
 		if (control.catalog === undefined) return null;
-		const code = value === 'base' && control.catalog === 'hair'
-			? this.catalogOptions(control).find((option) => option.isDefault)?.value ?? value
-			: value;
+		const code =
+			value === 'base' && control.catalog === 'hair'
+				? (this.catalogOptions(control).find((option) => option.isDefault)?.value ?? value)
+				: value;
 		return getAppearancePreview(this.gender === 2 ? 2 : 1, control.catalog, code);
 	}
 
 	openStylePicker(control: AppearanceControl): void {
 		if (control.catalog === undefined || this.catalogOptions(control).length === 0) return;
 		this.beginPicker();
+		const options = this.catalogOptions(control);
+		const selectedIndex = options.findIndex((option) => option.value === this.catalogValue(control.field));
+		this.stylePickerPages[control.catalog] = selectedIndex < 0 ? 0 : Math.floor(selectedIndex / stylePickerPageSize);
+		this.loadedStylePickerCatalogs[control.catalog] = true;
 		this.stylePickerControl = control;
 		this.picker = { kind: 'style', control };
 		this.focusPickerSelection('style');
@@ -564,8 +639,8 @@ class CharacterCreationController {
 		this.closePicker();
 	}
 
-	selectedStyle(value: string): boolean {
-		return this.activeStylePicker !== null && this.catalogValue(this.activeStylePicker.field) === value;
+	selectedStyle(value: string, catalog: string): boolean {
+		return this.activeStylePicker?.catalog === catalog && this.catalogValue(this.activeStylePicker.field) === value;
 	}
 
 	setPickerHover(key: string): void {
@@ -689,11 +764,17 @@ class CharacterCreationController {
 		if (control.colorPalette === undefined || this.colorPalettes[control.colorPalette].length === 0) return;
 		this.beginPicker();
 		this.colorPickerPalette = control.colorPalette;
+		const selectedIndex = this.colorPalettes[control.colorPalette].findIndex(
+			(color) => color.value === Number(this.appearance[control.field] ?? 0),
+		);
+		this.eyeColorPickerPage =
+			control.colorPalette === 'eyes' && selectedIndex >= 0 ? Math.floor(selectedIndex / eyeColorPickerPageSize) : 0;
 		this.picker = {
 			kind: 'color',
 			color: {
 				field: control.field,
-				label: control.label,
+				label: control.pickerLabel ?? control.label,
+				section: control.section,
 				palette: control.colorPalette,
 			},
 		};
@@ -779,21 +860,13 @@ class CharacterCreationController {
 		if (this.pendingAppearanceValues.size === 0) return;
 		const values = Object.fromEntries(this.pendingAppearanceValues);
 		this.pendingAppearanceValues.clear();
-		await postNui('character-creation-appearance-preview', { values });
+		await this.post('character-creation-appearance-preview', { values });
 	}
 
 	private loadCatalogs(): void {
-		if (typeof GetParentResourceName !== 'function') return;
+		if (!this.context.nui.isGame) return;
 		const requestId = ++this.catalogRequestId;
-		void fetch(`https://${GetParentResourceName()}/character-creation-catalogs`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ gender: this.gender }),
-		})
-			.then((response) => {
-				if (!response.ok) throw new Error('Catalog request failed');
-				return response.json() as Promise<Record<string, unknown>>;
-			})
+		void this.post<Record<string, unknown>>('character-creation-catalogs', { gender: this.gender })
 			.then((response) => {
 				if (requestId !== this.catalogRequestId) return;
 				const colorPalettes = response.colorPalettes;
@@ -815,10 +888,12 @@ class CharacterCreationController {
 						return (
 							typeof option.value === 'string' &&
 							typeof option.label === 'string' &&
+							(option.kind === 'standard' || option.kind === 'custom') &&
 							(option.aliases === undefined ||
 								(Array.isArray(option.aliases) && option.aliases.every((alias) => typeof alias === 'string')))
 						);
 					});
+					catalogs[key] = catalogs[key]!.filter((option) => option.kind === 'standard');
 				}
 				this.catalogs = catalogs;
 				for (const category of this.categories) {
@@ -831,11 +906,33 @@ class CharacterCreationController {
 								(typeof current === 'string' && option.aliases?.includes(current)) ||
 								(control.catalog === 'hair' && current === 'base' && option.isDefault === true),
 						);
-						if (entry !== undefined) this.appearance[control.field] = entry.value;
+						if (entry !== undefined) {
+							this.appearance[control.field] = entry.value;
+						} else if (this.mode === 'create' && typeof current === 'string') {
+							const standardOptions = catalogs[control.catalog] ?? [];
+							const fallbackValue =
+								standardOptions.find((option) => option.isDefault)?.value ??
+								standardOptions[0]?.value ??
+								(control.catalog === 'hair' ? 'base' : 'native:255');
+							if (
+								(!control.maleOnly || this.gender === 1) &&
+								!standardOptions.some((option) => option.value === current) &&
+								current !== fallbackValue
+							) {
+								if (standardOptions.some((option) => option.value === fallbackValue)) {
+									this.setCatalogValue(control.field, fallbackValue);
+								} else {
+									this.queueAppearanceValues({ [control.field]: fallbackValue });
+								}
+							}
+						}
 					}
 				}
 			})
-			.catch((error: unknown) => console.error('Не вдалося завантажити каталоги зовнішності.', error));
+			.catch(() => {
+				if (this.requests.signal.aborted) return;
+				this.context.notifications.error('Не вдалося завантажити каталоги зовнішності.', { title: 'Зовнішність' });
+			});
 	}
 
 	private parseColorOptions(value: unknown): AppearanceColorOption[] {
@@ -869,6 +966,8 @@ class CharacterCreationController {
 	}
 
 	destroy(): void {
+		if (this.requests.signal.aborted) return;
+		this.requests.abort();
 		++this.catalogRequestId;
 		this.closePicker(false);
 		this.cameraControls.destroy();
@@ -886,9 +985,10 @@ class CharacterCreationController {
 		void Alpine.nextTick(() => {
 			if (this.picker?.kind !== kind) return;
 			const dialog = document.querySelector<HTMLElement>(`[data-appearance-picker="${kind}"]`);
-			const target =
-				dialog?.querySelector<HTMLButtonElement>('[data-picker-option][aria-pressed="true"]:not(:disabled)') ??
-				dialog?.querySelector<HTMLButtonElement>('[data-picker-option]:not(:disabled)');
+			const options = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('[data-picker-option]:not(:disabled)') ?? []).filter(
+				(option) => option.getClientRects().length > 0,
+			);
+			const target = options.find((option) => option.getAttribute('aria-pressed') === 'true') ?? options[0];
 			if (target === null || target === undefined) return;
 			target.focus({ preventScroll: true });
 			target.scrollIntoView({ block: 'nearest' });
@@ -951,12 +1051,6 @@ class CharacterCreationController {
 
 	zoomCamera(event: WheelEvent): void {
 		this.cameraControls.zoomWithWheel(event);
-	}
-
-	async back(): Promise<void> {
-		if (this.finishing) return;
-		await this.flushAppearanceChanges();
-		await postNui('character-creation-back');
 	}
 
 	previousStep(): void {
@@ -1023,17 +1117,31 @@ class CharacterCreationController {
 	}
 
 	async finish(): Promise<void> {
-		if (this.finishing) return;
+		if (this.finishing || this.confirming) return;
 		this.identitySubmitted = true;
 		const validationError = this.firstNameError || this.lastNameError || this.dateOfBirthError;
 		if (validationError) {
 			this.context.notifications.error?.(validationError, { title: 'Особисті дані' });
 			return;
 		}
+		if (this.mode === 'create') {
+			this.confirming = true;
+			let confirmed = false;
+			try {
+				confirmed = await this.context.confirmations.confirm({
+					title: 'Створити персонажа?',
+					message: `Підтвердити створення персонажа «${this.firstName.trim()} ${this.lastName.trim()}»?`,
+					confirmLabel: 'Створити',
+				});
+			} finally {
+				this.confirming = false;
+			}
+			if (!confirmed || this.requests.signal.aborted) return;
+		}
 		this.finishing = true;
 		try {
 			await this.flushAppearanceChanges();
-			const response = await postNui('character-creation-complete', {
+			await this.post('character-creation-complete', {
 				firstName: this.firstName.trim(),
 				lastName: this.lastName.trim(),
 				dateOfBirth: this.dateOfBirth,
@@ -1045,11 +1153,7 @@ class CharacterCreationController {
 						.map((control) => [control.field, this.appearance[control.field]]),
 				),
 			});
-			if (response?.ok !== true) {
-				this.context.notifications.error?.(response?.error ?? 'Не вдалося зберегти персонажа. Спробуйте ще раз.', {
-					title: 'Особисті дані',
-				});
-			}
+			if (this.requests.signal.aborted) return;
 		} catch {
 			this.context.notifications.error?.('Не вдалося зберегти персонажа. Спробуйте ще раз.', { title: 'Особисті дані' });
 		} finally {
@@ -1058,24 +1162,14 @@ class CharacterCreationController {
 	}
 }
 
-const postNui = async (endpoint: string, payload: unknown = {}): Promise<{ ok?: boolean; error?: string } | undefined> => {
-	if (typeof GetParentResourceName !== 'function') return;
-	return fetch(`https://${GetParentResourceName()}/${endpoint}`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(payload),
-	})
-		.then((response) => response.json() as Promise<{ ok?: boolean; error?: string }>)
-		.catch((error: unknown) => {
-			console.error(`Не вдалося надіслати NUI-запит ${endpoint}.`, error);
-			return { ok: false, error: 'Не вдалося зв’язатися з грою. Спробуйте ще раз.' };
-		});
-};
-
 export const characterCreationModule: UiModule = {
 	id: 'character-creation',
 	register(context): void {
 		let controller: CharacterCreationController | null = null;
+		context.scope.own(() => {
+			controller?.destroy();
+			controller = null;
+		});
 		const createController = (): CharacterCreationController => {
 			const instance = Alpine.reactive(new CharacterCreationController(context));
 			controller = instance;
@@ -1083,16 +1177,6 @@ export const characterCreationModule: UiModule = {
 			if (state !== undefined) instance.applyState(state as CharacterCreationPayload);
 			return instance;
 		};
-		context.keyboard.subscribe(
-			'Escape',
-			() => {
-				void controller?.back();
-			},
-			{
-				allowInteractiveElement: true,
-				when: () => context.screens.current?.id === 'character-creation',
-			},
-		);
 		context.keyboard.subscribe('z', (event) => controller?.navigateStepsWithKey(event, 'previous') ?? false, {
 			allowInteractiveElement: true,
 			when: () => context.screens.current?.id === 'character-creation',
@@ -1142,8 +1226,6 @@ export const characterCreationModule: UiModule = {
 				controller = null;
 			},
 		});
-		Alpine.data('characterCreation', createController);
+		context.data('characterCreation', createController);
 	},
 };
-
-declare function GetParentResourceName(): string;

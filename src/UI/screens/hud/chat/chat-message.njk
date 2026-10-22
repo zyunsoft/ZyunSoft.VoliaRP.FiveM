@@ -1,0 +1,14 @@
+<article class='w-fit max-w-full shrink-0 overflow-hidden rounded-lg border' :style='$store.chat.messageStyle(message.type)'>
+	<div class='flex min-w-0 items-stretch'>
+		<span
+			class='grid w-11 shrink-0 place-items-center px-1 py-2 text-sm font-extrabold tracking-wide'
+			:style='$store.chat.badgeStyle(message.type)'
+			x-text='$store.chat.label(message.type)'
+		></span>
+		<p class='m-0 min-w-0 flex-1 break-words px-3 py-1.5 text-[18px] font-semibold leading-snug'>
+			<span class='mr-1 opacity-75' x-text='"(" + message.time + ")"'></span>
+			<strong class='font-extrabold' x-text='message.sender + "[" + message.senderId + "]:"'></strong>
+			<span class='ml-1' x-text='$store.chat.formatMessageText(message.type, message.text)'></span>
+		</p>
+	</div>
+</article>

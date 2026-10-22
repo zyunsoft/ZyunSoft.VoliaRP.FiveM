@@ -133,3 +133,10 @@ public sealed class CharacterOutfitGenderInvalidException()
 		"Комплект містить одяг, не призначений для статі цього персонажа.")
 {
 }
+
+/// <summary>A command identity cannot be missing or reused for different input.</summary>
+public sealed class CharacterCreationCommandInvalidException()
+	: CharacterException("character_creation_command_invalid", "CharacterCreationCommandInvalid",
+		"Некоректний або повторно використаний ідентифікатор збереження.", 409)
+{
+}

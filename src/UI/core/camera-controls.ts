@@ -1,4 +1,5 @@
-export type CameraKeyboardAction = 'left' | 'right' | 'up' | 'down' | 'pan-up' | 'pan-down' | 'zoom-in' | 'zoom-out' | 'toggle-focus' | 'reset';
+export type CameraKeyboardAction =
+	'left' | 'right' | 'up' | 'down' | 'pan-up' | 'pan-down' | 'zoom-in' | 'zoom-out' | 'toggle-focus' | 'reset';
 
 interface CameraControlsOptions {
 	initialFocus: string;

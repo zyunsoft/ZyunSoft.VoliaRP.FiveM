@@ -17,6 +17,12 @@ public interface ICharacterRepository
 		Guid id,
 		CancellationToken cancellationToken = default);
 
+	/// <summary>Locks the row and reloads its current state inside the caller's transaction.</summary>
+	Task<Character?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default);
+
+	Task<string?> FindCreationCommandAsync(Guid characterId, Guid operationId, CancellationToken cancellationToken = default);
+	Task RecordCreationCommandAsync(Guid characterId, Guid operationId, string fingerprint, CancellationToken cancellationToken = default);
+
 	/// <summary>
 	/// Створює записи персонажа та його специфічних даних.
 	/// </summary>

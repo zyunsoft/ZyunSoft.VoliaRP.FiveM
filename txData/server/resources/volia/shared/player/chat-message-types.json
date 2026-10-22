@@ -1,0 +1,53 @@
+[
+	{
+		"id": "ic",
+		"label": "IC",
+		"default": true,
+		"accentRgb": "148 163 184",
+		"textColor": "#e2e8f0",
+		"surfaceRgb": "30 41 59",
+		"surfaceAlpha": "62%",
+		"textCase": "preserve",
+		"appendPeriod": false
+	},
+	{
+		"id": "me",
+		"label": "ME",
+		"accentRgb": "190 112 133",
+		"textColor": "#f0dfe4",
+		"surfaceRgb": "51 35 45",
+		"surfaceAlpha": "68%",
+		"textCase": "lower-first",
+		"appendPeriod": true
+	},
+	{
+		"id": "do",
+		"label": "DO",
+		"accentRgb": "111 156 190",
+		"textColor": "#dce8f1",
+		"surfaceRgb": "31 43 56",
+		"surfaceAlpha": "68%",
+		"textCase": "upper-first",
+		"appendPeriod": true
+	},
+	{
+		"id": "try",
+		"label": "TRY",
+		"accentRgb": "105 160 131",
+		"textColor": "#ddebe2",
+		"surfaceRgb": "30 47 39",
+		"surfaceAlpha": "68%",
+		"textCase": "lower-first",
+		"appendPeriod": true
+	},
+	{
+		"id": "ooc",
+		"label": "OOC",
+		"accentRgb": "148 155 164",
+		"textColor": "#d2d5d9",
+		"surfaceRgb": "55 60 68",
+		"surfaceAlpha": "72%",
+		"textCase": "preserve",
+		"appendPeriod": false
+	}
+]

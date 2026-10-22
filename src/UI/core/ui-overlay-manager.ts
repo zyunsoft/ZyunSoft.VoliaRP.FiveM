@@ -1,5 +1,7 @@
-export type UiOverlayPresentation = 'dialog' | 'sheet' | 'subpage';
-export type UiHudVisibility = 'all' | 'persistent-only' | 'none';
+import type { UiScreenId } from './ui-contracts';
+
+export type UiOverlayPresentation = 'dialog' | 'sheet' | 'subpage' | 'floating';
+export type UiHudVisibility = 'all' | 'persistent-only';
 
 export interface UiOverlayRuntimeState {
 	focus: boolean;
@@ -9,8 +11,10 @@ export interface UiOverlayRuntimeState {
 
 export interface UiOverlayDefinition {
 	id: string;
-	template: string;
+	screens?: readonly UiScreenId[];
+	template?: string;
 	presentation: UiOverlayPresentation;
+	exclusive?: boolean;
 	focus?: boolean;
 	hideRadar?: boolean;
 	hudVisibility: UiHudVisibility;
@@ -21,7 +25,7 @@ export interface UiOverlayDefinition {
 export interface UiOverlayState {
 	instanceId: string;
 	definitionId: string;
-	template: string;
+	template?: string;
 	presentation: UiOverlayPresentation;
 	focus: boolean;
 	hideRadar: boolean;
@@ -41,47 +45,55 @@ export class UiOverlayManager {
 	private readonly listeners = new Set<OverlayListener>();
 
 	private nextInstanceId = 0;
+	private activeScreen: UiScreenId | null = null;
 
-	register(definition: UiOverlayDefinition): void {
+	setScreen(id: UiScreenId | null): void {
+		if (this.activeScreen === id) return;
+		this.activeScreen = id;
+		this.closeAll();
+	}
+
+	register(definition: UiOverlayDefinition): () => void {
 		if (this.definitions.has(definition.id)) {
 			throw new Error(`UI overlay '${definition.id}' is already registered.`);
 		}
 
 		this.definitions.set(definition.id, definition);
+		return () => {
+			if (this.definitions.get(definition.id) !== definition) return;
+			this.definitions.delete(definition.id);
+			for (let index = this.overlays.length - 1; index >= 0; index -= 1) {
+				if (this.overlays[index]?.definitionId === definition.id) this.overlays.splice(index, 1);
+			}
+			this.notify();
+		};
 	}
 
-	open(definitionId: string, data: unknown = undefined): string {
+	open(definitionId: string, data: unknown = undefined): string | null {
 		const definition = this.definitions.get(definitionId);
 		if (definition === undefined) {
 			throw new Error(`UI overlay '${definitionId}' is not registered.`);
 		}
 
+		if (definition.screens !== undefined && (this.activeScreen === null || !definition.screens.includes(this.activeScreen))) return null;
+		if (!definition.exclusive && this.overlays.some((overlay) => this.definitions.get(overlay.definitionId)?.exclusive)) return null;
+		const existing = this.overlays.find((overlay) => overlay.definitionId === definitionId);
+		if (existing !== undefined) return existing.instanceId;
+		if (definition.exclusive) this.overlays.length = 0;
 		const instanceId = `${definitionId}:${++this.nextInstanceId}`;
-		this.overlays.push({
-			instanceId,
-			definitionId,
-			template: definition.template,
-			presentation: definition.presentation,
-			focus: definition.focus ?? true,
-			hideRadar: definition.hideRadar ?? false,
-			hudVisibility: definition.hudVisibility,
-			closeOnBackdrop: definition.closeOnBackdrop ?? definition.presentation === 'dialog',
-			closeOnEscape: definition.closeOnEscape ?? true,
-			data,
-		});
+		this.overlays.push(this.createState(definition, data, instanceId));
 		this.notify();
 
 		return instanceId;
 	}
 
 	toggle(definitionId: string, data: unknown = undefined): void {
-		for (let index = this.overlays.length - 1; index >= 0; index -= 1) {
-			if (this.overlays[index]?.definitionId !== definitionId) continue;
-
-			this.overlays.splice(index, 1);
-			this.notify();
-			return;
+		const definition = this.definitions.get(definitionId);
+		if (definition === undefined) {
+			throw new Error(`UI overlay '${definitionId}' is not registered.`);
 		}
+
+		if (this.closeByDefinition(definitionId)) return;
 
 		this.open(definitionId, data);
 	}
@@ -114,14 +126,25 @@ export class UiOverlayManager {
 		this.notify();
 	}
 
-	closeTopOnEscape(): boolean {
+	handleEscape(): boolean {
 		const overlay = this.overlays.at(-1);
-		if (overlay === undefined || !overlay.closeOnEscape) {
-			return false;
-		}
+		if (overlay === undefined) return false;
+		if (!overlay.closeOnEscape) return true;
 
 		this.close(overlay.instanceId);
 		return true;
+	}
+
+	closeByDefinition(definitionId: string): boolean {
+		for (let index = this.overlays.length - 1; index >= 0; index -= 1) {
+			const overlay = this.overlays[index];
+			if (overlay?.definitionId !== definitionId) continue;
+
+			this.close(overlay.instanceId);
+			return true;
+		}
+
+		return false;
 	}
 
 	get current(): UiOverlayState | null {
@@ -129,11 +152,9 @@ export class UiOverlayManager {
 	}
 
 	get runtimeState(): UiOverlayRuntimeState {
-		const hudVisibility: UiHudVisibility = this.overlays.some((overlay) => overlay.hudVisibility === 'none')
-			? 'none'
-			: this.overlays.some((overlay) => overlay.hudVisibility === 'persistent-only')
-				? 'persistent-only'
-				: 'all';
+		const hudVisibility: UiHudVisibility = this.overlays.some((overlay) => overlay.hudVisibility === 'persistent-only')
+			? 'persistent-only'
+			: 'all';
 
 		return {
 			focus: this.overlays.some((overlay) => overlay.focus),
@@ -143,19 +164,38 @@ export class UiOverlayManager {
 	}
 
 	snapshot(): readonly UiOverlayState[] {
-		return this.overlays;
+		return [...this.overlays];
 	}
 
 	subscribe(listener: OverlayListener): () => void {
 		this.listeners.add(listener);
-		listener(this.overlays);
+		listener(this.snapshot());
 
 		return () => this.listeners.delete(listener);
 	}
 
 	private notify(): void {
 		for (const listener of this.listeners) {
-			listener(this.overlays);
+			listener(this.snapshot());
 		}
+	}
+
+	private createState(
+		definition: UiOverlayDefinition,
+		data: unknown,
+		instanceId = `${definition.id}:${++this.nextInstanceId}`,
+	): UiOverlayState {
+		return {
+			instanceId,
+			definitionId: definition.id,
+			template: definition.template,
+			presentation: definition.presentation,
+			focus: definition.focus ?? true,
+			hideRadar: definition.hideRadar ?? false,
+			hudVisibility: definition.hudVisibility,
+			closeOnBackdrop: definition.closeOnBackdrop ?? definition.presentation === 'dialog',
+			closeOnEscape: definition.closeOnEscape ?? true,
+			data,
+		};
 	}
 }

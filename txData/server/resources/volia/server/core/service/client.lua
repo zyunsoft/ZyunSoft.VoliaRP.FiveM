@@ -48,6 +48,7 @@ end
 ---@field path string
 ---@field method string
 ---@field body table|nil
+---@field awaitOutcome boolean|nil Keep mutations serialized until the actual HTTP outcome, even after the normal wait budget.
 
 ---@param operation ServiceOperation
 ---@param callback fun(data: any|nil, error: ServiceError|nil)|nil
@@ -64,6 +65,10 @@ function Client.execute(operation, callback)
 
 	timeoutId = SetTimeout(config.requestTimeoutMilliseconds, function()
 		timeoutId = nil
+		if operation.awaitOutcome then
+			Volia.Logger.warn(('Сервісна дія %s ще виконується; очікую фактичний результат.'):format(operation.operation))
+			return
+		end
 		finish(nil, ServiceClient.Core.Errors.create(
 			'request_timeout',
 			'Час очікування відповіді від сервісу вичерпано.',

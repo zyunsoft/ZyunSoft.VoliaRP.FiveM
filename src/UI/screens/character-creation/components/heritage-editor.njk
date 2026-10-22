@@ -145,10 +145,11 @@
 							shrink-0
 							cursor-pointer
 							place-items-center
+							translate-x-1.5
 							rounded-lg
 							text-slate-400
-							hover:bg-white/5
-							hover:text-white
+							transition-colors
+							hover:text-volia
 							focus-visible:outline-2
 							focus-visible:outline-volia
 						'
@@ -157,7 +158,7 @@
 						title='Прибрати третього предка'
 						x-on:click='setThirdAncestorEnabled(false)'
 					>
-						<iconify-icon icon='lucide:x' width='18' height='18' aria-hidden='true'></iconify-icon>
+						<iconify-icon class='block' icon='lucide:x' width='18' height='18' aria-hidden='true'></iconify-icon>
 					</button>
 				</div>
 				<div class='flex items-center gap-3'>
@@ -176,11 +177,6 @@
 						/>
 						{{ sliderArrowButtons('"appearanceHeadThirdMix"') }}
 					</div>
-					<output
-						class='min-w-10 text-right text-base font-bold text-volia'
-						for='heritage-third-influence'
-						x-text='`${Math.round(Number(appearance.appearanceHeadThirdMix ?? 0) * 100)}%`'
-					></output>
 					{{ sliderResetButton('"appearanceHeadThirdMix"') }}
 				</div>
 				<p class='m-0 text-sm text-slate-400'>Впливає також на тон шкіри. Третього предка для тону шкіри можна обрати окремо.</p>

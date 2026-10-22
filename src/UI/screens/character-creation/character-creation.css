@@ -1,0 +1,52 @@
+.ui-appearance-slider {
+	position: relative;
+	display: grid;
+	grid-template-columns: 20px minmax(0, 1fr) 20px;
+	column-gap: 8px;
+	min-height: 24px;
+	align-items: center;
+}
+
+.ui-appearance-slider-actions {
+	display: contents;
+}
+
+.ui-appearance-slider > input[type='range'] {
+	grid-area: 1 / 2;
+	min-width: 0;
+}
+
+.ui-appearance-slider-actions > button:first-child {
+	grid-area: 1 / 1;
+}
+
+.ui-appearance-slider-actions > button:last-child {
+	grid-area: 1 / 3;
+}
+
+.ui-appearance-picker-option {
+	border: 1px solid transparent !important;
+	transition:
+		transform 140ms ease,
+		background-color 140ms ease,
+		border-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.ui-appearance-picker-option:hover {
+		z-index: 1;
+		transform: scale(1.035);
+	}
+}
+
+.ui-appearance-picker-option[aria-pressed='true'] {
+	z-index: 1;
+	border: 2px solid var(--color-volia) !important;
+	box-shadow: 0 0 0 1px rgb(7 17 31 / 95%) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ui-appearance-picker-option {
+		transition: none;
+	}
+}

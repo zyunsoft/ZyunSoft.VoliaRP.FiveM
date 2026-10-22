@@ -1,0 +1,124 @@
+<form
+	class='chat-composer pointer-events-auto grid gap-2'
+	data-ui-focus='chat-composer'
+	:style='$store.chat.composerStyle(type)'
+	x-init='initializeComposer($el)'
+	x-on:submit='send($event)'
+>
+	<div
+		class='
+			chat-composer-field
+			flex
+			min-w-0
+			items-center
+			rounded-xl
+			border
+			border-white/12
+			bg-neutral-700/40
+			px-4
+			py-2.5
+			backdrop-blur-sm
+		'
+	>
+		<input
+			id='chat-message-input'
+			class='
+				min-w-0
+				flex-1
+				border-0
+				bg-transparent
+				py-1
+				text-[18px]
+				font-semibold
+				text-white
+				placeholder:text-slate-300/70
+				focus:outline-none
+				select-text
+			'
+			data-chat-composer-input
+			data-ui-autofocus
+			data-ui-focus-outline='none'
+			:maxlength='$store.chat.maximumMessageLength * 2'
+			autocomplete='off'
+			placeholder='Напишіть повідомлення'
+			aria-label='Текст повідомлення'
+			x-model='text'
+			x-on:input='limitText($event)'
+		/>
+	</div>
+	<div class='flex items-center justify-between gap-3'>
+		<div class='flex flex-wrap gap-2' role='group' aria-label='Тип повідомлення'>
+			<template x-for='typeOption in $store.chat.types' :key='typeOption'>
+				<button
+					class='
+						rounded-lg
+						border
+						px-3
+						py-2
+						text-xs
+						font-extrabold
+						tracking-wide
+						transition-[filter,transform]
+						hover:brightness-125
+						active:scale-[.97]
+					'
+					:style='$store.chat.optionStyle(typeOption, type === typeOption)'
+					type='button'
+					:aria-pressed='type === typeOption'
+					x-text='$store.chat.label(typeOption)'
+					x-on:click='selectType(typeOption)'
+				></button>
+			</template>
+		</div>
+		<div class='flex shrink-0 items-center gap-2'>
+			<output
+				class='min-w-12 text-right text-xs font-semibold tabular-nums text-slate-200/65'
+				aria-label='Кількість символів'
+				x-text='characterCount() + "/" + $store.chat.maximumMessageLength'
+			></output>
+			<button
+				class='
+					flex
+					h-9
+					min-w-10
+					items-center
+					justify-center
+					rounded-lg
+					border
+					border-white/10
+					bg-white/5
+					px-2
+					text-xs
+					font-extrabold
+					tracking-wide
+					text-slate-200/80
+					transition-colors
+					hover:bg-white/10
+				'
+				type='button'
+				aria-label='Закрити чат клавішею Escape'
+				x-on:click='close()'
+			>ESC</button>
+			<button
+				class='
+					chat-composer-send
+					grid
+					size-10
+					shrink-0
+					place-items-center
+					rounded-lg
+					text-slate-950
+					transition-[filter,opacity]
+					hover:brightness-110
+					disabled:cursor-not-allowed
+					disabled:opacity-40
+				'
+				type='submit'
+				aria-label='Надіслати повідомлення'
+				:disabled='sending || text.trim() === ""'
+			>
+				<iconify-icon icon='lucide:send' width='18' height='18' aria-hidden='true'></iconify-icon>
+			</button>
+		</div>
+	</div>
+</form>

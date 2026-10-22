@@ -1,28 +1,33 @@
 <div class='relative isolate grid h-full w-full grid-cols-1 grid-rows-1' x-data='uiApplication'>
 	<main id='active-screen' class='relative z-0 min-h-0 min-w-0 [grid-area:1/1] pointer-events-none'></main>
-	<div
-		id='gameplay-hud-layer'
-		class='relative z-10 [grid-area:1/1] pointer-events-none'
-		x-show='hud.visible && hudVisibility === "all"'
-		x-cloak
-	></div>
-	<div
-		id='persistent-hud-layer'
-		class='relative z-[150] [grid-area:1/1] pointer-events-none'
-		x-show='hud.visible && hudVisibility !== "none"'
-		x-cloak
-	></div>
+	<div id='hud-layer' class='relative z-10 [grid-area:1/1] pointer-events-none' x-show='hud.visible && hudVisibility === "all"' x-cloak>
+		<template x-for='region in hudRegions' :key='region'>
+			<div class='ui-hud-region' :data-hud-region='region'>
+				<template x-for='component in componentsIn(region)' :key='component.id'>
+					<div class='pointer-events-none min-h-0 min-w-0' :data-hud-component='component.id' x-html='component.template'></div>
+				</template>
+			</div>
+		</template>
+	</div>
+	<div id='persistent-hud-layer' class='relative z-[150] [grid-area:1/1] pointer-events-none' x-show='hud.visible' x-cloak></div>
 
 	<div class='relative z-100 [grid-area:1/1] pointer-events-none' aria-live='polite'>
 		<template x-for='overlay in overlays' :key='overlay.instanceId'>
-			<section
-				class='absolute inset-0 grid pointer-events-auto'
-				:class="{ 'bg-slate-950/48': overlay.presentation !== 'subpage', 'bg-slate-950/90 backdrop-blur-[2px]': overlay.presentation === 'subpage', 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' }"
-				:aria-label='overlay.definitionId'
-				x-on:click='if ($event.target === $event.currentTarget && overlay.closeOnBackdrop) closeOverlay(overlay.instanceId)'
-			>
-				<div class='max-h-full max-w-full' :class="{ 'h-full w-full': overlay.presentation === 'subpage' }" x-html='overlay.template'></div>
-			</section>
+			<template x-if='overlay.template'>
+				<section
+					class='absolute inset-0 grid pointer-events-auto'
+					:class="{ 'bg-slate-950/48': overlay.presentation === 'dialog' || overlay.presentation === 'sheet', 'bg-slate-950/90 backdrop-blur-[2px]': overlay.presentation === 'subpage', 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' || overlay.presentation === 'floating' }"
+					:aria-label='overlay.definitionId'
+					:data-ui-focus='overlay.definitionId'
+					x-on:click='if ($event.target === $event.currentTarget && overlay.closeOnBackdrop) closeOverlay(overlay.instanceId)'
+				>
+					<div
+						class='max-h-full max-w-full'
+						:class="{ 'h-full w-full': overlay.presentation === 'subpage' || overlay.presentation === 'floating' }"
+						x-html='overlay.template'
+					></div>
+				</section>
+			</template>
 		</template>
 	</div>
 

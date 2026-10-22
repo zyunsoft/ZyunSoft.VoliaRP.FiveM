@@ -1,7 +1,5 @@
 using System.Text.Json;
 
-using Dapper;
-
 using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
@@ -32,6 +30,8 @@ internal sealed class CharacterPersistence(
 	IClothingRepository clothingRepository)
 	: InventoryPersistenceBase(dataSource, transaction), ICharacterRepository
 {
+	private const string FindForUpdateSql = "SELECT item_id FROM characters WHERE item_id = @Id FOR UPDATE;";
+
 	private const string SavePositionsSql = """
 		UPDATE characters AS character
 		SET position_x = position.x, position_y = position.y, position_z = position.z,
@@ -456,6 +456,25 @@ internal sealed class CharacterPersistence(
 		return await RestoreInventoryAsync(model.ToDomain(), cancellationToken);
 	}
 
+	public async Task<Character?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default)
+	{
+		if (UnitOfWork.Transaction is null)
+		{
+			throw new InvalidOperationException("Character write locks require an active transaction.");
+		}
+		Guid? lockedId = await QuerySingleOrDefaultAsync<Guid?>(
+			FindForUpdateSql, new { Id = id }, cancellationToken);
+		return lockedId is null ? null : await FindByIdAsync(id, cancellationToken);
+	}
+
+	public Task<string?> FindCreationCommandAsync(Guid characterId, Guid operationId, CancellationToken cancellationToken = default)
+		=> QuerySingleOrDefaultAsync<string>("SELECT fingerprint FROM character_creation_commands WHERE character_id=@CharacterId AND operation_id=@OperationId;",
+			new { CharacterId = characterId, OperationId = operationId }, cancellationToken);
+
+	public Task RecordCreationCommandAsync(Guid characterId, Guid operationId, string fingerprint, CancellationToken cancellationToken = default)
+		=> ExecuteCommandAsync("INSERT INTO character_creation_commands (character_id, operation_id, fingerprint) VALUES (@CharacterId, @OperationId, @Fingerprint);",
+			new { CharacterId = characterId, OperationId = operationId, Fingerprint = fingerprint }, cancellationToken);
+
 	public Task CreateAsync(
 		Character character,
 		CancellationToken cancellationToken = default)
@@ -512,8 +531,96 @@ internal sealed class CharacterPersistence(
 		return ExecuteInTransactionAsync(async (connection, databaseTransaction, transactionCancellationToken) =>
 		{
 			CharacterModel model = CharacterModel.FromDomain(character);
-			DynamicParameters parameters = new(model);
-			parameters.Add("HasPositionChanges", character.HasPositionChanges);
+			// Do not bind CharacterModel.Settings: it is a JSON dictionary and is persisted
+			// through UpdateSettingAsync, not through this character update statement.
+			var parameters = new
+			{
+				model.Id,
+				model.FirstName,
+				model.LastName,
+				model.DateOfBirth,
+				model.Gender,
+				model.Status,
+				model.EquippedItemReturnSlot,
+				HasPositionChanges = character.HasPositionChanges,
+				model.PositionX,
+				model.PositionY,
+				model.PositionZ,
+				model.PositionHeading,
+				model.UpdatedAt,
+				model.AppearanceHeadShapeFirstId,
+				model.AppearanceHeadShapeSecondId,
+				model.AppearanceHeadShapeThirdId,
+				model.AppearanceHeadSkinFirstId,
+				model.AppearanceHeadSkinSecondId,
+				model.AppearanceHeadSkinThirdId,
+				model.AppearanceHeadShapeMix,
+				model.AppearanceHeadSkinMix,
+				model.AppearanceHeadThirdMix,
+				model.AppearanceNoseWidth,
+				model.AppearanceNosePeakHeight,
+				model.AppearanceNosePeakLength,
+				model.AppearanceNoseBoneHeight,
+				model.AppearanceNosePeakLowering,
+				model.AppearanceNoseBoneTwist,
+				model.AppearanceEyebrowHeight,
+				model.AppearanceEyebrowDepth,
+				model.AppearanceCheekboneHeight,
+				model.AppearanceCheekboneWidth,
+				model.AppearanceCheeksWidth,
+				model.AppearanceEyes,
+				model.AppearanceLips,
+				model.AppearanceJawWidth,
+				model.AppearanceJawHeight,
+				model.AppearanceChinLength,
+				model.AppearanceChinPosition,
+				model.AppearanceChinWidth,
+				model.AppearanceChinShape,
+				model.AppearanceNeckThickness,
+				model.AppearanceEyeColorCode,
+				model.AppearanceHairCode,
+				model.AppearanceHairPrimaryColorCode,
+				model.AppearanceHairHighlightColorCode,
+				model.AppearanceBeardCode,
+				model.AppearanceBeardColorCode,
+				model.AppearanceBeardSecondaryColorCode,
+				model.AppearanceBeardOpacity,
+				model.AppearanceEyebrowsCode,
+				model.AppearanceEyebrowsColorCode,
+				model.AppearanceEyebrowsSecondaryColorCode,
+				model.AppearanceEyebrowsOpacity,
+				model.AppearanceMakeupCode,
+				model.AppearanceMakeupColorCode,
+				model.AppearanceMakeupSecondaryColorCode,
+				model.AppearanceMakeupOpacity,
+				model.AppearanceBlushCode,
+				model.AppearanceBlushColorCode,
+				model.AppearanceBlushSecondaryColorCode,
+				model.AppearanceBlushOpacity,
+				model.AppearanceLipstickCode,
+				model.AppearanceLipstickColorCode,
+				model.AppearanceLipstickSecondaryColorCode,
+				model.AppearanceLipstickOpacity,
+				model.AppearanceSkinAgeingCode,
+				model.AppearanceSkinAgeingOpacity,
+				model.AppearanceSkinBlemishCode,
+				model.AppearanceSkinBlemishOpacity,
+				model.AppearanceSkinBodyBlemishCode,
+				model.AppearanceSkinBodyBlemishOpacity,
+				model.AppearanceSkinAddBodyBlemishesCode,
+				model.AppearanceSkinAddBodyBlemishesOpacity,
+				model.AppearanceSkinComplexionCode,
+				model.AppearanceSkinComplexionOpacity,
+				model.AppearanceSkinSunDamageCode,
+				model.AppearanceSkinSunDamageOpacity,
+				model.AppearanceSkinMoleCode,
+				model.AppearanceSkinMoleOpacity,
+				model.AppearanceChestHairCode,
+				model.AppearanceChestHairColorCode,
+				model.AppearanceChestHairSecondaryColorCode,
+				model.AppearanceChestHairOpacity,
+				model.AppearanceTattooCodes,
+			};
 			var affectedRows = await ExecuteAsync(
 				UpdateSql,
 				parameters,

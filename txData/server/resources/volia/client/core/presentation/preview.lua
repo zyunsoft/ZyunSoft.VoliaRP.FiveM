@@ -9,7 +9,9 @@ local function validEntity(entity)
 end
 
 local function releaseCamera(camera)
-	if camera == nil then return end
+	if camera == nil then
+		return
+	end
 	RenderScriptCams(false, false, 0, true, true)
 	DestroyCam(camera, false)
 	SetGameplayCamRelativeHeading(0.0)
@@ -54,7 +56,9 @@ local function restorePedBehavior(session, ped)
 end
 
 local function applyFacialAnimation(session, ped)
-	if session.profile.ped == nil or session.profile.ped.allowBlink ~= false then return end
+	if session.profile.ped == nil or session.profile.ped.allowBlink ~= false then
+		return
+	end
 	local dictionary = session.facialAnimationDictionary
 	if dictionary == nil then
 		dictionary = IsPedMale(ped) and 'facials@gen_male@base' or 'facials@gen_female@base'
@@ -62,11 +66,15 @@ local function applyFacialAnimation(session, ped)
 		session.facialAnimationDeadline = GetGameTimer() + 5000
 		RequestAnimDict(dictionary)
 	end
-	if session.facialAnimationFailed then return end
+	if session.facialAnimationFailed then
+		return
+	end
 	if not HasAnimDictLoaded(dictionary) then
 		if GetGameTimer() >= session.facialAnimationDeadline then
 			session.facialAnimationFailed = true
-			Volia.Logger.error(('Не вдалося завантажити анімацію обличчя прев’ю: %s.'):format(dictionary))
+			Volia.Logger.error(
+				('Не вдалося завантажити анімацію обличчя прев’ю: %s.'):format(dictionary)
+			)
 		end
 		return
 	end
@@ -80,10 +88,14 @@ local function applyFacialAnimation(session, ped)
 end
 
 local function captureEntity(session, entity)
-	if session.entity == entity then return end
+	if session.entity == entity then
+		return
+	end
 	if validEntity(session.entity) then
 		restorePedBehavior(session, session.entity)
-		if session.wasFrozen ~= nil then FreezeEntityPosition(session.entity, session.wasFrozen) end
+		if session.wasFrozen ~= nil then
+			FreezeEntityPosition(session.entity, session.wasFrozen)
+		end
 	else
 		releaseFacialAnimation(session, session.entity)
 	end
@@ -100,8 +112,12 @@ local function captureEntity(session, entity)
 end
 
 local function requestAnimation(session, pose)
-	if pose == nil or pose.kind ~= 'animation' or type(pose.dictionary) ~= 'string' then return end
-	if session.animationDictionary == pose.dictionary and session.animationRequested then return end
+	if pose == nil or pose.kind ~= 'animation' or type(pose.dictionary) ~= 'string' then
+		return
+	end
+	if session.animationDictionary == pose.dictionary and session.animationRequested then
+		return
+	end
 
 	nextAnimationRequestId = nextAnimationRequestId + 1
 	local requestId = nextAnimationRequestId
@@ -130,7 +146,9 @@ local function requestAnimation(session, pose)
 end
 
 local function lockPedBehavior(session, ped)
-	if session.poseLocked then return end
+	if session.poseLocked then
+		return
+	end
 	local allowBlink = session.profile.ped and session.profile.ped.allowBlink == true
 	SetPedCanPlayAmbientAnims(ped, false)
 	SetPedCanPlayAmbientBaseAnims(ped, allowBlink)
@@ -148,7 +166,9 @@ local function lockPedBehavior(session, ped)
 end
 
 local function applyPose(session, ped, pose)
-	if pose == nil then return end
+	if pose == nil then
+		return
+	end
 	if pose.skipInWater ~= false and IsEntityInWater(ped) then
 		restorePedBehavior(session, ped)
 		return
@@ -159,7 +179,9 @@ local function applyPose(session, ped, pose)
 		-- Цей native блокує фонові кліпи лише на поточний кадр.
 		SetPedCanPlayAmbientIdles(ped, not allowBlink, not allowBlink)
 	end
-	if pose.lockAmbient ~= false then lockPedBehavior(session, ped) end
+	if pose.lockAmbient ~= false then
+		lockPedBehavior(session, ped)
+	end
 	if pose.kind == 'scenario' then
 		if not session.poseApplied then
 			TaskStartScenarioInPlace(ped, pose.name, 0, pose.playEnterAnimation ~= false)
@@ -167,7 +189,9 @@ local function applyPose(session, ped, pose)
 		end
 		return
 	end
-	if pose.kind ~= 'animation' or not session.animationLoaded then return end
+	if pose.kind ~= 'animation' or not session.animationLoaded then
+		return
+	end
 
 	if not session.poseApplied or not IsEntityPlayingAnim(ped, pose.dictionary, pose.name, pose.taskFlag or 3) then
 		TaskPlayAnim(
@@ -181,7 +205,8 @@ local function applyPose(session, ped, pose)
 			pose.speed or 0.0,
 			true,
 			true,
-			true)
+			true
+		)
 		session.poseApplied = true
 	end
 	SetEntityAnimCurrentTime(ped, pose.dictionary, pose.name, pose.frame or 0.0)
@@ -194,7 +219,9 @@ local function focusPosition(entity, focus)
 	end
 	if focus.boneName ~= nil then
 		local boneIndex = GetEntityBoneIndexByName(entity, focus.boneName)
-		if boneIndex ~= -1 then return GetWorldPositionOfEntityBone(entity, boneIndex) end
+		if boneIndex ~= -1 then
+			return GetWorldPositionOfEntityBone(entity, boneIndex)
+		end
 	end
 	local offset = focus.offset or { x = 0.0, y = 0.0, z = 0.0 }
 	return GetOffsetFromEntityInWorldCoords(entity, offset.x or 0.0, offset.y or 0.0, offset.z or 0.0)
@@ -215,19 +242,19 @@ local function updateCamera(session, entity)
 	SetCamFov(session.camera, session.fov)
 
 	local focus = cameraProfile.focusPoints[session.focus]
-	if focus == nil then return false end
+	if focus == nil then
+		return false
+	end
 	local entityPosition = GetEntityCoords(entity)
 	local target = focusPosition(entity, focus)
 	local targetRightOffset = session.distance * (cameraProfile.targetRightOffset or 0.0) + session.horizontalOffset
-	local targetOffset = GetOffsetFromEntityInWorldCoords(
-		entity,
-		math.cos(session.angle) * targetRightOffset,
-		-math.sin(session.angle) * targetRightOffset,
-		0.0)
+	local targetOffset =
+		GetOffsetFromEntityInWorldCoords(entity, math.cos(session.angle) * targetRightOffset, -math.sin(session.angle) * targetRightOffset, 0.0)
 	local targetRelative = vector3(
 		target.x - entityPosition.x + targetOffset.x - entityPosition.x,
 		target.y - entityPosition.y + targetOffset.y - entityPosition.y,
-		target.z - entityPosition.z + targetOffset.z - entityPosition.z + session.height)
+		target.z - entityPosition.z + targetOffset.z - entityPosition.z + session.height
+	)
 
 	local idleMotion = cameraProfile.idleMotion
 	local idleRight = 0.0
@@ -242,13 +269,15 @@ local function updateCamera(session, entity)
 		entity,
 		idleRight + math.sin(session.angle) * horizontalDistance,
 		math.cos(session.angle) * horizontalDistance,
-		targetRelative.z + math.sin(session.elevation) * session.distance + idleHeight)
+		targetRelative.z + math.sin(session.elevation) * session.distance + idleHeight
+	)
 	SetCamCoord(session.camera, position.x, position.y, position.z)
 	PointCamAtCoord(
 		session.camera,
 		targetRelative.x + entityPosition.x,
 		targetRelative.y + entityPosition.y,
-		targetRelative.z + entityPosition.z)
+		targetRelative.z + entityPosition.z
+	)
 	return true
 end
 
@@ -257,16 +286,26 @@ function Volia.Presentation.isActive(owner)
 end
 
 function Volia.Presentation.start(owner, profile)
-	if type(owner) ~= 'string' or type(profile) ~= 'table' or type(profile.camera) ~= 'table' then return false end
-	if activeSession ~= nil and activeSession.owner == owner then return true end
-	if activeSession ~= nil then Volia.Presentation.stop() end
+	if type(owner) ~= 'string' or type(profile) ~= 'table' or type(profile.camera) ~= 'table' then
+		return false
+	end
+	if activeSession ~= nil and activeSession.owner == owner then
+		return true
+	end
+	if activeSession ~= nil then
+		Volia.Presentation.stop()
+	end
 
 	local cameraProfile = profile.camera
 	local focus = cameraProfile.initialFocus
 	local focusDefinition = type(cameraProfile.focusPoints) == 'table' and cameraProfile.focusPoints[focus] or nil
-	if type(cameraProfile.focusPoints) ~= 'table' or focusDefinition == nil then return false end
+	if type(cameraProfile.focusPoints) ~= 'table' or focusDefinition == nil then
+		return false
+	end
 	local wasInvincible
-	if profile.ped and profile.ped.invincible then wasInvincible = GetPlayerInvincible(PlayerId()) end
+	if profile.ped and profile.ped.invincible then
+		wasInvincible = GetPlayerInvincible(PlayerId())
+	end
 	local session = {
 		owner = owner,
 		profile = profile,
@@ -294,50 +333,70 @@ end
 
 function Volia.Presentation.update(owner)
 	local session = activeSession
-	if session == nil or session.owner ~= owner then return false end
+	if session == nil or session.owner ~= owner then
+		return false
+	end
 	local entity
 	if type(session.profile.getTarget) == 'function' then
 		entity = session.profile.getTarget()
 	else
 		entity = PlayerPedId()
 	end
-	if not validEntity(entity) then return false end
+	if not validEntity(entity) then
+		return false
+	end
 	captureEntity(session, entity)
 
 	local pedProfile = session.profile.ped or {}
 	local inWater = IsEntityInWater(entity)
-	if pedProfile.invincible and entity == PlayerPedId() then SetPlayerInvincible(PlayerId(), true) end
+	if pedProfile.invincible and entity == PlayerPedId() then
+		SetPlayerInvincible(PlayerId(), true)
+	end
 	if pedProfile.freeze == true then
 		if inWater and pedProfile.releaseInWater ~= false then
 			restorePedBehavior(session, entity)
 			FreezeEntityPosition(entity, false)
 		else
-			if pedProfile.pose ~= nil then applyPose(session, entity, pedProfile.pose) end
+			if pedProfile.pose ~= nil then
+				applyPose(session, entity, pedProfile.pose)
+			end
 			FreezeEntityPosition(entity, true)
-			if pedProfile.stopVelocity ~= false then SetEntityVelocity(entity, 0.0, 0.0, 0.0) end
+			if pedProfile.stopVelocity ~= false then
+				SetEntityVelocity(entity, 0.0, 0.0, 0.0)
+			end
 		end
 	elseif pedProfile.pose ~= nil then
 		applyPose(session, entity, pedProfile.pose)
 	end
-	if not inWater then applyFacialAnimation(session, entity) end
+	if not inWater then
+		applyFacialAnimation(session, entity)
+	end
 
 	return updateCamera(session, entity)
 end
 
 function Volia.Presentation.focus(owner, focus)
 	local session = activeSession
-	if session == nil or session.owner ~= owner then return false end
+	if session == nil or session.owner ~= owner then
+		return false
+	end
 	local focusDefinition = session.profile.camera.focusPoints[focus]
-	if focusDefinition == nil then return false end
+	if focusDefinition == nil then
+		return false
+	end
 	session.focus = focus
 	session.distance = focusDefinition.distance or session.profile.camera.distance or session.distance
-	if focusDefinition.elevation ~= nil then session.elevation = focusDefinition.elevation end
+	if focusDefinition.elevation ~= nil then
+		session.elevation = focusDefinition.elevation
+	end
 	return true
 end
 
 function Volia.Presentation.orbit(owner, deltaX, deltaY)
 	local session = activeSession
-	if session == nil or session.owner ~= owner or type(deltaX) ~= 'number' or type(deltaY) ~= 'number' then return false end
+	if session == nil or session.owner ~= owner or type(deltaX) ~= 'number' or type(deltaY) ~= 'number' then
+		return false
+	end
 	local cameraProfile = session.profile.camera
 	local limits = cameraProfile.limits or {}
 	deltaX = math.max(-200, math.min(200, deltaX))
@@ -345,23 +404,29 @@ function Volia.Presentation.orbit(owner, deltaX, deltaY)
 	session.angle = session.angle + deltaX * (cameraProfile.horizontalSensitivity or 0.006)
 	session.elevation = math.max(
 		limits.minimumElevation or -0.3,
-		math.min(limits.maximumElevation or 0.5, session.elevation - deltaY * (cameraProfile.verticalSensitivity or 0.004)))
+		math.min(limits.maximumElevation or 0.5, session.elevation - deltaY * (cameraProfile.verticalSensitivity or 0.004))
+	)
 	return true
 end
 
 function Volia.Presentation.zoom(owner, delta)
 	local session = activeSession
-	if session == nil or session.owner ~= owner or type(delta) ~= 'number' or math.abs(delta) > 1 then return false end
+	if session == nil or session.owner ~= owner or type(delta) ~= 'number' or math.abs(delta) > 1 then
+		return false
+	end
 	local limits = session.profile.camera.limits or {}
 	session.distance = math.max(
 		limits.minimumDistance or 0.75,
-		math.min(limits.maximumDistance or 4.5, session.distance + delta * (session.profile.camera.zoomStep or 0.35)))
+		math.min(limits.maximumDistance or 4.5, session.distance + delta * (session.profile.camera.zoomStep or 0.35))
+	)
 	return true
 end
 
 function Volia.Presentation.reset(owner)
 	local session = activeSession
-	if session == nil or session.owner ~= owner then return false end
+	if session == nil or session.owner ~= owner then
+		return false
+	end
 	local cameraProfile = session.profile.camera
 	session.focus = cameraProfile.initialFocus
 	local focus = cameraProfile.focusPoints[session.focus]
@@ -376,53 +441,82 @@ end
 
 function Volia.Presentation.cameraState(owner)
 	local session = activeSession
-	if session == nil or session.owner ~= owner then return nil end
+	if session == nil or session.owner ~= owner then
+		return nil
+	end
 	return {
-		focus=session.focus,
-		distance=session.distance, horizontalOffset=session.horizontalOffset,
-		angle=(math.deg(session.angle) + 180) % 360 - 180,
-		elevation=math.deg(session.elevation), fov=session.fov, height=session.height,
+		focus = session.focus,
+		distance = session.distance,
+		horizontalOffset = session.horizontalOffset,
+		angle = (math.deg(session.angle) + 180) % 360 - 180,
+		elevation = math.deg(session.elevation),
+		fov = session.fov,
+		height = session.height,
 	}
 end
 
 function Volia.Presentation.configureCamera(owner, values)
 	local session = activeSession
-	if session == nil or session.owner ~= owner or type(values) ~= 'table' then return false end
+	if session == nil or session.owner ~= owner or type(values) ~= 'table' then
+		return false
+	end
 	local limits = session.profile.camera.limits or {}
 	local fields = {
-		distance={limits.minimumDistance or 0.75,limits.maximumDistance or 4.5},
-		horizontalOffset={-3,3},
-		angle={-180,180}, elevation={math.deg(limits.minimumElevation or -0.3),math.deg(limits.maximumElevation or 0.5)},
-		fov={10,90}, height={-3,3},
+		distance = { limits.minimumDistance or 0.75, limits.maximumDistance or 4.5 },
+		horizontalOffset = { -3, 3 },
+		angle = { -180, 180 },
+		elevation = { math.deg(limits.minimumElevation or -0.3), math.deg(limits.maximumElevation or 0.5) },
+		fov = { 10, 90 },
+		height = { -3, 3 },
 	}
 	for field, value in pairs(values) do
 		if field == 'focus' then
-			if type(value) ~= 'string' or session.profile.camera.focusPoints[value] == nil then return false end
+			if type(value) ~= 'string' or session.profile.camera.focusPoints[value] == nil then
+				return false
+			end
 		else
 			local range = fields[field]
-			if range == nil or type(value) ~= 'number' or value ~= value or value < range[1] or value > range[2] then return false end
+			if range == nil or type(value) ~= 'number' or value ~= value or value < range[1] or value > range[2] then
+				return false
+			end
 		end
 	end
 	for field, value in pairs(values) do
-		if field == 'angle' or field == 'elevation' then value = math.rad(value) end
-		if field == 'focus' then session.focus = value
-		elseif field == 'angle' then session.angle = value
-		elseif field == 'distance' then session.distance = value
-		elseif field == 'elevation' then session.elevation = value
-		elseif field == 'fov' then session.fov = value
-		elseif field == 'horizontalOffset' then session.horizontalOffset = value
-		elseif field == 'height' then session.height = value end
+		if field == 'angle' or field == 'elevation' then
+			value = math.rad(value)
+		end
+		if field == 'focus' then
+			session.focus = value
+		elseif field == 'angle' then
+			session.angle = value
+		elseif field == 'distance' then
+			session.distance = value
+		elseif field == 'elevation' then
+			session.elevation = value
+		elseif field == 'fov' then
+			session.fov = value
+		elseif field == 'horizontalOffset' then
+			session.horizontalOffset = value
+		elseif field == 'height' then
+			session.height = value
+		end
 	end
 	return true
 end
 
 function Volia.Presentation.stop(owner)
 	local session = activeSession
-	if session == nil or (owner ~= nil and session.owner ~= owner) then return false end
+	if session == nil or (owner ~= nil and session.owner ~= owner) then
+		return false
+	end
 	activeSession = nil
 	nextAnimationRequestId = nextAnimationRequestId + 1
-	if session.animationDictionary ~= nil then RemoveAnimDict(session.animationDictionary) end
-	if session.camera ~= nil then releaseCamera(session.camera) end
+	if session.animationDictionary ~= nil then
+		RemoveAnimDict(session.animationDictionary)
+	end
+	if session.camera ~= nil then
+		releaseCamera(session.camera)
+	end
 	releaseFacialAnimation(session, session.entity)
 	if validEntity(session.entity) then
 		restorePedBehavior(session, session.entity)
@@ -436,26 +530,28 @@ function Volia.Presentation.stop(owner)
 			end
 		end
 	end
-	if session.wasInvincible ~= nil then SetPlayerInvincible(PlayerId(), session.wasInvincible) end
+	if session.wasInvincible ~= nil then
+		SetPlayerInvincible(PlayerId(), session.wasInvincible)
+	end
 	return true
 end
 
-RegisterNUICallback('preview-camera-focus', function(data, callback)
+Volia.UI.callback('preview-camera-focus', function(data, callback)
 	local result = type(data) == 'table' and Volia.Presentation.focus(data.owner or '', data.focus) or false
 	callback({ ok = result, camera = type(data) == 'table' and Volia.Presentation.cameraState(data.owner) or nil })
 end)
 
-RegisterNUICallback('preview-camera-orbit', function(data, callback)
+Volia.UI.callback('preview-camera-orbit', function(data, callback)
 	local result = type(data) == 'table' and Volia.Presentation.orbit(data.owner or '', data.deltaX, data.deltaY) or false
 	callback({ ok = result, camera = type(data) == 'table' and Volia.Presentation.cameraState(data.owner) or nil })
 end)
 
-RegisterNUICallback('preview-camera-zoom', function(data, callback)
+Volia.UI.callback('preview-camera-zoom', function(data, callback)
 	local result = type(data) == 'table' and Volia.Presentation.zoom(data.owner or '', data.delta) or false
 	callback({ ok = result, camera = type(data) == 'table' and Volia.Presentation.cameraState(data.owner) or nil })
 end)
 
-RegisterNUICallback('preview-camera-reset', function(data, callback)
+Volia.UI.callback('preview-camera-reset', function(data, callback)
 	local result = type(data) == 'table' and Volia.Presentation.reset(data.owner or '') or false
 	callback({ ok = result, camera = type(data) == 'table' and Volia.Presentation.cameraState(data.owner) or nil })
 end)

@@ -1,5 +1,7 @@
+import { isUiScreenId, type UiScreenId } from './ui-contracts';
+
 export interface UiScreenDefinition {
-	id: string;
+	id: UiScreenId;
 	template: string;
 	onState?: (state: unknown) => void;
 	onClose?: () => void;
@@ -13,7 +15,7 @@ export interface UiScreenState extends UiScreenDefinition {
 type ScreenListener = (screen: UiScreenState | null) => void;
 
 export class UiScreenManager {
-	private readonly definitions = new Map<string, UiScreenDefinition>();
+	private readonly definitions = new Map<UiScreenId, UiScreenDefinition>();
 
 	private readonly listeners = new Set<ScreenListener>();
 
@@ -23,15 +25,34 @@ export class UiScreenManager {
 
 	private activeScreenData: unknown;
 
-	register(definition: UiScreenDefinition): void {
+	private errorHandler: ((message: string) => void) | null = null;
+
+	register(definition: UiScreenDefinition): () => void {
+		if (!isUiScreenId(definition.id)) throw new Error(`Unknown UI screen contract '${definition.id}'.`);
 		if (this.definitions.has(definition.id)) {
 			throw new Error(`UI screen '${definition.id}' is already registered.`);
 		}
 
 		this.definitions.set(definition.id, definition);
+		return () => {
+			if (this.definitions.get(definition.id) !== definition) return;
+			if (this.activeScreen === definition) this.deactivateFromServer();
+			this.definitions.delete(definition.id);
+		};
 	}
 
-	private activateFromServer(id: string, state?: unknown): void {
+	get registeredIds(): readonly UiScreenId[] {
+		return [...this.definitions.keys()];
+	}
+
+	onError(handler: (message: string) => void): () => void {
+		this.errorHandler = handler;
+		return () => {
+			if (this.errorHandler === handler) this.errorHandler = null;
+		};
+	}
+
+	private activateFromServer(id: UiScreenId, state?: unknown): void {
 		const definition = this.definitions.get(id);
 		if (definition === undefined) {
 			throw new Error(`UI screen '${id}' is not registered.`);
@@ -42,12 +63,8 @@ export class UiScreenManager {
 		this.actionPendingState = false;
 		this.activeScreenData = state;
 
-		try {
-			definition.onState?.(state);
-		} catch (error: unknown) {
-			console.error(`Failed to apply state for UI screen '${id}'.`, error);
-		}
 		this.activeScreen = definition;
+		definition.onState?.(state);
 		this.notify();
 	}
 
@@ -57,11 +74,13 @@ export class UiScreenManager {
 			return;
 		}
 
-		if (typeof state !== 'object' || !('id' in state) || typeof state.id !== 'string') {
+		if (typeof state !== 'object' || !('id' in state) || !isUiScreenId(state.id)) {
 			throw new TypeError('Server UI state must contain a screen id.');
 		}
 
-		this.activateFromServer(state.id, 'data' in state ? state.data : undefined);
+		if (!('data' in state) || typeof state.data !== 'object' || state.data === null || Array.isArray(state.data))
+			throw new TypeError('Screen data must be an object.');
+		this.activateFromServer(state.id, state.data);
 	}
 
 	private deactivateFromServer(): void {
@@ -100,6 +119,7 @@ export class UiScreenManager {
 			this.activeScreen?.onClose?.();
 		} catch (error: unknown) {
 			console.error(`Failed to close UI screen '${this.activeScreen?.id ?? 'none'}'.`, error);
+			this.errorHandler?.('Не вдалося завершити поточний екран інтерфейсу.');
 		}
 	}
 

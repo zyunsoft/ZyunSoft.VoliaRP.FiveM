@@ -1,3 +1,4 @@
+import type { NuiResponse } from '../../core/ui-contracts';
 import Alpine from 'alpinejs';
 import { CameraControls, type CameraKeyboardAction } from '../../core/camera-controls';
 import type { UiModule, UiModuleContext } from '../../core/ui-module';
@@ -24,9 +25,8 @@ interface CameraGroup {
 	label: string;
 	fields: CameraField[];
 }
-interface StudioResponse {
+interface StudioResponse extends NuiResponse {
 	ok: boolean;
-	error?: string;
 	options?: { value: string; label: string }[];
 	code?: string;
 	camera?: CameraState;
@@ -69,22 +69,12 @@ interface VehicleBatchScenario {
 }
 type BatchScenario = CharacterBatchScenario | VehicleBatchScenario;
 
-const postNui = async (endpoint: string, payload: unknown = {}): Promise<StudioResponse> => {
-	if (typeof GetParentResourceName !== 'function') return { ok: false, error: 'Режим зйомки доступний лише у грі.' };
-	try {
-		const response = await fetch(`https://${GetParentResourceName()}/${endpoint}`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload),
-		});
-		if (!response.ok) throw new Error('NUI');
-		return (await response.json()) as StudioResponse;
-	} catch {
-		return { ok: false, error: 'Не вдалося отримати відповідь гри.' };
-	}
-};
-
 class PhotoStudioController {
+	private readonly requests = new AbortController();
+	private post(endpoint: string, payload: unknown = {}) {
+		return this.bridge.post<StudioResponse>(endpoint, payload, this.requests.signal);
+	}
+
 	readonly scenarioDefinitions: ScenarioDefinition[] = [
 		{ kind: 'character', id: 'hair', label: 'Зачіски', icon: 'lucide:scissors', subject: 'hair', genderOptions: [1, 2] },
 		{ kind: 'character', id: 'eyebrows', label: 'Брови', icon: 'lucide:eye', subject: 'eyebrows', genderOptions: [1, 2] },
@@ -139,7 +129,10 @@ class PhotoStudioController {
 	private pendingCamera: Partial<CameraState> = {};
 	private controls!: CameraControls;
 
-	constructor(private readonly notifications?: UiNotificationManager) {}
+	constructor(
+		private readonly bridge: UiModuleContext['nui'],
+		private readonly notifications?: UiNotificationManager,
+	) {}
 	private notifyError(message: string): void {
 		this.notifications?.error(message, { title: 'Зйомка сценаріїв' });
 	}
@@ -190,7 +183,7 @@ class PhotoStudioController {
 		this.cancelCameraMotion();
 		this.busy = true;
 		this.ready = false;
-		const response = await postNui('photo-studio-subject', {
+		const response = await this.post('photo-studio-subject', {
 			subject: this.subject,
 			gender: this.gender,
 			noBlink: this.noBlink,
@@ -202,12 +195,12 @@ class PhotoStudioController {
 		if (!response.ok) {
 			this.options = [];
 			this.code = '';
-			this.notifyError(response.error ?? 'Не вдалося підготувати сцену.');
 			return false;
 		}
-		this.options = response.options ?? [];
+		this.options = Array.isArray(response.options) ? response.options : [];
 		this.code = response.code ?? '';
-		this.ready = this.options.length > 0;
+		this.ready = this.options.length > 0 && this.options.some((option) => option.value === this.code);
+		if (!this.ready) this.notifyError('Сцена повернула некоректні варіанти для зйомки.');
 		if (response.camera !== undefined) this.camera = response.camera;
 		return this.ready;
 	}
@@ -249,8 +242,9 @@ class PhotoStudioController {
 		await this.flushCamera();
 		await Promise.all([...this.pendingCameraActions]);
 		if (this.blocked || this.batchRunning) return;
-		const cameraResponse = await postNui('photo-studio-camera-state');
-		if (!cameraResponse.ok || cameraResponse.camera === undefined) {
+		const cameraResponse = await this.post('photo-studio-camera-state');
+		if (!cameraResponse.ok) return;
+		if (cameraResponse.camera === undefined) {
 			this.notifyError(cameraResponse.error ?? 'Не вдалося зчитати положення камери.');
 			return;
 		}
@@ -272,11 +266,15 @@ class PhotoStudioController {
 	async updateScenarioGender(id: string, gender: number): Promise<void> {
 		if (this.batchRunning || (gender !== 1 && gender !== 2)) return;
 		const scenario = this.batchScenarios.find((item) => item.id === id);
-		const definition = scenario?.kind === 'character'
-			? this.scenarioDefinitions.find((item) => item.id === scenario.definitionId)
-			: undefined;
-		if (scenario?.kind !== 'character' || definition?.kind !== 'character' || !definition.genderOptions.includes(gender)
-			|| scenario.gender === gender) return;
+		const definition =
+			scenario?.kind === 'character' ? this.scenarioDefinitions.find((item) => item.id === scenario.definitionId) : undefined;
+		if (
+			scenario?.kind !== 'character' ||
+			definition?.kind !== 'character' ||
+			!definition.genderOptions.includes(gender) ||
+			scenario.gender === gender
+		)
+			return;
 		const nextId = `${scenario.subject}_${gender === 1 ? 'male' : 'female'}`;
 		if (this.batchScenarios.some((item) => item.id === nextId)) {
 			this.batchScenarios = [...this.batchScenarios];
@@ -306,8 +304,9 @@ class PhotoStudioController {
 		try {
 			await this.flushCamera();
 			await Promise.all([...this.pendingCameraActions]);
-			const cameraResponse = await postNui('photo-studio-camera-state');
-			if (!cameraResponse.ok || cameraResponse.camera === undefined) {
+			const cameraResponse = await this.post('photo-studio-camera-state');
+			if (!cameraResponse.ok) return;
+			if (cameraResponse.camera === undefined) {
 				throw new Error(cameraResponse.error ?? 'Не вдалося зчитати спільні налаштування камери.');
 			}
 			const sharedCamera = cameraResponse.camera;
@@ -315,16 +314,19 @@ class PhotoStudioController {
 			for (const scenario of this.batchScenarios) {
 				switch (scenario.kind) {
 					case 'character':
-						await this.captureCharacterScenario(
-							scenario,
-							sharedCamera,
-							(count) => {
-								this.batchTotal += count;
-							},
-							() => {
-								this.batchProgress = ++completed;
-							},
-						);
+						if (
+							!(await this.captureCharacterScenario(
+								scenario,
+								sharedCamera,
+								(count) => {
+									this.batchTotal += count;
+								},
+								() => {
+									this.batchProgress = ++completed;
+								},
+							))
+						)
+							return;
 						break;
 					case 'vehicle':
 						throw new Error('Сценарії транспорту ще не підключені до захоплення.');
@@ -348,29 +350,31 @@ class PhotoStudioController {
 		sharedCamera: CameraState,
 		setTotal: (count: number) => void,
 		markComplete: () => void,
-	): Promise<void> {
+	): Promise<boolean> {
 		this.selectedDefinitionId = scenario.definitionId;
 		this.gender = scenario.gender;
 		this.subject = scenario.subject;
 		if (!(await this.refresh(undefined, true))) {
-			throw new Error(`Не вдалося підготувати сценарій «${this.getScenarioLabel(scenario)}».`);
+			return false;
 		}
 		if (!(await this.cameraAction('photo-studio-camera', sharedCamera))) {
-			throw new Error(`Не вдалося застосувати спільне положення камери для «${this.getScenarioLabel(scenario)}».`);
+			return false;
 		}
 		const options = [...this.options];
 		scenario.variantCount = options.length;
 		setTotal(options.length);
-		const initialized = await postNui('photo-studio-batch-start', { subject: scenario.subject, gender: scenario.gender });
-		if (!initialized.ok) throw new Error(initialized.error ?? `Не вдалося почати сценарій «${this.getScenarioLabel(scenario)}».`);
+		const initialized = await this.post('photo-studio-batch-start', { subject: scenario.subject, gender: scenario.gender });
+		if (!initialized.ok) return false;
 		for (const option of options) {
-			if (!(await this.refresh(option.value, true)) || this.code !== option.value) {
+			if (!(await this.refresh(option.value, true))) return false;
+			if (this.code !== option.value) {
 				throw new Error(`Не вдалося застосувати варіант ${option.label}.`);
 			}
 			await new Promise((resolve) => setTimeout(resolve, 300));
-			if (!(await this.capture(scenario.id))) throw new Error(`Зйомку зупинено на варіанті ${option.label}.`);
+			if (!(await this.capture(scenario.id))) return false;
 			markComplete();
 		}
+		return true;
 	}
 	async chooseScenario(id: string): Promise<void> {
 		if (this.blocked) return;
@@ -405,12 +409,9 @@ class PhotoStudioController {
 		if (this.blocked || this.disposed) return Promise.resolve(false);
 		const revision = ++this.cameraRevision;
 		const requestPayload = endpoint.startsWith('preview-camera-') ? { owner: 'photo-studio', ...(payload as object) } : payload;
-		const operation = postNui(endpoint, requestPayload).then((response) => {
+		const operation = this.post(endpoint, requestPayload).then((response) => {
 			if (revision === this.cameraRevision && !this.disposed && response.camera !== undefined) {
 				this.camera = response.camera;
-			}
-			if (!response.ok && revision === this.cameraRevision && !this.disposed) {
-				this.notifyError(response.error ?? 'Не вдалося налаштувати камеру.');
 			}
 			return response.ok;
 		});
@@ -476,7 +477,7 @@ class PhotoStudioController {
 			await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 			await new Promise<void>((resolve) => setTimeout(resolve, 150));
 			if (this.disposed) return false;
-			const response = await postNui('photo-studio-capture', {
+			const response = await this.post('photo-studio-capture', {
 				subject: this.subject,
 				code: this.code,
 				gender: this.gender,
@@ -484,10 +485,13 @@ class PhotoStudioController {
 				batchScenarioId,
 			});
 			if (!response.ok) {
-				this.notifyError(response.error ?? 'Не вдалося зняти кадр.');
 				return false;
 			} else {
-				this.lastPath = response.path ?? '';
+				if (typeof response.path !== 'string' || !response.path.trim()) {
+					this.notifyError('Сервіс не підтвердив шлях збереженого знімка.');
+					return false;
+				}
+				this.lastPath = response.path;
 				if (batchScenarioId === undefined) {
 					const location = response.path ? `: ${response.path}` : '.';
 					this.notifications?.success(`Знімок збережено${location}`, { title: 'Зйомка сценаріїв' });
@@ -525,9 +529,9 @@ class PhotoStudioController {
 			);
 			const result = canvas.toDataURL('image/webp', 0.9);
 			if (result.length > 4 * 1024 * 1024) throw new Error('Квадратний кадр завеликий');
-			await postNui('photo-studio-crop-result', { captureId, image: result });
+			await this.post('photo-studio-crop-result', { captureId, image: result });
 		} catch (error) {
-			await postNui('photo-studio-crop-result', {
+			await this.post('photo-studio-crop-result', {
 				captureId,
 				error: error instanceof Error ? error.message : String(error),
 			});
@@ -540,9 +544,9 @@ class PhotoStudioController {
 		}
 		if (this.blocked) return;
 		this.closing = true;
-		const response = await postNui('photo-studio-close');
+		const response = await this.post('photo-studio-close');
+		if (this.disposed) return;
 		if (!response.ok) {
-			this.notifyError(response.error ?? 'Не вдалося завершити режим зйомки.');
 			this.closing = false;
 		}
 	}
@@ -554,6 +558,8 @@ class PhotoStudioController {
 		this.controls?.cancelPendingMotion();
 	}
 	destroy(): void {
+		if (this.disposed) return;
+		this.requests.abort();
 		this.disposed = true;
 		this.cancelCameraMotion();
 		this.controls?.destroy();
@@ -564,14 +570,14 @@ export const photoStudioModule: UiModule = {
 	id: 'photo-studio',
 	register(context: UiModuleContext): void {
 		let controller: PhotoStudioController | null = null;
-		window.addEventListener('message', (event: MessageEvent<CaptureImageMessage>) => {
-			if (
-				event.data?.type !== 'photo-studio:capture' ||
-				typeof event.data.payload?.captureId !== 'number' ||
-				typeof event.data.payload.data !== 'string'
-			)
-				return;
-			void controller?.processCaptureImage(event.data.payload.captureId, event.data.payload.data);
+		context.scope.own(() => {
+			controller?.destroy();
+			controller = null;
+		});
+		context.nui.on('photo-studio:capture', (message) => {
+			const payload = message.payload as CaptureImageMessage['payload'];
+			if (typeof payload?.captureId !== 'number' || typeof payload.data !== 'string') return;
+			void controller?.processCaptureImage(payload.captureId, payload.data);
 		});
 		context.screens.register({
 			id: 'photo-studio',
@@ -581,8 +587,8 @@ export const photoStudioModule: UiModule = {
 				controller = null;
 			},
 		});
-		Alpine.data('photoStudio', () => {
-			const instance = Alpine.reactive(new PhotoStudioController(context.notifications));
+		context.data('photoStudio', () => {
+			const instance = Alpine.reactive(new PhotoStudioController(context.nui, context.notifications));
 			controller = instance;
 			return instance;
 		});
@@ -613,5 +619,3 @@ export const photoStudioModule: UiModule = {
 			context.keyboard.subscribe(key, (event) => controller?.navigate(event, action) ?? false, { when, allowInteractiveElement: true });
 	},
 };
-
-declare function GetParentResourceName(): string;

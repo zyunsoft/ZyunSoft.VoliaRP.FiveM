@@ -26,52 +26,107 @@
 				{{ modalClose('closePicker()', 'Закрити вибір варіанта') }}
 			</header>
 			<div class='ui-scrollbar min-h-0 overflow-y-auto overscroll-contain p-6 max-[600px]:p-4'>
-				<template x-if='stylePickerControl'>
-					<div class='grid grid-cols-5 gap-3 max-[600px]:grid-cols-3'>
-						<template x-for='(option, index) in activeStyleOptions' :key='option.value'>
-							<button
-								class='
-									relative
-									min-w-0
-									cursor-pointer
-									rounded-xl
-									border
-									border-white/15
-									aria-pressed:border-volia
-									aria-pressed:ring-1
-									aria-pressed:ring-volia
-									bg-white/5
-									p-2
-									text-slate-100
-									transition-colors
-									focus-visible:outline-2
-									focus-visible:outline-offset-2
-									focus-visible:outline-white/70
-								'
-								type='button'
-								:aria-pressed='selectedStyle(option.value)'
-								data-picker-option
-								:aria-label='option.label'
-								:title='option.label'
-								:class='hoveredPickerOption === `style:${option.value}` ? "bg-white/10" : ""'
-								x-on:pointerenter='setPickerHover(`style:${option.value}`)'
-								x-on:pointerleave='clearPickerHover(`style:${option.value}`)'
-								x-on:click='selectStyle(option.value)'
+				<template x-for='group in stylePickerGroups' :key='group.catalog'>
+					<template x-if='loadedStylePickerCatalogs[group.catalog]'>
+						<div x-show='activeStylePicker?.catalog === group.catalog'>
+							<div class='grid grid-cols-5 gap-3 max-[600px]:grid-cols-3'>
+								<template x-for='option in stylePageOptions(group.control)' :key='`${group.catalog}:${option.value}`'>
+									<button
+										class='
+											relative
+											min-w-0
+											cursor-pointer
+											overflow-hidden
+											rounded-xl
+											ui-appearance-picker-option
+											bg-white/5
+											p-0
+											text-slate-100
+											focus-visible:outline-2
+											focus-visible:outline-offset-2
+										'
+										type='button'
+										:aria-pressed='selectedStyle(option.value, group.catalog)'
+										data-picker-option
+										:aria-label='option.label'
+										:title='option.label'
+										:class='hoveredPickerOption === `style:${option.value}` ? "bg-white/10" : ""'
+										x-on:pointerenter='setPickerHover(`style:${option.value}`)'
+										x-on:pointerleave='clearPickerHover(`style:${option.value}`)'
+										x-on:click='selectStyle(option.value)'
+									>
+										<span class='block aspect-square w-full overflow-hidden bg-slate-950/40'>
+											{{ appearanceStylePreview('group.control', 'option.value', 'styleNumber(group.control, option.value)') }}
+										</span>
+										<span class='sr-only' x-text='option.label'></span>
+										<span
+											class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
+											x-show='selectedStyle(option.value, group.catalog)'
+											aria-hidden='true'
+										>
+											<iconify-icon class='text-base' icon='lucide:check'></iconify-icon>
+										</span>
+									</button>
+								</template>
+							</div>
+							<nav
+								class='mt-5 flex items-center justify-center gap-4'
+								aria-label='Сторінки варіантів'
+								x-show='stylePageCount(group.control) > 1'
 							>
-								<span class='block aspect-square w-full overflow-hidden rounded-lg bg-slate-950/40'>
-									{{ appearanceStylePreview('stylePickerControl', 'option.value', 'index + 1') }}
-								</span>
-								<span class='sr-only' x-text='option.label'></span>
-								<span
-									class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
-									x-show='selectedStyle(option.value)'
-									aria-hidden='true'
+								<button
+									class='
+										grid
+										size-10
+										place-items-center
+										rounded-lg
+										border
+										border-white/15
+										bg-white/5
+										text-slate-200
+										transition-colors
+										hover:bg-white/10
+										disabled:cursor-not-allowed
+										disabled:opacity-40
+									'
+									type='button'
+									aria-label='Попередня сторінка'
+									:disabled='stylePage(group.control) === 0'
+									x-on:click='changeStylePage(group.control, -1)'
 								>
-									<iconify-icon class='text-base' icon='lucide:check'></iconify-icon>
+									<iconify-icon icon='lucide:chevron-left' width='18' height='18' aria-hidden='true'></iconify-icon>
+								</button>
+								<span class='text-sm font-semibold text-slate-300' aria-live='polite'>
+									Сторінка
+									<span x-text='stylePage(group.control) + 1'></span>
+									з
+									<span x-text='stylePageCount(group.control)'></span>
 								</span>
-							</button>
-						</template>
-					</div>
+								<button
+									class='
+										grid
+										size-10
+										place-items-center
+										rounded-lg
+										border
+										border-white/15
+										bg-white/5
+										text-slate-200
+										transition-colors
+										hover:bg-white/10
+										disabled:cursor-not-allowed
+										disabled:opacity-40
+									'
+									type='button'
+									aria-label='Наступна сторінка'
+									:disabled='stylePage(group.control) >= stylePageCount(group.control) - 1'
+									x-on:click='changeStylePage(group.control, 1)'
+								>
+									<iconify-icon icon='lucide:chevron-right' width='18' height='18' aria-hidden='true'></iconify-icon>
+								</button>
+							</nav>
+						</div>
+					</template>
 				</template>
 			</div>
 		</section>

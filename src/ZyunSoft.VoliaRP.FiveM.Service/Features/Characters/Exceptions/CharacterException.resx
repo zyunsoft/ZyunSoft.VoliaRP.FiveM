@@ -15,4 +15,5 @@
   <data name="CharacterNotFound" xml:space="preserve"><value>Персонажа не знайдено.</value></data>
   <data name="CharacterStarterOutfitInvalid" xml:space="preserve"><value>Оберіть стартовий одяг для поточної статі персонажа.</value></data>
   <data name="CharacterOutfitGenderInvalid" xml:space="preserve"><value>Комплект містить одяг, не призначений для статі цього персонажа.</value></data>
+  <data name="CharacterCreationCommandInvalid" xml:space="preserve"><value>Некоректний або повторно використаний ідентифікатор збереження.</value></data>
 </root>

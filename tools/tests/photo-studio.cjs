@@ -39,7 +39,12 @@ global.cancelAnimationFrame = () => {};
 global.HTMLElement = class {};
 (async () => {
 	let cameraWrites = 0;
-	const controller = new Proxy(new Controller(), {
+	const notifications = [];
+	const feedback = {
+		error: (message) => notifications.push(['error', message]),
+		success: (message) => notifications.push(['success', message]),
+	};
+	const controller = new Proxy(new Controller({ post: postNui }, feedback), {
 		set(target, key, value, receiver) {
 			if (key === 'camera') cameraWrites++;
 			return Reflect.set(target, key, value, receiver);
@@ -123,6 +128,27 @@ global.HTMLElement = class {};
 	assert.deepEqual(capturedCodes, ['first', 'second'], 'Batch capture must include the first and final catalog variants in order');
 	assert.equal(controller.batchProgress, 2);
 	assert.equal(controller.batchTotal, 2);
+	const feedbackBeforeFailure = notifications.length;
+	failSubject = true;
+	await controller.captureBatch();
+	assert.equal(controller.batchRunning, false);
+	assert.equal(
+		notifications.length,
+		feedbackBeforeFailure,
+		'An already reported NUI rejection must neither repeat the toast nor announce batch success',
+	);
+	failSubject = false;
+	const malformed = new Controller({ post: async () => ({ ok: true }) }, feedback);
+	const beforeMalformed = notifications.length;
+	assert.equal(await malformed.refresh(), false);
+	assert.equal(notifications.length, beforeMalformed + 1);
+	malformed.ready = true;
+	malformed.subject = 'hair';
+	malformed.code = 'first';
+	assert.equal(await malformed.capture(), false);
+	assert.equal(notifications.length, beforeMalformed + 2);
+	assert.equal(notifications.at(-1)[0], 'error', 'A missing saved path must not be announced as success');
+	malformed.destroy();
 	await controller.close();
 	assert.equal(requests.at(-1).endpoint, 'photo-studio-close');
 	controller.destroy();

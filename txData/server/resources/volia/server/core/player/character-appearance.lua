@@ -1,8 +1,10 @@
+local VisualState = Volia.Player.CharacterVisualState
 Volia = Volia or {}
 Volia.Player = Volia.Player or {}
 
 local State = Volia.Player.State
 local CharacterAppearance = Volia.Player.CharacterAppearance or {}
+local Catalog = Volia.Player.AppearanceCatalog
 Volia.Player.CharacterAppearance = CharacterAppearance
 
 local defaultHeritageByGender = {
@@ -47,12 +49,17 @@ end
 ---@param previewGender number|string|nil
 ---@return table|nil
 function CharacterAppearance.createPreview(character, appearanceOverrides, previewGender)
-	if type(character) ~= 'table' then return nil end
+	if type(character) ~= 'table' then
+		return nil
+	end
 	local gender = tonumber(previewGender or character.gender)
 	local defaultHeritage = defaultHeritageByGender[gender]
-	if defaultHeritage == nil then return nil end
+	if defaultHeritage == nil then
+		return nil
+	end
 
 	local useSavedAppearance = tonumber(character.gender) == gender
+	---@type table<string, any>
 	local preview = {
 		id = character.id,
 		firstName = character.firstName,
@@ -62,7 +69,7 @@ function CharacterAppearance.createPreview(character, appearanceOverrides, previ
 		outfit = useSavedAppearance and character.outfit or nil,
 		appearanceTattooCodes = useSavedAppearance and character.appearanceTattooCodes or {},
 	}
-	for _, field in ipairs(State.getCharacterAppearanceFields()) do
+	for _, field in ipairs(VisualState.getCharacterAppearanceFields()) do
 		local value = type(appearanceOverrides) == 'table' and appearanceOverrides[field] or nil
 		if value == nil and useSavedAppearance then
 			value = character[field]
@@ -70,7 +77,7 @@ function CharacterAppearance.createPreview(character, appearanceOverrides, previ
 		if value == nil then
 			if field == 'appearanceHairCode' then
 				value = 'base'
-			elseif State.isCharacterAppearanceCatalogField(field) then
+			elseif VisualState.isCharacterAppearanceCatalogField(field) then
 				value = 'native:255'
 			elseif field:match('Opacity$') ~= nil then
 				value = 1
@@ -92,11 +99,45 @@ end
 ---@return boolean
 function CharacterAppearance.apply(playerSource, character)
 	if type(character) ~= 'table' or CharacterAppearance.getModel(character.gender) == nil then
-		Volia.Logger.error(('Не вдалося застосувати зовнішність персонажа гравця %s: некоректна стать або модель.'):format(
-			tostring(playerSource)))
+		Volia.Logger.error(
+			('Не вдалося застосувати зовнішність персонажа гравця %s: некоректна стать або модель.'):format(
+				tostring(playerSource)
+			)
+		)
 		return false
 	end
-	return State.setCharacterVisuals(playerSource, character)
+	return VisualState.setCharacterVisuals(playerSource, character)
+end
+
+---@param playerSource number
+---@param values table<string, any>
+---@param gender number|string
+---@param requestId number|nil
+---@return boolean
+function CharacterAppearance.setFields(playerSource, values, gender, requestId, standardOnly)
+	local normalizedGender = tonumber(gender)
+	if normalizedGender ~= 1 and normalizedGender ~= 2 then
+		return false
+	end
+	if type(values) ~= 'table' then
+		return false
+	end
+	for field in pairs(values) do
+		if maleOnlyFields[field] == true and normalizedGender ~= 1 then
+			return false
+		end
+	end
+	if standardOnly == true then
+		for field, value in pairs(values) do
+			if
+				VisualState.isCharacterAppearanceCatalogField(field)
+				and not Catalog.isStandardAppearanceCode(field, value, normalizedGender)
+			then
+				return false
+			end
+		end
+	end
+	return VisualState.setCharacterAppearanceFields(playerSource, values, requestId)
 end
 
 ---@param playerSource number
@@ -104,18 +145,10 @@ end
 ---@param value any
 ---@param gender number|string
 ---@return boolean
-function CharacterAppearance.setFields(playerSource, values, gender, requestId)
-	local normalizedGender = tonumber(gender)
-	if normalizedGender ~= 1 and normalizedGender ~= 2 then return false end
-	if type(values) ~= 'table' then return false end
-	for field in pairs(values) do
-		if maleOnlyFields[field] == true and normalizedGender ~= 1 then return false end
-	end
-	return State.setCharacterAppearanceFields(playerSource, values, requestId)
-end
-
 function CharacterAppearance.setField(playerSource, field, value, gender)
-	if type(field) ~= 'string' then return false end
+	if type(field) ~= 'string' then
+		return false
+	end
 	return CharacterAppearance.setFields(playerSource, { [field] = value }, gender)
 end
 
@@ -123,7 +156,7 @@ end
 ---@param code string
 ---@return boolean
 function CharacterAppearance.registerCatalogCode(field, code)
-	return State.registerCharacterAppearanceCode(field, code)
+	return VisualState.registerCharacterAppearanceCode(field, code)
 end
 
 ---@param slot string
@@ -131,7 +164,7 @@ end
 ---@param code string
 ---@return boolean
 function CharacterAppearance.registerClothingCode(slot, model, code)
-	return State.registerCharacterClothingCode(slot, model, code)
+	return VisualState.registerCharacterClothingCode(slot, model, code)
 end
 
 ---@param playerSource number
@@ -141,10 +174,15 @@ end
 function CharacterAppearance.setClothingSlot(playerSource, slot, itemCode)
 	local visualCore = State.get(playerSource, 'player:character:visualCore')
 	if type(visualCore) ~= 'table' then
-		Volia.Logger.warn(('Відхилено зміну одягу гравця %s: зовнішність ще не застосована.'):format(
-			tostring(playerSource)))
+		Volia.Logger.warn(
+			('Відхилено зміну одягу гравця %s: зовнішність ще не застосована.'):format(
+				tostring(playerSource)
+			)
+		)
 		return false
 	end
-	if not State.setCharacterClothingSlot(playerSource, slot, itemCode) then return false end
+	if not VisualState.setCharacterClothingSlot(playerSource, slot, itemCode) then
+		return false
+	end
 	return true
 end

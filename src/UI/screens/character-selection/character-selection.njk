@@ -84,15 +84,13 @@
 					cursor-pointer
 					hover:text-volia
 					active:opacity-75
-					focus-visible:outline-2
-					focus-visible:outline-offset-4
-					focus-visible:outline-volia
 					disabled:cursor-default
 					disabled:opacity-60
 					max-[600px]:min-h-12
 					max-[600px]:text-2xl
 				'
 				type='button'
+				data-ui-focus-outline='none'
 				:disabled='pendingCharacterId !== null || screenActionPending'
 				x-on:click='execute()'
 			>
@@ -114,7 +112,18 @@
 					aria-hidden='true'
 				></iconify-icon>
 				<span
-					class='absolute bottom-0 left-1/2 h-1 w-4/5 -translate-x-1/2 bg-white/65 transition-colors group-hover:bg-volia'
+					class='
+						absolute
+						bottom-0
+						left-1/2
+						h-1
+						w-4/5
+						-translate-x-1/2
+						bg-white/65
+						transition-colors
+						group-hover:bg-volia
+						group-focus-visible:bg-volia
+					'
 					aria-hidden='true'
 				></span>
 			</button>

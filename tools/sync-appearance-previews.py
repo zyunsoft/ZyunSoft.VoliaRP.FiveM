@@ -20,6 +20,10 @@ SCENARIOS = {
     "ageing_male": ("1", "skinAgeing"),
     "ageing_female": ("2", "skinAgeing"),
 }
+EXCLUDED_VARIANTS = {
+    "hair_male": {"gta:Male_Heist:0"},
+    "hair_female": {"gta:Female_Heist:0"},
+}
 
 
 def main() -> None:
@@ -31,6 +35,8 @@ def main() -> None:
         entries: dict[str, str] = {}
         for item in manifest["items"]:
             code = item["metadata"]["code"]
+            if code in EXCLUDED_VARIANTS.get(scenario, set()):
+                continue
             # Позиція 18 волосся на грудях в грі виглядає так само, як «Без стилю».
             if scenario == "chestHair_male" and code == "native:16":
                 continue

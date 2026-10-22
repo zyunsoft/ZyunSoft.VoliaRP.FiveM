@@ -52,12 +52,14 @@ local weekdayOffsets = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
 
 local function getWeekdayLabel(year, month, day)
 	local adjustedYear = month < 3 and year - 1 or year
-	local weekday = (adjustedYear
+	local weekday = (
+		adjustedYear
 		+ math.floor(adjustedYear / 4)
 		- math.floor(adjustedYear / 100)
 		+ math.floor(adjustedYear / 400)
 		+ weekdayOffsets[month]
-		+ day) % 7
+		+ day
+	) % 7
 	return weekdayLabels[weekday + 1]
 end
 
@@ -65,12 +67,12 @@ local function getPresentationState()
 	local worldTime = Volia.World.Time.getCurrentDateTime()
 	local worldWeather = GlobalState[weatherStateKey]
 	local selectedLocationName = airAlertDomain ~= nil
-		and type(airAlertDomain.getSelectedLocationName) == 'function'
-		and airAlertDomain.getSelectedLocationName()
+			and type(airAlertDomain.getSelectedLocationName) == 'function'
+			and airAlertDomain.getSelectedLocationName()
 		or nil
 	local selectedAlertType = airAlertDomain ~= nil
-		and type(airAlertDomain.getSelectedAlertType) == 'function'
-		and airAlertDomain.getSelectedAlertType()
+			and type(airAlertDomain.getSelectedAlertType) == 'function'
+			and airAlertDomain.getSelectedAlertType()
 		or nil
 	local weatherType = type(worldWeather) == 'table' and worldWeather.weatherType or nil
 	local weatherLabel = type(weatherType) == 'string' and weatherLabels[weatherType] or nil
@@ -81,7 +83,8 @@ local function getPresentationState()
 			getWeekdayLabel(worldTime.year, worldTime.month, worldTime.day),
 			worldTime.day,
 			worldTime.month,
-			worldTime.year)
+			worldTime.year
+		)
 	end
 
 	local alert = nil
@@ -99,18 +102,16 @@ local function getPresentationState()
 	return {
 		visible = Volia.UI.isScreenActive('game'),
 		date = date,
-		time = worldTime ~= nil
-			and ('%02d:%02d'):format(worldTime.hour, worldTime.minute)
+		time = worldTime ~= nil and ('%02d:%02d'):format(worldTime.hour, worldTime.minute)
 			or ('%02d:%02d'):format(GetClockHours(), GetClockMinutes()),
 		playerId = GetPlayerServerId(PlayerId()),
 		onlineCount = GlobalState[onlineCountStateKey],
 		weather = weatherLabel ~= nil and {
 			label = weatherLabel,
 			icon = weatherIcons[weatherType],
-			temperature = type(worldWeather) == 'table'
-				and type(worldWeather.temperatureCelsius) == 'number'
-				and ('%.0f °C'):format(worldWeather.temperatureCelsius)
-				or nil,
+			temperature = type(worldWeather) == 'table' and type(worldWeather.temperatureCelsius) == 'number' and ('%.0f °C'):format(
+				worldWeather.temperatureCelsius
+			) or nil,
 		} or nil,
 		airAlert = alert,
 	}
@@ -119,10 +120,12 @@ end
 local function syncHud(force)
 	local payload = getPresentationState()
 	local encoded = json.encode(payload)
-	if force ~= true and encoded == lastPayload then return end
+	if force ~= true and encoded == lastPayload then
+		return
+	end
 
 	lastPayload = encoded
-	SendNUIMessage({ type = 'ui:hud', payload = payload })
+	Volia.UI.send({ type = 'ui:hud', payload = payload })
 end
 
 AddEventHandler('volia:ui:ready', function()

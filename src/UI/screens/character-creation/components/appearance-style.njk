@@ -2,9 +2,18 @@
 {% from 'screens/character-creation/components/slider-actions.njk' import sliderResetButton, sliderArrowButtons %}
 
 {% macro appearanceStyle() %}
-	<div :class='section.styleGroup.variant.catalog === "skinAgeing" ? "flex items-center gap-4 py-5" : "grid gap-3 py-4"'>
-		<div class='flex items-center gap-5'>
-			<div class='flex shrink-0 items-center gap-1'>
+	<div
+		:class='
+			section.styleGroup.compact
+						? (section.styleGroup.colors.length > 0 && section.styleGroup.intensity ? "grid gap-3 py-4" : "flex items-center gap-4 py-5")
+						: "grid gap-3 py-4"
+		'
+	>
+		<div
+			class='flex items-center gap-5'
+			:class='section.styleGroup.compact && section.styleGroup.colors.length > 0 ? "w-full min-w-0" : ""'
+		>
+			<div class='flex shrink-0 items-center gap-2'>
 				<button
 					class='
 						grid
@@ -25,7 +34,7 @@
 						focus-visible:outline-volia
 					'
 					type='button'
-					:class='section.styleGroup.variant.catalog === "skinAgeing" ? "size-7" : "size-8"'
+					:class='section.styleGroup.compact ? "size-7" : "size-8"'
 					:aria-label='`${section.label}: попередній варіант`'
 					:title='`${section.label}: попередній варіант`'
 					:disabled='catalogOptions(section.styleGroup.variant).length < 2'
@@ -49,7 +58,11 @@
 						focus-visible:outline-volia
 					'
 					type='button'
-					:class='section.styleGroup.variant.catalog === "skinAgeing" ? "size-20 rounded-xl border border-white/20 shadow-inner hover:border-volia/70" : "size-28 rounded-xl border border-white/20 p-2 shadow-inner hover:border-volia/70"'
+					:class='
+						section.styleGroup.compact
+												? "size-20 rounded-xl hover:bg-white/5"
+												: "size-28 rounded-xl"
+					'
 					aria-haspopup='dialog'
 					:aria-label='`${section.label}: ${catalogLabel(section.styleGroup.variant)}. Обрати варіант`'
 					:title='catalogLabel(section.styleGroup.variant)'
@@ -100,7 +113,7 @@
 						focus-visible:outline-volia
 					'
 					type='button'
-					:class='section.styleGroup.variant.catalog === "skinAgeing" ? "size-7" : "size-8"'
+					:class='section.styleGroup.compact ? "size-7" : "size-8"'
 					:aria-label='`${section.label}: наступний варіант`'
 					:title='`${section.label}: наступний варіант`'
 					:disabled='catalogOptions(section.styleGroup.variant).length < 2'
@@ -109,7 +122,11 @@
 					<iconify-icon class='block' icon='lucide:chevron-right' width='16' height='16' aria-hidden='true'></iconify-icon>
 				</button>
 			</div>
-			<div class='flex min-w-0 flex-1 flex-wrap items-center justify-center gap-4' x-show='section.styleGroup.colors.length > 0'>
+			<div
+				class='flex min-w-0 flex-1 flex-wrap items-center justify-center gap-4'
+				:class='section.styleGroup.compact ? "flex-nowrap justify-end gap-2" : ""'
+				x-show='section.styleGroup.colors.length > 0'
+			>
 				<template x-for='color in section.styleGroup.colors' :key='color.field'>
 					<button
 						class='
@@ -122,7 +139,6 @@
 							rounded-lg
 							py-1
 							text-center
-							text-base
 							font-semibold
 							text-slate-400
 							transition-colors
@@ -133,6 +149,7 @@
 							focus-visible:outline-offset-4
 							focus-visible:outline-volia
 						'
+						:class='section.styleGroup.compact ? "max-w-20 gap-1 text-xs" : "text-base"'
 						type='button'
 						:disabled='!colorPalettes[color.colorPalette].length'
 						:aria-label='color.label'
@@ -141,7 +158,8 @@
 						x-on:click='openColorPicker(color)'
 					>
 						<span
-							class='block size-12 rounded-full border-4 border-slate-900 shadow-sm ring-1 ring-white/20 transition-shadow group-hover:ring-volia/70'
+							class='block rounded-full border-slate-900 shadow-sm ring-1 ring-white/20 transition-shadow group-hover:ring-volia/70'
+							:class='section.styleGroup.compact ? "size-9 border-2" : "size-12 border-4"'
 							:style='colorSwatchStyle(color.field)'
 							aria-hidden='true'
 						></span>
@@ -152,7 +170,11 @@
 		</div>
 		<template x-if='section.styleGroup.intensity'>
 			<div
-				:class='section.styleGroup.variant.catalog === "skinAgeing" ? "grid min-w-0 flex-1 gap-3" : "grid gap-3 border-t border-white/10 pt-4"'
+				:class='
+					section.styleGroup.compact && section.styleGroup.colors.length === 0
+										? "grid min-w-0 flex-1 gap-3"
+										: "grid gap-3 border-t border-white/10 pt-4"
+				'
 			>
 				<span class='flex items-center justify-between gap-3 text-base font-semibold text-slate-300'>
 					<span x-text='section.styleGroup.intensity.label'></span>

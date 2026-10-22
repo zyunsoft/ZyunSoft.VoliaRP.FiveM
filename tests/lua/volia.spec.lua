@@ -14,34 +14,57 @@ local function service(runtime)
 	return runtime.env.Volia.ServiceClient
 end
 
-test('HTTP: таймаут завершує запит один раз, запізніла відповідь ігнорується', function()
-	local r = Runtime.new()
-	local client = service(r)
-	client.Core.Config.baseAddress = 'https://example.test'
-	client.Core.Config.requestTimeoutMilliseconds = 100
-	client.Core.Middleware = { run = function(_, done) done(nil) end }
-	client.Core.Response = { parse = function() return {}, nil end }
-	local response, calls, lastError
-	calls = 0
-	r.env.PerformHttpRequest = function(_, callback) response = callback end
-	r.load('server/core/service/client.lua')
-	client.Core.Client.execute({ scope = 'server', operation = 'test', path = '/', method = 'GET' }, function(_, error)
-		calls, lastError = calls + 1, error
-	end)
-	r.advance(100)
-	assert(calls == 1 and lastError.code == 'request_timeout')
-	response(200, '{}')
-	assert(calls == 1)
-end)
+test(
+	'HTTP: таймаут завершує запит один раз, запізніла відповідь ігнорується',
+	function()
+		local r = Runtime.new()
+		local client = service(r)
+		client.Core.Config.baseAddress = 'https://example.test'
+		client.Core.Config.requestTimeoutMilliseconds = 100
+		client.Core.Middleware = {
+			run = function(_, done)
+				done(nil)
+			end,
+		}
+		client.Core.Response = {
+			parse = function()
+				return {}, nil
+			end,
+		}
+		local response, calls, lastError
+		calls = 0
+		r.env.PerformHttpRequest = function(_, callback)
+			response = callback
+		end
+		r.load('server/core/service/client.lua')
+		client.Core.Client.execute({ scope = 'server', operation = 'test', path = '/', method = 'GET' }, function(_, error)
+			calls, lastError = calls + 1, error
+		end)
+		r.advance(100)
+		assert(calls == 1 and lastError.code == 'request_timeout')
+		response(200, '{}')
+		assert(calls == 1)
+	end
+)
 
 test('HTTP: успішна відповідь скасовує таймаут', function()
 	local r = Runtime.new()
 	local client = service(r)
 	client.Core.Config.baseAddress = 'https://example.test'
 	client.Core.Config.requestTimeoutMilliseconds = 100
-	client.Core.Middleware = { run = function(_, done) done(nil) end }
-	client.Core.Response = { parse = function() return {}, nil end }
-	r.env.PerformHttpRequest = function(_, callback) callback(200, '{}') end
+	client.Core.Middleware = {
+		run = function(_, done)
+			done(nil)
+		end,
+	}
+	client.Core.Response = {
+		parse = function()
+			return {}, nil
+		end,
+	}
+	r.env.PerformHttpRequest = function(_, callback)
+		callback(200, '{}')
+	end
 	r.load('server/core/service/client.lua')
 	local calls = 0
 	client.Core.Client.execute({ path = '/', method = 'GET' }, function(_, error)
@@ -57,337 +80,242 @@ local function connectionRuntime()
 	local client = service(r)
 	local responses, bound = {}, {}
 	client.Core.Client = {
-		execute = function(_, callback) responses[#responses + 1] = callback end,
-		getErrorMessage = function(_, fallback) return fallback end,
+		execute = function(_, callback)
+			responses[#responses + 1] = callback
+		end,
+		getErrorMessage = function(_, fallback)
+			return fallback
+		end,
 	}
-	r.env.Volia.Player.Identifiers = {
-		read = function() return { license = 'license:test', ip = '127.0.0.1' } end,
-		getLicense = function(ids) return ids.license end,
-		getIp = function(ids) return ids.ip end,
+	r.env.GetPlayerIdentifiers = function()
+		return { 'license:test', 'fivem:123', 'discord:456' }
+	end
+	r.env.Volia.Player.State = {
+		setUserId = function(id, user)
+			bound[id] = user
+			return true
+		end,
 	}
-	r.env.Volia.Player.State = { setUserId = function(id, user) bound[id] = user return true end }
-	r.load('server/features/connecting.lua')
+	r.load('server/features/player/connection.lua')
 	local function connect(id)
 		local result = { done = 0 }
 		r.emit('playerConnecting', id, 'test', nil, {
 			defer = function() end,
-			done = function(error) result.done = result.done + 1 result.error = error end,
+			done = function(error)
+				result.done = result.done + 1
+				result.error = error
+			end,
 		})
 		r.advance(1)
 		return result
 	end
 	return r, client.Server.PlayerConnection, responses, bound, connect
 end
+local function response(id)
+	return { userId = id, settings = {}, characters = {} }
+end
 
-test('Підключення: контекст переноситься з tempID на фінальний ID і очищається', function()
-	local r, connection, responses, bound, connect = connectionRuntime()
-	local pending = connect(100)
-	responses[1]({ userId = 25, characters = {} })
-	assert(pending.done == 1 and bound[100] == nil)
-	r.players[7] = 'test'
-	assert(connection.bind(7, '100'))
-	assert(bound[7] == 25 and connection.get(7).userId == 25)
-	assert(connection.get(100) == nil and not connection.bind(7, '100'))
-	r.emit('playerDropped', 7)
-	assert(connection.get(7) == nil)
-end)
+test(
+	'Підключення: tempID прив’язується до фінального ID, контекст очищується після виходу',
+	function()
+		local r, connection, responses, bound, connect = connectionRuntime()
+		local pending = connect(100)
+		responses[1](response('user-25'))
+		assert(pending.done == 1 and bound[100] == nil)
+		r.players[7] = 'test'
+		assert(connection.bind(7, '100'))
+		assert(bound[7] == 'user-25' and connection.get(7).userId == 'user-25')
+		assert(connection.get(100) == nil and not connection.bind(7, '100'))
+		r.emit('playerDropped', 7)
+		assert(connection.get(7) == nil)
+	end
+)
 
-test('Підключення: відповідь старого підключення не перезаписує нове', function()
-	local r, connection, responses, _, connect = connectionRuntime()
-	local first = connect(100)
-	r.emit('playerDropped', 100)
-	local second = connect(100)
-	responses[1]({ userId = 1, characters = {} })
-	assert(first.done == 0 and second.done == 0)
-	responses[2]({ userId = 2, characters = {} })
-	r.players[8] = 'test'
-	assert(connection.bind(8, 100) and connection.get(8).userId == 2)
-end)
+test(
+	'Підключення: відповідь попереднього підключення не перезаписує нове',
+	function()
+		local r, connection, responses, _, connect = connectionRuntime()
+		local first = connect(100)
+		r.emit('playerDropped', 100)
+		local second = connect(100)
+		responses[1](response('old'))
+		assert(first.done == 0 and second.done == 0)
+		responses[2](response('new'))
+		r.players[8] = 'test'
+		assert(connection.bind(8, 100) and connection.get(8).userId == 'new')
+	end
+)
 
-test('Підключення: інша ліцензія не може забрати підготовлений контекст', function()
+test('Підключення: інша ліцензія не отримує підготовлений контекст', function()
 	local r, connection, responses, _, connect = connectionRuntime()
 	connect(100)
-	responses[1]({ userId = 25, characters = {} })
+	responses[1](response('user'))
 	r.players[7] = 'other'
-	r.env.Volia.Player.Identifiers.read = function() return { license = 'other' } end
+	r.env.GetPlayerIdentifiers = function()
+		return { 'license:other', 'fivem:123', 'discord:456' }
+	end
 	assert(not connection.bind(7, 100))
 end)
 
-local function sessionRuntime(transition)
-	local r = Runtime.new()
-	local client = service(r)
+test('Підключення: застаріле оновлення контексту відкидається', function()
+	local r, connection, responses, _, connect = connectionRuntime()
+	connect(100)
+	responses[1](response('initial'))
 	r.players[7] = 'test'
-	r.env.Volia.Player.Phase = {
-		INITIAL = 'initial',
-		SELECTING_CHARACTER = 'selecting_character',
-	}
-	r.env.Volia.Player.PhaseManager = { transition = transition }
-	client.Server.PlayerConnection = {
-		bind = function() return true end,
-		get = function() return { characters = {} } end,
-	}
-	r.drops = 0
-	r.env.DropPlayer = function() r.drops = r.drops + 1 end
-	r.load('server/workflows/player/session.lua')
-	return r
-end
-
-test('Сесія: тимчасова помилка повторюється до успіху', function()
-	local calls = 0
-	local r = sessionRuntime(function(_, phase)
-		if phase == 'initial' then
-			calls = calls + 1
-			return calls >= 3
-		end
-		return true
-	end)
-	r.emit('playerJoining', 7, '100')
-	r.advance(12000)
-	assert(calls == 3 and r.drops == 0)
+	assert(connection.bind(7, 100))
+	connection.refresh(7)
+	connection.refresh(7)
+	responses[3](response('new'))
+	responses[2](response('old'))
+	assert(connection.get(7).userId == 'new')
 end)
 
-test('Сесія: постійна помилка завершується контрольованим відключенням', function()
-	local calls = 0
-	local r = sessionRuntime(function(_, phase)
-		if phase == 'initial' then
-			calls = calls + 1
-			return false
+test(
+	'Сесія: після прив’язки відкриває вибір, помилка прив’язки завершує підключення',
+	function()
+		local r = Runtime.new()
+		service(r)
+		local calls, drops = {}, 0
+		r.env.DropPlayer = function()
+			drops = drops + 1
 		end
-		return true
-	end)
-	r.emit('playerJoining', 7, '100')
-	r.advance(12000)
-	assert(calls == 10 and r.drops == 1)
-end)
+		r.env.Volia.ServiceClient.Server.PlayerConnection = {
+			bind = function(id)
+				calls[#calls + 1] = 'bind'
+				return id == 7
+			end,
+			get = function()
+				return {}
+			end,
+		}
+		r.env.Volia.Player.CharacterSelection = {
+			open = function()
+				calls[#calls + 1] = 'selection'
+				return true
+			end,
+		}
+		r.load('server/features/player/session.lua')
+		r.emit('playerJoining', 7, '100')
+		assert(calls[1] == 'bind' and calls[2] == 'selection' and drops == 0)
+		r.emit('playerJoining', 8, '200')
+		assert(drops == 1)
+	end
+)
 
-test('Сесія: після виходу старі спроби скасовуються; рестарт зберігає INITIAL', function()
-	local calls = 0
-	local r = sessionRuntime(function(_, phase)
-		assert(phase == 'initial')
-		calls = calls + 1
-		return false
-	end)
-	r.emit('playerJoining', 7, '100')
-	r.advance(0)
+test(
+	'Сесія: рестарт проходить reset, refresh, відновлення вибору в правильному порядку',
+	function()
+		local r = Runtime.new()
+		service(r)
+		r.players[7] = 'test'
+		local steps = {}
+		r.env.Volia.ServiceClient.Server.PlayerConnection = {
+			get = function()
+				return {}
+			end,
+			refresh = function(id, done)
+				steps[#steps + 1] = 'refresh'
+				done(true)
+			end,
+		}
+		r.env.Volia.Player.CharacterSelection = {
+			reset = function()
+				steps[#steps + 1] = 'reset'
+				return true
+			end,
+			refresh = function()
+				steps[#steps + 1] = 'selection'
+				return true
+			end,
+		}
+		r.load('server/features/player/session.lua')
+		r.emit('onResourceStart', 0, 'volia')
+		assert(table.concat(steps, ',') == 'reset,refresh,selection')
+	end
+)
+
+test('UI: сервер відхиляє невідомі екрани й реплікує лише ID', function()
+	local r = Runtime.new()
+	local bag = {
+		set = function(self, key, value)
+			self[key] = value
+		end,
+	}
+	r.env.Player = function()
+		return { state = bag }
+	end
+	r.load('server/core/player/state.lua')
+	r.load('server/core/ui/screens.lua')
+	local screens = r.env.Volia.UI.Screens
+	assert(not screens.set(7, 'unknown', {}))
+	assert(screens.set(7, 'character-selection', { characters = {}, privateData = 'owner' }))
+	assert(bag['volia:player:ui:screen'].data == nil and bag['volia:player:ui:screen'].id == 'character-selection')
+	assert(r.sent[1].player == 7 and r.sent[1].args[1].data.privateData == 'owner')
+	r.emit('volia:ui:screen:request', 7)
+	assert(r.sent[2].args[1] == screens.get(7))
 	r.emit('playerDropped', 7)
-	r.advance(12000)
-	assert(calls == 1 and r.drops == 0)
-	r.emit('onResourceStart', 0, 'volia')
-	r.advance(0)
-	assert(calls == 2, ('Очікувалося дві спроби переходу INITIAL, отримано %s'):format(tostring(calls)))
+	assert(screens.get(7) == nil)
 end)
 
-local function snapshot(revision, bucket, channels, epoch)
-	return { revision = revision, bucket = bucket or 1000, epoch = epoch or 'epoch-1', channels = channels or { time = {}, weather = {} } }
-end
+test(
+	'NUI: єдиний callback завершується один раз, включно з таймаутом і винятком',
+	function()
+		local r = Runtime.new()
+		r.load('client/core/ui/transport.lua')
+		local UI = r.env.Volia.UI
+		local complete, calls, last
+		calls = 0
+		UI.callback('ui-screen-displayed', function(_, done)
+			complete = done
+		end)
+		r.callbacks['ui-screen-displayed']({}, function(value)
+			calls = calls + 1
+			last = value
+		end)
+		r.advance(18000)
+		assert(calls == 1 and last.ok == false)
+		complete({ ok = true })
+		assert(calls == 1)
+		UI.callback('ui-ready', function()
+			error('failure')
+		end)
+		r.callbacks['ui-ready']({}, function(value)
+			assert(value.ok == false)
+		end)
+		assert(not pcall(UI.callback, 'unknown', function() end))
+		assert(not pcall(UI.callback, 'ui-ready', function() end))
+	end
+)
 
-local function environmentRuntime()
-	local r = Runtime.new()
-	r.load('client/core/environment.lua')
-	local environment = r.env.Volia.DimensionEnvironment
-	environment.on('time', function(payload) return payload ~= nil end)
-	environment.on('weather', function(payload) return payload ~= nil end)
-	return r, environment
-end
-
-test('Оточення: застарілі snapshot і попередня епоха відкидаються', function()
-	local _, environment = environmentRuntime()
-	assert(environment.applySnapshot(snapshot(2)))
-	assert(not environment.applySnapshot(snapshot(1, 2000)))
-	assert(environment.isReady(snapshot(2), { 'time', 'weather' }))
-	assert(environment.applySnapshot(snapshot(1, 2000, nil, 'epoch-2')))
-	assert(not environment.applySnapshot(snapshot(20)))
-end)
-
-test('Оточення: відсутній канал або помилка застосування блокують готовність', function()
-	local _, environment = environmentRuntime()
-	assert(not environment.applySnapshot(snapshot(1, 1000, { weather = {} })))
-	assert(not environment.isReady(snapshot(1), { 'time', 'weather' }))
-	environment.on('weather', function() error('native failed') end)
-	assert(not environment.applySnapshot(snapshot(2)))
-	assert(not environment.isReady(snapshot(2), { 'time', 'weather' }))
-end)
-
-test('Оточення: частковий snapshot іншого bucket запитує повну синхронізацію', function()
-	local r, environment = environmentRuntime()
-	assert(environment.applySnapshot(snapshot(1)))
-	r.emit('volia:environment:channel-sync', 65535,
-		{ epoch = 'epoch-1', bucket = 2000, revision = 2, channel = 'time', payload = {} })
-	assert(not environment.isReady(snapshot(2, 2000), { 'time', 'weather' }))
-	assert(#r.sent == 1 and r.sent[1].event == 'volia:environment:request')
-end)
-
-test('Погода: стартові запити повторюються після помилки та порожньої відповіді', function()
-	local r = Runtime.new()
-	local client = service(r)
-	client.Server.Events.register = function() end
-	local calls = {}
-	client.Core.Client = { execute = function(operation, callback)
-		local key = operation.operation
-		calls[key] = (calls[key] or 0) + 1
-		if calls[key] == 1 then callback(nil, { code = 'transport_error', message = 'offline' })
-		elseif calls[key] == 2 then callback(nil, nil)
-		elseif key == 'server.weather.current' then callback({ weatherType = 'RAIN' })
-		else callback({ days = {} }) end
-	end }
-	local weatherProvider
-	r.env.Volia.DimensionEnvironment = {
-		registerChannel = function(_, provider) weatherProvider = provider end,
-		syncChannelAll = function() end,
-	}
-	r.load('server/features/world-weather.lua')
-	r.emit('onServerResourceStart', 0, 'volia')
-	r.advance(20000)
-	assert(calls['server.weather.current'] == 3 and calls['server.weather.forecast'] == 3)
-	assert(weatherProvider().weatherType == 'RAIN')
-	assert(r.env.Volia.WorldWeather.getForecast() ~= nil)
-end)
-
-test('Shared dimension: час і погода налаштовані разом', function()
-	local r = Runtime.new()
-	local channels = {}
-	r.env.Volia.Dimensions = {
-		getOrCreate = function() return { bucket = 1000 } end,
-		registerType = function() end,
-	}
-	r.env.Volia.DimensionEnvironment = { configure = function(_, channel, options) channels[channel] = options end }
-	r.env.SetRoutingBucketPopulationEnabled = function() end
-	r.env.SetRoutingBucketEntityLockdownMode = function() end
-	r.load('server/features/dimensions/shared.lua')
-	r.env.Volia.SharedDimensions.create('test')
-	assert(channels.time.mode == 'kyiv' and channels.weather.mode == 'live')
-end)
-
-test('Початкова фаза: призначає персональний вимір і скидає його стани', function()
-	local r = Runtime.new()
-	local enterPhase
-	local assignedDimension
-	local resetKeys
-	local dimension = { bucket = 1000 }
-	r.env.Volia.Dimensions = {
-		StateKey = {
-			TARGET = 'dimension-target',
-			MANAGED = 'dimension-managed',
-			BUCKET = 'dimension-bucket',
-			TYPE = 'dimension-type',
-			KEY = 'dimension-key',
-		},
-		assignPlayer = function(playerSource, assigned)
-			assert(playerSource == 7)
-			assignedDimension = assigned
-			return assigned
-		end,
-	}
-	r.env.Volia.PersonalDimensions = {
-		create = function(playerSource)
-			assert(playerSource == 7)
-			return dimension
-		end,
-	}
-	r.env.Volia.Player.Phase = { INITIAL = 'initial' }
-	r.env.Volia.Player.PhaseManager = {
-		registerEnterHandler = function(phase, handler)
-			assert(phase == 'initial')
-			enterPhase = handler
-		end,
-	}
-	r.env.Volia.Player.State = {
-		resetPlayer = function(playerSource, keys)
-			assert(playerSource == 7)
-			resetKeys = keys
-			return true
-		end,
-	}
-	r.load('server/features/player/phase/initial.lua')
-	assert(enterPhase(7))
-	assert(assignedDimension == dimension)
-	assert(resetKeys['dimension-target'] and resetKeys['dimension-managed'])
-	assert(resetKeys['dimension-bucket'] and resetKeys['dimension-type'] and resetKeys['dimension-key'])
-end)
-
-test('Початкова фаза: завершується помилкою, якщо персональний вимір не створився', function()
-	local r = Runtime.new()
-	local enterPhase
-	r.env.Volia.Dimensions = {
-		StateKey = { TARGET = 'target', MANAGED = 'managed', BUCKET = 'bucket', TYPE = 'type', KEY = 'key' },
-		assignPlayer = function() error('призначення не має викликатися') end,
-	}
-	r.env.Volia.PersonalDimensions = { create = function() return nil end }
-	r.env.Volia.Player.Phase = { INITIAL = 'initial' }
-	r.env.Volia.Player.PhaseManager = {
-		registerEnterHandler = function(_, handler) enterPhase = handler end,
-	}
-	r.env.Volia.Player.State = { resetPlayer = function() error('скидання не має викликатися') end }
-	r.load('server/features/player/phase/initial.lua')
-	assert(not enterPhase(7))
-end)
-
-local function spawnRuntime()
-	local r = Runtime.new()
-	local currentModel = 2
-	r.env.GetHashKey = function() return 1 end
-	r.env.PlayerId = function() return 7 end
-	r.env.PlayerPedId = function() return 70 end
-	r.env.GetEntityModel = function() return currentModel end
-	r.env.IsModelInCdimage = function() return true end
-	r.env.IsModelValid = function() return true end
-	r.env.RequestModel = function() end
-	r.env.SetModelAsNoLongerNeeded = function() end
-	r.env.HasModelLoaded = function() return false end
-	r.modelChanges, r.spawnCalls = 0, 0
-	r.env.SetPlayerModel = function(_, model) r.modelChanges = r.modelChanges + 1 currentModel = model end
-	r.env.SetPedDefaultComponentVariation = function() end
-	r.env.GetResourceState = function() return 'started' end
-	r.env.exports = { spawnmanager = {
-		forceRespawn = function() end,
-		spawnPlayer = function(_, options)
-			r.spawnCalls = r.spawnCalls + 1
-			r.spawnOptions = options
-		end,
-	} }
-	r.load('client/features/player/spawn.lua')
-	return r, r.env.Volia.Player.Character
-end
-
-test('Модель: скасування під час завантаження не змінює ped', function()
-	local r, character = spawnRuntime()
-	local current, result = true, nil
-	r.call(function() result = character.applyModel(1, function() return current end) end)
-	r.advance(10)
-	current = false
-	r.env.HasModelLoaded = function() return true end
-	r.advance(1)
-	assert(result == false and r.modelChanges == 0)
-end)
-
-test('Spawnmanager: таймаут і запізніла подія не завершують старий спавн', function()
-	local r, character = spawnRuntime()
-	local result
-	local position = { x = 1, y = 2, z = 3, heading = 90 }
-	r.call(function() result = character.spawnAt(position, 1, function() return true end) end)
-	r.advance(1)
-	assert(r.spawnCalls == 1 and r.spawnOptions.x == 1)
-	r.advance(10100)
-	assert(result == false)
-	r.emit('playerSpawned', 0)
-	assert(result == false)
-	r.call(function() result = character.spawnAt(position, 1, function() return true end) end)
-	r.advance(1)
-	r.emit('playerSpawned', 0)
-	r.advance(100)
-	assert(result == true and r.spawnCalls == 2)
-end)
-
-test('Spawnmanager: скасована спроба повертає неуспіх навіть після playerSpawned', function()
-	local r, character = spawnRuntime()
-	local current, result = true, nil
-	local position = { x = 1, y = 2, z = 3, heading = 90 }
-	r.call(function() result = character.spawnAt(position, 1, function() return current end) end)
-	r.advance(1)
-	r.emit('playerSpawned', 0)
-	current = false
-	r.advance(100)
-	assert(result == false)
-end)
-
+test(
+	'Бінди: реєструються з контракту, доступні лише на призначеному екрані',
+	function()
+		local r = Runtime.new()
+		local commands, mappings, toggles = {}, {}, {}
+		local active = false
+		r.env.RegisterCommand = function(name, handler)
+			assert(commands[name] == nil)
+			commands[name] = handler
+		end
+		r.env.RegisterKeyMapping = function(name, _, _, key)
+			mappings[name] = key
+		end
+		r.env.Volia.UI = {
+			isScreenActive = function()
+				return active
+			end,
+			toggleOverlay = function(id)
+				toggles[#toggles + 1] = id
+			end,
+		}
+		r.load('client/core/ui/key-bindings.lua')
+		commands.volia_chat()
+		assert(#toggles == 0)
+		active = true
+		commands.volia_chat()
+		commands.volia_game_menu()
+		assert(mappings.volia_chat == 'Y' and mappings.volia_game_menu == 'F1')
+		assert(toggles[1] == 'chat-composer' and toggles[2] == 'game-menu')
+	end
+)
 print(('Успішно: %s перевірок'):format(count))

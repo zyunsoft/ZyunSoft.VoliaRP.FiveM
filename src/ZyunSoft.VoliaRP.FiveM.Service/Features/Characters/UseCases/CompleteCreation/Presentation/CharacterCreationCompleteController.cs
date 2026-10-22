@@ -19,7 +19,7 @@ public sealed class CharacterCreationCompleteController(IUserRepository userRepo
 		[FromBody] CharacterCreationCompleteRequest request, CancellationToken cancellationToken)
 	{
 		User user = await ResolveUserAsync(userId, cancellationToken);
-		Character character = await useCase.ExecuteAsync(user, characterId,
+		Character character = await useCase.ExecuteAsync(user, characterId, request.OperationId,
 			request.Gender, request.Appearance.ToAppearances(), new CharacterName(request.FirstName, request.LastName),
 			request.DateOfBirth, request.StarterOutfitCode, cancellationToken);
 		return Ok(CharacterWithInventoryModel.CreateFromDomain(character, timeProvider.GetUtcNow(), inventoryItemModelFactory));

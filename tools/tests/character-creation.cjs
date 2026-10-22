@@ -19,45 +19,50 @@ for (const file of ['components/style-picker.njk', 'components/heritage-picker.n
 		}
 	}
 }
-const colorPicker = fs.readFileSync(path.join(directory, 'character-creation.njk'), 'utf8');
+const pickerStyles = fs.readFileSync(path.join(directory, 'character-creation.css'), 'utf8');
 assert.match(
-	colorPicker,
-	/:class='selectedColor\(color\.value\) \? "border-volia ring-2 ring-volia/,
-	'Selected color options must have a visible accent border as well as a ring',
+	pickerStyles,
+	/\.ui-appearance-picker-option\[aria-pressed='true'\][\s\S]*?border: 2px solid var\(--color-volia\)/,
+	'Selected picker options must have a visible accent border',
 );
+const stylePicker = fs.readFileSync(path.join(directory, 'components/style-picker.njk'), 'utf8');
+assert.match(stylePicker, /x-for='option in stylePageOptions\(group\.control\)'/, 'Only the current style-picker page should render cards');
 const blend = new Function(compile(source('heritage-blend.ts')) + ';return {heritageBlends, linkedHeritageFields};')();
 const cameraControls = new Function(
 	compile(fs.readFileSync(path.join(coreDirectory, 'camera-controls.ts'), 'utf8').replace(/^export /gm, '')) + ';return CameraControls;',
 )();
 const sent = [];
 let cancelled = false;
+global.nui = { isGame: false };
 global.requestAnimationFrame = () => 123;
 global.cancelAnimationFrame = (id) => {
 	assert.equal(id, 123);
 	cancelled = true;
 };
-const controller = new Function(
-	'heritageGroups',
-	'heritageOptions',
-	'heritageBlends',
-	'linkedHeritageFields',
-	'postNui',
-	'starterOutfitCatalog',
-	'CameraControls',
-	compile(source('character-creation.ts').split('const postNui =')[0]) +
-		';return new CharacterCreationController({notifications: {warning() {}}});',
-)(
-	[{ id: 'mothers', options: [] }],
-	[],
-	blend.heritageBlends,
-	blend.linkedHeritageFields,
-	(...args) => {
-		sent.push(args);
-		return Promise.resolve({ ok: true });
-	},
-	JSON.parse(fs.readFileSync('txData/server/resources/volia/shared/player/starter-outfits.json', 'utf8')),
-	cameraControls,
-);
+const createController = () =>
+	new Function(
+		'heritageGroups',
+		'heritageOptions',
+		'heritageBlends',
+		'linkedHeritageFields',
+		'postNui',
+		'starterOutfitCatalog',
+		'CameraControls',
+		compile(source('character-creation.ts').split('export const characterCreationModule')[0]) +
+			';return new CharacterCreationController({notifications: {warning() {}}, confirmations: {confirm: async () => true}, nui: {isGame:false,post:postNui}});',
+	)(
+		[{ id: 'mothers', options: [] }],
+		[],
+		blend.heritageBlends,
+		blend.linkedHeritageFields,
+		(...args) => {
+			sent.push(args.slice(0, 2));
+			return Promise.resolve({ ok: true });
+		},
+		JSON.parse(fs.readFileSync('txData/server/resources/volia/shared/player/starter-outfits.json', 'utf8')),
+		cameraControls,
+	);
+let controller = createController();
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
 	global.Alpine = { nextTick() {} };
@@ -168,14 +173,40 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	assert.equal(controller.appearance.appearanceEyebrowsOpacity, 1);
 	controller.setValue('appearanceEyebrowsCode', '0');
 	assert.equal(controller.appearance.appearanceEyebrowsCode, 'native:0');
+	controller.appearance.appearanceEyeColorCode = 27;
 	controller.openFieldColorPicker('appearanceEyeColorCode');
 	assert(controller.activeColorPicker);
+	assert.equal(controller.eyeColorPageCount(), 3);
+	assert.equal(controller.eyeColorPickerPage, 2, 'Opening eye colors must show the page containing the selected color');
+	assert.equal(controller.activeColorOptions.length, 8, 'Only the current eye-color page should render options');
+	assert.equal(controller.activeColorOptions[0].value, 24);
+	controller.changeEyeColorPage(-1);
+	assert.equal(controller.eyeColorPickerPage, 1);
+	assert.equal(controller.activeColorOptions.length, 12);
+	controller.openFieldColorPicker('appearanceEyeColorCode');
+	assert.equal(controller.eyeColorPickerPage, 2, 'Reopening eye colors must return to the selected color page');
 	controller.setPickerHover('color:eyes:3');
 	controller.closePicker();
 	assert.equal(controller.hoveredPickerOption, null, 'Closing any modal must clear stale hover state');
 	controller.openStylePicker(controller.categories.find((c) => c.id === 'grooming').controls.find((c) => c.catalog === 'eyebrows'));
 	assert(controller.activeStylePicker);
 	assert.equal(controller.activeColorPicker, null);
+	const hairControl = controller.categories
+		.find((category) => category.id === 'grooming')
+		.controls.find((control) => control.catalog === 'hair');
+	controller.catalogs.hair = Array.from({ length: 47 }, (_, index) => ({ value: `hair:${index}`, label: `Зачіска ${index + 1}` }));
+	controller.appearance.appearanceHairCode = 'hair:41';
+	controller.openStylePicker(hairControl);
+	assert.equal(controller.stylePage(hairControl), 2, 'Opening a style picker must jump to the selected option page');
+	assert.equal(controller.stylePageCount(hairControl), 3);
+	assert.equal(controller.stylePageOptions(hairControl).length, 7, 'The last page should render only its remaining options');
+	assert.equal(controller.stylePageOptions(hairControl)[0].value, 'hair:40');
+	assert.equal(controller.styleNumber(hairControl, 'hair:46'), 47, 'Card numbering must remain global across pages');
+	controller.changeStylePage(hairControl, -1);
+	assert.equal(controller.stylePage(hairControl), 1);
+	assert.equal(controller.stylePageOptions(hairControl).length, 20);
+	controller.openStylePicker(hairControl);
+	assert.equal(controller.stylePage(hairControl), 2, 'Reopening must return to the page containing the selected option');
 	controller.startCameraDrag({ button: 0, pointerId: 1, clientX: 0, clientY: 0, currentTarget: { setPointerCapture() {} } });
 	controller.moveCamera({ pointerId: 1, clientX: 10, clientY: 10 });
 	controller.applyState({ character: { gender: 2, appearanceNoseWidth: -0.5 } });
@@ -192,6 +223,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	controller.destroy();
 	await delay(75);
 	assert.equal(sent.length, 1, 'Closing the screen must discard pending edits');
+	controller = createController();
 	controller.applyState({ character: { gender: 1 } });
 	assert.equal(controller.starterOutfits.length, 3);
 	controller.activeCategoryId = 'outfits';
@@ -227,6 +259,65 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	assert.equal(sent[1][1].lastName, 'Коваленко');
 	assert.equal(sent[1][1].values.appearanceNoseWidth, 0.4, 'Completion must contain the complete latest appearance');
 	assert.equal(controller.finishing, false);
+	controller.destroy();
+	controller = createController();
+	controller.applyState({
+		mode: 'create',
+		character: { gender: 1, appearanceHairCode: 'volia:hair:existing', appearanceEyebrowsCode: 'volia:eyebrows:existing' },
+	});
+	controller.context.nui.isGame = true;
+	const catalogPreviewWrites = [];
+	controller.context.nui.post = async (endpoint) => {
+		if (endpoint === 'character-creation-catalogs')
+			return {
+				hair: [
+					{ value: 'gta:base:0', label: 'Стандартна', kind: 'standard', isDefault: true },
+					{ value: 'volia:hair:custom-1', label: 'Кастомна', kind: 'custom' },
+					{ value: 'unclassified:hair:1', label: 'Без типу' },
+				],
+				eyebrows: [
+					{ value: 'native:0', label: 'Стандартні', kind: 'standard' },
+					{ value: 'volia:eyebrows:custom-1', label: 'Кастомні', kind: 'custom' },
+				],
+			};
+		catalogPreviewWrites.push(endpoint);
+		return { ok: true };
+	};
+	controller.loadCatalogs();
+	await delay(0);
+	assert.deepEqual(
+		controller.catalogs.hair.map(({ value }) => value),
+		['gta:base:0'],
+		'Character creation must only retain explicitly standard catalog options',
+	);
+	assert.deepEqual(
+		controller.catalogs.eyebrows.map(({ value }) => value),
+		['native:0'],
+	);
+	assert.equal(controller.appearance.appearanceHairCode, 'gta:base:0', 'Custom saved hair must fall back to standard during creation');
+	assert.equal(
+		controller.appearance.appearanceEyebrowsCode,
+		'native:0',
+		'Custom saved overlays must fall back to standard during creation',
+	);
+	await controller.flushAppearanceChanges();
+	assert.deepEqual(catalogPreviewWrites, ['character-creation-appearance-preview']);
+	controller.destroy();
+	controller = createController();
+	controller.applyState({
+		mode: 'create',
+		character: { gender: 1, appearanceHairCode: 'volia:hair:unavailable', appearanceEyebrowsCode: 'volia:eyebrows:unavailable' },
+	});
+	controller.context.nui.isGame = true;
+	controller.context.nui.post = async () => ({});
+	controller.loadCatalogs();
+	await delay(0);
+	assert.equal(
+		controller.appearance.appearanceHairCode,
+		'base',
+		'Creation must use the built-in hair fallback if catalogs are unavailable',
+	);
+	assert.equal(controller.appearance.appearanceEyebrowsCode, 'native:255');
 	controller.destroy();
 	console.log('PASS: modal exclusivity, linked inheritance, numeric validation, explicit opacity, stale snapshot and screen cleanup');
 })().catch((error) => {

@@ -1,0 +1,156 @@
+{
+	"version": 1,
+	"screens": {
+		"game": {
+			"focus": false,
+			"hideRadar": false,
+			"disableControls": false,
+			"suppressNativeFrontend": false
+		},
+		"character-selection": {
+			"focus": true,
+			"hideRadar": true,
+			"disableControls": true,
+			"suppressNativeFrontend": true
+		},
+		"character-creation": {
+			"focus": true,
+			"hideRadar": true,
+			"disableControls": true,
+			"suppressNativeFrontend": true
+		},
+		"photo-studio": {
+			"focus": true,
+			"hideRadar": true,
+			"disableControls": true,
+			"suppressNativeFrontend": false
+		}
+	},
+	"messages": [
+		"ui:screen",
+		"ui:pause-state",
+		"ui:hud",
+		"ui:overlay-toggle",
+		"ui:notification",
+		"ui:air-alert:settings",
+		"photo-studio:capture",
+		"chat:message",
+		"ui:operation-result"
+	],
+	"callbacks": [
+		"ui-ready",
+		"ui-interaction-state",
+		"ui-screen-displayed",
+		"ui-screen-error",
+		"air-alert-settings-request",
+		"air-alert-location-select",
+		"preview-camera-focus",
+		"preview-camera-orbit",
+		"preview-camera-zoom",
+		"preview-camera-reset",
+		"character-selection-preview",
+		"character-selection-play",
+		"character-selection-create",
+		"character-selection-continue",
+		"character-selection-edit",
+		"character-creation-outfit-preview",
+		"character-creation-appearance-preview",
+		"character-creation-complete",
+		"character-creation-catalogs",
+		"photo-studio-subject",
+		"photo-studio-camera",
+		"photo-studio-camera-state",
+		"photo-studio-batch-start",
+		"photo-studio-capture",
+		"photo-studio-crop-result",
+		"photo-studio-close",
+		"chat-send"
+	],
+	"keyBindings": [
+		{
+			"command": "volia_chat",
+			"label": "Відкрити чат",
+			"key": "Y",
+			"overlay": "chat-composer",
+			"screen": "game"
+		},
+		{
+			"command": "volia_game_menu",
+			"label": "Відкрити OOC меню",
+			"key": "F1",
+			"overlay": "game-menu",
+			"screen": "game"
+		}
+	],
+	"transport": {
+		"callbackTimeoutMs": 18000,
+		"fetchTimeoutMs": 20000,
+		"pollIntervalMs": 500,
+		"retryIntervalMs": 1500,
+		"operationWaitMs": 90000,
+		"retentionMs": 120000,
+		"maximumRequests": 256,
+		"maximumPending": 8,
+		"maximumPayloadBytes": 16384,
+		"requestEvent": "volia:ui:request",
+		"resultEvent": "volia:ui:result"
+	},
+	"operations": {
+		"character-selection-preview": {
+			"group": "character"
+		},
+		"character-selection-play": {
+			"group": "character"
+		},
+		"character-selection-create": {
+			"group": "character"
+		},
+		"character-selection-continue": {
+			"group": "character"
+		},
+		"character-selection-edit": {
+			"group": "character"
+		},
+		"character-creation-complete": {
+			"group": "character"
+		},
+		"chat-send": {},
+		"air-alert-location-select": {
+			"target": "client"
+		},
+		"photo-studio-batch-start": {
+			"target": "client"
+		},
+		"photo-studio-capture": {
+			"target": "client"
+		},
+		"photo-studio-close": {
+			"target": "client"
+		},
+		"user-setting-update": {
+			"target": "server",
+			"internal": true,
+			"group": "settings"
+		},
+		"photo-studio-request": {
+			"target": "server",
+			"internal": true,
+			"group": "photo-studio",
+			"maximumPayloadBytes": 4210688,
+			"latent": true
+		}
+	},
+	"chat": {
+		"maximumLength": 500,
+		"maximumHistory": 100,
+		"radius": 20,
+		"burst": 4,
+		"messagesPerSecond": 1,
+		"messageEvent": "volia:chat:message"
+	},
+	"feedback": {
+		"character-creation-complete": "Персонажа збережено.",
+		"air-alert-location-select": "Налаштування збережено.",
+		"photo-studio-close": "Режим зйомки завершено."
+	}
+}
