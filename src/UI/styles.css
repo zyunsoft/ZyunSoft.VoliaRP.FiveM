@@ -2,6 +2,11 @@
 
 @source './**/*.{html,njk,ts}';
 
+:root {
+	--ui-hud-edge-inset: 2rem;
+	--ui-hud-glass-background: rgb(8 15 27 / 38%);
+}
+
 @theme {
 	--font-display: 'Oswald Variable', sans-serif;
 	--font-sans: 'Montserrat Variable', sans-serif;
@@ -45,6 +50,33 @@ button:not(:disabled) {
 
 .ui-hud-shadow iconify-icon {
 	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 40%));
+}
+
+.ui-hud-glass-panel {
+	box-sizing: border-box;
+	height: 82px;
+	border-radius: 1rem;
+	border-color: rgba(148, 163, 184, 0.16);
+	background-color: var(--ui-hud-glass-background);
+	background-clip: padding-box;
+	box-shadow: none;
+	backdrop-filter: none;
+	overflow: hidden;
+	text-shadow: none;
+}
+
+.ui-hud-glass-panel iconify-icon {
+	filter: none;
+}
+
+.ui-hud-glass-panel[data-panel-background-enabled='false'] {
+	border-color: transparent;
+	background-color: transparent;
+	backdrop-filter: none;
+}
+
+.ui-persistent-info-panel {
+	text-shadow: none;
 }
 
 @layer components {

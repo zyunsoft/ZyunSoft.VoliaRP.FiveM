@@ -39,7 +39,17 @@ env.TriggerEvent = function(eventName, ...)
 end
 
 local requests={}
+local playerSettingsCallback
 env.Volia.UI = env.Volia.UI or {}
+env.Volia.UI.send = function(message)
+	sentNuiMessages[#sentNuiMessages + 1] = message
+end
+env.Volia.UI.callback = function(name, callback)
+	nuiCallbacks[name] = callback
+	if name == 'player-setting-update' then
+		playerSettingsCallback = callback
+	end
+end
 env.Volia.UI.requestServer=function(name, data, callback)
  assert(name=='user-setting-update')
  requests[#requests+1]={data=data,callback=callback}
@@ -48,6 +58,16 @@ runtime.load('shared/player/settings.lua')
 runtime.load('client/features/player/user-settings.lua')
 runtime.load('client/features/synchronization/air-alert.lua')
 runtime.advance(1)
+runtime.emit('volia:user-settings:snapshot', 0, {})
+local updateResponse
+playerSettingsCallback({ settingName = 'chatAutoCloseAfterSend', value = true }, function(response)
+	updateResponse = response
+end)
+local settingRequest = requests[#requests]
+assert(settingRequest.data.settingName == 'chatAutoCloseAfterSend' and settingRequest.data.value == true)
+settingRequest.callback({ ok = true, settings = { chatAutoCloseAfterSend = true } })
+assert(updateResponse.ok == true)
+assert(sentNuiMessages[#sentNuiMessages].type == 'ui:user-settings')
 
 local airAlert = env.Volia.World.AirAlert
 local locationStateKey = 'air-alerts:Львів'
@@ -55,6 +75,7 @@ local updatedEvent = airAlert.LocationListUpdatedEvent
 local selectionResponse
 
 assert(runtime.sent[2].event == airAlert.LocationListRequestEvent)
+assert(sentNuiMessages[#sentNuiMessages].type == 'ui:user-settings')
 assert(airAlert.getSelectedLocationName() == nil)
 assert(airAlert.getSelectedAlertType() == nil)
 

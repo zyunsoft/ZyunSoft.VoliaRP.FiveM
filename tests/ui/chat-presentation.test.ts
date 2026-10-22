@@ -1,29 +1,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-	chatMessageStyle,
 	chatMessageTypes,
-	chatTypeBadgeStyle,
-	chatTypeOptionStyle,
+	chatTypeIcon,
+	chatTypeLabel,
 	defaultChatMessageType,
-	formatChatMessageText,
+	isChatMessageType,
+	isPlayerChatMessageType,
 } from '../../src/UI/screens/hud/chat/chat-presentation';
+import definitions from '../../txData/server/resources/volia/shared/player/chat-message-types.json';
 
-test('chat message types come from the presentation catalogue', () => {
+test('типи повідомлень чату беруться зі спільного каталогу відображення', () => {
 	assert.deepEqual(chatMessageTypes, ['ic', 'me', 'do', 'try', 'ooc']);
 	assert.equal(defaultChatMessageType, 'ic');
+	assert.deepEqual(chatMessageTypes.map(chatTypeIcon), [
+		'lucide:message-square-text',
+		'lucide:user-round-pen',
+		'lucide:eye',
+		'lucide:dices',
+		'lucide:messages-square',
+	]);
+	assert.deepEqual(chatMessageTypes.map(chatTypeLabel), ['IC', 'ME', 'DO', 'TRY', 'OOC']);
+	assert.equal(chatMessageTypes.includes('system'), false, 'Серверні типи не відображаються у формі гравця');
+	assert.equal(isChatMessageType('system'), true, 'Серверні типи повідомлень можна показувати в історії');
+	assert.equal(isPlayerChatMessageType('system'), false, 'Гравець не може вибрати серверний тип повідомлення');
 });
 
-test('DO, ME and TRY text casing and punctuation follow their catalogue rules', () => {
-	assert.equal(formatChatMessageText('do', '  двері відчинені!?  '), 'Двері відчинені.');
-	assert.equal(formatChatMessageText('me', 'Відкриває двері'), 'відкриває двері.');
-	assert.equal(formatChatMessageText('try', 'ПІДНІМАЄ предмет...'), 'пІДНІМАЄ предмет.');
-	assert.equal(formatChatMessageText('ic', '  Привіт!  '), 'Привіт!');
-	assert.equal(formatChatMessageText('ooc', '  Як справи?  '), 'Як справи?');
-});
-
-test('OOC presentation stays grayscale across message and type selector', () => {
-	const styles = [chatMessageStyle('ooc'), chatTypeBadgeStyle('ooc'), chatTypeOptionStyle('ooc', true)];
-	assert.ok(styles.every((style) => style.includes('148 155 164') || style.includes('#d2d5d9')));
-	assert.ok(styles.every((style) => !/(?:f43f5e|ec4899|0284c7|3b82f6|10b981|a855f7)/iu.test(style)));
+test('правила форматування зберігаються у спільному каталозі типів для виконання на сервері', () => {
+	assert.deepEqual(
+		definitions.types.map(({ id, formatting }) => [id, formatting.case, formatting.ending]),
+		[
+			['ic', 'preserve', 'preserve'],
+			['me', 'lower-first', 'period'],
+			['do', 'upper-first', 'period'],
+			['try', 'lower-first', 'period'],
+			['ooc', 'preserve', 'preserve'],
+			['system', 'preserve', 'preserve'],
+		],
+	);
+	const system = definitions.types.find(({ id }) => id === 'system');
+	assert.equal(system?.source, 'server');
+	assert.equal(system?.send, false);
+	assert.deepEqual(definitions.models.uiDeliveryStates, ['pending', 'accepted', 'failed', 'unknown']);
 });

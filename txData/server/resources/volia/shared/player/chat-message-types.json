@@ -1,53 +1,179 @@
-[
-	{
-		"id": "ic",
-		"label": "IC",
-		"default": true,
-		"accentRgb": "148 163 184",
-		"textColor": "#e2e8f0",
-		"surfaceRgb": "30 41 59",
-		"surfaceAlpha": "62%",
-		"textCase": "preserve",
-		"appendPeriod": false
+{
+	"version": 1,
+	"limits": {
+		"maximumLength": 500,
+		"maximumHistory": 5000,
+		"virtualOverscan": 5,
+		"estimatedMessageHeight": 72,
+		"messageGap": 6
 	},
-	{
-		"id": "me",
-		"label": "ME",
-		"accentRgb": "190 112 133",
-		"textColor": "#f0dfe4",
-		"surfaceRgb": "51 35 45",
-		"surfaceAlpha": "68%",
-		"textCase": "lower-first",
-		"appendPeriod": true
+	"routing": {
+		"policy": "proximity",
+		"radius": 20
 	},
-	{
-		"id": "do",
-		"label": "DO",
-		"accentRgb": "111 156 190",
-		"textColor": "#dce8f1",
-		"surfaceRgb": "31 43 56",
-		"surfaceAlpha": "68%",
-		"textCase": "upper-first",
-		"appendPeriod": true
+	"rateLimit": {
+		"burst": 4,
+		"messagesPerSecond": 1
 	},
-	{
-		"id": "try",
-		"label": "TRY",
-		"accentRgb": "105 160 131",
-		"textColor": "#ddebe2",
-		"surfaceRgb": "30 47 39",
-		"surfaceAlpha": "68%",
-		"textCase": "lower-first",
-		"appendPeriod": true
+	"try": { "successChance": 50 },
+	"serverSession": {
+		"event": "volia:chat:context"
 	},
-	{
-		"id": "ooc",
-		"label": "OOC",
-		"accentRgb": "148 155 164",
-		"textColor": "#d2d5d9",
-		"surfaceRgb": "55 60 68",
-		"surfaceAlpha": "72%",
-		"textCase": "preserve",
-		"appendPeriod": false
-	}
-]
+	"messageEvent": "volia:chat:message",
+	"schema": {
+		"requestIdPattern": "^[A-Za-z0-9:_-]{1,96}$",
+		"messageIdPattern": "^[A-Za-z0-9:_-]{1,96}$",
+		"characterIdPattern": "^[A-Za-z0-9_-]{1,64}$",
+		"timePattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
+	},
+	"models": {
+		"request": ["type", "text", "characterId", "serverSessionId"],
+		"serverCanonicalMessage": [
+			"messageId",
+			"sequence",
+			"serverTime",
+			"type",
+			"text",
+			"authorCharacterId",
+			"authorFirstName",
+			"authorLastName",
+			"authorGender",
+			"authorPlayerId",
+			"metadata"
+		],
+		"recipientAuthorSignature": ["playerId", "displayName"],
+		"recipientMessage": ["messageId", "sequence", "serverTime", "type", "text", "author", "metadata"],
+		"recipientEnvelope": ["recipientCharacterId", "serverSessionId", "requestId", "message", "messages", "history"],
+		"acknowledgement": [
+			"ok",
+			"requestId",
+			"characterId",
+			"serverSessionId",
+			"message",
+			"unknown",
+			"pending",
+			"transportFailure",
+			"cancelled",
+			"operationId",
+			"error"
+		],
+		"uiMessage": [
+			"uiKey",
+			"messageId",
+			"sequence",
+			"requestId",
+			"serverTime",
+			"author",
+			"text",
+			"type",
+			"metadata",
+			"delivery",
+			"optimistic",
+			"order"
+		],
+		"uiDeliveryStates": ["pending", "accepted", "failed", "unknown"]
+	},
+	"required": {
+		"request": ["type", "text", "characterId", "serverSessionId"],
+		"serverCanonicalMessage": [
+			"messageId",
+			"sequence",
+			"serverTime",
+			"type",
+			"text",
+			"authorCharacterId",
+			"authorFirstName",
+			"authorLastName",
+			"authorGender",
+			"authorPlayerId",
+			"metadata"
+		],
+		"recipientAuthorSignature": ["playerId", "displayName"],
+		"recipientMessage": ["messageId", "sequence", "serverTime", "type", "text", "author"],
+		"recipientEnvelope": ["recipientCharacterId", "serverSessionId"],
+		"acknowledgementSuccess": ["ok", "requestId", "characterId", "serverSessionId", "message"],
+		"acknowledgementFailure": ["ok"],
+		"uiMessage": ["uiKey", "serverTime", "author", "text", "type", "delivery", "optimistic", "order"]
+	},
+	"types": [
+		{
+			"id": "ic",
+			"label": "IC",
+			"icon": "lucide:message-square-text",
+			"default": true,
+			"source": "player",
+			"send": true,
+			"routing": "proximity",
+			"personalization": "acquaintance",
+			"formatting": { "case": "preserve", "ending": "preserve" },
+			"serverProcessing": null,
+			"metadata": {},
+			"presentation": { "theme": "ic" }
+		},
+		{
+			"id": "me",
+			"label": "ME",
+			"icon": "lucide:user-round-pen",
+			"source": "player",
+			"send": true,
+			"routing": "proximity",
+			"personalization": "acquaintance",
+			"formatting": { "case": "lower-first", "ending": "period" },
+			"serverProcessing": null,
+			"metadata": {},
+			"presentation": { "theme": "me" }
+		},
+		{
+			"id": "do",
+			"label": "DO",
+			"icon": "lucide:eye",
+			"source": "player",
+			"send": true,
+			"routing": "proximity",
+			"personalization": "acquaintance",
+			"formatting": { "case": "upper-first", "ending": "period" },
+			"serverProcessing": null,
+			"metadata": {},
+			"presentation": { "theme": "do" }
+		},
+		{
+			"id": "try",
+			"label": "TRY",
+			"icon": "lucide:dices",
+			"source": "player",
+			"send": true,
+			"routing": "proximity",
+			"personalization": "acquaintance",
+			"formatting": { "case": "lower-first", "ending": "period" },
+			"serverProcessing": "try-outcome",
+			"metadata": { "result": ["success", "failure"] },
+			"presentation": { "theme": "try" }
+		},
+		{
+			"id": "ooc",
+			"label": "OOC",
+			"icon": "lucide:messages-square",
+			"source": "player",
+			"send": true,
+			"routing": "proximity",
+			"personalization": "acquaintance",
+			"formatting": { "case": "preserve", "ending": "preserve" },
+			"serverProcessing": null,
+			"metadata": {},
+			"presentation": { "theme": "ooc" }
+		},
+		{
+			"id": "system",
+			"label": "SYS",
+			"icon": "lucide:shield-check",
+			"source": "server",
+			"send": false,
+			"routing": "proximity",
+			"personalization": "acquaintance",
+			"formatting": { "case": "preserve", "ending": "preserve" },
+			"serverProcessing": null,
+			"metadata": {},
+			"presentation": { "theme": "system" }
+		}
+	]
+}

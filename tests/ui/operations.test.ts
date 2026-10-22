@@ -18,7 +18,7 @@ const setup = (t: TestContext) => {
 	return bridge;
 };
 
-test('a slow server action polls the same identity without optimistic success', async (t) => {
+test('повільна серверна дія опитує той самий запит без передчасного успіху', async (t) => {
 	const bridge = setup(t);
 	const ids = new Set<string>();
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
@@ -41,7 +41,7 @@ test('a slow server action polls the same identity without optimistic success', 
 	assert.equal(ids.size, 1);
 });
 
-test('an expired UI wait retains identity; retry recovers the actual result', async (t) => {
+test('після завершення очікування UI зберігає ідентифікатор, а повтор отримує фактичний результат', async (t) => {
 	const bridge = setup(t);
 	const old = uiContracts.transport.operationWaitMs;
 	uiContracts.transport.operationWaitMs = 1000;
@@ -68,14 +68,43 @@ test('an expired UI wait retains identity; retry recovers the actual result', as
 	assert.equal(ids.size, 1);
 });
 
-test('lost exchanges retry without duplication; late result survives a screen abort', async (t) => {
+test('невідомий результат чату зберігає ідентифікатор запиту до повтору або явного скасування', async (t) => {
+	const bridge = setup(t);
+	const calls = new Map<string, string[]>();
+	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		const body = JSON.parse(String(options?.body));
+		const text = body.text as string;
+		const ids = calls.get(text) ?? [];
+		ids.push(body.__operation.id);
+		calls.set(text, ids);
+		if (text === 'same') return Response.json(ids.length === 1 ? { ok: false, unknown: true } : { ok: true });
+		if (text === 'different') return Response.json({ ok: false, unknown: true });
+		return Response.json({ ok: true });
+	});
+
+	const first = await bridge.post('chat-send', { text: 'same' });
+	assert.equal(first.unknown, true);
+	const retry = await bridge.post('chat-send', { text: 'same' });
+	assert.equal(retry.ok, true);
+	assert.equal(calls.get('same')?.length, 2);
+	assert.equal(new Set(calls.get('same')).size, 1);
+
+	const uncertain = await bridge.post('chat-send', { text: 'different' });
+	assert.equal(uncertain.unknown, true);
+	assert.equal(bridge.abandonPending('chat-send'), true);
+	const next = await bridge.post('chat-send', { text: 'new message' });
+	assert.equal(next.ok, true);
+	assert.notEqual(calls.get('different')?.[0], calls.get('new message')?.[0]);
+});
+
+test('повтор після втрати відповіді не дублює дію, а пізній результат зберігається після закриття екрана', async (t) => {
 	const bridge = setup(t);
 	t.mock.method(console, 'error', () => {});
 	let id = '';
 	let attempts = 0;
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
 		id = JSON.parse(String(options?.body)).__operation.id;
-		if (++attempts === 1) throw new Error('lost response');
+		if (++attempts === 1) throw new Error('Відповідь не отримано');
 		return Response.json({ pending: true });
 	});
 	const abort = new AbortController();
@@ -97,7 +126,7 @@ test('lost exchanges retry without duplication; late result survives a screen ab
 	assert.equal(attempts, 2);
 });
 
-test('retries preserve the original command when the calling form changes', async (t) => {
+test('повтор надсилає початкову команду, навіть якщо форма змінилася', async (t) => {
 	const bridge = setup(t);
 	const bodies: { appearance: { width: number } }[] = [];
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
@@ -117,7 +146,25 @@ test('retries preserve the original command when the calling form changes', asyn
 	);
 });
 
-test('page context is ordered and retries retain the accepted page revision', async (t) => {
+test('застарілий контекст чату звільняє свою невідому операцію, не розблоковуючи іншу дію', async (t) => {
+	const bridge = setup(t);
+	const ids: string[] = [];
+	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		const body = JSON.parse(String(options?.body));
+		ids.push(body.__operation.id);
+		return Response.json(ids.length === 1 ? { pending: true } : { ok: true, message: {} });
+	});
+	const oldOperation = bridge.post('chat-send', { text: 'old', characterId: 'character-a' });
+	await flush();
+	assert.equal(bridge.abandonPending('chat-send'), true);
+	assert.equal((await oldOperation).cancelled, true);
+	const currentOperation = await bridge.post('chat-send', { text: 'new', characterId: 'character-b' });
+	assert.equal(currentOperation.ok, true);
+	assert.equal(ids.length, 2);
+	assert.notEqual(ids[0], ids[1]);
+});
+
+test('контекст сторінки впорядкований, а повтор зберігає підтверджену версію сторінки', async (t) => {
 	const bridge = setup(t);
 	bridge.dispatch({ type: 'ui:screen', revision: 5, payload: { id: 'character-creation', data: {} } });
 	bridge.dispatch({ type: 'ui:screen', revision: 4, payload: { id: 'game', data: {} } });

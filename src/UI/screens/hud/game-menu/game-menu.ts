@@ -20,7 +20,62 @@ interface AirAlertSelectionResponse {
 	selectedLocationName?: unknown;
 }
 
+type PlayerSettingName = 'hudPanelBackgroundEnabled' | 'chatAutoCloseAfterSend';
+
+interface PlayerSettingsStore {
+	hudPanelBackgroundEnabled: boolean;
+	chatAutoCloseAfterSend: boolean;
+	loaded: boolean;
+	pending: PlayerSettingName[];
+	applySnapshot(value: unknown): void;
+	isUpdating(name: PlayerSettingName): boolean;
+	set(name: PlayerSettingName, value: boolean): Promise<void>;
+}
+
 const ukrainianLocationOrder = new Intl.Collator('uk', { sensitivity: 'base' });
+
+const createPlayerSettingsStore = (
+	bridge: UiModuleContext['nui'],
+	notifications: UiModuleContext['notifications'],
+): PlayerSettingsStore => ({
+	hudPanelBackgroundEnabled: true,
+	chatAutoCloseAfterSend: false,
+	loaded: false,
+	pending: [],
+	applySnapshot(value) {
+		if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
+		const settings = value as Record<string, unknown>;
+		if (typeof settings.hudPanelBackgroundEnabled === 'boolean') {
+			this.hudPanelBackgroundEnabled = settings.hudPanelBackgroundEnabled;
+		}
+		if (typeof settings.chatAutoCloseAfterSend === 'boolean') {
+			this.chatAutoCloseAfterSend = settings.chatAutoCloseAfterSend;
+		}
+		this.loaded = true;
+	},
+	isUpdating(_name) {
+		return this.pending.length > 0;
+	},
+	async set(name, value) {
+		if (this.pending.length > 0) return;
+		this.pending.push(name);
+		try {
+			const response = await bridge.post<{ settings?: unknown }>('player-setting-update', { settingName: name, value });
+			const settings = response.settings as Record<string, unknown> | undefined;
+			if (response.ok === true && settings && typeof settings[name] === 'boolean') {
+				this.applySnapshot(settings);
+				return;
+			}
+			notifications.error(response.error ?? 'Не вдалося зберегти налаштування.', { title: 'Налаштування' });
+		} catch {
+			notifications.error('Не вдалося зберегти налаштування. Спробуйте ще раз.', { title: 'Налаштування' });
+		} finally {
+			this.pending = this.pending.filter((pendingName) => pendingName !== name);
+		}
+	},
+});
+
+const getPlayerSettingsStore = (): PlayerSettingsStore => Alpine.store('playerSettings') as PlayerSettingsStore;
 
 const createAirAlertSettingsStore = (bridge: UiModuleContext['nui']): AirAlertSettingsStore => ({
 	locations: [],
@@ -91,7 +146,9 @@ export const gameMenuModule: UiModule = {
 	id: 'game-menu',
 	register(context) {
 		context.store('airAlertSettings', createAirAlertSettingsStore(context.nui));
+		context.store('playerSettings', createPlayerSettingsStore(context.nui, context.notifications));
 		context.nui.on('ui:air-alert:settings', (message) => getAirAlertSettingsStore().applySnapshot(message.payload));
+		context.nui.on('ui:user-settings', (message) => getPlayerSettingsStore().applySnapshot(message.payload));
 		context.data('gameMenu', () => createGameMenuController(() => context.overlays.closeByDefinition('game-menu')));
 		context.data('airAlertLocationSelect', (): AirAlertLocationSelectController => ({
 			search: '',
@@ -141,7 +198,7 @@ export const gameMenuModule: UiModule = {
 			exclusive: true,
 			focus: true,
 			hideRadar: true,
-			hudVisibility: 'all',
+			hudVisibility: 'persistent-only',
 			closeOnBackdrop: false,
 			closeOnEscape: true,
 		});

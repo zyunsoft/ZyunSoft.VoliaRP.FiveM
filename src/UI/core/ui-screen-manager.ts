@@ -44,9 +44,9 @@ export class UiScreenManager {
 	private errorHandler: ((message: string) => void) | null = null;
 
 	register(definition: UiScreenDefinition): () => void {
-		if (!isUiScreenId(definition.id)) throw new Error(`Unknown UI screen contract '${definition.id}'.`);
+		if (!isUiScreenId(definition.id)) throw new Error(`Невідомий контракт екрана UI '${definition.id}'.`);
 		if (this.definitions.has(definition.id)) {
-			throw new Error(`UI screen '${definition.id}' is already registered.`);
+			throw new Error(`Екран UI '${definition.id}' уже зареєстровано.`);
 		}
 
 		this.definitions.set(definition.id, definition);
@@ -71,7 +71,7 @@ export class UiScreenManager {
 	private activateFromServer(id: UiScreenId, state?: unknown): void | Promise<void> {
 		const definition = this.definitions.get(id);
 		if (definition === undefined) {
-			throw new Error(`UI screen '${id}' is not registered.`);
+			throw new Error(`Екран UI '${id}' не зареєстровано.`);
 		}
 		const entering = this.activeScreen !== definition;
 		if (entering) this.closeActiveScreen();
@@ -134,11 +134,11 @@ export class UiScreenManager {
 		}
 
 		if (typeof state !== 'object' || !('id' in state) || !isUiScreenId(state.id)) {
-			throw new TypeError('Server UI state must contain a screen id.');
+			throw new TypeError('Стан UI від сервера має містити ідентифікатор екрана.');
 		}
 
 		if (!('data' in state) || typeof state.data !== 'object' || state.data === null || Array.isArray(state.data))
-			throw new TypeError('Screen data must be an object.');
+			throw new TypeError('Дані екрана мають бути об’єктом.');
 		return this.activateFromServer(state.id, state.data);
 	}
 
@@ -179,7 +179,7 @@ export class UiScreenManager {
 		try {
 			this.activeScreen?.onClose?.();
 		} catch (error: unknown) {
-			console.error(`Failed to close UI screen '${this.activeScreen?.id ?? 'none'}'.`, error);
+			console.error(`Не вдалося закрити екран UI '${this.activeScreen?.id ?? 'немає'}'.`, error);
 			this.errorHandler?.('Не вдалося завершити поточний екран інтерфейсу.');
 		}
 	}

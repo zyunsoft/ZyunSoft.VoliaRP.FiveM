@@ -1,20 +1,28 @@
 <div
 	class='
-		[scrollbar-gutter:stable]
+		ui-scrollbar
 		flex
 		flex-col
-		gap-1.5
-		pr-2
-		pointer-events-none
-		overflow-hidden
+		pt-[var(--ui-hud-edge-inset)]
+		focus:outline-none
 	'
-	:class='$store.chat.composerOpen ? "pointer-events-auto ui-scrollbar overflow-y-auto" : "pointer-events-none overflow-hidden"'
+	:class='$store.chat.composerOpen ? "chat-history--open" : ""'
+	:data-follow-latest='$store.chat.followLatest ? "true" : "false"'
+	:data-chat-context-ready='$store.chat.canSend ? "true" : "false"'
+	:data-new-message-count='$store.chat.newMessages'
+	:data-chat-history-count='$store.chat.historyLength'
 	data-chat-history
-	x-on:scroll='trackHistory($event)'
-	x-effect='if ($store.chat.messages.length && (!$store.chat.composerOpen || followLatest)) $nextTick(() => scrollToLatest())'
+	tabindex='0'
+	x-on:scroll='$store.chat.trackHistory($event)'
+	x-on:wheel='$store.chat.markScrollIntent($event)'
+	x-on:touchmove='$store.chat.markScrollIntent($event)'
+	x-on:pointermove='$store.chat.markScrollIntent($event)'
+	x-on:keydown='$store.chat.markScrollIntent($event)'
 	aria-label='Історія повідомлень'
 	aria-live='polite'
 	aria-relevant='additions text'
 >
-	<template x-for='message in $store.chat.messages' :key='message.id'>{% include "./chat-message.njk" %}</template>
+	<div class='shrink-0' aria-hidden='true' :style='"height:" + $store.chat.topSpacer + "px"'></div>
+	<template x-for='message in $store.chat.messages' :key='message.uiKey'>{% include "./chat-message.njk" %}</template>
+	<div class='shrink-0' aria-hidden='true' :style='"height:" + $store.chat.bottomSpacer + "px"'></div>
 </div>

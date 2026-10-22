@@ -2,9 +2,8 @@
 	<header
 		class='
 			absolute
-			left-8
-			top-8
-			ui-hud-shadow
+			left-[var(--ui-hud-edge-inset)]
+			top-[var(--ui-hud-edge-inset)]
 			z-30
 			pointer-events-none
 			max-w-[calc(100vw-var(--ui-persistent-width,620px)-4rem)]
@@ -15,7 +14,12 @@
 		x-show='pageTitle'
 		x-cloak
 	>
-		<h1 class='ui-hud-primary m-0 text-slate-50' x-text='pageTitle'></h1>
+		<div
+			class='ui-hud-glass-panel ui-page-title-panel flex w-fit max-w-full items-center rounded-xl border px-3 py-0'
+			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
+		>
+			<h1 class='ui-hud-primary m-0 text-[42px] text-slate-50' x-text='pageTitle'></h1>
+		</div>
 	</header>
 	<main id='active-screen' class='relative z-0 min-h-0 min-w-0 [grid-area:1/1] pointer-events-none'></main>
 	<div
@@ -25,9 +29,13 @@
 		x-cloak
 	>
 		<template x-for='region in hudRegions' :key='region'>
-			<div class='ui-hud-region' :data-hud-region='region'>
-				<template x-for='component in componentsIn(region)' :key='component.id'>
-					<div class='pointer-events-none min-h-0 min-w-0' :data-hud-component='component.id' x-html='component.template'></div>
+			<div class='ui-hud-region' :data-hud-region='region' x-data='uiHudRegion(region)'>
+				<template x-for='component in components' :key='component.id'>
+					<div
+						class='pointer-events-none min-h-0 min-w-0'
+						:data-hud-component='component.id'
+						x-init='mountComponent($el, component.template)'
+					></div>
 				</template>
 			</div>
 		</template>

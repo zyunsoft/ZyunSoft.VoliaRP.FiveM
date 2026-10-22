@@ -16,6 +16,7 @@ export interface NuiResponse {
 	pending?: boolean;
 	operationId?: string;
 	transportFailure?: boolean;
+	unknown?: boolean;
 	error?: string;
 	cancelled?: boolean;
 }

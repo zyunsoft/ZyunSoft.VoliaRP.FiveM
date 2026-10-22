@@ -2,9 +2,8 @@
 	<section
 		class='
 			absolute
-			right-8
-			top-8
-			ui-hud-shadow
+			right-[var(--ui-hud-edge-inset)]
+			top-[var(--ui-hud-edge-inset)]
 			flex
 			max-w-[calc(100vw-3.5rem)]
 			flex-wrap
@@ -16,7 +15,7 @@
 		'
 	>
 		<div
-			class='flex min-h-16 shrink-0 items-center gap-3 whitespace-nowrap'
+			class='ui-hud-shadow flex min-h-16 shrink-0 items-center gap-3 whitespace-nowrap'
 			:class="hud.airAlert?.status === 'RED' ? 'ui-air-alert-pulse-red' : hud.airAlert?.status === 'YELLOW' ? 'ui-air-alert-pulse-yellow' : ''"
 			x-show='hud.airAlert'
 		>
@@ -45,30 +44,35 @@
 			<span class='h-10 w-px bg-white/45' aria-hidden='true'></span>
 		</template>
 
-		<div class='grid h-16 shrink-0 content-center justify-items-center gap-1.5'>
-			<div class='flex items-center gap-2'>
-				<iconify-icon class='text-white/85' icon='lucide:clock' width='27' height='27' aria-hidden='true'></iconify-icon>
-				<time class='font-display text-[42px] font-bold leading-none tracking-wide text-white tabular-nums' x-text='hud.time'></time>
+		<div
+			class='ui-hud-glass-panel ui-persistent-info-panel flex shrink-0 items-center gap-x-5 gap-y-3 rounded-xl border px-3 py-2'
+			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
+		>
+			<div class='grid h-16 shrink-0 content-center justify-items-center gap-1.5'>
+				<div class='flex items-center gap-2'>
+					<iconify-icon class='text-white/85' icon='lucide:clock' width='27' height='27' aria-hidden='true'></iconify-icon>
+					<time class='font-display text-[42px] font-bold leading-none tracking-wide text-white tabular-nums' x-text='hud.time'></time>
+				</div>
+				<time class='text-lg font-bold leading-none tracking-wide text-white/90' x-show='hud.date' x-text='hud.date'></time>
 			</div>
-			<time class='text-lg font-bold leading-none tracking-wide text-white/90' x-show='hud.date' x-text='hud.date'></time>
-		</div>
 
-		<span class='h-10 w-px bg-white/45' aria-hidden='true'></span>
+			<span class='h-10 w-px bg-white/35' aria-hidden='true'></span>
 
-		<div class='grid shrink-0 justify-items-end gap-1.5'>
-			<div class='ui-hud-primary gap-1.5'>
-				<span class='text-volia'>VOLIA</span>
-				<span class='text-white'>RP</span>
-			</div>
-			<div class='ui-hud-secondary flex items-center gap-2'>
-				<span class='flex items-center gap-1.5' x-show='hud.playerId !== null'>
-					<iconify-icon icon='fluent-emoji-high-contrast:id-button' width='18' height='18' aria-hidden='true'></iconify-icon>
-					<span x-text='hud.playerId'></span>
-				</span>
-				<span class='flex items-center gap-1.5' x-show='hud.onlineCount !== null'>
-					<iconify-icon icon='lucide:users-round' width='18' height='18' aria-hidden='true'></iconify-icon>
-					<span x-text='hud.onlineCount'></span>
-				</span>
+			<div class='grid shrink-0 justify-items-end gap-1.5'>
+				<div class='ui-hud-primary gap-1.5'>
+					<span class='text-volia'>VOLIA</span>
+					<span class='text-white'>RP</span>
+				</div>
+				<div class='ui-hud-secondary flex items-center gap-2'>
+					<span class='flex items-center gap-1.5' x-show='hud.playerId !== null'>
+						<iconify-icon icon='fluent-emoji-high-contrast:id-button' width='18' height='18' aria-hidden='true'></iconify-icon>
+						<span x-text='hud.playerId'></span>
+					</span>
+					<span class='flex items-center gap-1.5' x-show='hud.onlineCount !== null'>
+						<iconify-icon icon='lucide:users-round' width='18' height='18' aria-hidden='true'></iconify-icon>
+						<span x-text='hud.onlineCount'></span>
+					</span>
+				</div>
 			</div>
 		</div>
 	</section>

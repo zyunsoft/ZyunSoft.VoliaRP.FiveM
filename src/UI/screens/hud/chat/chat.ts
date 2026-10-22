@@ -1,258 +1,883 @@
 import './chat.css';
 import Alpine from 'alpinejs';
+import ukrainianEmojiI18n from '@emoji-mart/data/i18n/uk.json';
 
-import { uiContracts } from '../../../core/ui-contracts';
 import type { UiModuleContext } from '../../../core/ui-module';
 import type { UiModule } from '../../../core/ui-module';
 import type { UiOverlayManager } from '../../../core/ui-overlay-manager';
 import {
-	chatComposerStyle,
-	chatMessageStyle,
+	chatContract,
 	chatMessageTypes,
-	chatTypeBadgeStyle,
+	chatTypeIcon,
 	chatTypeLabel,
-	chatTypeOptionStyle,
 	defaultChatMessageType,
-	formatChatMessageText,
+	isPlayerChatMessageType,
 	type ChatMessageType,
+	type PlayerChatMessageType,
 } from './chat-presentation';
+import {
+	ChatHistory,
+	ChatVirtualWindow,
+	isSuccessfulChatAcknowledgement,
+	isRecipientChatMessage,
+	type RecipientChatMessage,
+	type ChatHistoryItem,
+	type DeliveryState,
+} from './chat-history';
 import hudTemplate from './chat-hud.njk?template';
 
 export type { ChatMessageType } from './chat-presentation';
 
-interface ChatMessage {
-	id: number | string;
-	time: string;
-	senderId: number;
-	type: ChatMessageType;
-	sender: string;
-	text: string;
+interface ChatAnchor {
+	uiKey: string;
+	offset: number;
 }
 
 interface ChatStore {
-	messages: ChatMessage[];
-	types: readonly ChatMessageType[];
+	messages: ChatHistoryItem[];
+	types: readonly PlayerChatMessageType[];
 	maximumMessageLength: number;
+	characterId: string | null;
+	serverSessionId: string | null;
 	composerOpen: boolean;
-	appendDemo(type: ChatMessageType, text: string): void;
-	receive(payload: unknown): void;
-	messageStyle(type: ChatMessageType): string;
-	formatMessageText(type: ChatMessageType, text: string): string;
+	followLatest: boolean;
+	newMessages: number;
+	topSpacer: number;
+	bottomSpacer: number;
+	historyLength: number;
+	canSend: boolean;
+	setContext(characterId: unknown, serverSessionId: unknown): void;
+	attachHistory(element: HTMLElement | null): void;
+	dispose(): void;
+	markScrollIntent(event: Event): void;
+	trackHistory(event: Event): void;
+	observeMessage(element: HTMLElement): void;
+	indexOf(uiKey: string): number;
+	scrollToLatest(): void;
+	appendDemo(type: PlayerChatMessageType, text: string): void;
+	appendOptimistic(requestId: string, type: PlayerChatMessageType, text: string): void;
+	setDelivery(requestId: string, state: DeliveryState): void;
+	accept(message: unknown, requestId: string, characterId: unknown, serverSessionId: unknown): boolean;
+	isAcceptedRequest(requestId: string): boolean;
+	receive(payload: unknown): string | undefined;
 	label(type: ChatMessageType): string;
-	badgeStyle(type: ChatMessageType): string;
-	optionStyle(type: ChatMessageType, selected: boolean): string;
-	composerStyle(type: ChatMessageType): string;
+	icon(type: ChatMessageType): string;
 }
 
 interface ChatComposerController {
-	type: ChatMessageType;
+	type: PlayerChatMessageType;
 	text: string;
-	followLatest: boolean;
-	history: HTMLElement | null;
+	sendState: 'idle' | 'sending' | 'pending' | 'error';
 	input: HTMLInputElement | null;
+	emojiPickerEnabled: boolean;
+	emojiPickerOpen: boolean;
+	emojiPickerLoading: boolean;
+	emojiPickerHost: HTMLElement | null;
+	emojiPickerSelectionStart: number;
+	emojiPickerSelectionEnd: number;
 	characterCount(): number;
 	initialize(form: HTMLElement): void;
 	initializeComposer(form: HTMLElement): void;
 	limitText(event: Event): void;
-	trackHistory(event: Event): void;
-	scrollToLatest(): void;
+	preserveEmojiSelection(event: Event): void;
+	toggleEmojiPicker(): Promise<void>;
+	closeEmojiPicker(): void;
+	closeEmojiPickerOutside(event: Event): void;
+	updateEmojiPickerAccent(): void;
+	insertEmoji(emoji: string): void;
 	close(): void;
-	selectType(type: ChatMessageType): void;
+	selectType(type: PlayerChatMessageType): void;
+	confirmReceived(requestId: string): void;
+	resetForContext(): void;
 	sending: boolean;
 	send(event: SubmitEvent): Promise<void>;
 }
 
-const maximumHistory = uiContracts.chat.maximumHistory;
-const maximumMessageLength = uiContracts.chat.maximumLength;
+const maximumMessageLength = chatContract.limits.maximumLength;
+const maximumHistory = chatContract.limits.maximumHistory;
+const historyBottomTolerance = 20;
+const requestIdPattern = new RegExp(chatContract.schema.requestIdPattern);
+const characterIdPattern = new RegExp(chatContract.schema.characterIdPattern);
+const recipientEnvelopeFields = new Set<string>(chatContract.models.recipientEnvelope);
+
+interface EmojiPickerAssets {
+	Picker: new (options: Record<string, unknown>) => HTMLElement;
+	data: unknown;
+}
+
+let emojiPickerAssets: Promise<EmojiPickerAssets> | undefined;
+
+const loadEmojiPickerAssets = (): Promise<EmojiPickerAssets> => {
+	if (!emojiPickerAssets) {
+		emojiPickerAssets = Promise.all([import('emoji-mart'), import('@emoji-mart/data')])
+			.then(([emojiMart, emojiData]) => ({
+				Picker: emojiMart.Picker as unknown as EmojiPickerAssets['Picker'],
+				data: (emojiData as unknown as { default: unknown }).default,
+			}))
+			.catch((error: unknown) => {
+				emojiPickerAssets = undefined;
+				throw error;
+			});
+	}
+	return emojiPickerAssets;
+};
+
+// Тимчасово дозволяємо всім; під'єднаємо VIP-перевірку, коли вона з'явиться.
+const canUseChatEmojiPicker = (): boolean => true;
+
+const chatEmojiPickerI18n = {
+	...ukrainianEmojiI18n,
+	categories: {
+		...ukrainianEmojiI18n.categories,
+		custom: 'Власні',
+		flags: 'Прапори',
+	},
+};
 
 const countCharacters = (text: string): number => Array.from(text).length;
+
+const shouldAutoCloseAfterSend = (): boolean =>
+	(Alpine.store('playerSettings') as { chatAutoCloseAfterSend?: unknown } | undefined)?.chatAutoCloseAfterSend === true;
 
 const formatMessageTime = (date: Date): string =>
 	`${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}:${date.getSeconds().toString().padStart(2, '0')}`;
 
-const demoMessages: ChatMessage[] = [
+const now = (): string => formatMessageTime(new Date());
+
+const demoMessages: RecipientChatMessage[] = [
 	{
-		id: 1,
-		time: '22:33:00',
-		senderId: 22,
+		messageId: 'demo:1',
+		sequence: 1,
+		serverTime: '22:33:00',
 		type: 'me',
-		sender: 'Zephyr Pekrasnyi',
+		author: { playerId: 22, displayName: 'Zephyr Pekrasnyi' },
 		text: 'відкрив двері.',
 	},
 	{
-		id: 2,
-		time: '22:33:01',
-		senderId: 22,
+		messageId: 'demo:2',
+		sequence: 2,
+		serverTime: '22:33:01',
 		type: 'me',
-		sender: 'Zephyr Pekrasnyi',
+		author: { playerId: 22, displayName: 'Zephyr Pekrasnyi' },
 		text: 'зачинив двері.',
 	},
 	{
-		id: 3,
-		time: '22:33:02',
-		senderId: 11,
+		messageId: 'demo:3',
+		sequence: 3,
+		serverTime: '22:33:02',
 		type: 'do',
-		sender: 'Громадянка',
+		author: { playerId: 11, displayName: 'Громадянка' },
 		text: 'На бланку інформація: вміст генетичного профілю не збігається з ДНК-профілем підозрюваного. Дата: 2026.07.31.',
 	},
 	{
-		id: 4,
-		time: '22:33:04',
-		senderId: 8,
+		messageId: 'demo:4',
+		sequence: 4,
+		serverTime: '22:33:04',
 		type: 'try',
-		sender: 'Ігор Буревій',
+		author: { playerId: 8, displayName: 'Ігор Буревій' },
 		text: 'спробував підняти предмет.',
+		metadata: { result: 'success' },
 	},
 	{
-		id: 5,
-		time: '22:33:08',
-		senderId: 8,
+		messageId: 'demo:5',
+		sequence: 5,
+		serverTime: '22:33:08',
 		type: 'ic',
-		sender: 'Ігор Буревій',
+		author: { playerId: 8, displayName: 'Ігор Буревій' },
 		text: 'Вітаю, як справи?',
 	},
 ];
 
-const chatStore: ChatStore = {
-	messages: [],
-	types: chatMessageTypes,
-	maximumMessageLength,
-	composerOpen: false,
-	appendDemo(type, text) {
-		const id = this.messages.reduce((latest, message) => Math.max(latest, typeof message.id === 'number' ? message.id : 0), 0) + 1;
-		this.messages.push({
-			id,
-			time: formatMessageTime(new Date()),
-			senderId: 8,
-			type,
-			sender: 'Ігор Буревій',
-			text,
-		});
-		if (this.messages.length > maximumHistory) {
-			this.messages.splice(0, this.messages.length - maximumHistory);
-		}
-	},
-	receive(payload) {
-		const values = Array.isArray(payload) ? payload : [payload];
-		for (const value of values) {
-			const message = value as ChatMessage;
+const createChatStore = (isGame: boolean): ChatStore => {
+	const history = new ChatHistory(maximumHistory);
+	const virtualWindow = new ChatVirtualWindow();
+	let historyElement: HTMLElement | null = null;
+	let resizeObserver: ResizeObserver | null = null;
+	let resizeFrame = 0;
+	const pendingResizeEntries = new Map<HTMLElement, ResizeObserverEntry>();
+	let mutationObserver: MutationObserver | null = null;
+	let programmaticScroll = false;
+	let programmaticScrollTimer = 0;
+	let userScrollIntent = false;
+	let userScrollIntentTimer = 0;
+	let disposed = false;
+	const pendingRenderFrames = new Set<number>();
+	let demoSequence = 5;
+	let renderedKeys: string[] = [];
+
+	const store: ChatStore = {
+		messages: [],
+		types: chatMessageTypes,
+		maximumMessageLength,
+		characterId: isGame ? null : 'demo-character',
+		serverSessionId: isGame ? null : 'demo-session',
+		composerOpen: false,
+		followLatest: true,
+		newMessages: 0,
+		topSpacer: 0,
+		bottomSpacer: 0,
+		historyLength: 0,
+		canSend: !isGame,
+		dispose() {
+			disposed = true;
+			resizeObserver?.disconnect();
+			resizeObserver = null;
+			mutationObserver?.disconnect();
+			mutationObserver = null;
+			pendingResizeEntries.clear();
+			if (resizeFrame) cancelAnimationFrame(resizeFrame);
+			resizeFrame = 0;
+			for (const frame of pendingRenderFrames) cancelAnimationFrame(frame);
+			pendingRenderFrames.clear();
+			if (programmaticScrollTimer) window.clearTimeout(programmaticScrollTimer);
+			if (userScrollIntentTimer) window.clearTimeout(userScrollIntentTimer);
+			programmaticScrollTimer = 0;
+			userScrollIntentTimer = 0;
+			historyElement = null;
+		},
+		setContext(characterId, serverSessionId) {
+			const validCharacter = typeof characterId === 'string' && characterIdPattern.test(characterId) ? characterId : null;
+			const validSession = typeof serverSessionId === 'string' && requestIdPattern.test(serverSessionId) ? serverSessionId : null;
+			if (validCharacter === this.characterId && validSession === this.serverSessionId) return;
+			this.characterId = validCharacter;
+			this.serverSessionId = validSession;
+			this.canSend = !isGame || (validCharacter !== null && validSession !== null);
+			history.clear();
+			virtualWindow.sync(history.all());
+			this.messages = [];
+			renderedKeys = [];
+			this.historyLength = 0;
+			this.topSpacer = 0;
+			this.bottomSpacer = 0;
+			this.newMessages = 0;
+			this.followLatest = true;
+			if (historyElement) setScrollTop(0);
+		},
+		attachHistory(element) {
+			if (element === historyElement) return;
+			resizeObserver?.disconnect();
+			pendingResizeEntries.clear();
+			if (resizeFrame) cancelAnimationFrame(resizeFrame);
+			resizeFrame = 0;
+			mutationObserver?.disconnect();
+			historyElement = element;
+			if (!element) return;
+			resizeObserver =
+				typeof ResizeObserver === 'undefined'
+					? null
+					: new ResizeObserver((entries) => {
+							for (const entry of entries) pendingResizeEntries.set(entry.target as HTMLElement, entry);
+							if (resizeFrame) return;
+							resizeFrame = requestAnimationFrame(() => {
+								resizeFrame = 0;
+								const anchor = this.followLatest ? null : captureAnchor();
+								const anchorIndex = anchor ? virtualWindow.indexOfKey(anchor.uiKey) : -1;
+								let beforeAnchorDelta = 0;
+								let changed = false;
+								for (const row of pendingResizeEntries.keys()) {
+									const index = virtualWindow.indexOfKey(row.dataset.chatUiKey ?? '');
+									const delta = virtualWindow.measure(index, row.getBoundingClientRect().height);
+									changed ||= delta !== 0;
+									if (index >= 0 && anchorIndex > index) beforeAnchorDelta += delta;
+								}
+								pendingResizeEntries.clear();
+								if (!changed) return;
+								if (beforeAnchorDelta !== 0 && historyElement && !this.followLatest)
+									setScrollTop(historyElement.scrollTop + beforeAnchorDelta);
+								refreshWindow();
+								if (this.followLatest)
+									afterRender(() => {
+										if (this.followLatest && historyElement) setScrollTop(historyElement.scrollHeight);
+									});
+							});
+						});
+			mutationObserver =
+				typeof MutationObserver === 'undefined'
+					? null
+					: new MutationObserver((records) => {
+							for (const record of records) {
+								for (const node of record.addedNodes) observeTree(node, true);
+								for (const node of record.removedNodes) observeTree(node, false);
+							}
+						});
+			mutationObserver?.observe(element, { childList: true, subtree: true });
+			observeTree(element, true);
+			refreshWindow();
+			afterRender(() => {
+				refreshWindow();
+				if (this.followLatest) setScrollTop(element.scrollHeight);
+			});
+		},
+		markScrollIntent(event) {
+			if (event instanceof WheelEvent && event.deltaY === 0) return;
+			if (event instanceof PointerEvent && event.buttons === 0) return;
+			if (event instanceof KeyboardEvent && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) return;
+			userScrollIntent = true;
+			if (userScrollIntentTimer) window.clearTimeout(userScrollIntentTimer);
+			userScrollIntentTimer = window.setTimeout(() => {
+				userScrollIntent = false;
+				userScrollIntentTimer = 0;
+			}, 250);
+		},
+		trackHistory(event) {
+			const element = event.currentTarget;
+			if (!(element instanceof HTMLElement)) return;
+			historyElement = element;
+			refreshWindow();
+			const fromUser = userScrollIntent;
+			userScrollIntent = false;
+			if (userScrollIntentTimer) window.clearTimeout(userScrollIntentTimer);
+			userScrollIntentTimer = 0;
+			if (!fromUser && programmaticScroll) return;
+			if (!fromUser) return;
+			programmaticScroll = false;
+			const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
+			this.followLatest = remaining <= historyBottomTolerance;
+			if (this.followLatest) this.newMessages = 0;
+		},
+		observeMessage(element) {
+			resizeObserver?.observe(element);
+		},
+		indexOf(uiKey) {
+			return history.indexOfKey(uiKey);
+		},
+		scrollToLatest() {
+			this.followLatest = true;
+			this.newMessages = 0;
+			refreshWindow();
+			if (historyElement) setScrollTop(historyElement.scrollHeight);
+		},
+		appendDemo(type, text) {
+			const id = ++demoSequence;
+			const message: RecipientChatMessage = {
+				messageId: `demo:${id}`,
+				sequence: id,
+				serverTime: now(),
+				type,
+				text,
+				author: { playerId: 8, displayName: 'Ігор Буревій' },
+				...(type === 'try' ? { metadata: { result: Math.random() < 0.5 ? ('success' as const) : ('failure' as const) } } : {}),
+			};
+			applyMessages([message]);
+		},
+		appendOptimistic(requestId, type, text) {
+			if (!requestIdPattern.test(requestId)) return;
+			const anchor = this.followLatest ? null : captureAnchor();
+			const previousLength = history.length;
+			history.addOptimistic(requestId, type, text, now());
+			virtualWindow.sync(history.all());
+			this.historyLength = history.length;
+			if (!this.followLatest && history.length > previousLength) this.newMessages++;
+			refreshWindow(true);
+			afterRender(() => finishMutation(anchor));
+		},
+		setDelivery(requestId, state) {
+			if (!history.setDelivery(requestId, state)) return;
+			refreshWindow(true);
+		},
+		isAcceptedRequest(requestId) {
+			return history.getByKey(`chat:${requestId}`)?.delivery === 'accepted';
+		},
+		accept(message, requestId, characterId, serverSessionId) {
 			if (
-				!message ||
-				typeof message.id !== 'string' ||
-				typeof message.text !== 'string' ||
-				typeof message.sender !== 'string' ||
-				typeof message.time !== 'string' ||
-				!Number.isInteger(message.senderId) ||
-				!chatMessageTypes.includes(message.type) ||
-				this.messages.some((entry) => entry.id === message.id)
+				!requestIdPattern.test(requestId) ||
+				characterId !== this.characterId ||
+				serverSessionId !== this.serverSessionId ||
+				!isRecipientChatMessage(message)
 			)
-				continue;
-			this.messages.push(message);
+				return false;
+			applyMessages([message], requestId);
+			const accepted = history.getByKey(`chat:${requestId}`);
+			return accepted?.delivery === 'accepted' && accepted.messageId === message.messageId;
+		},
+		receive(payload) {
+			if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return undefined;
+			const envelope = payload as {
+				recipientCharacterId?: unknown;
+				serverSessionId?: unknown;
+				requestId?: unknown;
+				message?: unknown;
+				messages?: unknown;
+				history?: unknown;
+			};
+			if (
+				envelope.recipientCharacterId !== this.characterId ||
+				envelope.serverSessionId !== this.serverSessionId ||
+				(envelope.requestId !== undefined && (typeof envelope.requestId !== 'string' || !requestIdPattern.test(envelope.requestId))) ||
+				Object.keys(envelope).some((key) => !recipientEnvelopeFields.has(key))
+			)
+				return undefined;
+			if (Array.isArray(envelope.messages) && envelope.history === true && envelope.message === undefined) {
+				if (!envelope.messages.every(isRecipientChatMessage)) return undefined;
+				applyMessages(envelope.messages, undefined, false);
+				return undefined;
+			}
+			if (envelope.messages !== undefined || envelope.history !== undefined || !isRecipientChatMessage(envelope.message)) return undefined;
+			const requestId = envelope.requestId as string | undefined;
+			applyMessages([envelope.message], requestId);
+			return requestId && this.isAcceptedRequest(requestId) ? requestId : undefined;
+		},
+		label(type) {
+			return chatTypeLabel(type);
+		},
+		icon(type) {
+			return chatTypeIcon(type);
+		},
+	};
+	const state = (): ChatStore => (Alpine.store('chat') as ChatStore | undefined) ?? store;
+
+	const applyMessages = (incoming: readonly RecipientChatMessage[], requestId?: string, countAsNew = true): { changed: boolean } => {
+		const current = state();
+		const anchor = current.followLatest ? null : captureAnchor();
+		let added = 0;
+		let changed = false;
+		for (let index = 0; index < incoming.length; index++) {
+			const result = history.upsert(incoming[index]!, index === 0 ? requestId : undefined);
+			if (result.added) added++;
+			changed ||= result.changed;
 		}
-		if (this.messages.length > maximumHistory) this.messages.splice(0, this.messages.length - maximumHistory);
-	},
-	messageStyle(type) {
-		return chatMessageStyle(type);
-	},
-	formatMessageText(type, text) {
-		return formatChatMessageText(type, text);
-	},
-	label(type) {
-		return chatTypeLabel(type);
-	},
-	badgeStyle(type) {
-		return chatTypeBadgeStyle(type);
-	},
-	optionStyle(type, selected) {
-		return chatTypeOptionStyle(type, selected);
-	},
-	composerStyle(type) {
-		return chatComposerStyle(type);
-	},
+		if (!changed) return { changed: false };
+		virtualWindow.sync(history.all());
+		current.historyLength = history.length;
+		if (countAsNew && !current.followLatest && added) current.newMessages += added;
+		refreshWindow(true);
+		afterRender(() => finishMutation(anchor));
+		return { changed: true };
+	};
+
+	const captureAnchor = (): ChatAnchor | null => {
+		if (!historyElement) return null;
+		const viewport = historyElement.getBoundingClientRect();
+		const style = getComputedStyle(historyElement);
+		const contentTop = viewport.top + historyElement.clientTop + (Number.parseFloat(style.paddingTop) || 0);
+		const contentBottom =
+			viewport.top + historyElement.clientTop + historyElement.clientHeight - (Number.parseFloat(style.paddingBottom) || 0);
+		const row = Array.from(historyElement.querySelectorAll<HTMLElement>('[data-chat-ui-key]')).find((candidate) => {
+			const bounds = candidate.getBoundingClientRect();
+			return bounds.bottom > contentTop && bounds.top < contentBottom;
+		});
+		if (!row?.dataset.chatUiKey) return null;
+		return { uiKey: row.dataset.chatUiKey, offset: row.getBoundingClientRect().top - contentTop };
+	};
+
+	const setScrollTop = (top: number): void => {
+		if (!historyElement) return;
+		programmaticScroll = true;
+		if (programmaticScrollTimer) window.clearTimeout(programmaticScrollTimer);
+		historyElement.scrollTop = Math.max(0, top);
+		programmaticScrollTimer = window.setTimeout(() => {
+			programmaticScroll = false;
+			programmaticScrollTimer = 0;
+		}, 120);
+	};
+
+	const afterRender = (callback: () => void): void => {
+		void Alpine.nextTick(() => {
+			if (disposed) return;
+			let frame = 0;
+			frame = requestAnimationFrame(() => {
+				pendingRenderFrames.delete(frame);
+				if (!disposed) callback();
+			});
+			pendingRenderFrames.add(frame);
+		});
+	};
+
+	const refreshWindow = (force = false): void => {
+		const current = state();
+		virtualWindow.sync(history.all());
+		current.historyLength = history.length;
+		const range = virtualWindow.range(historyElement?.scrollTop ?? virtualWindow.totalHeight, historyElement?.clientHeight ?? 480);
+		const visible = history
+			.all()
+			.slice(range.start, range.end)
+			.map((item) => ({
+				...item,
+				author: { ...item.author },
+				...(item.metadata ? { metadata: { ...item.metadata } } : {}),
+			}));
+		const keys = visible.map(({ uiKey }) => uiKey);
+		if (force || keys.length !== renderedKeys.length || keys.some((key, index) => key !== renderedKeys[index])) {
+			current.messages = visible;
+			renderedKeys = keys;
+		}
+		if (current.topSpacer !== range.top) current.topSpacer = range.top;
+		if (current.bottomSpacer !== range.bottom) current.bottomSpacer = range.bottom;
+	};
+
+	const finishMutation = (anchor: ChatAnchor | null): void => {
+		refreshWindow(true);
+		void Alpine.nextTick(() =>
+			requestAnimationFrame(() => {
+				if (!historyElement) return;
+				const current = state();
+				if (current.followLatest) {
+					setScrollTop(historyElement.scrollHeight);
+					current.newMessages = 0;
+					return;
+				}
+				if (!anchor) return;
+				const index = history.indexOfKey(anchor.uiKey);
+				if (index >= 0) setScrollTop(virtualWindow.prefix(index) - anchor.offset);
+			}),
+		);
+	};
+
+	const observeTree = (node: Node, observe: boolean): void => {
+		if (!(node instanceof HTMLElement)) return;
+		if (node.matches('[data-chat-ui-key]')) {
+			if (observe) resizeObserver?.observe(node);
+			else resizeObserver?.unobserve(node);
+		}
+		for (const row of node.querySelectorAll<HTMLElement>('[data-chat-ui-key]')) {
+			if (observe) resizeObserver?.observe(row);
+			else resizeObserver?.unobserve(row);
+		}
+	};
+
+	if (!isGame) {
+		for (const message of demoMessages) history.upsert(message);
+		virtualWindow.sync(history.all());
+		refreshWindow();
+	}
+	return store;
 };
 
 const createChatComposer = (
 	overlays: Pick<UiOverlayManager, 'closeByDefinition'>,
 	nui: UiModuleContext['nui'],
-): ChatComposerController => ({
-	type: defaultChatMessageType,
-	sending: false,
-	text: '',
-	followLatest: true,
-	history: null,
-	input: null,
-	characterCount() {
-		return countCharacters(this.text);
-	},
-	initialize(form) {
-		this.history = form.querySelector<HTMLElement>('[data-chat-history]');
-	},
-	initializeComposer(form) {
-		this.input = form.querySelector<HTMLInputElement>('[data-chat-composer-input]');
-		requestAnimationFrame(() => {
-			this.scrollToLatest();
-		});
-	},
-	limitText(event) {
-		const input = event.currentTarget;
-		if (!(input instanceof HTMLInputElement)) return;
-
-		const characters = Array.from(input.value);
-		if (characters.length > maximumMessageLength) {
-			this.text = characters.slice(0, maximumMessageLength).join('');
-			input.value = this.text;
-		}
-	},
-	trackHistory(event) {
-		const element = event.currentTarget;
-		if (!(element instanceof HTMLElement)) return;
-
-		this.history = element;
-		this.followLatest = element.scrollHeight - element.scrollTop - element.clientHeight <= 32;
-	},
-	scrollToLatest() {
-		if (this.history === null) return;
-		this.history.scrollTop = this.history.scrollHeight;
-		this.followLatest = true;
-	},
-	close() {
-		overlays.closeByDefinition('chat-composer');
-	},
-	selectType(type) {
-		if (chatMessageTypes.includes(type)) this.type = type;
-		this.input?.focus({ preventScroll: true });
-	},
-	async send(event) {
-		event.preventDefault();
-		const text = this.text.trim();
-		if (text === '' || this.sending) return;
-		if (!nui.isGame) {
-			(Alpine.store('chat') as ChatStore).appendDemo(this.type, text);
-			this.text = '';
-			return;
-		}
-		this.sending = true;
-		try {
-			const result = await nui.post('chat-send', { type: this.type, text });
-			if (result.ok === true && this.text.trim() === text) this.text = '';
-			this.followLatest = true;
-		} finally {
+	notifications: UiModuleContext['notifications'],
+	registerController: (controller: ChatComposerController) => void,
+): ChatComposerController => {
+	let generation = 0;
+	let pendingRequestId: string | undefined;
+	let pendingText: string | undefined;
+	let pendingAbortController: AbortController | undefined;
+	let composerForm: HTMLElement | null = null;
+	return {
+		type: defaultChatMessageType,
+		sending: false,
+		sendState: 'idle',
+		text: '',
+		input: null,
+		emojiPickerEnabled: canUseChatEmojiPicker(),
+		emojiPickerOpen: false,
+		emojiPickerLoading: false,
+		emojiPickerHost: null,
+		emojiPickerSelectionStart: 0,
+		emojiPickerSelectionEnd: 0,
+		characterCount() {
+			return countCharacters(this.text);
+		},
+		initialize(form) {
+			registerController(this);
+			(Alpine.store('chat') as ChatStore).attachHistory(form.querySelector<HTMLElement>('[data-chat-history]'));
+		},
+		initializeComposer(form) {
+			registerController(this);
+			composerForm = form;
+			this.input = form.querySelector<HTMLInputElement>('[data-chat-composer-input]');
+			this.emojiPickerHost = form.querySelector<HTMLElement>('[data-chat-emoji-picker-host]');
+		},
+		limitText(event) {
+			if (this.sendState === 'error') this.sendState = 'idle';
+			const input = event.currentTarget;
+			if (!(input instanceof HTMLInputElement)) return;
+			const characters = Array.from(input.value);
+			if (characters.length > maximumMessageLength) {
+				this.text = characters.slice(0, maximumMessageLength).join('');
+				input.value = this.text;
+			}
+		},
+		preserveEmojiSelection(event) {
+			event.preventDefault();
+		},
+		async toggleEmojiPicker() {
+			if (!canUseChatEmojiPicker() || !this.emojiPickerEnabled || this.sending || this.sendState === 'pending') return;
+			if (this.emojiPickerOpen) {
+				this.closeEmojiPicker();
+				return;
+			}
+			this.emojiPickerSelectionStart = this.input?.selectionStart ?? this.text.length;
+			this.emojiPickerSelectionEnd = this.input?.selectionEnd ?? this.emojiPickerSelectionStart;
+			this.emojiPickerOpen = true;
+			this.emojiPickerLoading = true;
+			try {
+				const { Picker, data } = await loadEmojiPickerAssets();
+				if (!this.emojiPickerOpen || !this.emojiPickerHost) return;
+				if (!this.emojiPickerHost.querySelector('em-emoji-picker')) {
+					const picker = new Picker({
+						data,
+						i18n: chatEmojiPickerI18n,
+						locale: 'uk',
+						theme: 'dark',
+						set: 'native',
+						dynamicWidth: true,
+						maxFrequentRows: 2,
+						emojiSize: 22,
+						previewPosition: 'none',
+						skinTonePosition: 'none',
+						onEmojiSelect: (selection: { native?: unknown }) => {
+							if (typeof selection.native === 'string') this.insertEmoji(selection.native);
+						},
+					});
+					this.emojiPickerHost.append(picker);
+					const layoutStyle = document.createElement('style');
+					layoutStyle.textContent =
+						'#root { display: flex; flex-direction: column; height: 100%; overflow: hidden; } #nav { flex: 0 0 auto; } .scroll { flex: 1 1 0%; min-height: 0; overscroll-behavior: contain; }';
+					picker.shadowRoot?.append(layoutStyle);
+				}
+				this.updateEmojiPickerAccent();
+			} catch {
+				this.emojiPickerOpen = false;
+				notifications.error('Не вдалося завантажити вибір емодзі. Спробуйте ще раз.', { title: 'Чат' });
+			} finally {
+				this.emojiPickerLoading = false;
+			}
+		},
+		closeEmojiPicker() {
+			this.emojiPickerOpen = false;
+			this.emojiPickerLoading = false;
+		},
+		closeEmojiPickerOutside(event) {
+			if (!this.emojiPickerOpen || !(event.target instanceof Element)) return;
+			if (event.target.closest('[data-chat-emoji-picker], [data-chat-emoji-toggle]')) return;
+			this.closeEmojiPicker();
+		},
+		updateEmojiPickerAccent() {
+			const picker = this.emojiPickerHost?.querySelector<HTMLElement>('em-emoji-picker');
+			if (!picker || !composerForm) return;
+			const accent = getComputedStyle(composerForm).getPropertyValue('--chat-accent-rgb').trim();
+			if (accent) picker.style.setProperty('--rgb-accent', accent.split(/\s+/).join(', '));
+			const field = composerForm.querySelector<HTMLElement>('.chat-composer-field');
+			if (field) {
+				const availableHeight = Math.max(180, window.innerHeight - field.getBoundingClientRect().bottom - 20);
+				picker.style.height = `${Math.min(435, availableHeight)}px`;
+			}
+		},
+		insertEmoji(emoji) {
+			const input = this.input;
+			if (!input || emoji.length === 0) return;
+			const start = Math.max(0, Math.min(this.emojiPickerSelectionStart, this.text.length));
+			const end = Math.max(start, Math.min(this.emojiPickerSelectionEnd, this.text.length));
+			const nextText = `${this.text.slice(0, start)}${emoji}${this.text.slice(end)}`;
+			if (countCharacters(nextText) > maximumMessageLength) {
+				notifications.warning('Досягнуто максимальної довжини повідомлення.', { title: 'Чат' });
+				return;
+			}
+			this.text = nextText;
+			input.value = nextText;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			const cursor = start + emoji.length;
+			input.focus({ preventScroll: true });
+			input.setSelectionRange(cursor, cursor);
+			this.closeEmojiPicker();
+		},
+		close() {
+			overlays.closeByDefinition('chat-composer');
+		},
+		selectType(type) {
+			if (isPlayerChatMessageType(type)) {
+				this.type = type;
+				if (this.sendState === 'error') this.sendState = 'idle';
+				void Alpine.nextTick(() => this.updateEmojiPickerAccent());
+			}
+			this.input?.focus({ preventScroll: true });
+		},
+		confirmReceived(requestId) {
+			if (pendingRequestId !== requestId) return;
+			generation++;
+			pendingAbortController?.abort();
+			pendingAbortController = undefined;
+			nui.abandonPending('chat-send');
+			if (this.text === pendingText) this.text = '';
+			pendingRequestId = undefined;
+			pendingText = undefined;
 			this.sending = false;
-		}
-	},
-});
+			this.sendState = 'idle';
+			if (shouldAutoCloseAfterSend()) this.close();
+		},
+		resetForContext() {
+			this.closeEmojiPicker();
+			generation++;
+			pendingAbortController?.abort();
+			pendingAbortController = undefined;
+			pendingRequestId = undefined;
+			pendingText = undefined;
+			this.text = '';
+			this.sending = false;
+			this.sendState = 'idle';
+		},
+		async send(event) {
+			event.preventDefault();
+			const text = this.text;
+			if (text.trim() === '' || this.sending || this.sendState === 'pending' || pendingRequestId !== undefined) return;
+			this.closeEmojiPicker();
+			const store = Alpine.store('chat') as ChatStore;
+			if (!nui.isGame) {
+				store.appendDemo(this.type, text);
+				this.text = '';
+				this.sendState = 'idle';
+				return;
+			}
+			if (!store.characterId || !store.serverSessionId) {
+				this.sendState = 'error';
+				notifications.error('Чат ще не отримав підтверджений контекст персонажа. Спробуйте ще раз.', { title: 'Чат' });
+				return;
+			}
+			const requestCharacterId = store.characterId;
+			const requestServerSessionId = store.serverSessionId;
+			const requestType = this.type;
+			const ownGeneration = ++generation;
+			const abortController = new AbortController();
+			pendingAbortController = abortController;
+			this.sending = true;
+			this.sendState = 'sending';
+			let operationId: string | undefined;
+			try {
+				const submit = () =>
+					nui.post<{
+						message?: unknown;
+						requestId?: string;
+						characterId?: string;
+						serverSessionId?: string;
+						unknown?: boolean;
+					}>(
+						'chat-send',
+						{
+							type: requestType,
+							text,
+							characterId: requestCharacterId,
+							serverSessionId: requestServerSessionId,
+						},
+						abortController.signal,
+						undefined,
+						(id) => {
+							operationId = id;
+							pendingRequestId = id;
+							pendingText = text;
+							if (store.characterId === requestCharacterId && store.serverSessionId === requestServerSessionId)
+								store.appendOptimistic(id, requestType, text);
+						},
+					);
+				let result = await submit();
+				while (generation === ownGeneration && !abortController.signal.aborted && (result.pending || result.transportFailure)) {
+					this.sendState = 'pending';
+					if (operationId) store.setDelivery(operationId, 'pending');
+					result = await submit();
+				}
+				if (generation !== ownGeneration || store.characterId !== requestCharacterId || store.serverSessionId !== requestServerSessionId)
+					return;
+				if (result.ok === true) {
+					const confirmedId = operationId ?? result.operationId;
+					const acknowledgedRequestId = result.requestId ?? confirmedId;
+					if (
+						!confirmedId ||
+						!isSuccessfulChatAcknowledgement(result) ||
+						result.operationId !== confirmedId ||
+						result.requestId !== confirmedId ||
+						acknowledgedRequestId !== confirmedId ||
+						result.characterId !== requestCharacterId ||
+						result.serverSessionId !== requestServerSessionId ||
+						!store.accept(result.message, confirmedId, result.characterId, result.serverSessionId)
+					) {
+						if (confirmedId && store.isAcceptedRequest(confirmedId)) {
+							this.confirmReceived(confirmedId);
+							this.sendState = 'idle';
+							return;
+						}
+						if (confirmedId) store.setDelivery(confirmedId, 'unknown');
+						this.sendState = 'pending';
+						notifications.error('Сервер не підтвердив остаточну версію повідомлення.', { title: 'Чат' });
+						return;
+					}
+					if (this.text === text) this.text = '';
+					pendingRequestId = undefined;
+					pendingText = undefined;
+					pendingAbortController = undefined;
+					this.sendState = 'idle';
+					if (shouldAutoCloseAfterSend()) this.close();
+				} else if (result.pending || result.transportFailure || result.unknown) {
+					if (operationId && store.isAcceptedRequest(operationId)) {
+						this.confirmReceived(operationId);
+						this.sendState = 'idle';
+					} else {
+						if (operationId) store.setDelivery(operationId, result.unknown ? 'unknown' : 'pending');
+						this.sendState = 'pending';
+					}
+				} else {
+					if (operationId && store.isAcceptedRequest(operationId)) {
+						this.confirmReceived(operationId);
+						this.sendState = 'idle';
+					} else {
+						if (operationId) store.setDelivery(operationId, 'failed');
+						if (pendingRequestId === operationId) {
+							pendingRequestId = undefined;
+							pendingText = undefined;
+							pendingAbortController = undefined;
+						}
+						this.sendState = result.cancelled ? 'idle' : 'error';
+					}
+				}
+			} catch (error: unknown) {
+				if (generation !== ownGeneration) return;
+				if (operationId && store.isAcceptedRequest(operationId)) {
+					this.confirmReceived(operationId);
+					this.sendState = 'idle';
+				} else {
+					if (operationId) store.setDelivery(operationId, 'unknown');
+					this.sendState = 'pending';
+					notifications.error(error instanceof Error ? error.message : 'Результат надсилання невідомий. Перевірте чат перед повтором.', {
+						title: 'Чат',
+					});
+				}
+			} finally {
+				if (generation === ownGeneration) this.sending = false;
+			}
+		},
+	};
+};
 
 export const chatModule: UiModule = {
 	id: 'chat',
 	register(context) {
 		context.hudComponents.register({ id: 'chat', region: 'top-left', order: 0, template: hudTemplate });
-		context.store('chat', { ...chatStore, messages: context.nui.isGame ? [] : [...demoMessages] });
-		context.nui.on('chat:message', (message) => (Alpine.store('chat') as ChatStore).receive(message.payload));
-		context.data('chatComposer', () => createChatComposer(context.overlays, context.nui));
-		context.overlays.subscribe((overlays) => {
-			(Alpine.store('chat') as ChatStore).composerOpen = overlays.some((overlay) => overlay.definitionId === 'chat-composer');
+		const chat = createChatStore(context.nui.isGame);
+		context.store('chat', chat);
+		context.scope.own(() => chat.dispose());
+		let composer: ChatComposerController | undefined;
+		context.nui.on('chat:message', (message) => {
+			const requestId = (Alpine.store('chat') as ChatStore).receive(message.payload);
+			if (requestId) composer?.confirmReceived(requestId);
 		});
-
+		context.nui.on('chat:context', (message) => {
+			const chat = Alpine.store('chat') as ChatStore;
+			const payload = message.payload as { characterId?: unknown; serverSessionId?: unknown } | undefined;
+			const nextCharacterId = typeof payload?.characterId === 'string' ? payload.characterId : null;
+			const nextServerSessionId = typeof payload?.serverSessionId === 'string' ? payload.serverSessionId : null;
+			const contextChanged = chat.characterId !== nextCharacterId || chat.serverSessionId !== nextServerSessionId;
+			const contextWasKnown = chat.characterId !== null || chat.serverSessionId !== null;
+			if (contextChanged) context.nui.abandonPending('chat-send');
+			chat.setContext(nextCharacterId, nextServerSessionId);
+			if (contextChanged && contextWasKnown) composer?.resetForContext();
+		});
+		context.data('chatComposer', () =>
+			createChatComposer(context.overlays, context.nui, context.notifications, (controller) => (composer = controller)),
+		);
+		context.keyboard.subscribe(
+			'Escape',
+			() => {
+				if (!composer?.emojiPickerOpen) return false;
+				composer.closeEmojiPicker();
+				return true;
+			},
+			{ priority: 100, allowInteractiveElement: true },
+		);
+		context.overlays.subscribe((overlays) => {
+			const composerOpen = overlays.some((overlay) => overlay.definitionId === 'chat-composer');
+			(Alpine.store('chat') as ChatStore).composerOpen = composerOpen;
+			if (!composerOpen) composer?.closeEmojiPicker();
+		});
 		context.overlays.register({
 			id: 'chat-composer',
 			screens: ['game'],

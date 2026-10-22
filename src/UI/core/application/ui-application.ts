@@ -1,6 +1,6 @@
 import Alpine from 'alpinejs';
 
-import { NuiBridge } from '../nui-bridge';
+import { NuiBridge, type UiPageContext } from '../nui-bridge';
 import { UiModuleScope } from '../ui-module-scope';
 import { hudRegions } from '../ui-hud-component-manager';
 import type { UiModule, UiModuleContext } from '../ui-module';
@@ -96,9 +96,9 @@ export class UiApplication {
 	}
 
 	registerModule(module: UiModule): void {
-		if (this.disposed) throw new Error('UI application is disposed.');
+		if (this.disposed) throw new Error('Застосунок UI вже завершив роботу.');
 		if (this.modules.has(module.id)) {
-			throw new Error(`UI module '${module.id}' is already registered.`);
+			throw new Error(`Модуль UI '${module.id}' уже зареєстровано.`);
 		}
 
 		const application = this;
@@ -138,7 +138,14 @@ export class UiApplication {
 				keyboard: { subscribe: (key, handler, options) => own(this.keyboard.subscribe(key, handler, options)) },
 				nui: {
 					isGame: this.bridge.isGame,
-					post: async <T extends object = NuiResponse>(endpoint: string, payload?: unknown, signal?: AbortSignal) => {
+					abandonPending: (endpoint) => this.bridge.abandonPending(endpoint),
+					post: async <T extends object = NuiResponse>(
+						endpoint: string,
+						payload?: unknown,
+						signal?: AbortSignal,
+						page?: UiPageContext,
+						onOperationId?: (id: string) => void,
+					) => {
 						const signals = [
 							scope.controller.signal,
 							...(signal ? [signal] : []),
@@ -155,7 +162,8 @@ export class UiApplication {
 								endpoint,
 								payload,
 								controller.signal,
-								screens.current && pageIds.has(screens.current.id) ? this.bridge.pageContext : undefined,
+								page ?? (screens.current && pageIds.has(screens.current.id) ? this.bridge.pageContext : undefined),
+								onOperationId,
 							);
 							this.notifyResult(endpoint, response);
 							return response;
@@ -193,7 +201,7 @@ export class UiApplication {
 	}
 
 	initialize(): void {
-		if (this.disposed) throw new Error('UI application is disposed.');
+		if (this.disposed) throw new Error('Застосунок UI вже завершив роботу.');
 		if (this.initialized) return;
 		this.initialized = true;
 		try {
@@ -249,12 +257,7 @@ export class UiApplicationController {
 
 	hud: HudState;
 
-	hudComponents: readonly UiHudComponentDefinition[] = [];
 	readonly hudRegions = hudRegions;
-
-	componentsIn(region: string): readonly UiHudComponentDefinition[] {
-		return this.hudComponents.filter((component) => component.region === region);
-	}
 
 	overlays: ReturnType<UiOverlayManager['snapshot']> = [];
 
@@ -270,8 +273,6 @@ export class UiApplicationController {
 
 	private unsubscribeHud?: () => void;
 
-	private unsubscribeHudComponents?: () => void;
-
 	private unsubscribeOverlays?: () => void;
 
 	private unsubscribeNotifications?: () => void;
@@ -279,7 +280,6 @@ export class UiApplicationController {
 	constructor(application: UiApplication) {
 		this.application = application;
 		this.hud = application.hud.snapshot();
-		this.hudComponents = [...application.hudComponents.snapshot()];
 		this.overlays = [...application.overlays.snapshot()];
 		this.hudVisibility = application.overlays.runtimeState.hudVisibility;
 		this.notifications = [...application.notifications.snapshot()];
@@ -295,9 +295,6 @@ export class UiApplicationController {
 		this.unsubscribeHud = this.application.hud.subscribe((state) => {
 			this.hud = state;
 		});
-		this.unsubscribeHudComponents = this.application.hudComponents.subscribe((components) => {
-			this.hudComponents = [...components];
-		});
 		this.unsubscribeOverlays = this.application.overlays.subscribe((overlays) => {
 			this.overlays = [...overlays];
 			this.hudVisibility = this.application.overlays.runtimeState.hudVisibility;
@@ -311,7 +308,6 @@ export class UiApplicationController {
 	destroy(): void {
 		this.unsubscribeScreen?.();
 		this.unsubscribeHud?.();
-		this.unsubscribeHudComponents?.();
 		this.unsubscribeOverlays?.();
 		this.unsubscribeNotifications?.();
 	}
@@ -362,6 +358,42 @@ export class UiApplicationController {
 	}
 }
 
+/** Відокремлює відображення HUD від сторонніх оновлень стану застосунку. */
+class UiHudRegionController {
+	components: readonly UiHudComponentDefinition[];
+	private unsubscribe?: () => void;
+
+	constructor(
+		private readonly manager: UiHudComponentManager,
+		private readonly region: string,
+	) {
+		this.components = this.snapshot();
+	}
+
+	init(): void {
+		this.unsubscribe = this.manager.subscribe((all) => {
+			const next = all.filter((component) => component.region === this.region);
+			if (next.length === this.components.length && next.every((component, index) => component === this.components[index])) return;
+			this.components = next;
+		});
+	}
+
+	destroy(): void {
+		this.unsubscribe?.();
+		this.unsubscribe = undefined;
+	}
+
+	mountComponent(element: HTMLElement, template: string): void {
+		element.innerHTML = template;
+		Alpine.initTree(element);
+	}
+
+	private snapshot(): readonly UiHudComponentDefinition[] {
+		return this.manager.snapshot().filter((component) => component.region === this.region);
+	}
+}
+
 export function registerUiApplication(application: UiApplication): void {
 	Alpine.data('uiApplication', () => application.createController());
+	Alpine.data('uiHudRegion', (region: string) => new UiHudRegionController(application.hudComponents, region));
 }

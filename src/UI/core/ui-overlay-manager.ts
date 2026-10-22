@@ -55,7 +55,7 @@ export class UiOverlayManager {
 
 	register(definition: UiOverlayDefinition): () => void {
 		if (this.definitions.has(definition.id)) {
-			throw new Error(`UI overlay '${definition.id}' is already registered.`);
+			throw new Error(`Накладку UI '${definition.id}' уже зареєстровано.`);
 		}
 
 		this.definitions.set(definition.id, definition);
@@ -72,7 +72,7 @@ export class UiOverlayManager {
 	open(definitionId: string, data: unknown = undefined): string | null {
 		const definition = this.definitions.get(definitionId);
 		if (definition === undefined) {
-			throw new Error(`UI overlay '${definitionId}' is not registered.`);
+			throw new Error(`Накладку UI '${definitionId}' не зареєстровано.`);
 		}
 
 		if (definition.screens !== undefined && (this.activeScreen === null || !definition.screens.includes(this.activeScreen))) return null;
@@ -90,7 +90,7 @@ export class UiOverlayManager {
 	toggle(definitionId: string, data: unknown = undefined): void {
 		const definition = this.definitions.get(definitionId);
 		if (definition === undefined) {
-			throw new Error(`UI overlay '${definitionId}' is not registered.`);
+			throw new Error(`Накладку UI '${definitionId}' не зареєстровано.`);
 		}
 
 		if (this.closeByDefinition(definitionId)) return;

@@ -7,13 +7,22 @@ export interface UiPageContext {
 
 type MessageHandler = (message: NuiMessage) => void;
 
-/** The only browser boundary for FiveM messages and callback requests. */
+/** Єдина межа браузера для повідомлень FiveM і запитів зворотного виклику. */
 export class NuiBridge {
 	private readonly handlers = new Map<string, Set<MessageHandler>>();
 	private readonly requests = new Set<AbortController>();
 	private readonly operations = new Map<
 		string,
-		{ id: string; createdAt: number; fingerprint: string; payload: unknown; page?: UiPageContext; result?: NuiResponse }
+		{
+			id: string;
+			createdAt: number;
+			fingerprint: string;
+			payload: unknown;
+			page?: UiPageContext;
+			result?: NuiResponse;
+			abandoned?: boolean;
+			wakeWait?: () => void;
+		}
 	>();
 	private readonly resultListeners = new Set<(endpoint: string, result: NuiResponse) => void>();
 
@@ -25,6 +34,16 @@ export class NuiBridge {
 	private page: UiPageContext | undefined;
 	get pageContext(): UiPageContext | undefined {
 		return this.page;
+	}
+
+	/** Знімає очікування операції лише після того, як її контекст застарів. */
+	abandonPending(endpoint: string): boolean {
+		const operation = this.operations.get(endpoint);
+		if (!operation || (operation.result && !operation.result.unknown)) return false;
+		operation.abandoned = true;
+		operation.wakeWait?.();
+		this.operations.delete(endpoint);
+		return true;
 	}
 	private started = false;
 	private disposed = false;
@@ -55,8 +74,8 @@ export class NuiBridge {
 		if ('revision' in value && (!Number.isSafeInteger(value.revision) || (value.revision as number) < 0)) return;
 		if ('visible' in value && typeof value.visible !== 'boolean') return;
 		if ('active' in value && typeof value.active !== 'boolean') return;
-		// FiveM encodes an empty Lua table as [], although screen data is an object.
-		// Normalize only that ambiguous empty value; nonempty arrays remain invalid.
+		// FiveM кодує порожню таблицю Lua як [], хоча дані екрана мають бути об'єктом.
+		// Нормалізуємо лише це неоднозначне порожнє значення; непорожні масиви лишаються неприпустимими.
 		if (
 			value.type === 'ui:screen' &&
 			'payload' in value &&
@@ -87,14 +106,14 @@ export class NuiBridge {
 			try {
 				handler(message as unknown as NuiMessage);
 			} catch (error: unknown) {
-				console.error(`NUI message '${message.type}' failed.`, error);
+				console.error(`Не вдалося обробити повідомлення NUI '${message.type}'.`, error);
 				this.errorHandler?.('Не вдалося обробити повідомлення інтерфейсу.');
 			}
 		}
 	}
 
 	on(type: string, handler: MessageHandler): () => void {
-		if (!uiContracts.messages.includes(type)) throw new Error(`Unknown NUI message '${type}'.`);
+		if (!uiContracts.messages.includes(type)) throw new Error(`Невідоме повідомлення NUI '${type}'.`);
 		let handlers = this.handlers.get(type);
 		if (handlers === undefined) {
 			handlers = new Set();
@@ -112,6 +131,7 @@ export class NuiBridge {
 		payload: unknown = {},
 		signal?: AbortSignal,
 		page?: UiPageContext,
+		onOperationId?: (id: string) => void,
 	): Promise<T & NuiResponse> {
 		if (!Object.hasOwn(uiContracts.operations, endpoint) || !this.isGame)
 			return this.exchange<T>(endpoint, page ? { ...(payload as object), __page: page } : payload, signal);
@@ -125,8 +145,9 @@ export class NuiBridge {
 			operation = { id: crypto.randomUUID(), createdAt: Date.now(), fingerprint, payload: JSON.parse(fingerprint), page };
 			this.operations.set(endpoint, operation);
 		}
+		onOperationId?.(operation.id);
 		const deadline = Date.now() + uiContracts.transport.operationWaitMs;
-		while (!this.disposed && !signal?.aborted) {
+		while (!this.disposed && !operation.abandoned && !signal?.aborted) {
 			let response =
 				operation.result ??
 				(await this.exchange<T>(
@@ -140,6 +161,11 @@ export class NuiBridge {
 				));
 			if (typeof response.ok !== 'boolean' && response.pending !== true) response = { transportFailure: true };
 			if (signal?.aborted || response.cancelled) return { ok: false, cancelled: true } as T & NuiResponse;
+			if (response.unknown)
+				return {
+					...response,
+					operationId: operation.id,
+				} as T & NuiResponse;
 			if (!response.pending && !response.transportFailure) {
 				if (this.operations.get(endpoint) === operation) this.operations.delete(endpoint);
 				return { ...response, operationId: operation.id } as T & NuiResponse;
@@ -155,8 +181,10 @@ export class NuiBridge {
 				const finish = (): void => {
 					clearTimeout(timer);
 					signal?.removeEventListener('abort', finish);
+					if (operation.wakeWait === finish) operation.wakeWait = undefined;
 					resolve();
 				};
+				operation.wakeWait = finish;
 				const timer = setTimeout(finish, uiContracts.transport.pollIntervalMs);
 				signal?.addEventListener('abort', finish, { once: true });
 			});
@@ -169,7 +197,7 @@ export class NuiBridge {
 		payload: unknown = {},
 		signal?: AbortSignal,
 	): Promise<T & NuiResponse> {
-		if (!uiContracts.callbacks.includes(endpoint)) throw new Error(`Unknown NUI callback '${endpoint}'.`);
+		if (!uiContracts.callbacks.includes(endpoint)) throw new Error(`Невідомий зворотний виклик NUI '${endpoint}'.`);
 		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
 		if (!this.isGame) return { ok: true } as T & NuiResponse;
 		const controller = new AbortController();
@@ -185,14 +213,15 @@ export class NuiBridge {
 				body: JSON.stringify(payload),
 				signal: controller.signal,
 			});
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			if (!response.ok) throw new Error(`Помилка HTTP ${response.status}`);
 			const result: unknown = await response.json();
-			if (typeof result !== 'object' || result === null || Array.isArray(result)) throw new Error('Invalid callback response');
-			if ('ok' in result && typeof result.ok !== 'boolean') throw new Error('Invalid callback result');
+			if (typeof result !== 'object' || result === null || Array.isArray(result))
+				throw new Error('Некоректна відповідь зворотного виклику NUI');
+			if ('ok' in result && typeof result.ok !== 'boolean') throw new Error('Некоректний результат зворотного виклику NUI');
 			return result as T & NuiResponse;
 		} catch (error: unknown) {
 			if (signal?.aborted || this.disposed) return { ok: false, cancelled: true } as T & NuiResponse;
-			console.error(`NUI callback '${endpoint}' failed.`, error);
+			console.error(`Помилка зворотного виклику NUI '${endpoint}'.`, error);
 			return { ok: false, transportFailure: true, error: 'Не вдалося зв’язатися з грою. Спробуйте ще раз.' } as T & NuiResponse;
 		} finally {
 			clearTimeout(timeout);

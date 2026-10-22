@@ -75,7 +75,7 @@ function UI.createScreenScope(id, definition, isCurrent)
 			end
 		end)
 		if self.profile then
-			assert(Volia.Presentation.start(id, self.profile), 'Invalid page presentation')
+			assert(Volia.Presentation.start(id, self.profile), 'Некоректний спосіб показу сторінки')
 		end
 		if definition.environment then
 			local environment = definition.environment

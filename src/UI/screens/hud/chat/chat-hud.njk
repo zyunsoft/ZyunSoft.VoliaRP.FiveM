@@ -1,9 +1,19 @@
 <section
-	class='chat-hud pointer-events-none flex max-w-full w-[min(780px,calc(100vw-4rem))] flex-col gap-2 max-[640px]:w-[calc(100vw-2rem)]'
+	class='
+		chat-hud
+		relative
+		pointer-events-none
+		flex
+		max-w-full
+		w-[min(780px,calc(100vw-4rem))]
+		flex-col
+		gap-2
+		max-[640px]:w-[calc(100vw-2rem)]
+	'
 	aria-label='Чат'
 	x-data='chatComposer'
 	x-init='initialize($el)'
 >
-	{% include "./chat-history.njk" %}
+	<div class='relative min-h-0'>{% include "./chat-history.njk" %}</div>
 	<template x-if='$store.chat.composerOpen'>{% include "./chat-composer.njk" %}</template>
 </section>

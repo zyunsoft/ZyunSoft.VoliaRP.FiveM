@@ -52,6 +52,8 @@ for (const [before, after] of [
 	['server/core/ui/request-fingerprint.js', 'server/core/ui/requests.lua'],
 	['server/core/ui/requests.lua', 'server/features/player/character-selection.lua'],
 	['shared/ui/contracts.lua', 'client/core/ui/transport.lua'],
+	['shared/player/chat-contract.lua', 'client/features/player/chat.lua'],
+	['server/features/player/chat-acquaintance-resolver.lua', 'server/features/player/chat.lua'],
 	['server/core/player/state.lua', 'server/core/player/character-visual-state.lua'],
 	['server/features/player/connection.lua', 'server/features/player/character-selection.lua'],
 	['server/features/player/character-selection.lua', 'server/features/player/session.lua'],

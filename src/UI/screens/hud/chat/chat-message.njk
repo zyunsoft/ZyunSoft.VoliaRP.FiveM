@@ -1,14 +1,72 @@
-<article class='w-fit max-w-full shrink-0 overflow-hidden rounded-lg border' :style='$store.chat.messageStyle(message.type)'>
+<article
+	class='chat-message mb-1.5 w-fit max-w-full shrink-0 overflow-hidden rounded-xl border-l-[3px] text-slate-100 shadow-sm'
+	:data-chat-type='message.type'
+	:data-chat-ui-key='message.uiKey'
+	:data-chat-message-id='message.messageId || message.uiKey'
+	:data-delivery='message.delivery'
+	x-init='$store.chat.observeMessage($el)'
+>
 	<div class='flex min-w-0 items-stretch'>
-		<span
-			class='grid w-11 shrink-0 place-items-center px-1 py-2 text-sm font-extrabold tracking-wide'
-			:style='$store.chat.badgeStyle(message.type)'
-			x-text='$store.chat.label(message.type)'
-		></span>
-		<p class='m-0 min-w-0 flex-1 break-words px-3 py-1.5 text-[18px] font-semibold leading-snug'>
-			<span class='mr-1 opacity-75' x-text='"(" + message.time + ")"'></span>
-			<strong class='font-extrabold' x-text='message.sender + "[" + message.senderId + "]:"'></strong>
-			<span class='ml-1' x-text='$store.chat.formatMessageText(message.type, message.text)'></span>
-		</p>
+		<div class='chat-message-type-rail grid w-11 shrink-0 content-center justify-items-center gap-1 px-1 py-2.5'>
+			<iconify-icon class='opacity-90' :icon='$store.chat.icon(message.type)' width='17' height='17' aria-hidden='true'></iconify-icon>
+			<span class='text-xs font-extrabold tracking-wide' x-text='$store.chat.label(message.type)'></span>
+		</div>
+		<div class='chat-message-content min-w-0 flex-1 px-3 py-2'>
+			<header class='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+				<time class='inline-flex shrink-0 items-center gap-1.5 text-base font-semibold leading-none tabular-nums text-slate-300'>
+					<iconify-icon class='shrink-0 opacity-80' icon='lucide:clock-3' width='16' height='16' aria-hidden='true'></iconify-icon>
+					<span x-text='message.serverTime'></span>
+				</time>
+				<span class='inline-flex min-w-0 items-center gap-1.5'>
+					<iconify-icon class='shrink-0 opacity-80' icon='lucide:user-round' width='14' height='14' aria-hidden='true'></iconify-icon>
+					<strong
+						class='min-w-0 max-w-[min(9rem,36vw)] truncate text-base leading-none font-extrabold'
+						:title='message.author.displayName'
+						x-text='message.author.displayName'
+					></strong>
+				</span>
+				<span
+					class='chat-message-sender-id shrink-0 text-base leading-none font-bold tabular-nums text-slate-400'
+					x-text='message.author.playerId === null ? "#?" : "#" + message.author.playerId'
+				></span>
+				<template x-if='message.type === "try"'>
+					<span
+						class='
+							chat-message-try-result
+							inline-flex
+							min-h-6
+							shrink-0
+							items-center
+							gap-1
+							rounded-md
+							px-1.5
+							text-base
+							leading-none
+							font-extrabold
+						'
+						:class='message.metadata?.result === "success" ? "bg-emerald-400/15 text-emerald-200" : message.metadata?.result === "failure" ? "bg-rose-400/15 text-rose-200" : "bg-amber-300/10 text-amber-100"'
+					>
+						<template x-if='message.metadata?.result'>
+							<iconify-icon
+								:icon='message.metadata.result === "success" ? "lucide:circle-check" : "lucide:circle-x"'
+								width='14'
+								height='14'
+								aria-hidden='true'
+							></iconify-icon>
+						</template>
+						<span
+							x-text='message.metadata?.result === "success" ? "Вдалося" : message.metadata?.result === "failure" ? "Не вдалося" : "Очікує"'
+						></span>
+					</span>
+				</template>
+				<template x-if='message.delivery === "unknown" || message.delivery === "failed"'>
+					<span
+						class='inline-flex min-h-6 shrink-0 items-center rounded-md bg-amber-300/10 px-1.5 text-base font-bold text-amber-100'
+						x-text='message.delivery === "unknown" ? "Статус невідомий" : "Не надіслано"'
+					></span>
+				</template>
+			</header>
+			<p class='mb-0 mt-1.5 min-w-0 break-words pt-1.5 text-xl font-semibold leading-snug'><span x-text='message.text'></span></p>
+		</div>
 	</div>
 </article>

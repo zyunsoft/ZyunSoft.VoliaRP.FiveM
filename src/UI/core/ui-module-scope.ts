@@ -19,7 +19,7 @@ export class UiModuleScope {
 			try {
 				dispose();
 			} catch (error: unknown) {
-				console.error('UI module cleanup failed.', error);
+				console.error('Не вдалося очистити модуль UI.', error);
 				this.reportError?.('Не вдалося завершити модуль інтерфейсу.');
 			}
 		}

@@ -44,8 +44,10 @@
 		"ui:overlay-toggle",
 		"ui:notification",
 		"ui:air-alert:settings",
+		"ui:user-settings",
 		"photo-studio:capture",
 		"chat:message",
+		"chat:context",
 		"ui:operation-result"
 	],
 	"callbacks": [
@@ -55,6 +57,7 @@
 		"ui-screen-error",
 		"air-alert-settings-request",
 		"air-alert-location-select",
+		"player-setting-update",
 		"preview-camera-focus",
 		"preview-camera-orbit",
 		"preview-camera-zoom",
@@ -67,6 +70,7 @@
 		"character-creation-outfit-preview",
 		"character-creation-appearance-preview",
 		"character-creation-complete",
+		"chat-context",
 		"character-creation-catalogs",
 		"photo-studio-subject",
 		"photo-studio-camera",
@@ -126,7 +130,11 @@
 		"character-creation-complete": {
 			"group": "character"
 		},
+		"chat-context": {},
 		"chat-send": {},
+		"player-setting-update": {
+			"target": "client"
+		},
 		"air-alert-location-select": {
 			"target": "client"
 		},
@@ -151,14 +159,6 @@
 			"maximumPayloadBytes": 4210688,
 			"latent": true
 		}
-	},
-	"chat": {
-		"maximumLength": 500,
-		"maximumHistory": 100,
-		"radius": 20,
-		"burst": 4,
-		"messagesPerSecond": 1,
-		"messageEvent": "volia:chat:message"
 	},
 	"feedback": {
 		"character-creation-complete": "Персонажа збережено.",

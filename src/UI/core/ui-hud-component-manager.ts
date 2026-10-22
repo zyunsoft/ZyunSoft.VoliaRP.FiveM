@@ -16,9 +16,10 @@ export class UiHudComponentManager {
 	private readonly listeners = new Set<UiHudComponentListener>();
 
 	register(definition: UiHudComponentDefinition): () => void {
-		if (!hudRegions.includes(definition.region) || !Number.isFinite(definition.order ?? 0)) throw new Error('Invalid HUD region or order.');
+		if (!hudRegions.includes(definition.region) || !Number.isFinite(definition.order ?? 0))
+			throw new Error('Некоректний регіон HUD або порядок компонента.');
 		if (this.components.has(definition.id)) {
-			throw new Error(`HUD component '${definition.id}' is already registered.`);
+			throw new Error(`Компонент HUD '${definition.id}' уже зареєстровано.`);
 		}
 
 		this.components.set(definition.id, definition);

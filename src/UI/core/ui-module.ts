@@ -14,7 +14,7 @@ export interface UiModuleContext {
 	confirmations: Pick<UiConfirmationManager, 'confirm'>;
 	notifications: UiNotificationManager;
 	keyboard: Pick<UiKeyboardManager, 'subscribe'>;
-	nui: Pick<NuiBridge, 'on' | 'post' | 'isGame'>;
+	nui: Pick<NuiBridge, 'on' | 'post' | 'abandonPending' | 'isGame'>;
 	scope: UiModuleScope;
 	data<T extends object>(name: string, provider: () => T): void;
 	store(name: string, value: object): void;

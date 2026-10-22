@@ -189,6 +189,30 @@ test(
 	end
 )
 
+test('Налаштування: булеві параметри HUD і чату зберігаються через сервіс користувача', function()
+	local runtime, _, _, requests = createRuntime()
+	local userId = '11111111-1111-1111-1111-111111111111'
+	local connection = { userId = userId, settings = {} }
+	runtime.connections[42] = connection
+	runtime.players[42] = 'Player'
+
+	runtime.update({ settingName = 'hudPanelBackgroundEnabled', value = false })
+	assert(#requests == 1)
+	assert(requests[1].request.path == '/api/fivem/users/' .. userId .. '/settings/hudPanelBackgroundEnabled')
+	requests[1].callback({ hudPanelBackgroundEnabled = false }, nil)
+	assert(runtime.result.ok == true and connection.settings.hudPanelBackgroundEnabled == false)
+
+	runtime.update({ settingName = 'chatAutoCloseAfterSend', value = true })
+	assert(#requests == 2)
+	assert(requests[2].request.path == '/api/fivem/users/' .. userId .. '/settings/chatAutoCloseAfterSend')
+	requests[2].callback({ chatAutoCloseAfterSend = true }, nil)
+	assert(runtime.result.ok == true and connection.settings.chatAutoCloseAfterSend == true)
+
+	runtime.update({ settingName = 'chatAutoCloseAfterSend', value = 'true' })
+	assert(#requests == 2)
+	assert(runtime.result.ok == false)
+end)
+
 test('Налаштування: null очищає вибір і зберігається як JSON null', function()
 	local runtime, _, _, requests = createRuntime()
 	local airAlert = runtime.env.Volia.World.AirAlert

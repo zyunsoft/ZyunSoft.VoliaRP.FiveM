@@ -1,5 +1,5 @@
--- Server half of the NUI transport. Features own the operation and call done only
--- when its outcome is known. Polling/retries attach to the same operation.
+-- Серверна частина NUI-транспорту. Функція володіє операцією і викликає done лише
+-- після визначення результату. Опитування та повторні запити приєднуються до тієї самої операції.
 local UI = Volia.UI
 local policy = UI.Contracts.transport
 local Requests = {}
@@ -7,7 +7,7 @@ UI.Requests = Requests
 local handlers, sessions = {}, {}
 
 function Requests.register(name, handler)
-	assert(UI.Contracts.operations[name] and UI.Contracts.operations[name].target ~= 'client' and not handlers[name], 'Unknown or duplicate UI operation: ' .. name)
+	assert(UI.Contracts.operations[name] and UI.Contracts.operations[name].target ~= 'client' and not handlers[name], 'Невідома або повторна операція UI: ' .. name)
 	handlers[name] = handler
 end
 
@@ -46,7 +46,7 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 	end
 	local epoch = os.time()*1000
 	if type(packet.createdAt) ~= 'number' or packet.createdAt ~= packet.createdAt or math.abs(epoch-packet.createdAt) > policy.retentionMs then
-		return reply({ok=false, error='Термін повторного отримання результату минув. Оновіть інтерфейс.'})
+		return reply({ok=false, unknown=true, error='Термін отримання результату минув; сервер уже не може безпечно визначити підсумок. Перевірте чат перед повтором.'})
 	end
 	local count, pending = 0, 0
 	for id, operation in pairs(session.operations) do
@@ -68,7 +68,7 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 	if definition.group then session.groups[definition.group] = operation end
 	local function done(result)
 		if operation.result then return end
-		assert(type(result)=='table' and type(result.ok)=='boolean', 'UI operation must return its actual result')
+		assert(type(result)=='table' and type(result.ok)=='boolean', 'Операція UI має повертати фактичний результат')
 		operation.result, operation.finishedAt = result, GetGameTimer()
 		if definition.group and session.groups[definition.group] == operation then session.groups[definition.group] = nil end
 		if sessions[player] == session then reply(result) end

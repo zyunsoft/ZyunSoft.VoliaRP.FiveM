@@ -9,8 +9,22 @@ for _, name in ipairs(contracts.messages) do
 end
 local registered = {}
 
+local function normalizeChatMessageMetadata(message)
+	if type(message) == 'table' and type(message.metadata) == 'table' and next(message.metadata) == nil and type(json.object) == 'function' then
+		message.metadata = json.object()
+	end
+	return message
+end
+
+local function normalizeChatAcknowledgement(name, result)
+	if name == 'chat-send' and type(result) == 'table' and result.ok == true then
+		normalizeChatMessageMetadata(result.message)
+	end
+	return result
+end
+
 function UI.send(message)
-	assert(type(message) == 'table' and messages[message.type], 'Unknown NUI message')
+	assert(type(message) == 'table' and messages[message.type], 'Невідоме повідомлення NUI')
 	if
 		message.type == 'ui:screen'
 		and type(message.payload) == 'table'
@@ -18,8 +32,13 @@ function UI.send(message)
 		and next(message.payload.data) == nil
 		and type(json.object) == 'function'
 	then
-		-- FiveM otherwise serializes an empty Lua table as a JSON array.
+		-- Інакше FiveM серіалізує порожню таблицю Lua як масив JSON.
 		message.payload.data = json.object()
+	end
+	if message.type == 'chat:message' and type(message.payload) == 'table' then
+		normalizeChatMessageMetadata(message.payload.message)
+	elseif message.type == 'ui:operation-result' and type(message.payload) == 'table' then
+		normalizeChatAcknowledgement(message.payload.name, message.payload.result)
 	end
 	SendNUIMessage(message)
 end
@@ -42,11 +61,11 @@ local function trim(entries)
 	return count < policy.maximumRequests
 end
 
--- All client -> server commands, including feature-internal work, share this route.
--- A deadline ends a UI wait, never the command's ownership or its retry identity.
+-- Усі команди клієнта до сервера, зокрема внутрішні команди функцій, використовують цей маршрут.
+-- Завершення строку очікування UI не скасовує команду й не змінює її ідентифікатор повторного запиту.
 function UI.requestServer(name, data, callback, metadata)
 	local definition = contracts.operations[name]
-	assert(definition and definition.target ~= 'client', 'Unknown server operation: ' .. name)
+	assert(definition and definition.target ~= 'client', 'Невідома серверна операція: ' .. name)
 	if not metadata then
 		sequence = sequence + 1
 		metadata = { id = ('lua:%s:%s'):format(GetGameTimer(), sequence), createdAt = GetCloudTimeAsInt() * 1000 }
@@ -121,7 +140,7 @@ local function equal(a, b)
 	return true
 end
 function UI.callback(name, handler)
-	assert(callbacks[name] and not registered[name], 'Unknown or duplicate NUI callback: ' .. tostring(name))
+	assert(callbacks[name] and not registered[name], 'Невідомий або повторний зворотний виклик NUI: ' .. tostring(name))
 	registered[name] = true
 	RegisterNUICallback(name, function(data, callback)
 		local definition = contracts.operations[name]
@@ -155,7 +174,8 @@ function UI.callback(name, handler)
 			if metadata.createdAt ~= metadata.createdAt or math.abs(GetCloudTimeAsInt() * 1000 - metadata.createdAt) > policy.retentionMs then
 				return callback({
 					ok = false,
-					error = 'Термін отримання результату минув. Оновіть інтерфейс.',
+					unknown = true,
+					error = 'Термін отримання результату минув; підсумок дії невідомий. Перевірте чат перед повтором.',
 				})
 			end
 			if not trim(operations) then
@@ -176,7 +196,7 @@ function UI.callback(name, handler)
 			if timeout then
 				ClearTimeout(timeout)
 			end
-			result = result or { ok = true }
+			result = normalizeChatAcknowledgement(name, result or { ok = true })
 			if operation then
 				operation.result, operation.finishedAt = result, GetGameTimer()
 				publishResult(metadata.id, name, result)
@@ -194,7 +214,7 @@ function UI.callback(name, handler)
 			handler(data, done, metadata)
 		end, debug.traceback)
 		if not ok then
-			Volia.Logger.error(('Помилка NUI callback %s: %s'):format(name, tostring(failure)))
+			Volia.Logger.error(('Помилка зворотного виклику NUI %s: %s'):format(name, tostring(failure)))
 			done({ ok = false, error = 'Не вдалося виконати дію.' })
 		end
 		if operation then

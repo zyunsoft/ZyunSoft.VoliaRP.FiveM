@@ -1,5 +1,5 @@
 local contracts = assert(loadfile(assert(os.getenv('VOLIA_TEST_CONTRACT'), 'Use node tools/tests/run-lua.mjs')))()
-local sent = {}
+local sent, callbacks = {}, {}
 local environment = setmetatable({
 	Volia = { UI = { Contracts = contracts } },
 	json = {
@@ -10,11 +10,17 @@ local environment = setmetatable({
 	SendNUIMessage = function(message)
 		sent[#sent + 1] = message
 	end,
-	RegisterNUICallback = function() end,
+	RegisterNUICallback = function(name, callback)
+		callbacks[name] = callback
+	end,
 	RegisterNetEvent = function() end,
 	AddEventHandler = function() end,
 	SetTimeout = function() end,
 	ClearTimeout = function() end,
+	GetCloudTimeAsInt = os.time,
+	GetGameTimer = function()
+		return 0
+	end,
 }, { __index = _G })
 
 assert(loadfile('txData/server/resources/volia/client/core/ui/transport.lua', 't', environment))()
@@ -28,4 +34,30 @@ local populatedScreenData = { characters = {} }
 environment.Volia.UI.send({ type = 'ui:screen', payload = { id = 'character-selection', data = populatedScreenData } })
 assert(sent[2].payload.data == populatedScreenData and getmetatable(populatedScreenData) == nil)
 
-print('PASS: empty screen data is tagged as a JSON object before NUI transport')
+local emptyMessageMetadata = {}
+environment.Volia.UI.send({ type = 'chat:message', payload = { message = { metadata = emptyMessageMetadata } } })
+assert(getmetatable(sent[3].payload.message.metadata).__jsontype == 'object', 'Chat message metadata must serialize as a JSON object')
+assert(getmetatable(emptyMessageMetadata) == nil, 'Chat message normalization must not mutate its source table')
+
+local emptyAcknowledgementMetadata = {}
+environment.Volia.UI.send({
+	type = 'ui:operation-result',
+	payload = { id = 'ack-event', name = 'chat-send', result = { ok = true, message = { metadata = emptyAcknowledgementMetadata } } },
+})
+assert(
+	getmetatable(sent[4].payload.result.message.metadata).__jsontype == 'object',
+	'Chat operation results must serialize message metadata as a JSON object'
+)
+assert(getmetatable(emptyAcknowledgementMetadata) == nil, 'Acknowledgement normalization must not mutate its source table')
+
+environment.Volia.UI.callback('chat-send', function(_, finish)
+	finish({ ok = true, message = { metadata = {} } })
+end)
+local acknowledgement
+callbacks['chat-send']({ __operation = { id = 'ack-callback', createdAt = os.time() * 1000 } }, function(result)
+	acknowledgement = result
+end)
+assert(getmetatable(acknowledgement.message.metadata).__jsontype == 'object', 'Chat callback results must retain object metadata')
+assert(getmetatable(sent[5].payload.result.message.metadata).__jsontype == 'object', 'Published chat acknowledgements must retain object metadata')
+
+print('PASS: порожні дані екрана та метадані чату передаються як JSON-об’єкти')

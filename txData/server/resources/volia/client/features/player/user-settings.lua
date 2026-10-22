@@ -9,11 +9,15 @@ local function apply(settings)
 	if type(settings) ~= 'table' then
 		return false
 	end
-	if Settings.valuesEqual(snapshot, settings) then
-		return true
+	if not Settings.valuesEqual(snapshot, settings) then
+		snapshot = settings
+		TriggerEvent(Settings.ChangedEvent, snapshot)
 	end
-	snapshot = settings
-	TriggerEvent(Settings.ChangedEvent, snapshot)
+	local payload = snapshot
+	if next(payload) == nil and type(json.object) == 'function' then
+		payload = json.object()
+	end
+	Volia.UI.send({ type = 'ui:user-settings', payload = payload })
 	return true
 end
 
@@ -24,6 +28,13 @@ function Settings.update(name,value,callback)
 	end)
 end
 RegisterNetEvent(Settings.SnapshotEvent,apply)
+Volia.UI.callback('player-setting-update', function(data, done)
+	if type(data) ~= 'table' then
+		done({ ok = false, error = 'Некоректні дані налаштування.' })
+		return
+	end
+	Settings.update(data.settingName, data.value, done)
+end)
 
 AddEventHandler('volia:ui:ready', function()
 	TriggerServerEvent(Settings.RequestEvent)

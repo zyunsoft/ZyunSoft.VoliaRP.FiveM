@@ -82,7 +82,7 @@ end
 dofile(root .. 'fxmanifest.lua')
 dofile('tools/tests/ui-contracts.lua')(_G)
 for _, path in ipairs(sharedPaths) do
-	if path ~= 'shared/ui/contracts.lua' then
+	if path ~= 'shared/ui/contracts.lua' and path ~= 'shared/player/chat-contract.lua' then
 		dofile(root .. path)
 	end
 end

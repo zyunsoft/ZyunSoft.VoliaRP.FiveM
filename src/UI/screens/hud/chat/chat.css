@@ -1,21 +1,217 @@
 .chat-hud [data-chat-history] {
 	max-height: calc(32vh + 2rem);
+	width: 100%;
+	scrollbar-gutter: stable;
+	overflow-anchor: none;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.chat-hud [data-chat-history].chat-history--open {
+	overflow-x: hidden;
+	overflow-y: auto;
+	pointer-events: auto;
+}
+
+/* Уся палітра чату зберігається тут; компоненти використовують спільні токени. */
+[data-chat-type='ic'] {
+	--chat-accent-rgb: 113 128 150;
+}
+
+[data-chat-type='me'] {
+	--chat-accent-rgb: 177 125 158;
+}
+
+[data-chat-type='do'] {
+	--chat-accent-rgb: 112 169 198;
+}
+
+[data-chat-type='try'] {
+	--chat-accent-rgb: 100 169 157;
+}
+
+[data-chat-type='ooc'] {
+	--chat-accent-rgb: 146 150 168;
+}
+
+[data-chat-type] {
+	--chat-base-rgb: 8 14 24;
+	--chat-message-background: var(--ui-hud-glass-background);
+	/* Використовуємо шари RGB замість color-mix, щоб CEF у FiveM коректно обробляв токени теми. */
+	--chat-rail-background: rgb(var(--chat-base-rgb) / 96%);
+	--chat-rail-tint: rgb(var(--chat-accent-rgb) / 36%);
+	--chat-composer-background: rgb(var(--chat-base-rgb) / 96%);
+	--chat-composer-tint: rgb(var(--chat-accent-rgb) / 20%);
+	--chat-field-background: rgb(6 11 19 / 98%);
+	--chat-field-tint: rgb(var(--chat-accent-rgb) / 8%);
+	--chat-option-background: rgb(13 20 30 / 96%);
+	--chat-option-tint: rgb(var(--chat-accent-rgb) / 7%);
+	--chat-option-active-background: rgb(var(--chat-base-rgb) / 96%);
+	--chat-option-active-tint: rgb(var(--chat-accent-rgb) / 24%);
+	--chat-option-border: rgb(var(--chat-accent-rgb) / 24%);
+	--chat-composer-border: rgb(var(--chat-accent-rgb) / 42%);
+	--chat-field-border: rgb(var(--chat-accent-rgb) / 30%);
+}
+
+.chat-message {
+	border-left-color: rgb(var(--chat-accent-rgb) / 88%) !important;
+}
+
+.chat-message-content {
+	background-color: var(--chat-message-background);
+}
+
+.chat-message[data-chat-type='ooc'] .chat-message-content {
+	background-color: var(--chat-rail-background);
+	background-image: linear-gradient(var(--chat-rail-tint), var(--chat-rail-tint));
+}
+
+.chat-message-type-rail {
+	background-color: var(--chat-rail-background);
+	background-image: linear-gradient(var(--chat-rail-tint), var(--chat-rail-tint));
+}
+
+/* Preflight у Tailwind v4 скидає рамки й тло кнопок із високою специфічністю. */
+.chat-composer[data-chat-type] {
+	background-color: var(--chat-composer-background);
+	background-image: linear-gradient(var(--chat-composer-tint), var(--chat-composer-tint));
+	border-color: var(--chat-composer-border) !important;
+	box-shadow: 0 12px 30px rgb(0 0 0 / 38%);
 }
 
 .chat-composer-field {
-	transition:
-		border-color 160ms ease,
-		box-shadow 160ms ease;
+	background-color: var(--chat-field-background);
+	background-image: linear-gradient(var(--chat-field-tint), var(--chat-field-tint));
+	border-color: var(--chat-field-border) !important;
 }
 
 .chat-composer-field:focus-within {
-	border-color: rgb(var(--chat-accent-rgb) / 42%);
-	box-shadow:
-		0 0 0 1px rgb(var(--chat-accent-rgb) / 10%),
-		0 0 14px rgb(var(--chat-accent-rgb) / 8%);
+	border-color: rgb(var(--chat-accent-rgb) / 70%) !important;
+	box-shadow: 0 0 0 1px rgb(var(--chat-accent-rgb) / 16%);
+}
+
+.chat-composer-field input {
+	caret-color: rgb(var(--chat-accent-rgb));
+}
+
+.chat-composer-field input::selection {
+	background-color: rgb(var(--chat-accent-rgb) / 38%);
+	color: white;
+}
+
+.chat-emoji-toggle {
+	border: 1px solid rgb(var(--chat-accent-rgb) / 24%);
+	background-color: rgb(var(--chat-accent-rgb) / 7%);
+	color: rgb(var(--chat-accent-rgb));
+}
+
+.chat-emoji-toggle:hover,
+.chat-emoji-toggle[aria-expanded='true'] {
+	background-color: rgb(var(--chat-accent-rgb) / 18%);
+	box-shadow: inset 0 0 0 1px rgb(var(--chat-accent-rgb) / 16%);
+}
+
+.chat-emoji-toggle:disabled {
+	cursor: not-allowed;
+	opacity: 0.45;
+}
+
+.chat-emoji-picker {
+	position: absolute;
+	right: 0;
+	top: calc(100% + 0.75rem);
+	z-index: 50;
+	width: min(320px, calc(100vw - 2rem));
+	overflow: hidden;
+	border: 1px solid rgb(var(--chat-accent-rgb) / 34%);
+	border-radius: 14px;
+	background: rgb(8 14 24 / 98%);
+	box-shadow: 0 16px 40px rgb(0 0 0 / 48%);
+}
+
+.chat-emoji-picker-host em-emoji-picker {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	height: min(435px, calc(100vh - 7rem));
+	--rgb-background: 8, 14, 24;
+	--rgb-input: 12, 19, 30;
+	--rgb-color: 226, 232, 240;
+	--color-border: rgb(148 163 184 / 12%);
+	--color-border-over: rgb(148 163 184 / 20%);
+	--border-radius: 12px;
+	--font-family: 'Montserrat Variable', sans-serif;
+}
+
+.chat-emoji-picker-loading {
+	margin: 0;
+	padding: 0.65rem 0.85rem;
+	border-bottom: 1px solid rgb(148 163 184 / 12%);
+	color: #cbd5e1;
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+
+.chat-type-option:focus-visible {
+	outline-color: rgb(var(--chat-accent-rgb)) !important;
+}
+
+.chat-type-option {
+	border-color: var(--chat-option-border) !important;
+	background-color: var(--chat-option-background) !important;
+	background-image: linear-gradient(var(--chat-option-tint), var(--chat-option-tint)) !important;
+	color: #cbd5e1 !important;
+}
+
+.chat-type-option[aria-pressed='true'] {
+	border-color: rgb(var(--chat-accent-rgb) / 72%) !important;
+	background-color: var(--chat-option-active-background) !important;
+	background-image: linear-gradient(var(--chat-option-active-tint), var(--chat-option-active-tint)) !important;
+	box-shadow: inset 0 0 0 1px rgb(var(--chat-accent-rgb) / 14%);
+	color: #f8fafc;
+}
+
+.chat-composer-counter {
+	color: rgb(148 163 184 / 86%);
+}
+
+.chat-composer-escape kbd {
+	border-color: var(--chat-field-border) !important;
+	background-color: var(--chat-field-background);
+	background-image: linear-gradient(var(--chat-field-tint), var(--chat-field-tint));
+}
+
+.chat-scroll-latest {
+	color: #64748b !important;
+}
+
+.chat-scroll-latest:not(:disabled) {
+	border-color: rgb(var(--chat-accent-rgb) / 42%) !important;
+	background-color: rgb(var(--chat-base-rgb) / 96%) !important;
+	background-image: linear-gradient(rgb(var(--chat-accent-rgb) / 14%), rgb(var(--chat-accent-rgb) / 14%)) !important;
+	color: rgb(var(--chat-accent-rgb)) !important;
 }
 
 .chat-composer-send {
-	background-image: linear-gradient(135deg, rgb(var(--chat-accent-rgb) / 96%), rgb(var(--chat-accent-rgb) / 72%));
-	box-shadow: 0 2px 14px rgb(var(--chat-accent-rgb) / 18%);
+	background-color: rgb(var(--chat-accent-rgb) / 94%) !important;
+	box-shadow: 0 3px 12px rgb(var(--chat-accent-rgb) / 18%);
+}
+
+.chat-composer-send:disabled {
+	filter: saturate(45%);
+	box-shadow: none;
+}
+
+.chat-composer[data-chat-type].chat-composer--pending {
+	--chat-composer-border: rgb(217 163 74 / 75%);
+	box-shadow:
+		0 0 0 1px rgb(217 163 74 / 14%),
+		0 12px 30px rgb(0 0 0 / 38%);
+}
+
+.chat-composer[data-chat-type].chat-composer--error {
+	--chat-composer-border: rgb(197 111 125 / 78%);
+	box-shadow:
+		0 0 0 1px rgb(197 111 125 / 14%),
+		0 12px 30px rgb(0 0 0 / 38%);
 }

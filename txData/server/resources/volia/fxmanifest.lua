@@ -16,6 +16,7 @@ dependencies({
 shared_scripts({
 	'shared/core/logger.lua',
 	'shared/ui/contracts.lua',
+	'shared/player/chat-contract.lua',
 	'shared/player/dimension.lua',
 	'shared/player/character.lua',
 	'shared/player/settings.lua',
@@ -28,6 +29,7 @@ shared_scripts({
 
 server_scripts({
 	'server/features/admin/photo-studio-capture-storage.js',
+	'server/features/player/chat-acquaintance-resolver.lua',
 	'server/core/player/state.lua',
 	'server/core/player/character-visual-state.lua',
 	'server/core/player/spawn.lua',

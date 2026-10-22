@@ -376,6 +376,7 @@ local function resetCharacterSelection(playerSource)
 		previewError = false,
 	}
 	State.setSelectedCharacterId(playerSource, nil)
+	TriggerEvent('volia:player:character:chat-context', playerSource, nil)
 	Volia.UI.Screens.set(playerSource, nil)
 	return Volia.Player.CharacterVisualState.clearCharacterVisuals(playerSource)
 end

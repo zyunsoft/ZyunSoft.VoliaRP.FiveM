@@ -1,13 +1,58 @@
-local config=Volia.UI.Contracts.chat
-local history={}
+local contract = Volia.Player.Chat.Contract
+local Chat = Volia.Player.Chat
+local currentCharacterId
+local currentServerSessionId
+
 Volia.UI.serverCallback('chat-send')
-RegisterNetEvent(config.messageEvent,function(message)
-	if type(message)~='table' or type(message.id)~='string' then return end
-	for _, entry in ipairs(history) do if entry.id==message.id then return end end
-	history[#history+1]=message
-	if #history>config.maximumHistory then table.remove(history,1) end
-	Volia.UI.send({type='chat:message',payload=message})
+Volia.UI.serverCallback('chat-context')
+
+local function updateContext(characterId, serverSessionId)
+	if type(serverSessionId) ~= 'string' or serverSessionId == '' or #serverSessionId > 96 then return end
+	if characterId == '' then characterId = nil end
+	if characterId ~= nil and (type(characterId) ~= 'string' or characterId == '' or #characterId > 64) then return end
+	currentCharacterId = characterId
+	currentServerSessionId = serverSessionId
+	Volia.UI.send({
+		type = 'chat:context',
+		payload = { characterId = characterId, serverSessionId = serverSessionId },
+	})
+end
+
+RegisterNetEvent(contract.serverSession.event, function(characterId, serverSessionId)
+	updateContext(characterId, serverSessionId)
 end)
-AddEventHandler('volia:ui:ready',function()
-	if #history>0 then Volia.UI.send({type='chat:message',payload=history}) end
+
+RegisterNetEvent(contract.messageEvent, function(envelope)
+	local message = type(envelope) == 'table' and envelope.message or nil
+	local author = type(message) == 'table' and message.author or nil
+	local definition = type(message) == 'table' and type(message.type) == 'string' and Chat.types[message.type] or nil
+	if
+		type(envelope) ~= 'table'
+		or not Chat.hasOnlyModelFields(envelope, 'recipientEnvelope')
+		or not Chat.hasRequiredModelFields(envelope, 'recipientEnvelope')
+		or type(envelope.recipientCharacterId) ~= 'string'
+		or envelope.recipientCharacterId ~= currentCharacterId
+		or envelope.serverSessionId ~= currentServerSessionId
+		or not Chat.hasOnlyModelFields(message, 'recipientMessage')
+		or not Chat.hasRequiredModelFields(message, 'recipientMessage')
+		or not Chat.hasOnlyModelFields(author, 'recipientAuthorSignature')
+		or not Chat.hasRequiredModelFields(author, 'recipientAuthorSignature')
+		or not definition
+		or type(message.messageId) ~= 'string' or #message.messageId > 96 or not message.messageId:match('^[%w:_%-]+$')
+		or type(message.sequence) ~= 'number' or message.sequence < 0 or message.sequence % 1 ~= 0
+		or type(message.serverTime) ~= 'string' or not message.serverTime:match('^%d%d:%d%d:%d%d$')
+		or type(message.text) ~= 'string'
+		or type(author.playerId) ~= 'number' or author.playerId < 0 or author.playerId % 1 ~= 0
+		or type(author.displayName) ~= 'string' or #author.displayName < 1 or #author.displayName > 96
+		or type(message.metadata) ~= 'table' or not Chat.hasValidMetadata(message.type, message.metadata)
+	then
+		return
+	end
+	Volia.UI.send({ type = 'chat:message', payload = envelope })
+end)
+
+AddEventHandler('volia:ui:ready', function()
+	Volia.UI.requestServer('chat-context', {}, function(result)
+		if type(result) == 'table' and result.ok then updateContext(result.characterId, result.serverSessionId) end
+	end)
 end)

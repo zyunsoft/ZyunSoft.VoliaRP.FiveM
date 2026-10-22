@@ -389,6 +389,66 @@
 								Без вибору блок тривоги в HUD прихований
 							</p>
 						</section>
+
+						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[640px]:p-4'>
+							<div class='flex items-center justify-between gap-6'>
+								<div class='flex min-w-0 items-start gap-4'>
+									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
+										<iconify-icon icon='lucide:panels-top-left' width='23' height='23' aria-hidden='true'></iconify-icon>
+									</div>
+									<div>
+										<h3 class='m-0 text-xl font-extrabold uppercase tracking-wide'>Підкладка блоків HUD</h3>
+										<p class='mb-0 mt-1 text-base leading-relaxed text-white/60'>Прозорий фон заголовка та інформаційного блоку</p>
+									</div>
+								</div>
+								<button
+									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
+									:class="$store.playerSettings.hudPanelBackgroundEnabled ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-slate-800'"
+									type='button'
+									role='switch'
+									aria-label='Прозорі підкладки HUD'
+									:aria-checked='$store.playerSettings.hudPanelBackgroundEnabled'
+									:disabled="$store.playerSettings.isUpdating('hudPanelBackgroundEnabled')"
+									x-on:click="$store.playerSettings.set('hudPanelBackgroundEnabled', !$store.playerSettings.hudPanelBackgroundEnabled)"
+								>
+									<span
+										class='pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white transition-transform'
+										:class="$store.playerSettings.hudPanelBackgroundEnabled ? 'translate-x-6 bg-volia' : 'translate-x-0 bg-white'"
+									></span>
+								</button>
+							</div>
+						</section>
+
+						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[640px]:p-4'>
+							<div class='flex items-center justify-between gap-6'>
+								<div class='flex min-w-0 items-start gap-4'>
+									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
+										<iconify-icon icon='lucide:message-square' width='23' height='23' aria-hidden='true'></iconify-icon>
+									</div>
+									<div>
+										<h3 class='m-0 text-xl font-extrabold uppercase tracking-wide'>Поведінка чату</h3>
+										<p class='mb-0 mt-1 text-base leading-relaxed text-white/60'>
+											Автоматично закривати форму після надсилання повідомлення
+										</p>
+									</div>
+								</div>
+								<button
+									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
+									:class="$store.playerSettings.chatAutoCloseAfterSend ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-slate-800'"
+									type='button'
+									role='switch'
+									aria-label='Автоматично закривати форму чату після надсилання'
+									:aria-checked='$store.playerSettings.chatAutoCloseAfterSend'
+									:disabled="$store.playerSettings.isUpdating('chatAutoCloseAfterSend')"
+									x-on:click="$store.playerSettings.set('chatAutoCloseAfterSend', !$store.playerSettings.chatAutoCloseAfterSend)"
+								>
+									<span
+										class='pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white transition-transform'
+										:class="$store.playerSettings.chatAutoCloseAfterSend ? 'translate-x-6 bg-volia' : 'translate-x-0 bg-white'"
+									></span>
+								</button>
+							</div>
+						</section>
 					</section>
 
 					<section

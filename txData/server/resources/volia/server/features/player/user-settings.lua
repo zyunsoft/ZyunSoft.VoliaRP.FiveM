@@ -8,6 +8,13 @@ function userSettings.register(name, validate)
 	validators[name] = validate
 end
 
+local function validateBoolean(value)
+	return value, type(value) == 'boolean'
+end
+
+userSettings.register('hudPanelBackgroundEnabled', validateBoolean)
+userSettings.register('chatAutoCloseAfterSend', validateBoolean)
+
 local function publish(playerSource)
 	local connection = PlayerConnection.get(playerSource)
 	if connection ~= nil then
