@@ -245,6 +245,17 @@ test('UI: сервер відхиляє невідомі екрани й реп�
 		return { state = bag }
 	end
 	r.load('server/core/player/state.lua')
+	r.env.GetPlayerRoutingBucket = function()
+		return 7
+	end
+	r.env.Volia.Player.Dimension = {
+		isPrivate = function()
+			return true
+		end,
+		enterPrivate = function()
+			return 7
+		end,
+	}
 	r.load('server/core/ui/screens.lua')
 	local screens = r.env.Volia.UI.Screens
 	assert(not screens.set(7, 'unknown', {}))

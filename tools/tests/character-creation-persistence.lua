@@ -75,19 +75,16 @@ end, 'female.2')
 assert(#requests == 4 and requests[4].operation.body.firstName == 'Леся')
 assert(requests[4].operation.body.appearance.appearanceNoseWidth == 0.6)
 assert(requests[4].operation.body.starterOutfitCode == 'female.2', 'Completion must forward the selected starter outfit')
-requests[4].callback(
-	{
-		id = 'character',
-		gender = 2,
-		status = 2,
-		firstName = 'Леся',
-		lastName = 'Українка',
-		outfit = {
-			topCode = 'starter.female.top.1',
-		},
+requests[4].callback({
+	id = 'character',
+	gender = 2,
+	status = 2,
+	firstName = 'Леся',
+	lastName = 'Українка',
+	outfit = {
+		topCode = 'starter.female.top.1',
 	},
-	nil
-)
+}, nil)
 tick()
 assert(character.outfit.topCode == 'starter.female.top.1', 'The selection screen must receive the real saved outfit')
 assert(finished and character.status == 2 and #requests == 4, 'Completion must consume the pending autosave')
@@ -130,7 +127,7 @@ local completionError
 persistence.complete(fresh, 2, { appearanceNoseWidth = 0.5 }, '', '', '2001-10-19', function(error)
 	completionError = error
 end)
-requests[10].callback(nil, { message = 'invalid name', status=400 })
+requests[10].callback(nil, { message = 'invalid name', status = 400 })
 assert(completionError ~= nil and fresh.dirty)
 tick()
 assert(
@@ -151,8 +148,8 @@ assert(
 local uncertain = persistence.new(9, 'user', { id = 'uncertain', gender = 1, status = 1 })
 local completionCount = 0
 persistence.complete(uncertain, 1, {}, 'Тарас', 'Шевченко', '2001-10-19', function(error)
- assert(error == nil)
- completionCount = completionCount + 1
+	assert(error == nil)
+	completionCount = completionCount + 1
 end, nil, 'durable-command')
 local original = requests[#requests]
 assert(original.operation.body.operationId == 'durable-command')
@@ -273,7 +270,17 @@ end
 env.AddEventHandler = noop
 env.Volia.UI = {
 	Screens = {
-		set = env.Volia.Player.State.setUiScreen,
+		set = function(player, id, data)
+			if id == 'game' then
+				env.Volia.Player.Dimension.enterShared(player)
+			elseif id == 'photo-studio' then
+				env.Volia.Player.Dimension.enterPrivate(player)
+			end
+			return env.Volia.Player.State.setUiScreen(player, id, data)
+		end,
+		prepare = function(player)
+			return env.Volia.Player.Dimension.enterPrivate(player) ~= nil
+		end,
 		get = function(id)
 			return env.Volia.Player.State.get(id, 'player:ui:screen')
 		end,

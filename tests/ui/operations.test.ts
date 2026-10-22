@@ -116,3 +116,25 @@ test('retries preserve the original command when the calling form changes', asyn
 		[0.1, 0.1],
 	);
 });
+
+test('page context is ordered and retries retain the accepted page revision', async (t) => {
+	const bridge = setup(t);
+	bridge.dispatch({ type: 'ui:screen', revision: 5, payload: { id: 'character-creation', data: {} } });
+	bridge.dispatch({ type: 'ui:screen', revision: 4, payload: { id: 'game', data: {} } });
+	assert.deepEqual(bridge.pageContext, { id: 'character-creation', revision: 5 });
+	const bodies: { __page: { id: string; revision: number } }[] = [];
+	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		bodies.push(JSON.parse(String(options?.body)));
+		return Response.json(bodies.length < 2 ? { pending: true } : { ok: true });
+	});
+	const action = bridge.post('character-creation-complete', {}, undefined, bridge.pageContext);
+	await flush();
+	bridge.dispatch({ type: 'ui:screen', revision: 6, payload: { id: 'game', data: {} } });
+	t.mock.timers.tick(500);
+	await flush();
+	assert.equal((await action).ok, true);
+	assert.deepEqual(
+		bodies.map((body) => body.__page.revision),
+		[5, 5],
+	);
+});

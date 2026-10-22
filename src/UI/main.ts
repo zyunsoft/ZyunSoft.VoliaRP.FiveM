@@ -12,15 +12,14 @@ import './styles.css';
 import { characterSelectionModule } from './screens/character-selection/character-selection';
 import { characterCreationModule } from './screens/character-creation/character-creation';
 import { photoStudioModule } from './screens/photo-studio/photo-studio';
-import { hudModule } from './screens/hud/hud';
+import { gameplayModule } from './screens/hud/hud';
 import { gameMenuModule } from './screens/hud/game-menu/game-menu';
 import { chatModule } from './screens/hud/chat/chat';
-import persistentHudTemplate from './core/application/persistent-hud.njk?template';
 
 Alpine.plugin(mask);
 
 const application = new UiApplication([
-	hudModule,
+	gameplayModule,
 	gameMenuModule,
 	chatModule,
 	characterSelectionModule,
@@ -30,8 +29,6 @@ const application = new UiApplication([
 const applicationHost = document.getElementById('app')!;
 applicationHost.style.visibility = 'hidden';
 applicationHost.innerHTML = applicationTemplate;
-const persistentHudHost = document.getElementById('persistent-hud-layer')!;
-persistentHudHost.innerHTML = persistentHudTemplate;
 registerUiApplication(application);
 Alpine.start();
 

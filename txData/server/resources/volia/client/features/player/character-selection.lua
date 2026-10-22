@@ -15,7 +15,7 @@ local presentationProfile = {
 		idleMotion = { rightAmplitude = 0.3, rightSpeed = 0.18, heightAmplitude = 0.05, heightSpeed = 0.7 },
 		focusPoints = { character = { offset = { x = 0.0, y = 0.0, z = 0.0 } } },
 	},
-	ped = { freeze = true, invincible = true, restoreFrozen = false },
+	ped = { freeze = true, restoreFrozen = false },
 }
 
 local function closeSelection()
@@ -24,30 +24,6 @@ local function closeSelection()
 	end
 	selectionActive = false
 	selectedCharacterId = nil
-	Volia.Presentation.stop('character-selection')
-end
-
-local function updateCamera()
-	if Volia.Player.Spawn.isSpawning() then
-		return
-	end
-	local ped = PlayerPedId()
-	if ped == 0 or not DoesEntityExist(ped) then
-		return
-	end
-	if not Volia.Presentation.isActive('character-selection') then
-		if not Volia.Presentation.start('character-selection', presentationProfile) then
-			return
-		end
-	end
-	Volia.Presentation.update('character-selection')
-end
-
-local function openCamera()
-	if not selectionActive then
-		return
-	end
-	updateCamera()
 end
 
 local function openSelection(screen)
@@ -69,25 +45,16 @@ local function openSelection(screen)
 			)
 		)
 	end
-	openCamera()
 end
 
 Volia.UI.registerScreen('character-selection', {
+	presentation = presentationProfile,
 	onState = openSelection,
 	onClose = closeSelection,
-	onFrame = updateCamera,
 })
-
-AddEventHandler('volia:player:character:spawned', openCamera)
 
 Volia.UI.serverCallback('character-selection-preview')
 Volia.UI.serverCallback('character-selection-play')
 Volia.UI.serverCallback('character-selection-create')
 Volia.UI.serverCallback('character-selection-continue')
 Volia.UI.serverCallback('character-selection-edit')
-
-AddEventHandler('onClientResourceStop', function(resourceName)
-	if resourceName == GetCurrentResourceName() then
-		closeSelection()
-	end
-end)

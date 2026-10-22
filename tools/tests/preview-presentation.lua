@@ -374,4 +374,17 @@ assert(
 	'Stopping after the target was deleted must still release the facial dictionary'
 )
 
+-- A failing camera destructor must not skip the remaining ped restoration.
+playerPed = 10
+frozen, playerInvincible = false, false
+assert(Volia.Presentation.start('failing-cleanup', profile))
+assert(Volia.Presentation.update('failing-cleanup'))
+local destroy = DestroyCam
+DestroyCam = function()
+	error('injected camera cleanup failure')
+end
+assert(not Volia.Presentation.stop('failing-cleanup'))
+assert(not frozen and not playerInvincible and not Volia.Presentation.isActive())
+assert(#errors > 0, 'A failed native cleanup must be reported')
+DestroyCam = destroy
 print('PASS: reusable presentation camera, owner-scoped controls, ped pose lifecycle, water handling, and gameplay camera restoration')

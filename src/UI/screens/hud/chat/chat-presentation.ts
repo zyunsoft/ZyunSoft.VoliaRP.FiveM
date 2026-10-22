@@ -40,11 +40,11 @@ export const chatMessageStyle = (type: ChatMessageType): string => {
 
 export const chatTypeOptionStyle = (type: ChatMessageType, selected: boolean): string => {
 	const definition = definitionFor(type);
-	const alpha = selected ? '20%' : '7%';
-	const borderAlpha = selected ? '54%' : '28%';
-	const textAlpha = selected ? '100%' : '78%';
+	const alpha = selected ? '30%' : '12%';
+	const borderAlpha = selected ? '70%' : '35%';
+	const textAlpha = selected ? '100%' : '92%';
 	const selectedShadow = selected ? ` box-shadow: 0 0 12px rgb(${definition.accentRgb} / 8%);` : '';
-	return `border-color: rgb(${definition.accentRgb} / ${borderAlpha}); background: linear-gradient(135deg, rgb(${definition.accentRgb} / ${alpha}), rgb(${definition.accentRgb} / 10%)); color: color-mix(in srgb, ${definition.textColor} ${textAlpha}, transparent);${selectedShadow}`;
+	return `border-color: rgb(${definition.accentRgb} / ${borderAlpha}); background-color: rgb(20 31 47 / 98%); background-image: linear-gradient(135deg, rgb(${definition.accentRgb} / ${alpha}), rgb(${definition.accentRgb} / 10%)); color: color-mix(in srgb, ${definition.textColor} ${textAlpha}, transparent);${selectedShadow}`;
 };
 
 export const chatComposerStyle = (type: ChatMessageType): string => `--chat-accent-rgb: ${definitionFor(type).accentRgb};`;

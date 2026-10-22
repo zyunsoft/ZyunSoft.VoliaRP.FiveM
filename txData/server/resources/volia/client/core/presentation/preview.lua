@@ -8,14 +8,22 @@ local function validEntity(entity)
 	return entity ~= nil and entity ~= 0 and DoesEntityExist(entity)
 end
 
-local function releaseCamera(camera)
+local function releaseCamera(camera, cleanup)
 	if camera == nil then
 		return
 	end
-	RenderScriptCams(false, false, 0, true, true)
-	DestroyCam(camera, false)
-	SetGameplayCamRelativeHeading(0.0)
-	SetGameplayCamRelativePitch(0.0, 1.0)
+	cleanup(function()
+		RenderScriptCams(false, false, 0, true, true)
+	end)
+	cleanup(function()
+		DestroyCam(camera, false)
+	end)
+	cleanup(function()
+		SetGameplayCamRelativeHeading(0.0)
+	end)
+	cleanup(function()
+		SetGameplayCamRelativePitch(0.0, 1.0)
+	end)
 end
 
 local function releaseFacialAnimation(session, ped)
@@ -511,29 +519,45 @@ function Volia.Presentation.stop(owner)
 	end
 	activeSession = nil
 	nextAnimationRequestId = nextAnimationRequestId + 1
-	if session.animationDictionary ~= nil then
-		RemoveAnimDict(session.animationDictionary)
+	local released = true
+	local function cleanup(action)
+		local ok, failure = xpcall(action, debug.traceback)
+		if not ok then
+			released = false
+			Volia.Logger.error(('Помилка очищення прев’ю %s: %s'):format(session.owner, tostring(failure)))
+		end
 	end
-	if session.camera ~= nil then
-		releaseCamera(session.camera)
+	if session.animationDictionary then
+		cleanup(function()
+			RemoveAnimDict(session.animationDictionary)
+		end)
 	end
-	releaseFacialAnimation(session, session.entity)
+	if session.camera then
+		releaseCamera(session.camera, cleanup)
+	end
+	cleanup(function()
+		releaseFacialAnimation(session, session.entity)
+	end)
 	if validEntity(session.entity) then
-		restorePedBehavior(session, session.entity)
+		cleanup(function()
+			restorePedBehavior(session, session.entity)
+		end)
 		local pedProfile = session.profile.ped or {}
 		if session.wasFrozen ~= nil then
-			if pedProfile.restoreFrozen == false then
-				FreezeEntityPosition(session.entity, false)
-			else
-				local canRestoreInWater = pedProfile.keepFrozenInWater == true
-				FreezeEntityPosition(session.entity, session.wasFrozen and (canRestoreInWater or not IsEntityInWater(session.entity)))
-			end
+			cleanup(function()
+				local restore = pedProfile.restoreFrozen ~= false
+					and session.wasFrozen
+					and (pedProfile.keepFrozenInWater == true or not IsEntityInWater(session.entity))
+				FreezeEntityPosition(session.entity, restore)
+			end)
 		end
 	end
 	if session.wasInvincible ~= nil then
-		SetPlayerInvincible(PlayerId(), session.wasInvincible)
+		cleanup(function()
+			SetPlayerInvincible(PlayerId(), session.wasInvincible)
+		end)
 	end
-	return true
+	return released
 end
 
 Volia.UI.callback('preview-camera-focus', function(data, callback)

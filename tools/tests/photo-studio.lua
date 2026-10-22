@@ -130,7 +130,20 @@ env = setmetatable({
 env.Volia.Player.CharacterSelection = { resume = resumeCharacter }
 env.Volia.UI = {
 	Screens = {
-		set = env.Volia.Player.State.setUiScreen,
+		set = function(player, id, data)
+			if failScreen then
+				return false
+			end
+			if id == 'game' then
+				env.Volia.Player.Dimension.enterShared(player)
+			elseif id == 'photo-studio' then
+				env.Volia.Player.Dimension.enterPrivate(player)
+			end
+			return env.Volia.Player.State.setUiScreen(player, id, data)
+		end,
+		prepare = function(player)
+			return env.Volia.Player.Dimension.enterPrivate(player) ~= nil
+		end,
 		get = function(id)
 			return env.Volia.Player.State.get(id, 'player:ui:screen')
 		end,
@@ -157,7 +170,9 @@ assert(
 )
 local function request(player, requestId, token, action, data)
 	env.source = player
-	env.Volia.UI.Requests.handlers['photo-studio-request'](player,{sessionId=token,action=action,data=data},function(result) responses[#responses+1]={player=player,id=requestId,data=result} end)
+	env.Volia.UI.Requests.handlers['photo-studio-request'](player, { sessionId = token, action = action, data = data }, function(result)
+		responses[#responses + 1] = { player = player, id = requestId, data = result }
+	end)
 	return responses[#responses].data
 end
 assert(not request(2, 1, sessionId, 'capture', { subject = 'hair', code = 'test' }).ok)
@@ -219,7 +234,7 @@ permissions[1] = true
 failScreen = true
 commands.photostudio.handler(1)
 assert(
-	suspended == 2 and bucket == 0 and selected == 'character' and currentScreen.id == 'game' and applied[2] == 'character',
+	suspended == 2 and bucket == 0 and selected == 'character' and currentScreen.id == 'game' and #applied == 1,
 	'If the photo-studio screen cannot open, the transition must return the same character to shared play'
 )
 failScreen = false
@@ -229,7 +244,7 @@ handlers.onResourceStop('another-resource')
 assert(bucket == 7 and currentScreen.id == 'photo-studio', 'Stopping an unrelated resource must not change the active studio session')
 handlers.onResourceStop('volia')
 assert(
-	bucket == 0 and selected == 'character' and currentScreen.id == 'game' and applied[3] == 'character',
+	bucket == 0 and selected == 'character' and currentScreen.id == 'game' and applied[2] == 'character',
 	'Stopping the game resource must restore the active character before losing the studio session'
 )
 assert(

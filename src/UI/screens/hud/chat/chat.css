@@ -1,3 +1,7 @@
+.chat-hud [data-chat-history] {
+	max-height: calc(32vh + 2rem);
+}
+
 .chat-composer-field {
 	transition:
 		border-color 160ms ease,

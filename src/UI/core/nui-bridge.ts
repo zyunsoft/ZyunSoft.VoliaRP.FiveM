@@ -1,5 +1,10 @@
 import { uiContracts, type NuiMessage, type NuiResponse } from './ui-contracts';
 
+export interface UiPageContext {
+	id: string;
+	revision: number;
+}
+
 type MessageHandler = (message: NuiMessage) => void;
 
 /** The only browser boundary for FiveM messages and callback requests. */
@@ -8,13 +13,18 @@ export class NuiBridge {
 	private readonly requests = new Set<AbortController>();
 	private readonly operations = new Map<
 		string,
-		{ id: string; createdAt: number; fingerprint: string; payload: unknown; result?: NuiResponse }
+		{ id: string; createdAt: number; fingerprint: string; payload: unknown; page?: UiPageContext; result?: NuiResponse }
 	>();
 	private readonly resultListeners = new Set<(endpoint: string, result: NuiResponse) => void>();
 
 	onOperationResult(listener: (endpoint: string, result: NuiResponse) => void): () => void {
 		this.resultListeners.add(listener);
 		return () => this.resultListeners.delete(listener);
+	}
+	private pageRevision = -1;
+	private page: UiPageContext | undefined;
+	get pageContext(): UiPageContext | undefined {
+		return this.page;
 	}
 	private started = false;
 	private disposed = false;
@@ -60,6 +70,11 @@ export class NuiBridge {
 			value = { ...value, payload: { ...value.payload, data: {} } };
 		}
 		const message = value as Record<string, unknown>;
+		if (message.type === 'ui:screen' && typeof message.revision === 'number' && message.revision >= this.pageRevision) {
+			this.pageRevision = message.revision;
+			const payload = message.payload as { id?: unknown } | null;
+			this.page = payload && typeof payload.id === 'string' ? { id: payload.id, revision: message.revision } : undefined;
+		}
 		if (message.type === 'ui:operation-result') {
 			const payload = message.payload as { id?: string; name?: string; result?: NuiResponse } | undefined;
 			const operation = payload?.name ? this.operations.get(payload.name) : undefined;
@@ -92,8 +107,14 @@ export class NuiBridge {
 		};
 	}
 
-	async post<T extends object = NuiResponse>(endpoint: string, payload: unknown = {}, signal?: AbortSignal): Promise<T & NuiResponse> {
-		if (!Object.hasOwn(uiContracts.operations, endpoint) || !this.isGame) return this.exchange<T>(endpoint, payload, signal);
+	async post<T extends object = NuiResponse>(
+		endpoint: string,
+		payload: unknown = {},
+		signal?: AbortSignal,
+		page?: UiPageContext,
+	): Promise<T & NuiResponse> {
+		if (!Object.hasOwn(uiContracts.operations, endpoint) || !this.isGame)
+			return this.exchange<T>(endpoint, page ? { ...(payload as object), __page: page } : payload, signal);
 		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
 		const fingerprint = JSON.stringify(payload);
 		let operation = this.operations.get(endpoint);
@@ -101,7 +122,7 @@ export class NuiBridge {
 			return { ok: false, pending: true, error: 'Попередня дія ще виконується. Повторіть її, щоб отримати результат.' } as T & NuiResponse;
 		}
 		if (!operation || operation.fingerprint !== fingerprint) {
-			operation = { id: crypto.randomUUID(), createdAt: Date.now(), fingerprint, payload: JSON.parse(fingerprint) };
+			operation = { id: crypto.randomUUID(), createdAt: Date.now(), fingerprint, payload: JSON.parse(fingerprint), page };
 			this.operations.set(endpoint, operation);
 		}
 		const deadline = Date.now() + uiContracts.transport.operationWaitMs;
@@ -113,6 +134,7 @@ export class NuiBridge {
 					{
 						...(operation.payload as object),
 						__operation: { id: operation.id, createdAt: operation.createdAt },
+						...(operation.page ? { __page: operation.page } : {}),
 					},
 					signal,
 				));

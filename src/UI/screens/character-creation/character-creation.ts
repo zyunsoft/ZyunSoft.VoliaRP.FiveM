@@ -1219,6 +1219,7 @@ export const characterCreationModule: UiModule = {
 
 		context.screens.register({
 			id: 'character-creation',
+			title: 'СТВОРЕННЯ ПЕРСОНАЖА',
 			template,
 			onState: (state) => controller?.applyState(state as CharacterCreationPayload),
 			onClose: () => {

@@ -12,7 +12,7 @@ local subject = 'hair'
 local gender = 1
 local model, catalogs
 local presentationFocus, presentationAllowBlink
-local previousVisible, previousInvincible, previousFrozen
+local pageScope
 local overlayFields = { eyebrows = 'Eyebrows', beard = 'Beard', chestHair = 'ChestHair', ageing = 'SkinAgeing' }
 local photoSubjects = { hair = true, eyebrows = true, beard = true, chestHair = true, ageing = true }
 local defaultHeritageByGender = { [1] = 0, [2] = 21 }
@@ -27,8 +27,8 @@ local staticPose = {
 	speed = 0,
 }
 
-local function requestServer(action,data,callback)
-	Volia.UI.requestServer('photo-studio-request',{sessionId=sessionId,action=action,data=data},callback)
+local function requestServer(action, data, callback)
+	Volia.UI.requestServer('photo-studio-request', { sessionId = sessionId, action = action, data = data }, callback)
 end
 
 local function finishCapture(capture, result)
@@ -49,10 +49,7 @@ RegisterNetEvent('volia:photo-studio:notice', function(message)
 end)
 
 local function showPlayer(visible)
-	local ped = PlayerPedId()
-	if ped ~= 0 and DoesEntityExist(ped) then
-		SetEntityVisible(ped, visible, false)
-	end
+	return pageScope ~= nil and pageScope:setVisible(visible)
 end
 
 local function startPresentation(focus, allowBlink, preserveCamera)
@@ -60,8 +57,7 @@ local function startPresentation(focus, allowBlink, preserveCamera)
 		return
 	end
 	local camera = preserveCamera and Presentation.cameraState(owner) or nil
-	Presentation.stop(owner)
-	Presentation.start(owner, {
+	pageScope:present({
 		camera = {
 			fov = 35,
 			initialFocus = focus,
@@ -76,24 +72,12 @@ local function startPresentation(focus, allowBlink, preserveCamera)
 			},
 		},
 		ped = { freeze = true, allowBlink = allowBlink, pose = staticPose },
-	})
+	}, true)
 	if camera ~= nil then
 		Presentation.configureCamera(owner, camera)
 	end
 	presentationFocus = focus
 	presentationAllowBlink = allowBlink
-end
-
-local function update()
-	if not active or busy or Volia.Player.Spawn.isSpawning() then
-		return
-	end
-	local ped = PlayerPedId()
-	if ped == 0 or not DoesEntityExist(ped) then
-		return
-	end
-	SetPlayerInvincible(PlayerId(), true)
-	Presentation.update(owner)
 end
 
 local function close()
@@ -108,47 +92,33 @@ local function close()
 	busy = false
 	capturing = false
 	shotMetadata = nil
-	Presentation.stop(owner)
-	showPlayer(previousVisible ~= false)
-	local ped = PlayerPedId()
-	if ped ~= 0 and DoesEntityExist(ped) then
-		FreezeEntityPosition(ped, previousFrozen == true and not IsEntityInWater(ped))
-	end
-	SetPlayerInvincible(PlayerId(), previousInvincible == true)
+	pageScope = nil
 	Volia.Player.CharacterAppearance.clearAppearancePreview()
-	Volia.World.Time.clearPresentationOverride(owner)
-	Volia.World.Weather.clearPresentationOverride(owner)
 	catalogs, model, sessionId = nil, nil, nil
 	presentationFocus, presentationAllowBlink = nil, nil
 end
 
 Volia.UI.registerScreen(owner, {
-	onState = function(screen)
+	environment = { time = { 12, 0, 0 }, weather = 'EXTRASUNNY' },
+	onState = function(screen, scope)
 		if active then
 			return
 		end
+		pageScope = scope
 		active = true
 		generation = generation + 1
 		sessionId = screen.data.sessionId
 		gender = 1
 		subject = 'hair'
-		local ped = PlayerPedId()
-		previousVisible = IsEntityVisible(ped)
-		previousFrozen = IsEntityPositionFrozen(ped)
-		previousInvincible = GetPlayerInvincible(PlayerId())
-		SetPlayerInvincible(PlayerId(), true)
-		Volia.World.Time.setPresentationOverride(owner, 12, 0, 0)
-		Volia.World.Weather.setPresentationOverride(owner, 'EXTRASUNNY')
 	end,
 	onClose = close,
-	onFrame = update,
 })
 
 local function prepareModel(nextGender, expectedGeneration)
 	local nextModel = Volia.Player.CharacterModels.byGender[nextGender]
 	local hash = GetHashKey(nextModel)
 	if model ~= nextModel or GetEntityModel(PlayerPedId()) ~= hash then
-		Presentation.stop(owner)
+		pageScope:suspendPresentation()
 		RequestModel(hash)
 		local deadline = GetGameTimer() + 10000
 		while not HasModelLoaded(hash) and active and generation == expectedGeneration and GetGameTimer() < deadline do
@@ -249,17 +219,12 @@ Volia.UI.callback('photo-studio-subject', function(data, callback)
 				)
 			elseif overlayFields[data.subject] ~= nil then
 				local prefix = 'appearance' .. overlayFields[data.subject]
-				applied = Volia.Player.Appearance.applyOverlay(
-					data.subject == 'ageing' and 'skinAgeing' or data.subject,
-					{
-						[prefix .. 'Code'] = option.value,
-						[prefix .. 'Opacity'] = 1,
-						[prefix .. 'ColorCode'] = 0,
-						[prefix .. 'SecondaryColorCode'] = 0,
-					},
-					gender,
-					ped
-				)
+				applied = Volia.Player.Appearance.applyOverlay(data.subject == 'ageing' and 'skinAgeing' or data.subject, {
+					[prefix .. 'Code'] = option.value,
+					[prefix .. 'Opacity'] = 1,
+					[prefix .. 'ColorCode'] = 0,
+					[prefix .. 'SecondaryColorCode'] = 0,
+				}, gender, ped)
 			end
 			if applied ~= true then
 				finish({ ok = false, error = 'Не вдалося застосувати обраний варіант до персонажа.' })
@@ -283,7 +248,6 @@ Volia.UI.callback('photo-studio-subject', function(data, callback)
 				Presentation.configureCamera(owner, savedCamera)
 			end
 			busy = false
-			update()
 			shotMetadata = {
 				subject = subject,
 				gender = gender,
@@ -416,7 +380,7 @@ Volia.UI.callback('photo-studio-crop-result', function(data, callback)
 	metadata.camera = Presentation.cameraState(owner)
 	metadata.image = data.image
 	metadata.batchScenarioId = capture.batchScenarioId
-	capture.saving=true
+	capture.saving = true
 	requestServer('capture', metadata, function(result)
 		finishCapture(capture, result)
 	end, 60000)
@@ -428,10 +392,4 @@ Volia.UI.callback('photo-studio-close', function(_, callback)
 		return
 	end
 	requestServer('close', {}, callback)
-end)
-
-AddEventHandler('onClientResourceStop', function(resourceName)
-	if resourceName == GetCurrentResourceName() then
-		close()
-	end
 end)

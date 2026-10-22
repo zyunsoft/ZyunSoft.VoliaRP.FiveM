@@ -1,0 +1,170 @@
+local Runtime = dofile('tests/lua/runtime.lua')
+local r = Runtime.new()
+local e = r.env
+local focus, radar, invincible, frozen, camera = false, true, false, false, nil
+local environment, cleanups, scopes = {}, 0, {}
+local failFrame, failActivation = false, false
+local noop = function() end
+e.PlayerId = function()
+	return 0
+end
+e.PlayerPedId = function()
+	return 10
+end
+e.DoesEntityExist = function()
+	return true
+end
+e.IsEntityVisible = function()
+	return true
+end
+e.SetEntityVisible = noop
+e.GetPlayerInvincible = function()
+	return invincible
+end
+e.SetPlayerInvincible = function(_, value)
+	invincible = value
+end
+e.SetNuiFocus = function(value)
+	focus = value
+end
+e.DisplayRadar = function(value)
+	radar = value
+end
+e.SetFrontendActive = noop
+e.DisableFrontendThisFrame = noop
+e.DisableAllControlActions = noop
+e.IsPauseMenuActive = function()
+	return false
+end
+e.GetPauseMenuState = function()
+	return 0
+end
+e.IsFrontendReadyForControl = function()
+	return false
+end
+e.ShutdownLoadingScreen = noop
+e.ShutdownLoadingScreenNui = noop
+e.Volia.Player.Spawn = {
+	isSpawning = function()
+		return false
+	end,
+}
+e.Volia.Presentation = {
+	isActive = function(owner)
+		return camera == owner
+	end,
+	start = function(owner)
+		camera = owner
+		return true
+	end,
+	update = function()
+		frozen = true
+		return true
+	end,
+	stop = function(owner)
+		if camera == owner then
+			camera = nil
+			frozen = false
+		end
+	end,
+}
+e.Volia.World = {
+	Time = {
+		setPresentationOverride = function(id)
+			environment[id] = true
+		end,
+		clearPresentationOverride = function(id)
+			environment[id] = nil
+		end,
+	},
+	Weather = { setPresentationOverride = noop, clearPresentationOverride = noop },
+}
+r.load('client/core/ui/page-scope.lua')
+r.load('client/core/ui/screens.lua')
+local UI = e.Volia.UI
+UI.registerScreen('character-creation', {
+	presentation = { camera = {} },
+	environment = { time = { 12, 0, 0 }, weather = 'EXTRASUNNY' },
+	onState = function(_, scope)
+		if scopes[#scopes] ~= scope then
+			scope:own(function()
+				cleanups = cleanups + 1
+			end)
+			scopes[#scopes + 1] = scope
+		end
+		if failActivation then
+			error('injected activation failure')
+		end
+	end,
+	onFrame = function()
+		if failFrame then
+			error('injected frame failure')
+		end
+	end,
+	onClose = function()
+		error('injected feature cleanup failure')
+	end,
+})
+r.callbacks['ui-ready'](
+	{
+		version = UI.Contracts.version,
+		sessionId = 'page-test',
+		screenIds = { 'game', 'character-selection', 'character-creation', 'photo-studio' },
+	},
+	function(result)
+		assert(result.ok)
+	end
+)
+local revision = 0
+local function open(id)
+	revision = revision + 1
+	r.emit('volia:ui:screen:changed', 0, { id = id, data = {} }, revision)
+	r.advance(50)
+end
+open('character-creation')
+assert(focus and not radar and invincible and frozen and camera == 'character-creation')
+assert(environment['character-creation'])
+local first = scopes[1]
+open('character-creation')
+assert(#scopes == 1 and cleanups == 0, 'State updates must retain activation and camera ownership')
+open('game')
+assert(not focus and radar and not invincible and not frozen and not camera)
+assert(not environment['character-creation'] and cleanups == 1)
+r.emit('volia:ui:screen:changed', 0, { id = 'character-creation', data = {} }, revision - 1)
+assert(not camera and not focus, 'A delayed old server transition must not reopen a closed page')
+assert(not first:isCurrent() and not first:present({ camera = {} }), 'Late work cannot reacquire the camera')
+open('character-creation')
+assert(#scopes == 2 and scopes[2] ~= first)
+failFrame = true
+r.advance(50)
+assert(not camera and not invincible and focus and radar and cleanups == 2, 'Frame failure releases all game requirements')
+failFrame = false
+r.callbacks['ui-screen-retry']({ sessionId = 'page-test', screenId = 'character-creation' }, function(result)
+	assert(result.ok)
+end)
+r.advance(50)
+assert(camera and focus)
+r.emit('onClientResourceStop', 0, 'volia')
+assert(not camera and not invincible and not frozen and not focus and radar and cleanups == 3)
+failActivation = true
+open('character-creation')
+assert(
+	not camera and not invincible and focus and radar and cleanups == 4,
+	'Partial activation must unwind even when feature cleanup throws'
+)
+failActivation = false
+open('game')
+local setInvincible = e.SetPlayerInvincible
+local firstNative = true
+e.SetPlayerInvincible = function(player, value)
+	setInvincible(player, value)
+	if value and firstNative then
+		firstNative = false
+		error('native failed after applying invincibility')
+	end
+end
+open('character-creation')
+assert(not invincible and not camera, 'Cleanup must be registered before a native acquires a resource')
+print(
+	'PASS: real page lifecycle, repeated state, reopen, stale work, frame/activation failures, throwing cleanup and resource-stop release'
+)

@@ -2,6 +2,7 @@ Volia = Volia or {}
 Volia.Player = Volia.Player or {}
 
 local active = false
+local pageScope
 local editorGender
 
 local presentationProfile = {
@@ -43,12 +44,7 @@ local function updatePreview()
 	if not active or Volia.Player.Spawn.isSpawning() then
 		return false
 	end
-	if not Volia.Presentation.isActive('character-creation') then
-		if not Volia.Presentation.start('character-creation', presentationProfile) then
-			return false
-		end
-	end
-	return Volia.Presentation.update('character-creation')
+	return pageScope ~= nil and pageScope:present()
 end
 
 local function closeCreation()
@@ -59,12 +55,11 @@ local function closeCreation()
 	editorGender = nil
 	Volia.Player.CharacterAppearance.setOutfitPreview(nil)
 	Volia.Player.CharacterAppearance.clearAppearancePreview()
-	Volia.Presentation.stop('character-creation')
-	Volia.World.Time.clearPresentationOverride('character-creation')
-	Volia.World.Weather.clearPresentationOverride('character-creation')
+	pageScope = nil
 end
 
-local function openCreation(screen)
+local function openCreation(screen, scope)
+	pageScope = scope
 	if type(screen) ~= 'table' or screen.id ~= 'character-creation' or type(screen.data) ~= 'table' then
 		closeCreation()
 		return
@@ -75,13 +70,7 @@ local function openCreation(screen)
 	if not wasActive then
 		Volia.Player.CharacterAppearance.setOutfitPreview({})
 	end
-	Volia.World.Time.setPresentationOverride('character-creation', 12, 0, 0)
-	Volia.World.Weather.setPresentationOverride('character-creation', 'EXTRASUNNY')
-	if not Volia.Presentation.isActive('character-creation') then
-		if not Volia.Presentation.start('character-creation', presentationProfile) then
-			return
-		end
-	end
+
 	if Volia.Player.Spawn.isSpawning() then
 		return
 	end
@@ -102,9 +91,10 @@ local function openCreation(screen)
 end
 
 Volia.UI.registerScreen('character-creation', {
+	presentation = presentationProfile,
+	environment = { time = { 12, 0, 0 }, weather = 'EXTRASUNNY' },
 	onState = openCreation,
 	onClose = closeCreation,
-	onFrame = updatePreview,
 })
 
 Volia.UI.callback('character-creation-outfit-preview', function(data, callback)
@@ -179,10 +169,4 @@ Volia.UI.callback('character-creation-catalogs', function(data, callback)
 		local catalogs = Volia.Player.Appearance.getStandardCatalogs(modelName, ped, data.gender)
 		callback(catalogs or {})
 	end)
-end)
-
-AddEventHandler('onClientResourceStop', function(resourceName)
-	if resourceName == GetCurrentResourceName() then
-		closeCreation()
-	end
 end)

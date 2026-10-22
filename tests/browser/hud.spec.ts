@@ -39,6 +39,15 @@ async function game(page: Page, waitForHud = true) {
 						),
 					0,
 				);
+			if (endpoint === 'photo-studio-subject')
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						options: [{ value: 'first', label: 'Перший' }],
+						code: 'first',
+						camera: { distance: 1.25, horizontalOffset: 0, angle: 0, elevation: 0, fov: 35, height: 0 },
+					}),
+				);
 			if (endpoint === 'ui-ready')
 				setTimeout(() => {
 					window.postMessage({ type: 'ui:screen', payload: { id: 'game', data: {} }, visible: true, revision: 1 }, '*');
@@ -174,6 +183,8 @@ test('character creation asks for confirmation before submitting', async ({ page
 
 	await createButton.click();
 	const enterDialog = page.getByRole('dialog', { name: 'Створити персонажа?' });
+	await expect(enterDialog).toBeVisible();
+	await expect(enterDialog.getByRole('button', { name: 'Скасувати' })).toBeFocused();
 	const enterConfirmButton = enterDialog.getByRole('button', { name: 'Створити' });
 	await enterConfirmButton.focus();
 	await page.keyboard.press('Enter');
@@ -229,7 +240,13 @@ test('chat history has a stable layout, authoritative delivery, a 100-message li
 	});
 	expect(focusStyles.outlineStyle).toBe('none');
 	expect(focusStyles.fieldShadow).not.toBe('none');
+	const surfaces = await page
+		.locator('.chat-composer, .chat-composer-field')
+		.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
+	for (const color of surfaces) expect(Number(color.match(/rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)/)?.[1] ?? 1)).toBeGreaterThanOrEqual(0.9);
+	await page.screenshot({ path: '/tmp/volia-chat-contrast.png' });
 	const box = await history.boundingBox();
+	expect(box!.y).toBe(0);
 	const message = await history.locator('article').last().boundingBox();
 	await input.press('Escape');
 	await expect(input).toHaveCount(0);
@@ -501,4 +518,156 @@ test('authoritative late results use centralized feedback exactly once', async (
 		{ type: 'success', message: 'Налаштування збережено.' },
 		{ type: 'error', message: 'Відмова сервера' },
 	]);
+});
+
+test('root information survives every page and OOC transition without remounting', async ({ page }) => {
+	await game(page);
+	const root = await page.locator('#persistent-hud-layer section').elementHandle();
+	const pages = [
+		{ id: 'character-selection', data: { characters: [] } },
+		{ id: 'character-creation', data: { mode: 'create', character: { gender: 1 } } },
+		{ id: 'photo-studio', data: { sessionId: 1, gender: 1 } },
+		{ id: 'game', data: {} },
+	];
+	let revision = 2;
+	for (const screen of [...pages, ...pages]) {
+		await send(page, 'ui:screen', screen, { visible: true, revision: revision++ });
+		await expect(page.locator('#persistent-hud-layer')).toBeVisible();
+		expect(await root!.evaluate((node) => node === document.querySelector('#persistent-hud-layer section'))).toBe(true);
+		await expect(page.locator('#active-screen')).not.toContainText('VOLIA');
+		if (screen.id === 'game') await expect(page.locator('#hud-layer')).toBeVisible();
+		else await expect(page.locator('#hud-layer')).toBeHidden();
+	}
+	await send(page, 'ui:hud', { visible: false, time: '08:42', playerId: 44, onlineCount: 51 });
+	await expect(page.locator('#persistent-hud-layer')).toContainText('08:42');
+	await expect(page.locator('#persistent-hud-layer')).toBeVisible();
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(page.locator('.ui-game-menu')).toBeVisible();
+	await send(page, 'ui:notification', { type: 'error', message: 'Помилка поверх OOC' });
+	await expect(page.getByRole('alert')).toContainText('Помилка поверх OOC');
+	expect(await root!.evaluate((node) => node === document.querySelector('#persistent-hud-layer section'))).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.ui-game-menu')).toHaveCount(0);
+});
+
+test('closing a page aborts its request even when the controller supplied another signal', async ({ page }) => {
+	await game(page);
+	const result = await page.evaluate(async () => {
+		const { UiApplication } = await import('/core/application/ui-application.ts');
+		const { NuiBridge } = await import('/core/nui-bridge.ts');
+		let context: UiModuleContext;
+		const application = new UiApplication(
+			[
+				{
+					id: 'scoped-page-test',
+					register(value: UiModuleContext) {
+						context = value;
+						value.screens.register({ id: 'character-creation', template: '' });
+						value.screens.register({ id: 'game', template: '' });
+					},
+				},
+			],
+			new NuiBridge(),
+		);
+		application.screens.applyServerState({ id: 'character-creation', data: {} });
+		const original = window.fetch;
+		window.fetch = async (_url, options) =>
+			new Promise((_resolve, reject) => {
+				options!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+			});
+		try {
+			const action = context!.nui.post('character-creation-complete', {}, new AbortController().signal);
+			application.screens.applyServerState({ id: 'game', data: {} });
+			const response = await action;
+			return { cancelled: response.cancelled, notifications: application.notifications.snapshot().length };
+		} finally {
+			window.fetch = original;
+			application.destroy();
+		}
+	});
+	expect(result).toEqual({ cancelled: true, notifications: 0 });
+});
+
+test('editor panels reserve space for global information at narrow viewports', async ({ page }) => {
+	await game(page);
+	let revision = 2;
+	for (const width of [800, 1024, 1280, 1920]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const screen of [
+			{ id: 'character-creation', data: { mode: 'create', character: {} } },
+			{ id: 'photo-studio', data: { sessionId: 1, gender: 1 } },
+		]) {
+			await send(page, 'ui:screen', screen, { visible: true, revision: revision++ });
+			await expect(page.locator('#active-screen aside').first()).toBeVisible();
+			await expect
+				.poll(() =>
+					page.evaluate(() => {
+						const info = document.querySelector('#persistent-hud-layer section')!.getBoundingClientRect();
+						const panel = document.querySelector('#active-screen aside')!.getBoundingClientRect();
+						return (
+							Math.max(0, Math.min(info.right, panel.right) - Math.max(info.left, panel.left)) *
+							Math.max(0, Math.min(info.bottom, panel.bottom) - Math.max(info.top, panel.top))
+						);
+					}),
+				)
+				.toBe(0);
+			if (screen.id === 'character-creation' && width === 1920) {
+				const alignment = await page.evaluate(() => ({
+					panel: document.querySelector('#active-screen aside')!.getBoundingClientRect().toJSON(),
+					heading: document.querySelector('header h1')!.getBoundingClientRect().toJSON(),
+				}));
+				expect(alignment.panel.x).toBe(alignment.heading.x);
+				expect(alignment.panel.top).toBeLessThan(144);
+				expect(alignment.panel.top).toBeGreaterThan(alignment.heading.bottom);
+			}
+			if (screen.id === 'character-creation' && [800, 1920].includes(width))
+				await page.screenshot({ path: `/tmp/volia-root-creation-${width}.png` });
+		}
+	}
+});
+
+test('page heading matches the global information block and toast types have distinct accents', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:screen', { id: 'character-selection', data: { characters: [] } }, { visible: true, revision: 2 });
+	const heading = page.getByRole('heading', { name: 'ВИБІР ПЕРСОНАЖА', exact: true });
+	await expect(heading).toBeVisible();
+	const layout = await page.evaluate(() => {
+		const title = document.querySelector('header h1')!;
+		const info = document.querySelector('#persistent-hud-layer section')!.getBoundingClientRect();
+		const box = title.getBoundingClientRect();
+		return {
+			left: box.left,
+			top: box.top,
+			right: window.innerWidth - info.right,
+			infoTop: info.top,
+			size: getComputedStyle(title).fontSize,
+			brandSize: getComputedStyle(document.querySelector('#persistent-hud-layer .ui-hud-primary')!).fontSize,
+		};
+	});
+	expect(layout.left).toBe(layout.right);
+	expect(layout.top).toBe(layout.infoTop);
+	expect(layout.size).toBe(layout.brandSize);
+	for (const type of ['info', 'success', 'warning', 'error'])
+		await send(page, 'ui:notification', {
+			type,
+			title: { info: 'Інформація', success: 'Успішно', warning: 'Увага', error: 'Помилка' }[type],
+			message: `Тестове повідомлення: ${type}. Перевірте результат виконаної дії.`,
+		});
+	const cards = page.locator('[data-notification-type]');
+	await expect(cards).toHaveCount(4);
+	const styles = await cards.evaluateAll((elements) =>
+		elements.map((element) => ({
+			accent: getComputedStyle(element).borderLeftColor,
+			width: element.getBoundingClientRect().width,
+			titleSize: getComputedStyle(element.querySelector('strong')!).fontSize,
+			messageSize: getComputedStyle(element.querySelector('span')!).fontSize,
+		})),
+	);
+	expect(new Set(styles.map((style) => style.accent)).size).toBe(4);
+	for (const style of styles) {
+		expect(style.width).toBe(520);
+		expect(style.titleSize).toBe('20px');
+		expect(style.messageSize).toBe('18px');
+	}
+	await page.screenshot({ path: '/tmp/volia-heading-toasts.png' });
 });

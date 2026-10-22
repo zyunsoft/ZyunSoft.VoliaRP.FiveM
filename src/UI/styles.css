@@ -174,7 +174,7 @@ body {
 	pointer-events: none;
 }
 .ui-hud-region[data-hud-region='top-left'] {
-	top: 2rem;
+	top: 0;
 	left: 2rem;
 }
 .ui-hud-region[data-hud-region='top-right'] {
@@ -224,12 +224,14 @@ body {
 }
 @media (max-width: 1200px) {
 	.ui-hud-region[data-hud-region='top-left'] {
-		top: calc(2rem + var(--ui-persistent-height, 0px) + 0.5rem);
+		top: 0;
 		max-width: calc(100vw - 4rem);
 	}
 }
 @media (max-width: 640px) {
-	.ui-hud-region[data-hud-region='top-left'],
+	.ui-hud-region[data-hud-region='top-left'] {
+		top: 0;
+	}
 	.ui-hud-region[data-hud-region='top-right'] {
 		top: calc(2rem + var(--ui-persistent-height, 0px) + 0.5rem);
 		max-width: calc(100vw - 2rem);

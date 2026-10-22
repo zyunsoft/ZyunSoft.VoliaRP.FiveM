@@ -297,7 +297,9 @@ end
 local function finishPreview(selection, ok, message)
 	local done = selection.previewDone
 	selection.previewDone = nil
-	if done then done({ok=ok, error=message}) end
+	if done then
+		done({ ok = ok, error = message })
+	end
 end
 
 local function requestCharacterPreview(playerSource, connection, characterId, requestId, done)
@@ -344,7 +346,11 @@ local function requestCharacterPreview(playerSource, connection, characterId, re
 
 		currentSelection.previewPending = false
 		currentSelection.previewError = true
-		finishPreview(currentSelection, false, 'Час підготовки персонажа вичерпано. Повторіть вибір.')
+		finishPreview(
+			currentSelection,
+			false,
+			'Час підготовки персонажа вичерпано. Повторіть вибір.'
+		)
 		Volia.Logger.warn(
 			('Не завершився спавн персонажа %s гравця %s після вибору.'):format(
 				tostring(characterId),
@@ -359,7 +365,7 @@ end
 ---@param playerSource number
 ---@return boolean
 local function resetCharacterSelection(playerSource)
-	if Dimension.enterPrivate(playerSource) == nil then
+	if not Volia.UI.Screens.prepare(playerSource, 'character-selection') then
 		return false
 	end
 
@@ -424,11 +430,7 @@ function Selection.resume(playerSource, characterId, expectedScreenId)
 	if character == nil or tonumber(character.status) ~= 2 or appearance == nil or not appearance.apply(playerSource, character) then
 		return false
 	end
-	if not Dimension.enterShared(playerSource) then
-		return false
-	end
 	if not Volia.UI.Screens.set(playerSource, 'game', {}) then
-		Dimension.enterPrivate(playerSource)
 		return false
 	end
 	TriggerEvent('volia:player:character:playing', playerSource, characterId)
@@ -479,15 +481,15 @@ Volia.UI.Requests.register('character-selection-preview', function(playerSource,
 		or selection == nil
 		or selection.phase ~= selectionPhase.SELECTING
 	then
-		return done({ok=false, error='Не вдалося вибрати персонажа. Спробуйте ще раз.'})
+		return done({ ok = false, error = 'Не вдалося вибрати персонажа. Спробуйте ще раз.' })
 	end
 
 	local expectedRequestId = (selection.previewRequestId or 0) + 1
 	if requestId ~= expectedRequestId then
-		return done({ok=false, error='Не вдалося вибрати персонажа. Спробуйте ще раз.'})
+		return done({ ok = false, error = 'Не вдалося вибрати персонажа. Спробуйте ще раз.' })
 	end
 	if selection.previewPending then
-		return done({ok=false, error='Не вдалося вибрати персонажа. Спробуйте ще раз.'})
+		return done({ ok = false, error = 'Не вдалося вибрати персонажа. Спробуйте ще раз.' })
 	end
 
 	local now = GetGameTimer()
@@ -500,7 +502,7 @@ Volia.UI.Requests.register('character-selection-preview', function(playerSource,
 		selection.previewPending = false
 		selection.previewError = true
 		publishCharacterSelection(playerSource, connection)
-		return done({ok=false, error='Не вдалося вибрати персонажа. Спробуйте ще раз.'})
+		return done({ ok = false, error = 'Не вдалося вибрати персонажа. Спробуйте ще раз.' })
 	end
 	selection.lastPreviewRequestAt = now
 
@@ -510,11 +512,11 @@ Volia.UI.Requests.register('character-selection-preview', function(playerSource,
 		selection.previewPending = false
 		selection.previewError = true
 		publishCharacterSelection(playerSource, connection)
-		return done({ok=false, error='Не вдалося вибрати персонажа. Спробуйте ще раз.'})
+		return done({ ok = false, error = 'Не вдалося вибрати персонажа. Спробуйте ще раз.' })
 	end
 
 	if not requestCharacterPreview(playerSource, connection, characterId, requestId, done) then
-		done({ok=false,error='Не вдалося підготувати перегляд персонажа.'})
+		done({ ok = false, error = 'Не вдалося підготувати перегляд персонажа.' })
 	end
 end)
 
@@ -578,7 +580,11 @@ RegisterNetEvent('volia:player:character:preview-ready', function(characterId, r
 		selection.confirmationPending = nil
 		selection.previewPending = false
 		selection.previewError = true
-		finishPreview(selection, false, 'Не вдалося підтвердити позицію персонажа. Повторіть вибір.')
+		finishPreview(
+			selection,
+			false,
+			'Не вдалося підтвердити позицію персонажа. Повторіть вибір.'
+		)
 		logSelectionRejection(
 			playerSource,
 			selection,
@@ -619,7 +625,7 @@ Volia.UI.Requests.register('character-selection-play', function(playerSource, da
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
 	local function rejectPlay(reason, refreshSelection)
-		done({ok=false, error=reason})
+		done({ ok = false, error = reason })
 		if connection == nil or selection == nil then
 			return
 		end
@@ -667,21 +673,15 @@ Volia.UI.Requests.register('character-selection-play', function(playerSource, da
 		rejectPlay('Стан вибору персонажа змінився.', false)
 		return
 	end
-	if not Dimension.enterShared(playerSource) then
-		transitionSelectionPhase(selection, selectionPhase.ENTERING_GAME, selectionPhase.SELECTING)
-		rejectPlay('не вдалося перейти до спільного виміру', true)
-		return
-	end
 
 	if not Volia.UI.Screens.set(playerSource, 'game', {}) then
-		Dimension.enterPrivate(playerSource)
 		transitionSelectionPhase(selection, selectionPhase.ENTERING_GAME, selectionPhase.SELECTING)
 		rejectPlay('не вдалося відкрити ігровий екран', true)
 		return
 	end
 	selectionSessions[tostring(playerSource)] = nil
 	TriggerEvent('volia:player:character:playing', playerSource, characterId)
-	done({ok=true})
+	done({ ok = true })
 	Volia.Logger.info(('Гравець %s увійшов у гру персонажем %s.'):format(tostring(playerSource), characterId))
 end)
 
@@ -690,11 +690,11 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
 	if connection == nil or selection == nil then
-		return done({ok=false,error='Сесія вибору персонажа недоступна.'})
+		return done({ ok = false, error = 'Сесія вибору персонажа недоступна.' })
 	end
 
 	local function rejectAction(reason, refreshSelection)
-		done({ok=false,error=reason})
+		done({ ok = false, error = reason })
 		logSelectionRejection(playerSource, selection, 'selection-action', reason)
 		if refreshSelection ~= false and selection.phase == selectionPhase.SELECTING then
 			publishCharacterSelection(playerSource, connection)
@@ -755,7 +755,7 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 	end
 
 	if not transitionSelectionPhase(selection, selectionPhase.SELECTING, action) then
-		return done({ok=false,error='Стан персонажа змінився.'})
+		return done({ ok = false, error = 'Стан персонажа змінився.' })
 	end
 	if selectedCharacter ~= nil and (action == selectionPhase.CREATING or action == selectionPhase.EDITING) then
 		if selection.creationPersistence == nil or selection.creationPersistence.character.id ~= selectedCharacter.id then
@@ -763,12 +763,12 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 		end
 		local function openEditor(error)
 			if selectionSessions[tostring(playerSource)] ~= selection or selection.phase ~= action then
-				return done({ok=false,error='Сесія редактора змінилася.'})
+				return done({ ok = false, error = 'Сесія редактора змінилася.' })
 			end
 			if error ~= nil then
 				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
 				publishCharacterSelection(playerSource, connection)
-				return done({ok=false,error='Не вдалося відкрити редактор персонажа.'})
+				return done({ ok = false, error = 'Не вдалося відкрити редактор персонажа.' })
 			end
 			selection.previewGender = action == selectionPhase.CREATING and requestedGender or nil
 			local draftGender = action == selectionPhase.CREATING and requestedGender or tonumber(selectedCharacter.gender)
@@ -781,15 +781,15 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 				selection.previewGender = nil
 				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
 				publishCharacterSelection(playerSource, connection)
-				return done({ok=false,error='Не вдалося відкрити редактор персонажа.'})
+				return done({ ok = false, error = 'Не вдалося відкрити редактор персонажа.' })
 			end
 			if not publishCharacterCreation(playerSource, selection, selectedCharacter) then
 				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
 				selection.previewGender = nil
 				publishCharacterSelection(playerSource, connection)
-				return done({ok=false,error='Не вдалося відкрити редактор персонажа.'})
+				return done({ ok = false, error = 'Не вдалося відкрити редактор персонажа.' })
 			end
-			done({ok=true})
+			done({ ok = true })
 			Volia.Logger.info(
 				('Відкрито редактор зовнішності персонажа %s гравця %s.'):format(
 					tostring(selectedCharacter.id),
@@ -799,7 +799,7 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 		end
 		CreationPersistence.flush(selection.creationPersistence, function(error)
 			if selectionSessions[tostring(playerSource)] ~= selection or selection.phase ~= action then
-				return done({ok=false,error='Сесія редактора змінилася.'})
+				return done({ ok = false, error = 'Сесія редактора змінилася.' })
 			end
 			if error ~= nil then
 				openEditor(error)
@@ -809,7 +809,7 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 			if tonumber(selectedCharacter.status) ~= requiredStatus then
 				transitionSelectionPhase(selection, action, selectionPhase.SELECTING)
 				publishCharacterSelection(playerSource, connection)
-				return done({ok=false,error='Не вдалося відкрити редактор персонажа.'})
+				return done({ ok = false, error = 'Не вдалося відкрити редактор персонажа.' })
 			end
 			if useSavedGender then
 				requestedGender = tonumber(selectedCharacter.gender)
@@ -823,7 +823,7 @@ local function setSelectionAction(playerSource, characterId, action, requestedGe
 		return
 	end
 	local published = publishCharacterSelection(playerSource, connection)
-	done({ok=published == true,error=published ~= true and 'Не вдалося оновити вибір персонажа.' or nil})
+	done({ ok = published == true, error = published ~= true and 'Не вдалося оновити вибір персонажа.' or nil })
 end
 
 Volia.UI.Requests.register('character-selection-create', function(playerSource, data, done)
@@ -835,7 +835,9 @@ Volia.UI.Requests.register('character-selection-continue', function(playerSource
 	setSelectionAction(playerSource, data.characterId, selectionPhase.CREATING, character and tonumber(character.gender) or nil, true, done)
 end)
 Volia.UI.Requests.register('character-selection-edit', function(playerSource, data, done)
-	if type(data.characterId) ~= 'string' then return done({ok=false,error='Некоректний персонаж.'}) end
+	if type(data.characterId) ~= 'string' then
+		return done({ ok = false, error = 'Некоректний персонаж.' })
+	end
 	setSelectionAction(playerSource, data.characterId, selectionPhase.EDITING, nil, false, done)
 end)
 
@@ -889,11 +891,12 @@ RegisterNetEvent('volia:player:character-creation:appearance', function(values, 
 end)
 
 Volia.UI.Requests.register('character-creation-complete', function(playerSource, data, done, operation)
-	local firstName, lastName, dateOfBirth, values, starterOutfitCode = data.firstName, data.lastName, data.dateOfBirth, data.values, data.starterOutfitCode
+	local firstName, lastName, dateOfBirth, values, starterOutfitCode =
+		data.firstName, data.lastName, data.dateOfBirth, data.values, data.starterOutfitCode
 	local selection = selectionSessions[tostring(playerSource)]
 	local connection = PlayerConnection.get(playerSource)
 	local function result(ok, message)
-		done({ok=ok,error=message})
+		done({ ok = ok, error = message })
 	end
 	if
 		selection == nil
@@ -940,7 +943,13 @@ Volia.UI.Requests.register('character-creation-complete', function(playerSource,
 			end
 			selection.finishing = false
 			if error ~= nil then
-				result(false, ServiceClient.Core.Client.getErrorMessage(error, 'Не вдалося зберегти персонажа. Спробуйте ще раз.'))
+				result(
+					false,
+					ServiceClient.Core.Client.getErrorMessage(
+						error,
+						'Не вдалося зберегти персонажа. Спробуйте ще раз.'
+					)
+				)
 				return
 			end
 			local previousPhase = selection.phase

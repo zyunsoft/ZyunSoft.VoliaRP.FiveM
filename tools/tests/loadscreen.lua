@@ -31,15 +31,26 @@ local function fixture()
 		closed = closed + 1
 	end
 	dofile('tools/tests/ui-contracts.lua')(_G)
+	GetPlayerInvincible = function()
+		return false
+	end
+	SetPlayerInvincible = function() end
+	PlayerId = function()
+		return 0
+	end
+	dofile('txData/server/resources/volia/client/core/ui/page-scope.lua')
 	dofile('txData/server/resources/volia/client/core/ui/screens.lua')
-	callbacks['ui-ready'](
-		{ version = 1, screenIds = { 'game', 'character-selection', 'character-creation', 'photo-studio' }, sessionId = 'fixture' },
-		function(response)
-			assert(response.ok)
-		end
-	)
+	callbacks['ui-ready']({
+		version = Volia.UI.Contracts.version,
+		screenIds = { 'game', 'character-selection', 'character-creation', 'photo-studio' },
+		sessionId = 'fixture',
+	}, function(response)
+		assert(response.ok)
+	end)
+	local revision = 0
 	local function screen(id, data)
-		events['volia:ui:screen:changed']({ id = id, data = data })
+		revision = revision + 1
+		events['volia:ui:screen:changed']({ id = id, data = data }, revision)
 	end
 	local function displayed(id)
 		local revision = messages[#messages].revision
@@ -152,12 +163,13 @@ callbacks['ui-screen-error']({ sessionId = 'recovery', bootFailure = true, fallb
 	assert(value.ok)
 end)
 assert(count() == 1, 'An actually rendered startup error must reveal recovery instead of trapping the user in the loadscreen')
-callbacks['ui-ready'](
-	{ version = 1, screenIds = { 'game', 'character-selection', 'character-creation', 'photo-studio' }, sessionId = 'new' },
-	function(value)
-		assert(value.ok)
-	end
-)
+callbacks['ui-ready']({
+	version = Volia.UI.Contracts.version,
+	screenIds = { 'game', 'character-selection', 'character-creation', 'photo-studio' },
+	sessionId = 'new',
+}, function(value)
+	assert(value.ok)
+end)
 callbacks['ui-interaction-state']({ sessionId = 'recovery', focus = false }, function(value)
 	assert(value.ok == false)
 end)

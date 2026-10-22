@@ -21,10 +21,10 @@ interface NotificationPalette {
 }
 
 const notificationPalettes: Record<string, NotificationPalette> = {
-	info: { accent: '#5ee9b5', background: 'rgba(94, 233, 181, 0.12)', border: 'rgba(94, 233, 181, 0.42)' },
-	success: { accent: '#6ee7b7', background: 'rgba(110, 231, 183, 0.15)', border: 'rgba(110, 231, 183, 0.42)' },
-	warning: { accent: '#fde047', background: 'rgba(253, 224, 71, 0.15)', border: 'rgba(253, 224, 71, 0.42)' },
-	error: { accent: '#f87171', background: 'rgba(248, 113, 113, 0.15)', border: 'rgba(248, 113, 113, 0.52)' },
+	info: { accent: '#7dd3fc', background: 'rgba(56, 189, 248, 0.15)', border: 'rgba(125, 211, 252, 0.5)' },
+	success: { accent: '#6ee7b7', background: 'rgba(52, 211, 153, 0.16)', border: 'rgba(110, 231, 183, 0.5)' },
+	warning: { accent: '#fbbf24', background: 'rgba(251, 191, 36, 0.16)', border: 'rgba(251, 191, 36, 0.55)' },
+	error: { accent: '#fb7185', background: 'rgba(251, 113, 133, 0.17)', border: 'rgba(251, 113, 133, 0.6)' },
 };
 
 export class UiApplication {
@@ -105,12 +105,16 @@ export class UiApplication {
 		const scope = new UiModuleScope((message) => this.notifications.error(message, { title: 'Інтерфейс' }));
 		const own = <T extends () => void>(dispose: T): T => scope.own(dispose);
 		const screens = this.screens;
+		const pageIds = new Set<string>();
 		try {
 			const context: UiModuleContext = {
 				scope,
 				hudComponents: { register: (definition) => own(this.hudComponents.register(definition)) },
 				screens: {
-					register: (definition) => own(screens.register(definition)),
+					register: (definition) => {
+						pageIds.add(definition.id);
+						return own(screens.register(definition));
+					},
 					get current() {
 						return screens.current;
 					},
@@ -118,7 +122,6 @@ export class UiApplication {
 						return screens.actionPending;
 					},
 					beginAction: () => screens.beginAction(),
-					finishAction: () => screens.finishAction(),
 				},
 				overlays: {
 					register: (definition) => own(this.overlays.register(definition)),
@@ -136,9 +139,29 @@ export class UiApplication {
 				nui: {
 					isGame: this.bridge.isGame,
 					post: async <T extends object = NuiResponse>(endpoint: string, payload?: unknown, signal?: AbortSignal) => {
-						const response = await this.bridge.post<T>(endpoint, payload, signal ?? scope.controller.signal);
-						this.notifyResult(endpoint, response);
-						return response;
+						const signals = [
+							scope.controller.signal,
+							...(signal ? [signal] : []),
+							...(screens.current && pageIds.has(screens.current.id) && screens.signal ? [screens.signal] : []),
+						];
+						const controller = new AbortController();
+						const abort = () => controller.abort();
+						for (const source of signals) {
+							if (source.aborted) abort();
+							else source.addEventListener('abort', abort, { once: true });
+						}
+						try {
+							const response = await this.bridge.post<T>(
+								endpoint,
+								payload,
+								controller.signal,
+								screens.current && pageIds.has(screens.current.id) ? this.bridge.pageContext : undefined,
+							);
+							this.notifyResult(endpoint, response);
+							return response;
+						} finally {
+							for (const source of signals) source.removeEventListener('abort', abort);
+						}
 					},
 					on: (type, handler) => own(this.bridge.on(type, handler)),
 				},
@@ -221,6 +244,8 @@ export class UiApplication {
 
 export class UiApplicationController {
 	screenActionPending = false;
+	pageTitle = '';
+	gameplayHud = false;
 
 	hud: HudState;
 
@@ -264,6 +289,8 @@ export class UiApplicationController {
 	init(): void {
 		this.unsubscribeScreen = this.application.screens.subscribe((screen) => {
 			this.screenActionPending = screen?.actionPending ?? false;
+			this.pageTitle = screen?.title ?? '';
+			this.gameplayHud = screen !== null && uiContracts.screens[screen.id].gameplayHud;
 		});
 		this.unsubscribeHud = this.application.hud.subscribe((state) => {
 			this.hud = state;

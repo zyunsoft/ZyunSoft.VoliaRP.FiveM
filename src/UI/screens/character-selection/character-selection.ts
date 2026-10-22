@@ -237,18 +237,16 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 	}
 
 	private requestAction(endpoint: string, payload: unknown = {}): void {
-		if (!this.context.screens.beginAction()) return;
+		const finish = this.context.screens.beginAction();
+		if (!finish) return;
 
 		const request = this.postNui(endpoint, payload);
 		if (request === null) {
-			this.context.screens.finishAction();
+			finish();
 			return;
 		}
 
-		void request.catch(() => {
-			if (this.requests.signal.aborted) return;
-			this.context.screens.finishAction();
-		});
+		void request.catch(() => {}).finally(finish);
 	}
 }
 
@@ -287,6 +285,7 @@ export const characterSelectionModule: UiModule = {
 
 		context.screens.register({
 			id: 'character-selection',
+			title: 'ВИБІР ПЕРСОНАЖА',
 			template,
 			onState: (state) => controller?.applyState(state as CharacterSelectionPayload),
 			onClose: () => {

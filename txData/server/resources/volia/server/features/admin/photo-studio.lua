@@ -110,11 +110,6 @@ RegisterCommand('photostudio', function(playerSource)
 		z = savedPosition.z,
 		heading = savedPosition.heading,
 	}
-	if Dimension.enterPrivate(playerSource) == nil then
-		TriggerEvent('volia:player:character:playing', playerSource, characterId)
-		replyError(playerSource, 'Не вдалося відкрити приватний вимір для зйомки сценаріїв.')
-		return
-	end
 	sequence = sequence + 1
 	local session = {
 		id = sequence,
@@ -127,16 +122,18 @@ RegisterCommand('photostudio', function(playerSource)
 	}
 	sessions[playerSource] = session
 	if not Volia.UI.Screens.set(playerSource, 'photo-studio', { sessionId = session.id, gender = 1 }) then
-		if returnToCharacter(playerSource, session, nil) then
-			sessions[playerSource] = nil
-		end
+		sessions[playerSource] = nil
+		TriggerEvent('volia:player:character:playing', playerSource, characterId)
+		replyError(playerSource, 'Не вдалося відкрити сторінку зйомки сценаріїв.')
 	end
 end, true)
 
-Volia.UI.Requests.register('photo-studio-request',function(playerSource,request,done)
-	sequence=sequence+1
-	local requestId,sessionId,action,data=sequence,request.sessionId,request.action,request.data
-	local function result(_,_,response) done(response) end
+Volia.UI.Requests.register('photo-studio-request', function(playerSource, request, done)
+	sequence = sequence + 1
+	local requestId, sessionId, action, data = sequence, request.sessionId, request.action, request.data
+	local function result(_, _, response)
+		done(response)
+	end
 	local session = sessions[playerSource]
 	if type(requestId) ~= 'number' or requestId ~= math.floor(requestId) or requestId < 1 or requestId > 2147483647 then
 		return

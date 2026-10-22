@@ -91,7 +91,10 @@ assert(#events == beforeBatch + 1, 'Invalid batches must not partially apply')
 local catalog = Volia.Player.AppearanceCatalog
 assert(catalog.isStandardAppearanceCode('appearanceHairCode', 'gta:base:3', 1))
 assert(catalog.isStandardAppearanceCode('appearanceHairCode', 'gta:mp_m_gunrunning_hair_01:3', 1))
-assert(not catalog.isStandardAppearanceCode('appearanceHairCode', 'native:3', 1), 'Creation accepts only canonical standard hair catalog codes')
+assert(
+	not catalog.isStandardAppearanceCode('appearanceHairCode', 'native:3', 1),
+	'Creation accepts only canonical standard hair catalog codes'
+)
 assert(not catalog.isStandardAppearanceCode('appearanceHairCode', 'gta:custom_hair_pack:3', 1))
 assert(not catalog.isStandardAppearanceCode('appearanceHairCode', 'gta:mp_m_gunrunning_hair_01:3', 2))
 assert(catalog.isStandardAppearanceCode('appearanceEyebrowsCode', 'native:0', 2))
@@ -414,8 +417,8 @@ dofile('tools/tests/ui-contracts.lua')(_G)
 dofile(root .. 'client/core/presentation/preview.lua')
 local activeScreenId = 'game'
 Volia.UI = {
-	registerScreen = function(_, screen)
-		selectionPresentation = screen
+	registerScreen = function(id, screen)
+		selectionPresentation = dofile('tests/lua/page-fixture.lua')(_G, id, screen)
 	end,
 	isScreenActive = function(id)
 		return activeScreenId == id
@@ -882,8 +885,10 @@ local originalCreateThread = CreateThread
 CreateThread = noop -- Do not start the HUD's production timer in this event-driven test.
 dofile(root .. 'client/features/player/hud.lua')
 CreateThread = originalCreateThread
-for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do
-	handler({ id = 'game' })
+for _, event in ipairs({ 'volia:ui:screen:applied', 'volia:ui:ready' }) do
+	for _, handler in ipairs(localEventHandlers[event] or {}) do
+		handler({ id = 'game' })
+	end
 end
 assert(hudMessages[#hudMessages].visible, 'The HUD must be visible after the character spawns in the game screen')
 assert(
@@ -901,10 +906,12 @@ Volia.Player.Appearance.applyFace = function(...)
 	return applyFaceBeforeFullRefresh(...)
 end
 activeScreenId = 'photo-studio'
-for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do
-	handler({ id = 'photo-studio' })
+for _, event in ipairs({ 'volia:ui:screen:applied', 'volia:ui:ready' }) do
+	for _, handler in ipairs(localEventHandlers[event] or {}) do
+		handler({ id = 'photo-studio' })
+	end
 end
-assert(not hudMessages[#hudMessages].visible, 'The HUD must hide while the photo studio screen is active')
+assert(hudMessages[#hudMessages].visible, 'Global information must remain available while the photo studio screen is active')
 model = 'mp_m_freemode_01'
 playerVisible, playerInvincible, entityFrozen = true, false, false
 resetRuntimeOnModelChange = true
@@ -921,8 +928,10 @@ assert(
 	'A full appearance refresh must wait until the photo screen has closed'
 )
 activeScreenId = 'game'
-for _, handler in ipairs(localEventHandlers['volia:ui:screen:applied'] or {}) do
-	handler({ id = 'game' })
+for _, event in ipairs({ 'volia:ui:screen:applied', 'volia:ui:ready' }) do
+	for _, handler in ipairs(localEventHandlers[event] or {}) do
+		handler({ id = 'game' })
+	end
 end
 local appearanceUpdateDuringRestore = clone(fullRefresh)
 appearanceUpdateDuringRestore.core.revision = 212

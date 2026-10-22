@@ -1,5 +1,5 @@
 <form
-	class='chat-composer pointer-events-auto grid gap-2'
+	class='chat-composer pointer-events-auto grid gap-3 rounded-xl border border-white/20 bg-[#0b1524]/96 p-3 shadow-lg'
 	data-ui-focus='chat-composer'
 	:style='$store.chat.composerStyle(type)'
 	x-init='initializeComposer($el)'
@@ -13,8 +13,8 @@
 			items-center
 			rounded-xl
 			border
-			border-white/12
-			bg-neutral-700/40
+			border-white/20
+			bg-[#050d19]/98
 			px-4
 			py-2.5
 			backdrop-blur-sm
@@ -31,7 +31,7 @@
 				text-[18px]
 				font-semibold
 				text-white
-				placeholder:text-slate-300/70
+				placeholder:text-slate-300
 				focus:outline-none
 				select-text
 			'
@@ -72,7 +72,7 @@
 		</div>
 		<div class='flex shrink-0 items-center gap-2'>
 			<output
-				class='min-w-12 text-right text-xs font-semibold tabular-nums text-slate-200/65'
+				class='min-w-12 text-right text-xs font-semibold tabular-nums text-slate-200'
 				aria-label='Кількість символів'
 				x-text='characterCount() + "/" + $store.chat.maximumMessageLength'
 			></output>
@@ -85,15 +85,15 @@
 					justify-center
 					rounded-lg
 					border
-					border-white/10
-					bg-white/5
+					border-white/20
+					bg-slate-800
 					px-2
 					text-xs
 					font-extrabold
 					tracking-wide
-					text-slate-200/80
+					text-slate-100
 					transition-colors
-					hover:bg-white/10
+					hover:bg-slate-700
 				'
 				type='button'
 				aria-label='Закрити чат клавішею Escape'

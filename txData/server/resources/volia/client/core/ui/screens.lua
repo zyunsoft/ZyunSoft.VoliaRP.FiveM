@@ -2,6 +2,7 @@ Volia = Volia or {}
 Volia.UI = Volia.UI or {}
 
 local currentScreen
+local currentScope
 local currentScreenDefinition
 local contracts = Volia.UI.Contracts
 local screenDefinitions = {}
@@ -13,6 +14,7 @@ for id, policy in pairs(contracts.screens) do
 	end
 end
 local screenRevision = 0
+local serverRevision = -1
 local screenFailed = false
 local loadscreenClosed = false
 local screenDisplayed = false
@@ -20,6 +22,7 @@ local characterSpawned = false
 local characterFailed = false
 local lastAcknowledgedScreenId
 local pauseMenuActive
+local recoveryFocus = false
 local uiHasFocus = false
 local uiHidesRadar = false
 local uiSession
@@ -28,11 +31,11 @@ local function invokeScreenCallback(callback, screen, stage, screenId)
 	if callback == nil then
 		return true
 	end
-	local success, errorMessage = pcall(callback, screen)
+	local success, errorMessage = pcall(callback, screen, currentScope)
 	if not success then
 		Volia.Logger.error(('Помилка %s екрана NUI %s: %s.'):format(stage, tostring(screenId), tostring(errorMessage)))
 	end
-	return success
+	return success and errorMessage ~= false
 end
 
 local function sendCurrentScreen(screen)
@@ -80,13 +83,20 @@ end
 
 local function syncNuiFocus()
 	local screenHasFocus = currentScreenDefinition ~= nil and currentScreenDefinition.focus == true
-	local hasFocus = uiHasFocus or screenHasFocus
+	local hasFocus = uiHasFocus or screenHasFocus or recoveryFocus
 	SetNuiFocus(hasFocus, hasFocus)
 end
 
 local function syncRadar()
 	local screenHidesRadar = currentScreenDefinition ~= nil and currentScreenDefinition.hideRadar == true
 	DisplayRadar(not screenHidesRadar and not uiHidesRadar)
+end
+
+function Volia.UI.isScreenContextCurrent(context)
+	return type(context) == 'table'
+		and type(currentScreen) == 'table'
+		and context.id == currentScreen.id
+		and context.revision == screenRevision
 end
 
 function Volia.UI.isScreenActive(screenId)
@@ -132,11 +142,69 @@ local function closeLoadscreenWhenReady(fallback)
 	)
 end
 
+local function closeCurrentScreen()
+	local scope = currentScope
+	currentScope = nil
+	if scope then
+		scope:destroy()
+	end
+	invokeScreenCallback(
+		currentScreenDefinition and currentScreenDefinition.onClose,
+		currentScreen,
+		'закриття',
+		currentScreen and currentScreen.id
+	)
+end
+
+local function failCurrentScreen(failure)
+	closeCurrentScreen()
+	currentScreenDefinition = nil
+	uiHasFocus, uiHidesRadar = false, false
+	recoveryFocus = true
+	syncNuiFocus()
+	syncRadar()
+	screenFailed = true
+	Volia.UI.send({
+		type = 'ui:notification',
+		payload = {
+			type = 'error',
+			title = 'Інтерфейс',
+			retryScreen = currentScreen and currentScreen.id,
+			message = 'Не вдалося підготувати сторінку. Спробуйте відкрити її знову.',
+		},
+	})
+	if failure then
+		Volia.Logger.error(tostring(failure))
+	end
+end
+
+local function activateCurrentScreen()
+	if not currentScreenDefinition then
+		return true
+	end
+	local scope = Volia.UI.createScreenScope(currentScreen.id, currentScreenDefinition, function(value)
+		return currentScope == value
+	end)
+	currentScope = scope
+	local ok, failure = xpcall(function()
+		scope:activate()
+	end, debug.traceback)
+	if ok then
+		ok = invokeScreenCallback(currentScreenDefinition.onState, currentScreen, 'відкриття', currentScreen.id)
+	end
+	if not ok then
+		failCurrentScreen(failure)
+		return false
+	end
+	return true
+end
+
 local function applyScreen(screen)
 	if screen ~= nil and (type(screen) ~= 'table' or contracts.screens[screen.id] == nil or type(screen.data) ~= 'table') then
 		Volia.Logger.error('Отримано екран поза контрактом UI.')
 		return false
 	end
+	recoveryFocus = false
 	screenRevision = screenRevision + 1
 	screenFailed = false
 	screenDisplayed = false
@@ -159,7 +227,7 @@ local function applyScreen(screen)
 	end
 
 	if isTransition and previousDefinition ~= nil then
-		invokeScreenCallback(previousDefinition.onClose, previousScreen, 'закриття', previousId)
+		closeCurrentScreen()
 	end
 
 	currentScreen = screen
@@ -172,10 +240,15 @@ local function applyScreen(screen)
 		syncRadar()
 	end
 
+	syncNuiFocus()
 	sendCurrentScreen(screen)
 
 	if currentScreenDefinition ~= nil then
-		invokeScreenCallback(currentScreenDefinition.onState, screen, 'відкриття', nextId)
+		if isTransition or currentScope == nil then
+			activateCurrentScreen()
+		elseif not invokeScreenCallback(currentScreenDefinition.onState, screen, 'оновлення', nextId) then
+			failCurrentScreen()
+		end
 	end
 	TriggerEvent('volia:ui:screen:applied', currentScreen)
 	closeLoadscreenWhenReady()
@@ -206,21 +279,40 @@ function Volia.UI.registerScreen(screenId, definition)
 		registered[field] = value
 	end
 	registered.onState, registered.onClose, registered.onFrame = definition.onState, definition.onClose, definition.onFrame
+	registered.presentation, registered.environment = definition.presentation, definition.environment
 	screenDefinitions[screenId] = registered
 	registeredScreens[screenId] = true
 	definition = registered
 	if type(currentScreen) == 'table' and currentScreen.id == screenId then
+		closeCurrentScreen()
 		currentScreenDefinition = definition
 		closeNativeFrontendForScreen(definition)
 		syncNuiFocus()
 		syncRadar()
-		invokeScreenCallback(definition.onState, currentScreen, 'відкриття', screenId)
+		activateCurrentScreen()
 	end
 	return true
 end
 
-RegisterNetEvent('volia:ui:screen:changed', function(value)
+RegisterNetEvent('volia:ui:screen:changed', function(value, revision)
+	if type(revision) ~= 'number' or revision ~= revision or revision % 1 ~= 0 or revision < 0 or revision < serverRevision then
+		return
+	end
+	serverRevision = revision
 	applyScreen(value)
+end)
+
+Volia.UI.callback('ui-screen-retry', function(data, callback)
+	if type(data) ~= 'table' or data.sessionId ~= uiSession or not uiSession or not currentScreen or data.screenId ~= currentScreen.id then
+		return callback({ ok = false, error = 'Сторінка вже змінилася.' })
+	end
+	local screen = currentScreen
+	closeCurrentScreen()
+	-- Remount only page content; root components and subscriptions remain intact.
+	Volia.UI.send({ type = 'ui:screen', payload = nil, revision = screenRevision, visible = loadscreenClosed })
+	currentScreenDefinition = nil
+	applyScreen(screen)
+	callback({ ok = not screenFailed, error = screenFailed and 'Не вдалося відновити сторінку.' or nil })
 end)
 
 Volia.UI.callback('ui-ready', function(data, callback)
@@ -367,9 +459,7 @@ AddEventHandler('onClientResourceStop', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then
 		return
 	end
-	if currentScreenDefinition ~= nil and currentScreenDefinition.onClose ~= nil then
-		currentScreenDefinition.onClose(currentScreen)
-	end
+	closeCurrentScreen()
 	uiHasFocus = false
 	SetNuiFocus(false, false)
 	DisplayRadar(true)
@@ -387,14 +477,26 @@ CreateThread(function()
 
 		syncPauseMenuState()
 
-		if not pauseMenuActive and definition ~= nil and (definition.disableControls == true or definition.onFrame ~= nil) then
+		if
+			not pauseMenuActive
+			and definition ~= nil
+			and (definition.disableControls == true or definition.onFrame ~= nil or (currentScope ~= nil and currentScope:needsFrame()))
+		then
 			if definition.disableControls == true then
 				DisableAllControlActions(0)
 				DisableAllControlActions(1)
 				DisableAllControlActions(2)
 			end
-			if definition.onFrame ~= nil then
-				definition.onFrame(currentScreen)
+			local ok, failure = xpcall(function()
+				if currentScope then
+					currentScope:update()
+				end
+				if definition.onFrame then
+					definition.onFrame(currentScreen, currentScope)
+				end
+			end, debug.traceback)
+			if not ok then
+				failCurrentScreen(failure)
 			end
 			Wait(0)
 		else

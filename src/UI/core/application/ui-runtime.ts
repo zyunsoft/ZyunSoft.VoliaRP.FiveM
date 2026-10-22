@@ -50,13 +50,24 @@ export class UiRuntime {
 		);
 		this.scope.own(
 			bridge.on('ui:notification', (message) => {
-				const value = message.payload as { type?: unknown; title?: unknown; message?: unknown } | null;
+				const value = message.payload as { type?: unknown; title?: unknown; message?: unknown; retryScreen?: unknown } | null;
 				if (typeof value !== 'object' || value === null || typeof value.message !== 'string' || value.message.trim() === '') return;
 				const type = value.type === 'error' || value.type === 'warning' || value.type === 'success' ? value.type : 'info';
 				application.notifications.push({
 					type,
 					message: value.message,
 					...(typeof value.title === 'string' ? { title: value.title } : {}),
+					...(typeof value.retryScreen === 'string'
+						? {
+								action: {
+									label: 'Спробувати знову',
+									run: async () => {
+										if (application.screens.current?.id === value.retryScreen)
+											await bridge.post('ui-screen-retry', { screenId: value.retryScreen, sessionId: this.sessionId });
+									},
+								},
+							}
+						: {}),
 				});
 			}),
 		);
@@ -146,7 +157,7 @@ export class UiRuntime {
 		this.host.style.visibility = this.screenVisible && !this.paused ? 'visible' : 'hidden';
 	}
 
-	private applyScreen(message: NuiMessage): void {
+	private async applyScreen(message: NuiMessage): Promise<void> {
 		if (message.revision !== undefined) {
 			if (message.revision < this.lastScreenRevision) return;
 			this.lastScreenRevision = message.revision;
@@ -159,7 +170,9 @@ export class UiRuntime {
 		const payload = message.payload;
 		const id = typeof payload === 'object' && payload !== null && 'id' in payload ? payload.id : null;
 		try {
-			this.application.screens.applyServerState(payload);
+			const activation = this.application.screens.applyServerState(payload);
+			if (activation) await activation;
+			if (this.disposed || this.screenMessage !== message) return;
 			this.failedRevision = undefined;
 			this.recoveryFocus = false;
 			this.clearRecoveryNotification();
@@ -172,6 +185,7 @@ export class UiRuntime {
 				});
 			});
 		} catch (error: unknown) {
+			if (this.disposed || this.screenMessage !== message) return;
 			this.failedRevision = message.revision;
 			this.showError(error instanceof Error ? error.message : String(error));
 			void this.application.bridge.post('ui-screen-error', {

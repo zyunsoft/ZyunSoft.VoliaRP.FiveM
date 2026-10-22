@@ -2,7 +2,6 @@
 {% from 'components/modal-close.njk' import modalClose %}
 {% from 'screens/character-creation/components/heritage-editor.njk' import heritageEditor %}
 {% from 'screens/character-creation/components/heritage-picker.njk' import heritagePicker %}
-{% from 'components/brand-header.njk' import brandHeader %}
 {% from 'screens/character-creation/components/appearance-section.njk' import appearanceSection %}
 
 <main
@@ -16,7 +15,7 @@
 		from-slate-950/85
 		via-slate-950/35
 		to-transparent
-		[--creation-panel-left:3.5rem]
+		[--creation-panel-left:2rem]
 		[--creation-panel-width:min(440px,38vw)]
 		max-[800px]:[--creation-panel-left:2rem]
 		max-[800px]:[--creation-panel-width:min(360px,calc(100vw-2rem))]
@@ -28,14 +27,13 @@
 	:inert='finishing'
 	:aria-busy='finishing'
 >
-	{{ brandHeader('СТВОРЕННЯ ПЕРСОНАЖА') }}
 
 	<aside
 		class='
 			absolute
 			bottom-12
-			left-14
-			top-36
+			left-[var(--creation-panel-left)]
+			top-[max(7rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			z-10
 			flex
 			w-[var(--creation-panel-width)]
@@ -48,10 +46,10 @@
 			shadow-2xl
 			backdrop-blur-md
 			max-[800px]:left-8
-			max-[800px]:top-32
+			max-[800px]:top-[max(8rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			max-[800px]:bottom-8
 			max-[600px]:left-4
-			max-[600px]:top-44
+			max-[600px]:top-[max(11rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			max-[600px]:bottom-6
 		'
 	>
@@ -278,7 +276,7 @@
 	<nav
 		class='
 			absolute
-			top-36
+			top-[max(7rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			bottom-12
 			left-[calc(var(--creation-panel-left)_+_var(--creation-panel-width)_+_0.75rem)]
 			z-20
@@ -291,9 +289,9 @@
 			overflow-y-auto
 			overscroll-contain
 			pr-1
-			max-[800px]:top-32
+			max-[800px]:top-[max(8rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			max-[800px]:bottom-8
-			max-[600px]:top-28
+			max-[600px]:top-[max(8rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			max-[600px]:right-4
 			max-[600px]:bottom-auto
 			max-[600px]:left-4

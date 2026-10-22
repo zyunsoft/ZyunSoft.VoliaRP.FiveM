@@ -12,8 +12,8 @@ test('screen transitions validate identity/data and dispose their active registr
 	let closed = 0;
 	const remove = screens.register({ id: 'game', template: '', onClose: () => closed++ });
 	screens.applyServerState({ id: 'game', data: { count: 1 } });
-	assert.equal(screens.beginAction(), true);
-	assert.equal(screens.beginAction(), false);
+	assert.equal(typeof screens.beginAction(), 'function');
+	assert.equal(screens.beginAction(), null);
 	screens.applyServerState({ id: 'game', data: { count: 2 } });
 	assert.equal(screens.actionPending, false);
 	assert.throws(() => screens.applyServerState({ id: 'missing', data: {} }));
@@ -161,4 +161,92 @@ test('scoped NUI requests abort on teardown and reject invalid responses', async
 		delete (globalThis as { GetParentResourceName?: unknown }).GetParentResourceName;
 		bridge.destroy();
 	}
+});
+
+test('page activation owns cancellation and cleanup across updates, failures and reopening', () => {
+	const screens = new UiScreenManager();
+	const activations: import('../../src/UI/core/ui-screen-manager').UiScreenLifecycle[] = [];
+	let released = 0;
+	screens.register({
+		id: 'game',
+		template: '',
+		onActivate(lifecycle) {
+			activations.push(lifecycle);
+			lifecycle.own(() => released++);
+		},
+	});
+	screens.register({
+		id: 'photo-studio',
+		template: '',
+		onActivate(lifecycle) {
+			lifecycle.own(() => released++);
+			throw new Error('activation failed');
+		},
+	});
+	screens.applyServerState({ id: 'game', data: {} });
+	screens.applyServerState({ id: 'game', data: { update: true } });
+	assert.equal(activations.length, 1);
+	assert.equal(activations[0]!.isCurrent(), true);
+	assert.throws(() => screens.applyServerState({ id: 'photo-studio', data: {} }), /activation failed/);
+	assert.equal(screens.current, null);
+	assert.equal(released, 2);
+	assert.equal(activations[0]!.signal.aborted, true);
+	assert.equal(activations[0]!.isCurrent(), false);
+	activations[0]!.own(() => released++);
+	assert.equal(released, 3, 'Resources acquired by a late task must be released immediately');
+	screens.applyServerState({ id: 'game', data: {} });
+	assert.equal(activations.length, 2);
+	assert.notEqual(activations[0]!.signal, activations[1]!.signal);
+	screens.applyServerState(null);
+	assert.equal(released, 4);
+});
+
+test('a late action release cannot unlock an action belonging to a replacement page', () => {
+	const screens = new UiScreenManager();
+	screens.register({ id: 'game', template: '' });
+	screens.register({ id: 'character-selection', template: '' });
+	screens.applyServerState({ id: 'game', data: {} });
+	const releaseOld = screens.beginAction()!;
+	screens.applyServerState({ id: 'character-selection', data: {} });
+	const releaseNew = screens.beginAction()!;
+	releaseOld();
+	assert.equal(screens.actionPending, true);
+	releaseNew();
+	assert.equal(screens.actionPending, false);
+});
+
+test('async page activation coalesces updates and cannot publish after cancellation', async () => {
+	const screens = new UiScreenManager();
+	let complete!: () => void;
+	let fail!: (error: Error) => void;
+	const states: unknown[] = [];
+	let cleaned = 0;
+	screens.register({
+		id: 'character-creation',
+		template: '',
+		onActivate(lifecycle) {
+			lifecycle.own(() => cleaned++);
+			return new Promise<void>((resolve, reject) => {
+				complete = resolve;
+				fail = reject;
+			});
+		},
+		onState: (state) => states.push(state),
+	});
+	screens.register({ id: 'game', template: '' });
+	const first = screens.applyServerState({ id: 'character-creation', data: { value: 1 } });
+	const update = screens.applyServerState({ id: 'character-creation', data: { value: 2 } });
+	assert.equal(first, update);
+	complete();
+	await first;
+	assert.deepEqual(states, [{ value: 2 }]);
+	screens.applyServerState({ id: 'game', data: {} });
+	const stale = screens.applyServerState({ id: 'character-creation', data: { value: 3 } });
+	screens.applyServerState({ id: 'game', data: {} });
+	await stale;
+	fail(new Error('late rejected activation'));
+	await Promise.resolve();
+	assert.equal(screens.current?.id, 'game');
+	assert.deepEqual(states, [{ value: 2 }]);
+	assert.equal(cleaned, 2);
 });

@@ -9,7 +9,7 @@ import type { UiConfirmationManager } from './ui-confirmation-manager';
 
 export interface UiModuleContext {
 	hudComponents: Pick<UiHudComponentManager, 'register'>;
-	screens: Pick<UiScreenManager, 'register' | 'current' | 'beginAction' | 'finishAction' | 'actionPending'>;
+	screens: Pick<UiScreenManager, 'register' | 'current' | 'beginAction' | 'actionPending'>;
 	overlays: Pick<UiOverlayManager, 'register' | 'subscribe' | 'open' | 'toggle' | 'closeByDefinition' | 'current'>;
 	confirmations: Pick<UiConfirmationManager, 'confirm'>;
 	notifications: UiNotificationManager;

@@ -91,3 +91,33 @@ assert(contracts.transport.fetchTimeoutMs < contracts.transport.operationWaitMs)
 for (const name of Object.keys(contracts.operations)) assert(contracts.operations[name].internal || contracts.callbacks.includes(name));
 for (const name of Object.keys(contracts.feedback)) assert(contracts.callbacks.includes(name));
 console.log('PASS: all server operations have matching NUI routes, owners and feedback contracts');
+
+for (const [id, policy] of Object.entries(contracts.screens)) {
+	for (const field of ['focus', 'hideRadar', 'disableControls', 'suppressNativeFrontend', 'gameplayHud'])
+		assert.equal(typeof policy[field], 'boolean', `${id}: missing page policy ${field}`);
+	assert(['private', 'shared', 'preserve'].includes(policy.isolation), `${id}: unknown isolation policy`);
+}
+for (const file of [
+	'client/features/player/character-selection.lua',
+	'client/features/player/character-creation.lua',
+	'client/features/admin/photo-studio.lua',
+]) {
+	const source = fs.readFileSync(`${root}/${file}`, 'utf8');
+	assert(
+		!/\b(?:SetNuiFocus|DisplayRadar|FreezeEntityPosition|SetPlayerInvincible|SetEntityVisible)\s*\(|Presentation\.(?:start|stop)\(|World\.(?:Time|Weather)\.(?:set|clear)PresentationOverride\(/.test(
+			source,
+		),
+		`${file}: page bypasses resource ownership`,
+	);
+}
+for (const file of ['server/features/player/character-selection.lua', 'server/features/admin/photo-studio.lua'])
+	assert(
+		!/Dimension\.enter(?:Private|Shared)\(/.test(fs.readFileSync(`${root}/${file}`, 'utf8')),
+		`${file}: page bypasses server isolation`,
+	);
+assert(manifest.indexOf('client/core/ui/page-scope.lua') < manifest.indexOf('client/core/ui/screens.lua'));
+assert(manifest.indexOf('server/core/player/dimension.lua') < manifest.indexOf('server/core/ui/screens.lua'));
+for (const file of fs.readdirSync('src/UI/screens', { recursive: true }).filter((file) => file.endsWith('.njk')))
+	assert(!/brandHeader|>VOLIA<|>RP</.test(fs.readFileSync(`src/UI/screens/${file}`, 'utf8')), `${file}: duplicates global branding`);
+assert(fs.readFileSync('src/UI/core/application/application.njk', 'utf8').includes("include 'core/application/persistent-hud.njk'"));
+console.log('PASS: root layout ownership, page requirements and centralized native/server resource boundaries');

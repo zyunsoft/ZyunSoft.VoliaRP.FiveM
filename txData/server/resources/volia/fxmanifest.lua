@@ -31,9 +31,9 @@ server_scripts({
 	'server/core/player/state.lua',
 	'server/core/player/character-visual-state.lua',
 	'server/core/player/spawn.lua',
-	'server/core/ui/screens.lua',
 	'server/core/player/character-appearance.lua',
 	'server/core/player/dimension.lua',
+	'server/core/ui/screens.lua',
 	'server/core/world/online-count.lua',
 	'server/core/player/spawn-position.lua',
 	'server/core/service/init.lua',
@@ -72,6 +72,7 @@ server_scripts({
 client_scripts({
 	'client/core/player/state.lua',
 	'client/core/ui/transport.lua',
+	'client/core/ui/page-scope.lua',
 	'client/core/ui/screens.lua',
 	'client/core/ui/key-bindings.lua',
 	'client/features/player/user-settings.lua',

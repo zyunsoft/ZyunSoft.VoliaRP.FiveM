@@ -1,6 +1,29 @@
 <div class='relative isolate grid h-full w-full grid-cols-1 grid-rows-1' x-data='uiApplication'>
+	<header
+		class='
+			absolute
+			left-8
+			top-8
+			ui-hud-shadow
+			z-30
+			pointer-events-none
+			max-w-[calc(100vw-var(--ui-persistent-width,620px)-4rem)]
+			max-[1100px]:hidden
+			max-[800px]:left-8
+			max-[600px]:left-4
+		'
+		x-show='pageTitle'
+		x-cloak
+	>
+		<h1 class='ui-hud-primary m-0 text-slate-50' x-text='pageTitle'></h1>
+	</header>
 	<main id='active-screen' class='relative z-0 min-h-0 min-w-0 [grid-area:1/1] pointer-events-none'></main>
-	<div id='hud-layer' class='relative z-10 [grid-area:1/1] pointer-events-none' x-show='hud.visible && hudVisibility === "all"' x-cloak>
+	<div
+		id='hud-layer'
+		class='relative z-10 [grid-area:1/1] pointer-events-none'
+		x-show='gameplayHud && hud.visible && hudVisibility === "all"'
+		x-cloak
+	>
 		<template x-for='region in hudRegions' :key='region'>
 			<div class='ui-hud-region' :data-hud-region='region'>
 				<template x-for='component in componentsIn(region)' :key='component.id'>
@@ -9,7 +32,9 @@
 			</div>
 		</template>
 	</div>
-	<div id='persistent-hud-layer' class='relative z-[150] [grid-area:1/1] pointer-events-none' x-show='hud.visible' x-cloak></div>
+	<div id='persistent-hud-layer' class='relative z-[150] [grid-area:1/1] pointer-events-none'>
+		{% include 'core/application/persistent-hud.njk' %}
+	</div>
 
 	<div class='relative z-100 [grid-area:1/1] pointer-events-none' aria-live='polite'>
 		<template x-for='overlay in overlays' :key='overlay.instanceId'>
@@ -48,7 +73,6 @@
 			max-[640px]:items-center
 			max-[640px]:p-4
 		'
-		x-show='hudVisibility === "all"'
 		x-cloak
 		aria-live='polite'
 		aria-atomic='false'
@@ -65,7 +89,7 @@
 					bg-slate-900/95
 					px-3
 					py-2
-					text-xs
+					text-sm
 					font-bold
 					tracking-[.04em]
 					text-slate-200/85
@@ -81,50 +105,70 @@
 				class='
 					flex
 					relative
-					w-[min(420px,calc(100vw-48px))]
+					w-[min(520px,calc(100vw-48px))]
 					max-w-full
 					items-start
 					gap-4
-					rounded-xl
+					rounded-2xl
 					border
+					border-l-4
 					border-white/12
-					bg-slate-900/95
-					px-4
-					py-3.5
+					bg-[#0b1524]/98
+					shadow-[0_12px_36px_rgba(0,0,0,0.3)]
+					px-5
+					py-5
 					pointer-events-auto
 				'
-				:style='`border-color: ${notificationPalette(notification.type).border}`'
+				:data-notification-type='notification.type'
+				:style='`border-color: ${notificationPalette(notification.type).border}; border-left-color: ${notificationPalette(notification.type).accent}; background-image: linear-gradient(110deg, ${notificationPalette(notification.type).background}, transparent 75%)`'
 				:role="notification.type === 'error' ? 'alert' : 'status'"
 			>
 				<div
-					class='grid h-9 w-9 shrink-0 place-items-center rounded-lg'
-					:style='`background-color: ${notificationPalette(notification.type).background}; color: ${notificationPalette(notification.type).accent}`'
+					class='grid size-12 shrink-0 place-items-center rounded-xl border'
+					:style='`background-color: ${notificationPalette(notification.type).background}; border-color: ${notificationPalette(notification.type).border}; color: ${notificationPalette(notification.type).accent}`'
 				>
-					<iconify-icon :icon='notificationIcon(notification.type)' width='18' height='18'></iconify-icon>
+					<iconify-icon :icon='notificationIcon(notification.type)' width='24' height='24' aria-hidden='true'></iconify-icon>
 				</div>
 
-				<div class='grid flex-1 gap-1'>
-					<strong class='font-bold' x-show='notification.title' x-text='notification.title'></strong>
-					<span class='text-sm text-slate-200/82' x-text='notification.message'></span>
+				<div class='grid min-w-0 flex-1 gap-1.5'>
+					<strong
+						class='text-xl font-extrabold leading-snug'
+						:style='`color: ${notificationPalette(notification.type).accent}`'
+						x-show='notification.title'
+						x-text='notification.title'
+					></strong>
+					<span class='text-lg leading-relaxed text-slate-100/95 wrap-break-word' x-text='notification.message'></span>
+					<template x-if='notification.action'>
+						<button
+							class='rounded-lg border px-3 py-2 text-base font-bold transition-colors hover:brightness-125'
+							:style='`color: ${notificationPalette(notification.type).accent}; border-color: ${notificationPalette(notification.type).border}; background-color: ${notificationPalette(notification.type).background}`'
+							type='button'
+							x-text='notification.action.label'
+							x-on:click='notification.action.run()'
+						></button>
+					</template>
 				</div>
-
-				<template x-if='notification.action'>
-					<button
-						class='shrink-0 border-0 bg-transparent font-bold text-volia cursor-pointer'
-						type='button'
-						x-text='notification.action.label'
-						x-on:click='notification.action.run()'
-					></button>
-				</template>
 
 				<button
-					class='shrink-0 border-0 bg-transparent text-slate-200/68 cursor-pointer'
+					class='
+						grid
+						size-8
+						shrink-0
+						place-items-center
+						rounded-lg
+						border-0
+						bg-transparent
+						text-slate-300/75
+						transition-colors
+						hover:text-white
+						cursor-pointer
+					'
 					x-show='notification.dismissible !== false'
 					type='button'
 					aria-label='Закрити сповіщення'
 					x-on:click='dismissNotification(notification.id)'
 				>
-					<iconify-icon icon='lucide:x' width='16' height='16'></iconify-icon>
+					<iconify-icon icon='lucide:x' width='20' height='20' aria-hidden='true'></iconify-icon>
 				</button>
 
 				<template x-if='notification.durationMs !== undefined && notification.durationMs > 0'>
@@ -132,9 +176,9 @@
 						class='
 							pointer-events-none
 							absolute
-							inset-x-3
-							bottom-1
-							h-0.5
+							inset-x-5
+							bottom-2
+							h-[3px]
 							origin-left
 							rounded-full
 							animate-[ui-notification-progress_linear_forwards]

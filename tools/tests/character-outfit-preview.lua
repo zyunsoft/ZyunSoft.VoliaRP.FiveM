@@ -2,7 +2,8 @@ local callbacks, screen, preview, expectedModel = {}, nil, nil, nil
 local spawning, presentationActive, cameraFocus = true, false, nil
 local cameraUpdates = 0
 local function noop() end
-local env = setmetatable({
+local env
+env = setmetatable({
 	Volia = {
 		Player = {
 			CharacterModels = { byGender = { [1] = 'mp_m_freemode_01', [2] = 'mp_f_freemode_01' } },
@@ -21,6 +22,7 @@ local env = setmetatable({
 			},
 		},
 		Presentation = {
+			stop = noop,
 			isActive = function()
 				return presentationActive
 			end,
@@ -41,10 +43,13 @@ local env = setmetatable({
 				return true
 			end,
 		},
-		World = { Time = { setPresentationOverride = noop }, Weather = { setPresentationOverride = noop } },
+		World = {
+			Time = { setPresentationOverride = noop, clearPresentationOverride = noop },
+			Weather = { setPresentationOverride = noop, clearPresentationOverride = noop },
+		},
 		UI = {
-			registerScreen = function(_, definition)
-				screen = definition
+			registerScreen = function(id, definition)
+				screen = dofile('tests/lua/page-fixture.lua')(env, id, definition)
 			end,
 		},
 	},

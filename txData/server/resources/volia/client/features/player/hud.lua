@@ -100,7 +100,7 @@ local function getPresentationState()
 	end
 
 	return {
-		visible = Volia.UI.isScreenActive('game'),
+		visible = true,
 		date = date,
 		time = worldTime ~= nil and ('%02d:%02d'):format(worldTime.hour, worldTime.minute)
 			or ('%02d:%02d'):format(GetClockHours(), GetClockMinutes()),
@@ -129,10 +129,6 @@ local function syncHud(force)
 end
 
 AddEventHandler('volia:ui:ready', function()
-	syncHud(true)
-end)
-
-AddEventHandler('volia:ui:screen:applied', function()
 	syncHud(true)
 end)
 

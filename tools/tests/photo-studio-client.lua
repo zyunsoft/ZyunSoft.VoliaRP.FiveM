@@ -73,8 +73,8 @@ env = setmetatable({
 			end,
 		},
 		UI = {
-			registerScreen = function(_, definition)
-				screen = definition
+			registerScreen = function(id, definition)
+				screen = dofile('tests/lua/page-fixture.lua')(env, id, definition)
 			end,
 		},
 		World = {
@@ -186,10 +186,10 @@ env.Volia.Player.Spawn = { isSpawning = env.Volia.Player.CharacterAppearance.isS
 	return spawning
 end }
 dofile('tools/tests/ui-contracts.lua')(env)
-env.Volia.UI.requestServer=function(name,packet,callback)
- assert(name=='photo-studio-request' and packet.sessionId==7)
- requests[#requests+1]={action=packet.action,data=packet.data}
- callback({ok=true,networkId=99,path='captures/test.webp'})
+env.Volia.UI.requestServer = function(name, packet, callback)
+	assert(name == 'photo-studio-request' and packet.sessionId == 7)
+	requests[#requests + 1] = { action = packet.action, data = packet.data }
+	callback({ ok = true, networkId = 99, path = 'captures/test.webp' })
 end
 assert(loadfile(root .. 'client/features/admin/photo-studio.lua', 't', env))()
 screen.onState({ data = { sessionId = 7, gender = 1 } })

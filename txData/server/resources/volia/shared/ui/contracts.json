@@ -1,29 +1,40 @@
 {
-	"version": 1,
+	"version": 2,
 	"screens": {
 		"game": {
 			"focus": false,
 			"hideRadar": false,
 			"disableControls": false,
-			"suppressNativeFrontend": false
+			"suppressNativeFrontend": false,
+			"isolation": "shared",
+			"gameplayHud": true
 		},
 		"character-selection": {
 			"focus": true,
 			"hideRadar": true,
 			"disableControls": true,
-			"suppressNativeFrontend": true
+			"suppressNativeFrontend": true,
+			"isolation": "private",
+			"gameplayHud": false,
+			"invincible": true
 		},
 		"character-creation": {
 			"focus": true,
 			"hideRadar": true,
 			"disableControls": true,
-			"suppressNativeFrontend": true
+			"suppressNativeFrontend": true,
+			"isolation": "private",
+			"gameplayHud": false,
+			"invincible": true
 		},
 		"photo-studio": {
 			"focus": true,
 			"hideRadar": true,
 			"disableControls": true,
-			"suppressNativeFrontend": false
+			"suppressNativeFrontend": false,
+			"isolation": "private",
+			"gameplayHud": false,
+			"invincible": true
 		}
 	},
 	"messages": [
@@ -64,7 +75,8 @@
 		"photo-studio-capture",
 		"photo-studio-crop-result",
 		"photo-studio-close",
-		"chat-send"
+		"chat-send",
+		"ui-screen-retry"
 	],
 	"keyBindings": [
 		{
