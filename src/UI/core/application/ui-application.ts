@@ -356,6 +356,28 @@ export class UiApplicationController {
 
 		return `ЩЕ ${count} СПОВІЩЕНЬ`;
 	}
+
+	radarLayoutStyle(): Record<string, string> {
+		const layout = this.hud.radarLayout;
+		if (layout === null) {
+			return {
+				'--ui-radar-left': '0%',
+				'--ui-radar-top': '77%',
+				'--ui-radar-right': '19%',
+				'--ui-radar-bottom': '95%',
+				'--ui-radar-width': '14%',
+				'--ui-radar-height': '18%',
+			};
+		}
+		return {
+			'--ui-radar-left': `${layout.left * 100}%`,
+			'--ui-radar-top': `${layout.top * 100}%`,
+			'--ui-radar-right': `${layout.right * 100}%`,
+			'--ui-radar-bottom': `${layout.bottom * 100}%`,
+			'--ui-radar-width': `${layout.width * 100}%`,
+			'--ui-radar-height': `${layout.height * 100}%`,
+		};
+	}
 }
 
 /** Відокремлює відображення HUD від сторонніх оновлень стану застосунку. */

@@ -174,6 +174,10 @@ export class ChatHistory {
 		return this.items;
 	}
 
+	getByRequestId(requestId: string): ChatHistoryItem | undefined {
+		return this.byRequestId.get(requestId);
+	}
+
 	getByKey(uiKey: string): ChatHistoryItem | undefined {
 		return this.byUiKey.get(uiKey);
 	}

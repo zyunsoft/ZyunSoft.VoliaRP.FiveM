@@ -85,17 +85,25 @@
 	"keyBindings": [
 		{
 			"command": "volia_chat",
-			"label": "Відкрити чат",
+			"label": "Вiдкрити чат",
 			"key": "Y",
 			"overlay": "chat-composer",
 			"screen": "game"
 		},
 		{
 			"command": "volia_game_menu",
-			"label": "Відкрити OOC меню",
+			"label": "Вiдкрити OOC меню",
 			"key": "F1",
 			"overlay": "game-menu",
 			"screen": "game"
+		},
+		{
+			"command": "volia_map_mode",
+			"label": "Перемкнути режим мапи",
+			"key": "z",
+			"screen": "game",
+			"event": "volia:map:cycle-display-mode",
+			"blockedControl": 20
 		}
 	],
 	"transport": {

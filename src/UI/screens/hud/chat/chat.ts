@@ -376,7 +376,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			refreshWindow(true);
 		},
 		isAcceptedRequest(requestId) {
-			return history.getByKey(`chat:${requestId}`)?.delivery === 'accepted';
+			return history.getByRequestId(requestId)?.delivery === 'accepted';
 		},
 		accept(message, requestId, characterId, serverSessionId) {
 			if (
@@ -387,7 +387,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			)
 				return false;
 			applyMessages([message], requestId);
-			const accepted = history.getByKey(`chat:${requestId}`);
+			const accepted = history.getByRequestId(requestId);
 			return accepted?.delivery === 'accepted' && accepted.messageId === message.messageId;
 		},
 		receive(payload) {

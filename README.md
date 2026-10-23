@@ -11,6 +11,12 @@ txAdmin, база гравців і журнали не залежать від 
 вкажіть `/txData/server` у полі **Data Location**, щоб використовувати наявні
 ресурси та `server.cfg`.
 
+Для голосової системи FiveM Enhanced додайте до `server.cfg` після мережевих
+endpoint і перед `ensure volia` рядок `exec resources/volia/voice.cfg`.
+Спільна конфігурація вмикає голосовий чат і вбудований голосовий сервер.
+Після її зміни потрібен повний перезапуск FXServer через txAdmin.
+Команда `restart volia` не перечитує `server.cfg`.
+
 ## Розробка Client UI
 
 Production-режим використовує зібрані файли ресурсу: `ui/index.html`.

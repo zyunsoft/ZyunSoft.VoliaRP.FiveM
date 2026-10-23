@@ -34,7 +34,12 @@ assert.deepEqual(
 	files(`${root}/client`).filter((file) => /RegisterKeyMapping\(/.test(fs.readFileSync(file, 'utf8'))),
 	[`${root}/client/core/ui/key-bindings.lua`],
 );
-for (const binding of contracts.keyBindings) assert(Object.hasOwn(contracts.screens, binding.screen));
+for (const binding of contracts.keyBindings) {
+	assert(Object.hasOwn(contracts.screens, binding.screen));
+	assert.equal(typeof binding.key, 'string');
+	assert(binding.overlay !== undefined || typeof binding.event === 'string', `Missing action for ${binding.command}`);
+	if (binding.blockedControl !== undefined) assert(Number.isInteger(binding.blockedControl));
+}
 console.log('PASS: screen contracts, callback coverage, transport boundaries and binding ownership');
 const overlays = new Set();
 for (const file of files('src/UI')) {
@@ -43,7 +48,9 @@ for (const file of files('src/UI')) {
 	for (const [, endpoint] of source.matchAll(/(?:post|postNui)(?:<[^>]+>)?\(['"]([^'"]+)['"]/g))
 		assert(contracts.callbacks.includes(endpoint), `${file}: unknown callback ${endpoint}`);
 }
-for (const binding of contracts.keyBindings) assert(overlays.has(binding.overlay), `Missing overlay for ${binding.command}`);
+for (const binding of contracts.keyBindings) {
+	if (binding.overlay !== undefined) assert(overlays.has(binding.overlay), `Missing overlay for ${binding.command}`);
+}
 const manifest = fs.readFileSync(`${root}/fxmanifest.lua`, 'utf8');
 for (const [, file] of manifest.matchAll(/['"]((?:shared|client|server)\/[^'"]+)['"]/g)) {
 	if (!file.includes('*')) assert(fs.existsSync(`${root}/${file}`), `Manifest references missing file ${file}`);
@@ -57,11 +64,19 @@ for (const [before, after] of [
 	['server/core/player/state.lua', 'server/core/player/character-visual-state.lua'],
 	['server/features/player/connection.lua', 'server/features/player/character-selection.lua'],
 	['server/features/player/character-selection.lua', 'server/features/player/session.lua'],
+	['server/core/ui/screens.lua', 'server/features/player/voice.lua'],
+	['server/features/player/session.lua', 'server/features/player/voice.lua'],
 	['client/features/player/spawn.lua', 'client/features/player/character-appearance.lua'],
 	['client/features/player/user-settings.lua', 'client/features/synchronization/air-alert.lua'],
+	['client/features/player/hud.lua', 'client/features/player/voice-status.lua'],
 ])
 	assert(manifest.indexOf(before) < manifest.indexOf(after), `${before} must load before ${after}`);
 console.log('PASS: overlay bindings, callback callers and manifest dependencies');
+
+const voiceConfig = fs.readFileSync(`${root}/voice.cfg`, 'utf8');
+assert.match(voiceConfig, /^\s*set\s+sv_voiceChat\s+true\s*$/m, 'Для індикатора голосу потрібно ввімкнути голосовий чат FiveM Enhanced');
+assert.match(voiceConfig, /^\s*voice_internal\s*$/m, 'Потрібно запустити вбудований голосовий сервер FiveM Enhanced');
+console.log('Успішно: запуск голосового сервера Enhanced і порядок підключення індикатора');
 
 const serverOperations = new Set();
 const clientOperations = new Set();

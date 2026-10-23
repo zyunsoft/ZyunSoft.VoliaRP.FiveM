@@ -15,6 +15,7 @@ import { photoStudioModule } from './screens/photo-studio/photo-studio';
 import { gameplayModule } from './screens/hud/hud';
 import { gameMenuModule } from './screens/hud/game-menu/game-menu';
 import { chatModule } from './screens/hud/chat/chat';
+import { mapStatusModule } from './screens/hud/map-status/map-status';
 
 Alpine.plugin(mask);
 
@@ -22,6 +23,7 @@ const application = new UiApplication([
 	gameplayModule,
 	gameMenuModule,
 	chatModule,
+	mapStatusModule,
 	characterSelectionModule,
 	characterCreationModule,
 	photoStudioModule,

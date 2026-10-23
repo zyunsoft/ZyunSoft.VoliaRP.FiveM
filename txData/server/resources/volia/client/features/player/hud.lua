@@ -5,6 +5,7 @@ local weatherStateKey = Volia.World.Weather.StateKey
 local onlineCountStateKey = Volia.World.OnlineCount.StateKey
 local airAlertDomain = Volia.World.AirAlert
 local lastPayload
+local voiceActive = false
 
 local weatherLabels = {
 	CLEAR = 'Ясно',
@@ -49,6 +50,7 @@ local alertPresentations = {
 
 local weekdayLabels = { 'Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб' }
 local weekdayOffsets = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
+local radarLayout
 
 local function getWeekdayLabel(year, month, day)
 	local adjustedYear = month < 3 and year - 1 or year
@@ -114,6 +116,8 @@ local function getPresentationState()
 			) or nil,
 		} or nil,
 		airAlert = alert,
+		radarLayout = radarLayout,
+		voiceActive = voiceActive,
 	}
 end
 
@@ -129,11 +133,41 @@ local function syncHud(force)
 end
 
 AddEventHandler('volia:ui:ready', function()
+	TriggerEvent('volia:map:request-radar-layout')
+	syncHud(true)
+end)
+
+AddEventHandler('volia:map:radar-layout', function(layout)
+	if type(layout) ~= 'table' or type(layout.left) ~= 'number' or type(layout.top) ~= 'number'
+		or type(layout.right) ~= 'number' or type(layout.bottom) ~= 'number'
+		or type(layout.width) ~= 'number' or type(layout.height) ~= 'number'
+		or (layout.mode ~= 'normal' and layout.mode ~= 'expanded' and layout.mode ~= 'full') then
+		return
+	end
+
+	radarLayout = {
+		left = layout.left,
+		top = layout.top,
+		right = layout.right,
+		bottom = layout.bottom,
+		width = layout.width,
+		height = layout.height,
+		mode = layout.mode,
+	}
 	syncHud(true)
 end)
 
 AddEventHandler('volia:air-alert:selected-status:changed', function()
 	syncHud(true)
+end)
+
+AddEventHandler('volia:voice:status-changed', function(isVoiceActive)
+	if type(isVoiceActive) ~= 'boolean' or isVoiceActive == voiceActive then
+		return
+	end
+
+	voiceActive = isVoiceActive
+	syncHud(false)
 end)
 
 AddStateBagChangeHandler(weatherStateKey, 'global', function()

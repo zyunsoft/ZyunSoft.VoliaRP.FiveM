@@ -128,3 +128,17 @@ test('віртуальне вікно змінної висоти відпові
 	assert.equal(after.top, window.prefix(after.start));
 	assert.equal(after.bottom, window.totalHeight - window.prefix(after.end));
 });
+
+test('повтор після відмови підтверджується за новим requestId зі збереженням ключа рядка', () => {
+	const history = new ChatHistory();
+	const original = history.addOptimistic('first', 'ic', 'Повтор', '12:00:00');
+	history.setDelivery('first', 'failed');
+	const retry = history.addOptimistic('retry', 'ic', 'Повтор', '12:00:01');
+	assert.equal(retry.uiKey, original.uiKey);
+	assert.equal(history.getByRequestId('first'), undefined);
+	const canonical = message(1, { text: 'Повтор' });
+	history.upsert(canonical, 'retry');
+	assert.equal(history.getByRequestId('retry')?.delivery, 'accepted');
+	assert.equal(history.getByRequestId('retry')?.messageId, canonical.messageId);
+	assert.equal(history.length, 1);
+});

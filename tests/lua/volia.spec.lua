@@ -258,12 +258,21 @@ test('UI: сервер відхиляє невідомі екрани й реп�
 	}
 	r.load('server/core/ui/screens.lua')
 	local screens = r.env.Volia.UI.Screens
+	local notifications = 0
+	screens.onChange(function() error('Тестова помилка споживача') end)
+	screens.onChange(function(playerSource, screen)
+		assert(playerSource == 7 and screens.get(playerSource) == screen, 'Підписник має бачити зафіксований екран')
+		notifications = notifications + 1
+	end)
 	assert(not screens.set(7, 'unknown', {}))
+	assert(notifications == 0)
 	assert(screens.set(7, 'character-selection', { characters = {}, privateData = 'owner' }))
+	assert(notifications == 1, 'Зміна екрана має сповіщати сервер навіть без state bag callback')
 	assert(bag['volia:player:ui:screen'].data == nil and bag['volia:player:ui:screen'].id == 'character-selection')
 	assert(r.sent[1].player == 7 and r.sent[1].args[1].data.privateData == 'owner')
 	r.emit('volia:ui:screen:request', 7)
 	assert(r.sent[2].args[1] == screens.get(7))
+	assert(screens.set(7, nil) and notifications == 2)
 	r.emit('playerDropped', 7)
 	assert(screens.get(7) == nil)
 end)
@@ -302,8 +311,9 @@ test(
 	'Бінди: реєструються з контракту, доступні лише на призначеному екрані',
 	function()
 		local r = Runtime.new()
-		local commands, mappings, toggles = {}, {}, {}
-		local active = false
+		local commands, mappings, toggles, events, blocked = {}, {}, {}, {}, {}
+		local active, gameplayInputAvailable = false, false
+		local controlLoop
 		r.env.RegisterCommand = function(name, handler)
 			assert(commands[name] == nil)
 			commands[name] = handler
@@ -315,10 +325,22 @@ test(
 			isScreenActive = function()
 				return active
 			end,
+			isGameplayInputAvailable = function()
+				return gameplayInputAvailable
+			end,
 			toggleOverlay = function(id)
 				toggles[#toggles + 1] = id
 			end,
 		}
+		r.env.TriggerEvent = function(event)
+			events[#events + 1] = event
+		end
+		r.env.DisableControlAction = function(group, control, disabled)
+			blocked[#blocked + 1] = { group = group, control = control, disabled = disabled }
+		end
+		r.env.CreateThread = function(callback)
+			controlLoop = callback
+		end
 		r.load('client/core/ui/key-bindings.lua')
 		commands.volia_chat()
 		assert(#toggles == 0)
@@ -327,6 +349,14 @@ test(
 		commands.volia_game_menu()
 		assert(mappings.volia_chat == 'Y' and mappings.volia_game_menu == 'F1')
 		assert(toggles[1] == 'chat-composer' and toggles[2] == 'game-menu')
+		commands.volia_map_mode()
+		assert(#events == 0, 'Режим мапи недоступний, доки гра не активна')
+		gameplayInputAvailable = true
+		commands.volia_map_mode()
+		assert(mappings.volia_map_mode == 'z')
+		assert(events[1] == 'volia:map:cycle-display-mode')
+		r.call(controlLoop)
+		assert(#blocked == 1 and blocked[1].control == 20 and blocked[1].disabled)
 	end
 )
 print(('Успішно: %s перевірок'):format(count))

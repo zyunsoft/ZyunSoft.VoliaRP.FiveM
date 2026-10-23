@@ -23,7 +23,7 @@ esac
   exit 1
 }
 
-temporary_path="$(mktemp)"
+temporary_path="$(mktemp "${manifest_path}.tmp.XXXXXX")"
 
 cleanup() {
   rm -f "${temporary_path}"
@@ -31,21 +31,24 @@ cleanup() {
 
 trap cleanup EXIT
 
+escaped_ui_page="$(printf '%s' "${ui_page}" | sed 's/[\\&@]/\\&/g')"
+
 sed -E \
   -e "s@^-- ui-mode: (dev|prod)\$@-- ui-mode: ${mode}@" \
-  -e "s@^ui_page '.*'\$@ui_page '${ui_page}'@" \
+  -e "s@^[[:space:]]*ui_page([[:space:]]+['\"].*['\"]|[[:space:]]*\\([[:space:]]*['\"].*['\"][[:space:]]*\\))[[:space:]]*\$@ui_page('${escaped_ui_page}')@" \
   "${manifest_path}" > "${temporary_path}"
 
-grep -qx -- "-- ui-mode: ${mode}" "${temporary_path}" || {
+grep -Fqx -- "-- ui-mode: ${mode}" "${temporary_path}" || {
   echo "Не знайдено маркер ui-mode у ${manifest_path}" >&2
   exit 1
 }
 
-grep -qx -- "ui_page '${ui_page}'" "${temporary_path}" || {
+grep -Fqx -- "ui_page('${ui_page}')" "${temporary_path}" || {
 	echo "Не вдалося встановити ui_page: ${ui_page}" >&2
 	exit 1
 }
 
+chmod --reference="${manifest_path}" "${temporary_path}"
 mv "${temporary_path}" "${manifest_path}"
 trap - EXIT
 

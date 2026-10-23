@@ -4,7 +4,22 @@ local Screens = {}
 Volia.UI.Screens = Screens
 local uiScreens = {}
 local revisions = {}
+local listeners = {}
 local stateKeys = { UI_SCREEN = 'player:ui:screen' }
+
+-- Серверні споживачі отримують уже зафіксований стан екрана.
+function Screens.onChange(handler)
+	listeners[#listeners + 1] = handler
+end
+
+local function notifyChanged(playerSource)
+	for _, handler in ipairs(listeners) do
+		local success, failure = pcall(handler, playerSource, uiScreens[playerSource])
+		if not success then
+			Volia.Logger.error(('Помилка обробника зміни екрана гравця %s: %s.'):format(tostring(playerSource), tostring(failure)))
+		end
+	end
+end
 
 function Screens.get(playerSource)
 	return uiScreens[playerSource]
@@ -39,6 +54,7 @@ function Screens.set(playerSource, screenId, data)
 		uiScreens[playerSource] = nil
 		revisions[playerSource] = (revisions[playerSource] or 0) + 1
 		TriggerClientEvent('volia:ui:screen:changed', playerSource, nil, revisions[playerSource])
+		notifyChanged(playerSource)
 		return true
 	end
 
@@ -74,6 +90,7 @@ function Screens.set(playerSource, screenId, data)
 	uiScreens[playerSource] = screen
 	revisions[playerSource] = (revisions[playerSource] or 0) + 1
 	TriggerClientEvent('volia:ui:screen:changed', playerSource, screen, revisions[playerSource])
+	notifyChanged(playerSource)
 	return true
 end
 

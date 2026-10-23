@@ -109,7 +109,25 @@ async function game(page: Page, waitForHud = true) {
 				setTimeout(() => {
 					window.postMessage({ type: 'ui:screen', payload: { id: 'game', data: {} }, visible: true, revision: 1 }, '*');
 					window.postMessage(
-						{ type: 'ui:hud', payload: { visible: true, time: '01:33', date: 'Чт 22.10.2026', playerId: 1, onlineCount: 2 } },
+						{
+							type: 'ui:hud',
+							payload: {
+								visible: true,
+								time: '01:33',
+								date: 'Чт 22.10.2026',
+								playerId: 1,
+								onlineCount: 2,
+								radarLayout: {
+									left: 0.05,
+									top: 0.774,
+									right: 0.191,
+									bottom: 0.95,
+									width: 0.141,
+									height: 0.176,
+									mode: 'normal',
+								},
+							},
+						},
 						'*',
 					);
 					window.postMessage(
@@ -137,6 +155,140 @@ const sendChat = (page: Page, value: unknown) =>
 		serverSessionId: 'test-session',
 		...(Array.isArray(value) ? { history: true, messages: value } : { message: value }),
 	});
+
+test('показники води, їжі, голосу й рації тримаються біля радара на різних співвідношеннях сторін', async ({ page }) => {
+	await game(page);
+	const rail = page.locator('[data-hud-region="radar-right"]');
+	await expect(rail).toBeVisible();
+	await expect(rail).toContainText('--%');
+	const needsGroup = rail.locator('[role="group"][aria-label="Вода та їжа"]');
+	const communicationGroup = rail.locator('[role="group"][aria-label="Голосовий чат і рація"]');
+	await expect(needsGroup).toHaveCount(1);
+	await expect(communicationGroup).toHaveCount(1);
+	await expect(needsGroup.locator(':scope > div')).toHaveCount(2);
+	await expect(communicationGroup.locator(':scope > div')).toHaveCount(2);
+	await expect(needsGroup.locator(':scope > div').nth(0)).toHaveAttribute('aria-label', 'Вода: дані поки недоступні');
+	await expect(needsGroup.locator(':scope > div').nth(1)).toHaveAttribute('aria-label', 'Їжа: дані поки недоступні');
+	const voiceStatus = communicationGroup.locator(':scope > div').nth(0);
+	const radioStatus = communicationGroup.locator(':scope > div').nth(1);
+	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий чат неактивний: мікрофон не передає звук');
+	await expect(voiceStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic-off');
+	await expect(radioStatus).toHaveAttribute('aria-label', 'Рація: функція ще не доступна');
+	await expect(radioStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:radio-tower');
+	const panelAppearance = await rail.evaluate((element) => {
+		const groups = Array.from(element.querySelectorAll<HTMLElement>('[role="group"]'));
+		return {
+			groups: groups.map((group) => ({
+				colors: Array.from(group.children).map((section) => getComputedStyle(section).backgroundColor),
+				borderWidth: getComputedStyle(group).borderTopWidth,
+				shadow: getComputedStyle(group).boxShadow,
+				bounds: group.getBoundingClientRect().toJSON(),
+			})),
+			bounds: element.getBoundingClientRect().toJSON(),
+		};
+	});
+	expect(panelAppearance.groups).toHaveLength(2);
+	expect(new Set(panelAppearance.groups[0].colors).size).toBe(2);
+	expect(new Set(panelAppearance.groups[1].colors).size).toBe(2);
+	for (const group of panelAppearance.groups) {
+		expect(group.borderWidth).toBe('0px');
+		expect(group.shadow).not.toBe('none');
+		expect(group.bounds.width).toBeLessThanOrEqual(56);
+	}
+	expect(panelAppearance.bounds.height).toBeGreaterThanOrEqual(200);
+	const inactiveVoiceColor = await voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor);
+	await send(page, 'ui:hud', { visible: true, time: '01:33', playerId: 1, onlineCount: 2, radarLayout: null, voiceActive: true });
+	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий чат активний: мікрофон передає звук');
+	await expect(voiceStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic');
+	const activeVoiceColor = await voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor);
+	expect(activeVoiceColor).not.toBe(inactiveVoiceColor);
+	await expect(rail).toBeVisible();
+	await expect(rail).toContainText('--%');
+	const fallbackPosition = await rail.evaluate((element) => element.getBoundingClientRect().toJSON());
+	expect(fallbackPosition.left).toBeGreaterThan(0);
+	expect(fallbackPosition.top).toBeGreaterThan(0);
+	await send(page, 'ui:hud', {
+		visible: true,
+		time: '01:33',
+		playerId: 1,
+		onlineCount: 2,
+		radarLayout: {
+			left: 0.05,
+			top: 0.774,
+			right: 0.191,
+			bottom: 0.95,
+			width: 0.141,
+			height: 0.176,
+			mode: 'normal',
+		},
+	});
+
+	const gapAtViewport = async (radarRight: number) =>
+		page.evaluate((right) => {
+			const bounds = document.querySelector<HTMLElement>('[data-hud-region="radar-right"]')!.getBoundingClientRect();
+			return bounds.left - right * window.innerWidth;
+		}, radarRight);
+
+	expect(await gapAtViewport(0.191)).toBeGreaterThan(0);
+	await page.setViewportSize({ width: 1280, height: 720 });
+	const shortViewportBottom = await rail.evaluate((element) => element.getBoundingClientRect().bottom);
+	expect(shortViewportBottom).toBeLessThanOrEqual(720);
+	await page.setViewportSize({ width: 2560, height: 1080 });
+	await send(page, 'ui:hud', {
+		visible: true,
+		time: '01:33',
+		playerId: 1,
+		onlineCount: 2,
+		radarLayout: {
+			left: 0.05,
+			top: 0.774,
+			right: 0.155,
+			bottom: 0.95,
+			width: 0.105,
+			height: 0.176,
+			mode: 'normal',
+		},
+	});
+	const panelBottom = await rail.evaluate((element) => element.getBoundingClientRect().bottom);
+	expect(panelBottom).toBeLessThanOrEqual(1080);
+	const wideGap = await gapAtViewport(0.155);
+	expect(wideGap).toBeGreaterThan(0);
+	expect(wideGap).toBeLessThan(24);
+	await page.setViewportSize({ width: 1280, height: 960 });
+	await send(page, 'ui:hud', {
+		visible: true,
+		time: '01:33',
+		playerId: 1,
+		onlineCount: 2,
+		radarLayout: {
+			left: 0.05,
+			top: 0.774,
+			right: 0.238,
+			bottom: 0.95,
+			width: 0.188,
+			height: 0.176,
+			mode: 'normal',
+		},
+	});
+	expect(await gapAtViewport(0.238)).toBeGreaterThan(0);
+
+	await send(page, 'ui:hud', {
+		visible: true,
+		time: '01:33',
+		playerId: 1,
+		onlineCount: 2,
+		radarLayout: {
+			left: 0.05,
+			top: 0.66,
+			right: 0.191,
+			bottom: 0.95,
+			width: 0.141,
+			height: 0.29,
+			mode: 'expanded',
+		},
+	});
+	await expect(rail).toBeHidden();
+});
 
 const manuallyScroll = (page: Page, key: 'Home' | 'PageUp' | 'End') =>
 	page.evaluate((scrollKey) => {
@@ -438,6 +590,13 @@ test('форма чату оформлює всі елементи темою т
 	await input.fill('Виправлений текст');
 	await expect(form).not.toHaveClass(/chat-composer--error/);
 	await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+	await input.fill('Повідомлення з помилкою');
+	await input.press('Enter');
+	const retriedRow = page.locator('[data-chat-history] .chat-message').filter({ hasText: 'Повідомлення з помилкою' });
+	await expect(retriedRow).toHaveCount(1);
+	await expect(retriedRow).toHaveAttribute('data-delivery', 'accepted');
+	await expect(input).toHaveValue('');
+	await expect(form).not.toHaveAttribute('aria-busy', 'true');
 
 	const history = page.locator('[data-chat-history]');
 	const uncertainText = 'Невідоме повідомлення';

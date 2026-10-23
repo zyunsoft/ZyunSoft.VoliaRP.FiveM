@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { UiScreenManager } from '../../src/UI/core/ui-screen-manager';
 import { UiOverlayManager } from '../../src/UI/core/ui-overlay-manager';
 import { UiHudComponentManager } from '../../src/UI/core/ui-hud-component-manager';
+import { UiHudManager } from '../../src/UI/core/ui-hud-manager';
 import { UiModuleScope } from '../../src/UI/core/ui-module-scope';
 import { NuiBridge } from '../../src/UI/core/nui-bridge';
 import { UiConfirmationManager } from '../../src/UI/core/ui-confirmation-manager';
@@ -79,16 +80,35 @@ test('HUD components have deterministic order and independent registration clean
 	const remove = hud.register({ id: 'chat', region: 'top-left', order: 2, template: '' });
 	hud.register({ id: 'another', region: 'top-left', order: 1, template: '' });
 	hud.register({ id: 'bottom', region: 'bottom-left', order: 3, template: '' });
+	hud.register({ id: 'needs', region: 'radar-right', order: 1, template: '' });
 	assert.deepEqual(
 		hud.snapshot().map((value) => value.id),
-		['another', 'chat', 'bottom'],
+		['another', 'needs', 'chat', 'bottom'],
 	);
 	remove();
 	remove();
 	assert.deepEqual(
 		hud.snapshot().map((value) => value.id),
-		['another', 'bottom'],
+		['another', 'needs', 'bottom'],
 	);
+});
+test('HUD accepts radar bounds and rejects invalid layout data', () => {
+	const hud = new UiHudManager();
+	hud.update({
+		visible: true,
+		radarLayout: {
+			left: 0.05,
+			top: 0.774,
+			right: 0.191,
+			bottom: 0.95,
+			width: 0.141,
+			height: 0.176,
+			mode: 'normal',
+		},
+	});
+	assert.equal(hud.snapshot().radarLayout?.right, 0.191);
+	hud.update({ visible: true, radarLayout: { left: -1, mode: 'normal' } });
+	assert.equal(hud.snapshot().radarLayout, null);
 });
 test('module disposal aborts work and tears resources down once in reverse order', () => {
 	const scope = new UiModuleScope();

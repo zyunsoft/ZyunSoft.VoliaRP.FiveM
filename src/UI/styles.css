@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source './screens/hud/map-status/map-status.njk';
 
 @source './**/*.{html,njk,ts}';
 
@@ -227,6 +228,14 @@ body {
 	top: 50%;
 	left: 50%;
 	transform: translate(-50%, -50%);
+}
+.ui-hud-region[data-hud-region='radar-right'] {
+	position: fixed;
+	top: max(0.5rem, min(var(--ui-radar-top, 77%), calc(100vh - 14rem - 0.5rem)));
+	left: calc(var(--ui-radar-right, 19%) + clamp(0.5rem, 0.8vw, 0.875rem));
+	width: clamp(3rem, 3.2vw, 3.5rem);
+	max-width: calc(100vw - var(--ui-radar-right, 19%) - 1rem);
+	z-index: 10;
 }
 @media (max-width: 640px) {
 	.ui-hud-region {

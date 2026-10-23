@@ -92,6 +92,7 @@ export class UiRuntime {
 		// Preview uses the same binding definitions; FiveM owns bindings inside the game.
 		if (!bridge.isGame) {
 			for (const binding of uiContracts.keyBindings) {
+				if (binding.overlay === undefined) continue;
 				this.scope.own(
 					application.keyboard.subscribe(binding.key, () => application.overlays.toggle(binding.overlay), {
 						when: () =>
@@ -101,7 +102,18 @@ export class UiRuntime {
 				);
 			}
 			application.screens.applyServerState({ id: 'game', data: {} });
-			application.hud.update({ visible: true });
+			application.hud.update({
+				visible: true,
+				radarLayout: {
+					left: 0.05,
+					top: 0.774,
+					right: 0.191,
+					bottom: 0.95,
+					width: 0.141,
+					height: 0.176,
+					mode: 'normal',
+				},
+			});
 		}
 		const persistentHeader = host.querySelector<HTMLElement>('#persistent-hud-layer section');
 		if (persistentHeader !== null) {

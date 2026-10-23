@@ -1,0 +1,64 @@
+<aside
+	class='flex flex-col gap-1.5'
+	x-show="!hud.radarLayout || hud.radarLayout.mode === 'normal'"
+	x-cloak
+	aria-label='Показники персонажа'
+>
+	<div class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40' role='group' aria-label='Вода та їжа'>
+		<div
+			class='flex min-h-[3.75rem] w-full flex-col items-center justify-center gap-0.5 bg-sky-700/90 px-1.5 py-1.5 text-white'
+			aria-label='Вода: дані поки недоступні'
+			role='img'
+			title='Вода: дані поки недоступні'
+		>
+			<iconify-icon class='text-white' icon='lucide:droplet' width='23' height='23' aria-hidden='true'></iconify-icon>
+			<span class='font-display text-base font-extrabold leading-none tabular-nums text-white'>--%</span>
+		</div>
+		<div
+			class='
+				flex
+				min-h-[3.75rem]
+				w-full
+				flex-col
+				items-center
+				justify-center
+				gap-0.5
+				bg-yellow-700/90
+				px-1.5
+				py-1.5
+				text-white
+			'
+			aria-label='Їжа: дані поки недоступні'
+			role='img'
+			title='Їжа: дані поки недоступні'
+		>
+			<iconify-icon class='text-white' icon='lucide:utensils' width='23' height='23' aria-hidden='true'></iconify-icon>
+			<span class='font-display text-base font-extrabold leading-none tabular-nums text-white'>--%</span>
+		</div>
+	</div>
+	<div class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40' role='group' aria-label='Голосовий чат і рація'>
+		<div
+			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-1 text-white'
+			:class="hud.voiceActive ? 'bg-emerald-700/90' : 'bg-slate-700/90'"
+			:aria-label="hud.voiceActive ? 'Голосовий чат активний: мікрофон передає звук' : 'Голосовий чат неактивний: мікрофон не передає звук'"
+			role='img'
+			:title="hud.voiceActive ? 'Голосовий чат активний: мікрофон передає звук' : 'Голосовий чат неактивний: мікрофон не передає звук'"
+		>
+			<iconify-icon
+				class='text-white'
+				:icon="hud.voiceActive ? 'lucide:mic' : 'lucide:mic-off'"
+				width='21'
+				height='21'
+				aria-hidden='true'
+			></iconify-icon>
+		</div>
+		<div
+			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 bg-slate-600/90 px-1 py-1 text-white/80'
+			aria-label='Рація: функція ще не доступна'
+			role='img'
+			title='Рація: функція ще не доступна'
+		>
+			<iconify-icon class='text-white/80' icon='lucide:radio-tower' width='21' height='21' aria-hidden='true'></iconify-icon>
+		</div>
+	</div>
+</aside>

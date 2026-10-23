@@ -154,6 +154,16 @@ assert(
 )
 failActivation = false
 open('game')
+assert(UI.isGameplayInputAvailable(), 'Ігрове керування доступне лише на активному екрані гри')
+local interaction = UI.Contracts.callbacks and r.callbacks['ui-interaction-state']
+interaction({ sessionId = 'page-test', focus = true }, function(result)
+	assert(result.ok)
+end)
+assert(not UI.isGameplayInputAvailable(), 'Ігрове керування вимкнене, коли NUI має фокус')
+interaction({ sessionId = 'page-test', focus = false }, function(result)
+	assert(result.ok)
+end)
+assert(UI.isGameplayInputAvailable())
 local setInvincible = e.SetPlayerInvincible
 local firstNative = true
 e.SetPlayerInvincible = function(player, value)

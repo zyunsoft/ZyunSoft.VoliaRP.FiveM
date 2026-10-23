@@ -8,6 +8,19 @@ Map.Kind = {
 	RADAR = 'radar',
 }
 
+Map.DisplayMode = {
+	NORMAL = 'normal',
+	EXPANDED = 'expanded',
+	FULL = 'full',
+}
+
+local displayModes = {
+	{ id = Map.DisplayMode.NORMAL, expanded = false, fullMap = false },
+	{ id = Map.DisplayMode.EXPANDED, expanded = true, fullMap = false },
+	{ id = Map.DisplayMode.FULL, expanded = true, fullMap = true },
+}
+local activeDisplayModeIndex = 1
+
 local profiles = {}
 local profileOrder = {}
 local activeProfile
@@ -17,6 +30,74 @@ local running = true
 
 local profileCheckIntervalMilliseconds = 500
 local inactiveRadarWaitMilliseconds = 250
+local radarLayoutCheckIntervalMilliseconds = 500
+
+function Map.calculateRadarLayout(screenWidth, screenHeight, safeZone, mode)
+	local function isFinite(value)
+		return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
+	end
+	if not isFinite(screenWidth) or not isFinite(screenHeight) or screenWidth <= 0 or screenHeight <= 0 then
+		return nil
+	end
+	if not isFinite(safeZone) then
+		return nil
+	end
+
+	local aspectRatio = screenWidth / screenHeight
+	local inset = math.max(0, math.min((1 - safeZone) / 2, 0.05))
+	local width = 1 / (4 * aspectRatio)
+	local height = 1 / 5.674
+	local left = inset
+	local bottom = 1 - inset
+	local top = bottom - height
+	local right = left + width
+
+	return {
+		left = left,
+		top = top,
+		right = right,
+		bottom = bottom,
+		width = width,
+		height = height,
+		mode = (mode == Map.DisplayMode.NORMAL or mode == Map.DisplayMode.EXPANDED or mode == Map.DisplayMode.FULL)
+				and mode
+			or Map.DisplayMode.NORMAL,
+	}
+end
+
+function Map.getRadarLayout()
+	if type(GetActiveScreenResolution) ~= 'function' or type(GetSafeZoneSize) ~= 'function' then
+		return nil
+	end
+
+	local screenWidth, screenHeight = GetActiveScreenResolution()
+	return Map.calculateRadarLayout(screenWidth, screenHeight, GetSafeZoneSize(), Map.getDisplayMode())
+end
+
+local function publishRadarLayout()
+	local layout = Map.getRadarLayout()
+	if layout ~= nil and type(TriggerEvent) == 'function' then
+		TriggerEvent('volia:map:radar-layout', layout)
+	end
+end
+
+AddEventHandler('volia:map:request-radar-layout', publishRadarLayout)
+
+function Map.getDisplayMode()
+	return displayModes[activeDisplayModeIndex].id
+end
+
+function Map.cycleDisplayMode()
+	activeDisplayModeIndex = activeDisplayModeIndex % #displayModes + 1
+	local mode = displayModes[activeDisplayModeIndex]
+	SetBigmapActive(mode.expanded, mode.fullMap)
+	publishRadarLayout()
+	return mode.id
+end
+
+AddEventHandler('volia:map:cycle-display-mode', function()
+	Map.cycleDisplayMode()
+end)
 
 local function normalizeRadius(value, fallback)
 	local radius = tonumber(value)
@@ -267,6 +348,27 @@ CreateThread(function()
 	end
 end)
 
+CreateThread(function()
+	local lastLayout
+	while running do
+		local layout = Map.getRadarLayout()
+		if layout ~= nil then
+			local signature = ('%.5f:%.5f:%.5f:%.5f:%s'):format(
+				layout.left,
+				layout.top,
+				layout.right,
+				layout.bottom,
+				layout.mode
+			)
+			if signature ~= lastLayout then
+				lastLayout = signature
+				TriggerEvent('volia:map:radar-layout', layout)
+			end
+		end
+		Wait(radarLayoutCheckIntervalMilliseconds)
+	end
+end)
+
 AddEventHandler('onClientResourceStop', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then
 		return
@@ -275,5 +377,6 @@ AddEventHandler('onClientResourceStop', function(resourceName)
 	running = false
 	activeProfile = nil
 	activeZoom = 0
+	SetBigmapActive(false, false)
 	SetUseIslandMap(false)
 end)

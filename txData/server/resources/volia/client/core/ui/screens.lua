@@ -103,6 +103,14 @@ function Volia.UI.isScreenActive(screenId)
 	return type(currentScreen) == 'table' and currentScreen.id == screenId
 end
 
+function Volia.UI.isGameplayInputAvailable()
+	return Volia.UI.isScreenActive('game')
+		and not uiHasFocus
+		and not recoveryFocus
+		and not pauseMenuActive
+		and (currentScreenDefinition == nil or currentScreenDefinition.focus ~= true)
+end
+
 function Volia.UI.toggleOverlay(overlayId)
 	if type(overlayId) ~= 'string' or overlayId:match('%S') == nil then
 		Volia.Logger.error(('Некоректний ідентифікатор оверлею NUI: %s.'):format(tostring(overlayId)))
