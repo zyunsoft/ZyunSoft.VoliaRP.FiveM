@@ -1,6 +1,7 @@
 <div class='absolute inset-0 z-10 pointer-events-none'>
 	<section
 		class='
+			ui-persistent-header
 			absolute
 			right-[var(--ui-hud-edge-inset)]
 			top-[var(--ui-hud-edge-inset)]
@@ -28,12 +29,12 @@
 			></iconify-icon>
 			<div class='grid gap-1'>
 				<strong
-					class='font-display text-[42px] font-extrabold leading-none tracking-wide'
+					class='font-display text-[length:var(--ui-text-primary)] font-extrabold leading-none tracking-wide'
 					:class="hud.airAlert?.status === 'RED' ? 'text-red-200' : hud.airAlert?.status === 'YELLOW' ? 'text-amber-100' : 'text-emerald-200'"
 					x-text='hud.airAlert?.title'
 				></strong>
 				<span
-					class='text-lg font-bold leading-none text-white/85'
+					class='text-[length:var(--ui-text-secondary)] font-bold leading-none text-white/85'
 					:class="hud.airAlert?.status === 'RED' ? 'text-red-200' : hud.airAlert?.status === 'YELLOW' ? 'text-amber-100' : 'text-emerald-200'"
 					x-text='hud.airAlert?.subtitle'
 				></span>
@@ -51,14 +52,21 @@
 			<div class='grid h-16 shrink-0 content-center justify-items-center gap-1.5'>
 				<div class='flex items-center gap-2'>
 					<iconify-icon class='text-white/85' icon='lucide:clock' width='27' height='27' aria-hidden='true'></iconify-icon>
-					<time class='font-display text-[42px] font-bold leading-none tracking-wide text-white tabular-nums' x-text='hud.time'></time>
+					<time
+						class='font-display text-[length:var(--ui-text-primary)] font-bold leading-none tracking-wide text-white tabular-nums'
+						x-text='hud.time'
+					></time>
 				</div>
-				<time class='text-lg font-bold leading-none tracking-wide text-white/90' x-show='hud.date' x-text='hud.date'></time>
+				<time
+					class='text-[length:var(--ui-text-secondary)] font-bold leading-none tracking-wide text-white/90'
+					x-show='hud.date'
+					x-text='hud.date'
+				></time>
 			</div>
 
 			<span class='h-10 w-px bg-white/35' aria-hidden='true'></span>
 
-			<div class='grid shrink-0 justify-items-end gap-1.5'>
+			<div class='grid shrink-0 justify-items-center gap-1.5'>
 				<div class='ui-hud-primary gap-1.5'>
 					<span class='text-volia'>VOLIA</span>
 					<span class='text-white'>RP</span>

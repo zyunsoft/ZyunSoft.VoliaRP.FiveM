@@ -1,0 +1,51 @@
+<aside
+	class='
+		ui-hud-glass-panel
+		ui-address-panel
+		flex
+		w-max
+		shrink-0
+		items-center
+		gap-3
+		rounded-xl
+		border
+		pl-3
+		pr-5
+		py-2
+		text-slate-50
+		transition-colors
+		duration-200
+	'
+	x-data='addressTicker'
+	x-init='mount($el)'
+	role='group'
+	aria-label='Поточна адреса'
+	:data-zone='hud.zone.type'
+	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
+>
+	<iconify-icon
+		class='ui-address-icon shrink-0 text-slate-300'
+		icon='lucide:map-pin'
+		width='1em'
+		height='1em'
+		aria-hidden='true'
+	></iconify-icon>
+	<div class='flex min-w-0 flex-1 flex-col gap-0.5'>
+		<div class='overflow-hidden'>
+			<strong
+				class='block w-max whitespace-nowrap font-display text-[length:var(--ui-text-primary)] font-bold leading-none tracking-wide'
+				data-address-ticker
+				:title='hud.address.district'
+				x-text='hud.address.district'
+			></strong>
+		</div>
+		<div class='overflow-hidden'>
+			<span
+				class='block w-max whitespace-nowrap text-[length:var(--ui-text-secondary)] font-bold leading-none tracking-wide text-slate-200/85'
+				data-address-ticker
+				:title='hud.address.crossing ? `${hud.address.street} / ${hud.address.crossing}` : hud.address.street'
+				x-text='hud.address.crossing ? `${hud.address.street} / ${hud.address.crossing}` : hud.address.street'
+			></span>
+		</div>
+	</div>
+</aside>

@@ -411,6 +411,7 @@ for name, value in pairs(appearanceOverrides) do
 	Volia.Player.Appearance[name] = value
 end
 dofile(root .. 'client/features/player/spawn.lua')
+dofile(root .. 'client/core/player/protection.lua')
 dofile(root .. 'client/features/player/character-appearance.lua')
 RegisterNUICallback = noop
 dofile('tools/tests/ui-contracts.lua')(_G)

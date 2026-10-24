@@ -1,0 +1,23 @@
+<aside
+	class='ui-hud-glass-panel ui-compass rounded-xl border text-slate-200'
+	x-data='hudCompass'
+	x-init='mount($el)'
+	x-effect='setActive(gameplayHud && hud.visible && hudVisibility === "all")'
+	x-show='enabled'
+	role='group'
+	aria-label='Компас'
+	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
+>
+	<div class='ui-compass-viewport' aria-hidden='true'>
+		<div class='ui-compass-tape' data-compass-tape>
+			<template x-for='tick in ticks' :key='tick.degrees'>
+				<div class='ui-compass-tick' :class='{ "ui-compass-tick-major": tick.major }' :style='`left: ${(tick.degrees + 360) * 3}px`'>
+					<span x-text='tick.label'></span>
+					<i></i>
+				</div>
+			</template>
+		</div>
+	</div>
+	<span class='ui-compass-pointer' aria-hidden='true'></span>
+	<strong class='ui-compass-heading' data-compass-heading aria-label='Напрямок камери'>—</strong>
+</aside>

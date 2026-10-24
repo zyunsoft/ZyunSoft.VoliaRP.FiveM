@@ -2,11 +2,6 @@ local Runtime = dofile('tests/lua/runtime.lua')
 local runtime = Runtime.new()
 local env = runtime.env
 local voiceIsActive = false
-local commands = {}
-env.RegisterCommand = function(name, callback)
-	commands[name] = callback
-end
-
 env.Volia.World = {
 	Weather = { StateKey = 'weather' },
 	Time = { getCurrentDateTime = function() return nil end },
@@ -73,22 +68,17 @@ for _, sample in ipairs({
 	assert(latestVoiceState() == sample.expected, 'Числовий і логічний BOOL мають однаково керувати HUD')
 end
 
-env.NetworkIsLocalTalking = function() return true end
-env.IsControlPressed = function(_, control)
-	assert(control == 249)
-	return true
-end
-commands.volia_voice_debug()
-commands.volia_voice_debug()
-voiceIsActive = 1
-runtime.advance(10200)
-local logs = table.concat(runtime.logs, '\n')
-assert(logs:find('Діагностика голосу вже триває.', 1, true))
-assert(logs:find('NetworkIsPlayerTalking: number:1=', 1, true))
-assert(logs:find('NetworkIsLocalTalking: boolean:true=', 1, true))
-assert(logs:find('Стан для HUD: boolean:true=', 1, true))
-local completedLogCount = #runtime.logs
-runtime.advance(2000)
-assert(#runtime.logs == completedLogCount, 'Діагностика має завершуватися самостійно')
+local layout = {
+	left = 0.02, top = 0.5, right = 0.3, bottom = 0.98,
+	width = 0.28, height = 0.48, mode = 'expanded', visible = false,
+}
+env.TriggerEvent('volia:map:radar-layout', layout)
+local forwarded = runtime.sent[#runtime.sent].payload.radarLayout
+assert(forwarded.visible == false and forwarded.mode == 'expanded', 'Приховування радара доходить до NUI')
+assert(forwarded.left == layout.left and forwarded.right == layout.right and forwarded.bottom == layout.bottom,
+	'HUD передає центральну геометрію без власного перерахунку')
+layout.visible = true
+env.TriggerEvent('volia:map:radar-layout', layout)
+assert(runtime.sent[#runtime.sent].payload.radarLayout.visible, 'Повернення радара показує його компоненти')
 
-print('PASS: стан голосового чату надходить у HUD зі зміною передачі мікрофона')
+print('Успішно: стан мікрофона та центральна геометрія радара передаються до HUD')

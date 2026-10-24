@@ -15,6 +15,17 @@
 		"burst": 4,
 		"messagesPerSecond": 1
 	},
+	"rollback": {
+		"windowSeconds": 60,
+		"retentionSeconds": 180,
+		"maximumTrackedMessages": 50000,
+		"pendingEventTtlMs": 30000,
+		"maximumPendingEvents": 256,
+		"deliveryPolicies": ["global", "recipients", "disabled"],
+		"operation": "chat-rollback",
+		"event": "volia:chat:rolled-back",
+		"status": "rolledBack"
+	},
 	"try": { "successChance": 50 },
 	"serverSession": {
 		"event": "volia:chat:context"
@@ -42,8 +53,22 @@
 			"metadata"
 		],
 		"recipientAuthorSignature": ["playerId", "displayName"],
-		"recipientMessage": ["messageId", "sequence", "serverTime", "type", "text", "author", "metadata"],
+		"recipientMessage": [
+			"messageId",
+			"sequence",
+			"serverTime",
+			"type",
+			"text",
+			"author",
+			"metadata",
+			"canRollback",
+			"rollbackRemainingMs",
+			"rollbackStatus"
+		],
 		"recipientEnvelope": ["recipientCharacterId", "serverSessionId", "requestId", "message", "messages", "history"],
+		"rollbackRequest": ["messageId", "characterId", "serverSessionId"],
+		"rollbackAcknowledgement": ["ok", "requestId", "characterId", "serverSessionId", "messageId", "rolledBackAt"],
+		"rollbackEvent": ["messageId", "status", "rolledBackAt", "serverSessionId"],
 		"acknowledgement": [
 			"ok",
 			"requestId",
@@ -69,7 +94,11 @@
 			"metadata",
 			"delivery",
 			"optimistic",
-			"order"
+			"order",
+			"canRollback",
+			"rollbackDeadline",
+			"rollbackStatus",
+			"rolledBackAt"
 		],
 		"uiDeliveryStates": ["pending", "accepted", "failed", "unknown"]
 	},
@@ -89,11 +118,37 @@
 			"metadata"
 		],
 		"recipientAuthorSignature": ["playerId", "displayName"],
-		"recipientMessage": ["messageId", "sequence", "serverTime", "type", "text", "author"],
+		"recipientMessage": [
+			"messageId",
+			"sequence",
+			"serverTime",
+			"type",
+			"text",
+			"author",
+			"metadata",
+			"canRollback",
+			"rollbackRemainingMs",
+			"rollbackStatus"
+		],
 		"recipientEnvelope": ["recipientCharacterId", "serverSessionId"],
+		"rollbackRequest": ["messageId", "characterId", "serverSessionId"],
+		"rollbackAcknowledgement": ["ok", "requestId", "characterId", "serverSessionId", "messageId", "rolledBackAt"],
+		"rollbackEvent": ["messageId", "status", "rolledBackAt", "serverSessionId"],
 		"acknowledgementSuccess": ["ok", "requestId", "characterId", "serverSessionId", "message"],
 		"acknowledgementFailure": ["ok"],
-		"uiMessage": ["uiKey", "serverTime", "author", "text", "type", "delivery", "optimistic", "order"]
+		"uiMessage": [
+			"uiKey",
+			"serverTime",
+			"author",
+			"text",
+			"type",
+			"delivery",
+			"optimistic",
+			"order",
+			"canRollback",
+			"rollbackDeadline",
+			"rollbackStatus"
+		]
 	},
 	"types": [
 		{
@@ -108,7 +163,9 @@
 			"formatting": { "case": "preserve", "ending": "preserve" },
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "ic" }
+			"presentation": { "theme": "ic" },
+			"allowRollback": true,
+			"rollbackDelivery": "global"
 		},
 		{
 			"id": "me",
@@ -121,7 +178,9 @@
 			"formatting": { "case": "lower-first", "ending": "period" },
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "me" }
+			"presentation": { "theme": "me" },
+			"allowRollback": true,
+			"rollbackDelivery": "global"
 		},
 		{
 			"id": "do",
@@ -134,7 +193,9 @@
 			"formatting": { "case": "upper-first", "ending": "period" },
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "do" }
+			"presentation": { "theme": "do" },
+			"allowRollback": true,
+			"rollbackDelivery": "global"
 		},
 		{
 			"id": "try",
@@ -147,7 +208,9 @@
 			"formatting": { "case": "lower-first", "ending": "period" },
 			"serverProcessing": "try-outcome",
 			"metadata": { "result": ["success", "failure"] },
-			"presentation": { "theme": "try" }
+			"presentation": { "theme": "try" },
+			"allowRollback": true,
+			"rollbackDelivery": "global"
 		},
 		{
 			"id": "ooc",
@@ -160,7 +223,9 @@
 			"formatting": { "case": "preserve", "ending": "preserve" },
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "ooc" }
+			"presentation": { "theme": "ooc" },
+			"allowRollback": true,
+			"rollbackDelivery": "global"
 		},
 		{
 			"id": "system",
@@ -173,7 +238,9 @@
 			"formatting": { "case": "preserve", "ending": "preserve" },
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "system" }
+			"presentation": { "theme": "system" },
+			"allowRollback": false,
+			"rollbackDelivery": "disabled"
 		}
 	]
 }

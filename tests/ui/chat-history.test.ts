@@ -4,7 +4,9 @@ import {
 	ChatHistory,
 	ChatVirtualWindow,
 	isChatHistoryItem,
+	isChatRollbackEvent,
 	isSuccessfulChatAcknowledgement,
+	isSuccessfulChatRollbackAcknowledgement,
 	isRecipientChatMessage,
 	type RecipientChatMessage,
 } from '../../src/UI/screens/hud/chat/chat-history';
@@ -18,6 +20,9 @@ const message = (sequence: number, overrides: Partial<RecipientChatMessage> = {}
 	text: `Повідомлення ${sequence}`,
 	author: { playerId: 1, displayName: 'Ігор Буревій' },
 	metadata: {},
+	canRollback: false,
+	rollbackRemainingMs: 0,
+	rollbackStatus: 'active',
 	...overrides,
 });
 
@@ -31,6 +36,10 @@ test('перевірка вхідного повідомлення контро�
 	assert.equal(isRecipientChatMessage(message(1, { type: 'try', metadata: { result: 'success' } })), true);
 	assert.equal(isRecipientChatMessage(message(1, { type: 'try', metadata: { result: 'pending' as never } })), false);
 	assert.equal(isRecipientChatMessage(message(1, { type: 'try', metadata: {} })), false);
+	assert.equal(
+		isRecipientChatMessage(message(1, { canRollback: true, rollbackRemainingMs: chatContract.rollback.windowSeconds * 1000 + 1 })),
+		false,
+	);
 	assert.equal(isRecipientChatMessage(message(1, { type: 'system' })), true, 'Отримані серверні типи повідомлень можна відображати');
 });
 
@@ -66,6 +75,60 @@ test('підтвердження зберігає ключ інтерфейсу,
 	assert.equal(history.length, 1);
 });
 
+test('відкат зберігає запис і його порядок, а повторне підтвердження не повертає звичайний стан', () => {
+	const history = new ChatHistory();
+	const original = message(1, { canRollback: true, rollbackRemainingMs: chatContract.rollback.windowSeconds * 1000 });
+	const { item } = history.upsert(original, undefined, 10_000);
+	const stableKey = item.uiKey;
+	const stableSequence = item.sequence;
+	assert.equal(history.markRolledBack(original.messageId, 1_900_000_000_000), item);
+	assert.equal(item.rollbackStatus, 'rolledBack');
+	assert.equal(item.rolledBackAt, 1_900_000_000_000);
+	assert.equal(item.text, original.text);
+	assert.deepEqual(
+		history.all().map(({ uiKey, sequence }) => [uiKey, sequence]),
+		[[stableKey, stableSequence]],
+	);
+	assert.equal(history.markRolledBack(original.messageId, 1_900_000_000_000), item, 'Повторна подія не створює інший запис');
+	assert.equal(history.upsert(original).changed, false, 'Пізнє серверне підтвердження не скидає відкат і не перемальовує історію');
+	assert.equal(item.rollbackStatus, 'rolledBack');
+	assert.equal(item.rolledBackAt, 1_900_000_000_000);
+});
+
+test('відкат оновлює повідомлення поза видимим DOM-вікном у великій історії', () => {
+	const history = new ChatHistory(5000);
+	for (let sequence = 1; sequence <= 5000; sequence++) history.upsert(message(sequence));
+	const target = history.all()[0]!;
+	assert.equal(history.markRolledBack(target.messageId!, 1_900_000_000_000), target);
+	assert.equal(target.rollbackStatus, 'rolledBack');
+	assert.equal(history.all()[0]?.sequence, 1);
+	assert.equal(history.all().at(-1)?.sequence, 5000);
+});
+
+test('контракт події відкату відсікає зайві поля й застарілу сесію', () => {
+	const event = { messageId: 'session:1', status: 'rolledBack', rolledBackAt: 1_900_000_000_000, serverSessionId: 'session' };
+	assert.equal(isChatRollbackEvent(event, 'session'), true);
+	assert.equal(isChatRollbackEvent(event, 'old-session'), false);
+	assert.equal(isChatRollbackEvent({ ...event, text: 'секрет' }, 'session'), false);
+	assert.equal(isChatRollbackEvent({ ...event, status: 'active' }, 'session'), false);
+});
+
+test('успішне підтвердження відкату звіряє ідентифікатор операції та не приймає невідповідні дані', () => {
+	const acknowledgement = {
+		ok: true,
+		requestId: 'rollback-1',
+		characterId: 'character-1',
+		serverSessionId: 'session',
+		messageId: 'session:1',
+		rolledBackAt: 1_900_000_000_000,
+		operationId: 'rollback-1',
+	};
+	assert.equal(isSuccessfulChatRollbackAcknowledgement(acknowledgement), true);
+	assert.equal(isSuccessfulChatRollbackAcknowledgement({ ...acknowledgement, operationId: 'other' }), false);
+	assert.equal(isSuccessfulChatRollbackAcknowledgement({ ...acknowledgement, messageId: 'invalid id' }), false);
+	assert.equal(isSuccessfulChatRollbackAcknowledgement({ ...acknowledgement, extra: 'дані' }), false);
+});
+
 test('пізні повідомлення вставляються в серверному порядку зі збереженням ключів очікування інтерфейсу', () => {
 	const history = new ChatHistory(20);
 	history.upsert(message(2));
@@ -81,15 +144,17 @@ test('пізні повідомлення вставляються в серве
 	assert.equal(history.all()[2]?.delivery, 'accepted');
 });
 
-test('невдале надсилання можна повторити новим запитом без зміни локального ключа інтерфейсу', () => {
+test('відхилена спроба вилучається з історії та індексів перед повторним надсиланням', () => {
 	const history = new ChatHistory(10);
 	const item = history.addOptimistic('request-old', 'try', 'піднімає предмет.', '12:00:00');
-	assert.equal(history.setDelivery('request-old', 'unknown'), true);
 	assert.equal(history.setDelivery('request-old', 'failed'), true);
+	assert.equal(history.discardFailedOptimistic('request-old'), true);
+	assert.equal(history.length, 0);
+	assert.equal(history.getByKey(item.uiKey), undefined);
+	assert.equal(history.getByRequestId('request-old'), undefined);
 	const retry = history.addOptimistic('request-new', 'try', 'піднімає предмет.', '12:00:01');
-	assert.equal(retry, item);
 	assert.equal(retry.requestId, 'request-new');
-	assert.equal(retry.uiKey, 'chat:request-old');
+	assert.notEqual(retry.uiKey, item.uiKey);
 	assert.equal(retry.delivery, 'pending');
 });
 
@@ -129,12 +194,13 @@ test('віртуальне вікно змінної висоти відпові
 	assert.equal(after.bottom, window.totalHeight - window.prefix(after.end));
 });
 
-test('повтор після відмови підтверджується за новим requestId зі збереженням ключа рядка', () => {
+test('серверне підтвердження повторного надсилання створює лише канонічний рядок', () => {
 	const history = new ChatHistory();
 	const original = history.addOptimistic('first', 'ic', 'Повтор', '12:00:00');
 	history.setDelivery('first', 'failed');
+	assert.equal(history.discardFailedOptimistic('first'), true);
 	const retry = history.addOptimistic('retry', 'ic', 'Повтор', '12:00:01');
-	assert.equal(retry.uiKey, original.uiKey);
+	assert.notEqual(retry.uiKey, original.uiKey);
 	assert.equal(history.getByRequestId('first'), undefined);
 	const canonical = message(1, { text: 'Повтор' });
 	history.upsert(canonical, 'retry');

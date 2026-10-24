@@ -8,6 +8,9 @@ return function(env, id, definition)
 	env.PlayerId = env.PlayerId or function()
 		return 0
 	end
+	if not (env.Volia.Player and env.Volia.Player.Protection) then
+		assert(loadfile('txData/server/resources/volia/client/core/player/protection.lua', 't', env))()
+	end
 	assert(loadfile('txData/server/resources/volia/client/core/ui/page-scope.lua', 't', env))()
 	local options = {}
 	for key, value in pairs(env.Volia.UI.Contracts.screens[id]) do

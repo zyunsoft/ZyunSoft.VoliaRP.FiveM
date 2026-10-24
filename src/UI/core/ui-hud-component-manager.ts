@@ -1,4 +1,13 @@
-export const hudRegions = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center', 'radar-right'] as const;
+export const hudRegions = [
+	'top-center',
+	'top-left',
+	'top-right',
+	'bottom-left',
+	'bottom-right',
+	'center',
+	'radar-right',
+	'radar-top',
+] as const;
 export type UiHudRegion = (typeof hudRegions)[number];
 
 export interface UiHudComponentDefinition {

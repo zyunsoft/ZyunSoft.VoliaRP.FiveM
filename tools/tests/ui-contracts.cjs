@@ -3,6 +3,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = 'txData/server/resources/volia';
 const contracts = JSON.parse(fs.readFileSync(`${root}/shared/ui/contracts.json`, 'utf8'));
+const chatContract = JSON.parse(fs.readFileSync(`${root}/shared/player/chat-message-types.json`, 'utf8'));
+assert.equal(chatContract.rollback.windowSeconds, 60);
+assert(Object.hasOwn(contracts.operations, chatContract.rollback.operation));
+assert(contracts.callbacks.includes(chatContract.rollback.operation));
+assert(contracts.messages.includes('chat:message-rolled-back'));
+assert.deepEqual(chatContract.rollback.deliveryPolicies, ['global', 'recipients', 'disabled']);
+for (const type of chatContract.types.filter(({ source }) => source === 'player')) {
+	assert.equal(typeof type.allowRollback, 'boolean', `${type.id}: rollback policy required`);
+	assert(chatContract.rollback.deliveryPolicies.includes(type.rollbackDelivery), `${type.id}: rollback delivery policy required`);
+}
 const files = (directory) =>
 	fs
 		.readdirSync(directory, { recursive: true })

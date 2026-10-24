@@ -51,6 +51,8 @@ local alertPresentations = {
 local weekdayLabels = { 'Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб' }
 local weekdayOffsets = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
 local radarLayout
+local address
+local zone
 
 local function getWeekdayLabel(year, month, day)
 	local adjustedYear = month < 3 and year - 1 or year
@@ -117,6 +119,8 @@ local function getPresentationState()
 		} or nil,
 		airAlert = alert,
 		radarLayout = radarLayout,
+		address = address,
+		zone = zone,
 		voiceActive = voiceActive,
 	}
 end
@@ -153,8 +157,19 @@ AddEventHandler('volia:map:radar-layout', function(layout)
 		width = layout.width,
 		height = layout.height,
 		mode = layout.mode,
+		visible = layout.visible ~= false,
+		safeZone = type(layout.safeZone) == 'number' and layout.safeZone or 1,
 	}
 	syncHud(true)
+end)
+
+AddEventHandler('volia:address:changed', function(value)
+	address = value
+	syncHud(false)
+end)
+AddEventHandler('volia:zones:local-changed', function(value)
+	zone = value and { type=value.type, id=value.id } or {type='normal',id=''}
+	syncHud(false)
 end)
 
 AddEventHandler('volia:air-alert:selected-status:changed', function()

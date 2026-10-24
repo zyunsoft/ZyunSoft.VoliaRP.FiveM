@@ -13,6 +13,8 @@ interface ChatMessageTypeDefinition {
 	source: 'player' | 'server';
 	send: boolean;
 	serverProcessing?: string | null;
+	allowRollback: boolean;
+	rollbackDelivery: 'global' | 'recipients' | 'disabled';
 	metadata: Record<string, readonly string[]>;
 }
 

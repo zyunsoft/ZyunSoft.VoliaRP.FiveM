@@ -87,12 +87,78 @@ for _,entry in ipairs(r.sent) do
 	if entry.event==chatContract.messageEvent then delivered[entry.player]=entry.args[1] end
 end
 assert(delivered[1] and delivered[2] and not delivered[3] and not delivered[4] and not delivered[5])
+assert(delivered[1].message.canRollback==true and delivered[1].message.rollbackStatus=='active'
+	and delivered[1].message.rollbackRemainingMs<=chatContract.rollback.windowSeconds*1000
+	and delivered[1].message.rollbackRemainingMs>=0,'Автор отримує серверний залишок часу відкату')
+assert(delivered[2].message.canRollback==false,'Отримувач не отримує кнопку відкату чужого повідомлення')
 assert(delivered[1].message.author.displayName=='Тарас Шевченко' and delivered[2].message.author.displayName=='Тарас Шевченко')
 assert(delivered[6].message.author.displayName=='Незнайомець' and delivered[7].message.author.displayName=='Незнайомець')
 assert(delivered[6].message.author.firstName==nil and delivered[6].message.author.lastName==nil and delivered[6].message.author.characterId==nil)
 assert(delivered[6].requestId==nil and delivered[2].requestId==nil,'Повідомлення іншим гравцям не розкривають ідентифікатор запиту відправника')
 assert(resultFor('first').requestId=='first' and resultFor('first').characterId=='char1' and resultFor('first').message.text=='Привіт!')
 assert(resultFor('first').message.author.displayName=='Тарас Шевченко')
+local firstMessageId=resultFor('first').message.messageId
+local function rollbackEventCount()
+	local count=0
+	for _,entry in ipairs(r.sent) do
+		if entry.event==chatContract.rollback.event then count=count+1 end
+	end
+	return count
+end
+local function rollback(id,messageId,player,extra)
+	local data={messageId=messageId,characterId='char'..(player or 1),serverSessionId=context.serverSessionId}
+	for key,value in pairs(extra or {}) do data[key]=value end
+	request(id,chatContract.rollback.operation,data,player)
+	return resultFor(id)
+end
+local broadcastsBeforeUnauthorized=rollbackEventCount()
+local stolen=rollback('rollback-stolen',firstMessageId,2)
+assert(stolen and stolen.ok==false and stolen.error:find('власне'), 'Сервер відхиляє спробу іншого персонажа відкотити повідомлення')
+assert(rollbackEventCount()==broadcastsBeforeUnauthorized,'Невдалий відкат не надсилає глобальну подію')
+local rollbackSuccess=rollback('rollback-first',firstMessageId,1)
+assert(rollbackSuccess and rollbackSuccess.ok and rollbackSuccess.messageId==firstMessageId and rollbackSuccess.rolledBackAt,
+	'Автор отримує підтвердження фактичного відкату')
+assert(rollbackEventCount()==broadcastsBeforeUnauthorized+1,'Успішний відкат надсилається глобально, не зважаючи на відстань або routing bucket')
+local rollbackPayload
+for _,entry in ipairs(r.sent) do
+	if entry.event==chatContract.rollback.event then rollbackPayload=entry.args[1] end
+end
+assert(rollbackPayload and rollbackPayload.messageId==firstMessageId and rollbackPayload.status=='rolledBack'
+	and rollbackPayload.serverSessionId==context.serverSessionId and rollbackPayload.rolledBackAt==rollbackSuccess.rolledBackAt)
+assert(sharedChatContract.hasOnlyModelFields(rollbackPayload,'rollbackEvent') and sharedChatContract.hasRequiredModelFields(rollbackPayload,'rollbackEvent'))
+assert(rollbackPayload.text==nil and rollbackPayload.author==nil and rollbackPayload.recipientCharacterId==nil,
+	'Глобальна подія містить лише ID, стан, час і серверну сесію')
+local duplicateBroadcasts=rollbackEventCount()
+local repeated=rollback('rollback-first',firstMessageId,1)
+assert(repeated.ok and rollbackEventCount()==duplicateBroadcasts,'Повтор того самого requestId отримує кешовану відповідь без повторної розсилки')
+local alreadyRolledBack=rollback('rollback-first-new-id',firstMessageId,1)
+assert(alreadyRolledBack.ok==false and rollbackEventCount()==duplicateBroadcasts,'Новий запит для вже відкоченого повідомлення не створює повторну подію')
+local canRollbackIc=sharedChatContract.types.ic.allowRollback
+sharedChatContract.types.ic.allowRollback=false
+local disabledRollbackMessage=accepted('rollback-disabled-type','Без відкату','ic')
+sharedChatContract.types.ic.allowRollback=canRollbackIc
+assert(disabledRollbackMessage.canRollback==false,'Конфігурація може заборонити відкат окремому типу')
+local disabledResult=rollback('rollback-disabled-type-request',disabledRollbackMessage.messageId,1)
+assert(disabledResult.ok==false and disabledResult.error:find('заборонено'),'Сервер окремо перевіряє конфігурацію типу')
+local originalDeliveryPolicy=sharedChatContract.types.ic.rollbackDelivery
+sharedChatContract.types.ic.rollbackDelivery='recipients'
+local recipientsOnlyMessage=accepted('rollback-recipient-policy','Приватний тип','ic')
+sharedChatContract.types.ic.rollbackDelivery=originalDeliveryPolicy
+local eventStart=#r.sent
+local recipientsOnlyResult=rollback('rollback-recipient-policy-request',recipientsOnlyMessage.messageId,1)
+assert(recipientsOnlyResult.ok,'Альтернативна політика відкату завершується через ту саму серверну операцію')
+local eventTargets={}
+for index=eventStart+1,#r.sent do
+	local entry=r.sent[index]
+	if entry.event==chatContract.rollback.event then eventTargets[entry.player]=true end
+end
+assert(eventTargets[1] and eventTargets[2] and not eventTargets[-1] and not eventTargets[3] and not eventTargets[4],
+	'Політика recipients надсилає зміну лише початковим отримувачам, які досі в тому самому персонажі')
+local expiringMessage=accepted('rollback-expiring','Часове повідомлення','ic')
+r.advance(chatContract.rollback.windowSeconds*1000+1)
+local expired=rollback('rollback-expired',''..expiringMessage.messageId,1)
+assert(expired.ok==false and expired.error:find('минув'),'Після 60 секунд сервер відхиляє відкат за авторитетним таймером')
+
 connections[7].characters[1].firstName='Марія'
 connections[7].characters[1].lastName='Квітка'
 local beforeFemale=#r.sent

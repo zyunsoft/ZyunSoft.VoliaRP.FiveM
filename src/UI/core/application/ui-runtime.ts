@@ -1,3 +1,4 @@
+import { UiHudLayout } from './ui-hud-layout';
 import { UiFocusManager } from '../ui-focus-manager';
 import Alpine from 'alpinejs';
 import { uiContracts, type NuiMessage } from '../ui-contracts';
@@ -19,6 +20,7 @@ export class UiRuntime {
 	private acknowledgement = 0;
 	private disposed = false;
 	private connected = false;
+	private lastInteraction = '';
 	private bootFailed = false;
 	private recoveryFocus = false;
 	private recoveryNotification: string | null = null;
@@ -32,6 +34,7 @@ export class UiRuntime {
 		this.scope = new UiModuleScope((message) => this.application.notifications.error(message, { title: 'Інтерфейс' }));
 		const bridge = application.bridge;
 		window.addEventListener('pagehide', () => this.destroy(), { once: true, signal: this.scope.controller.signal });
+		document.addEventListener('visibilitychange', () => this.syncInteraction(), { signal: this.scope.controller.signal });
 		this.screenVisible = !bridge.isGame;
 		this.scope.own(bridge.on('ui:screen', (message) => this.applyScreen(message)));
 		this.scope.own(
@@ -41,6 +44,7 @@ export class UiRuntime {
 			}),
 		);
 		this.scope.own(bridge.on('ui:hud', (message) => application.hud.update(message.payload)));
+		this.scope.own(application.hud.subscribe(() => this.syncInteraction()));
 		this.scope.own(
 			bridge.on('ui:overlay-toggle', (message) => {
 				const payload = message.payload;
@@ -115,16 +119,8 @@ export class UiRuntime {
 				},
 			});
 		}
-		const persistentHeader = host.querySelector<HTMLElement>('#persistent-hud-layer section');
-		if (persistentHeader !== null) {
-			const resize = new ResizeObserver(() => {
-				const bounds = persistentHeader.getBoundingClientRect();
-				host.style.setProperty('--ui-persistent-width', `${bounds.width}px`);
-				host.style.setProperty('--ui-persistent-height', `${bounds.height}px`);
-			});
-			resize.observe(persistentHeader);
-			this.scope.own(() => resize.disconnect());
-		}
+		const layout = new UiHudLayout(host, application.hud);
+		this.scope.own(() => layout.destroy());
 		this.syncVisibility();
 	}
 
@@ -140,6 +136,7 @@ export class UiRuntime {
 		});
 		if (this.disposed) return;
 		this.connected = true;
+		this.lastInteraction = '';
 		if (response.ok === false) {
 			this.bootFailed = true;
 			this.showError(response.error ?? 'Несумісна версія інтерфейсу');
@@ -153,13 +150,28 @@ export class UiRuntime {
 	}
 
 	private syncInteraction(): void {
-		const revision = ++this.latestInteractionRevision;
 		if (!this.connected || this.disposed) return;
-		const state = { ...this.application.interactionState, sessionId: this.sessionId };
+		const screen = this.application.screens.current;
+		const state = {
+			...this.application.interactionState,
+			sessionId: this.sessionId,
+			gameplayHudVisible:
+				this.screenVisible &&
+				!document.hidden &&
+				!this.paused &&
+				screen !== null &&
+				uiContracts.screens[screen.id].gameplayHud &&
+				this.application.hud.snapshot().visible &&
+				this.application.overlays.runtimeState.hudVisibility === 'all',
+		};
 		if (this.recoveryFocus) {
 			state.focus = true;
 			state.hideRadar = true;
 		}
+		const serialized = JSON.stringify(state);
+		if (serialized === this.lastInteraction) return;
+		this.lastInteraction = serialized;
+		const revision = ++this.latestInteractionRevision;
 		this.interactionQueue = this.interactionQueue.then(async () => {
 			if (!this.disposed && revision === this.latestInteractionRevision) await this.application.bridge.post('ui-interaction-state', state);
 		});
@@ -167,6 +179,7 @@ export class UiRuntime {
 
 	private syncVisibility(): void {
 		this.host.style.visibility = this.screenVisible && !this.paused ? 'visible' : 'hidden';
+		this.syncInteraction();
 	}
 
 	private async applyScreen(message: NuiMessage): Promise<void> {

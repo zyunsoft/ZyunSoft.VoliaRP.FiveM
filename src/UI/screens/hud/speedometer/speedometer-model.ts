@@ -1,0 +1,48 @@
+export interface VehicleHudState {
+	visible: boolean;
+	speed: number;
+	gear: string;
+	previousGear: string | null;
+	nextGear: string | null;
+	fuel: { current: number; capacity: number } | null;
+	status: Record<'engine' | 'seatbelt' | 'locks' | 'fuel', boolean>;
+}
+export const emptyVehicleHud = (): VehicleHudState => ({
+	visible: false,
+	speed: 0,
+	gear: 'N',
+	previousGear: null,
+	nextGear: null,
+	fuel: null,
+	status: { engine: false, seatbelt: false, locks: false, fuel: false },
+});
+
+/** Wire-модель уже містить км/год та централізовано визначену передачу. */
+export function vehicleHudState(value: unknown): VehicleHudState {
+	if (!value || typeof value !== 'object') return emptyVehicleHud();
+	const candidate = value as Partial<VehicleHudState>;
+	if (candidate.visible !== true || typeof candidate.speed !== 'number' || !Number.isFinite(candidate.speed)) return emptyVehicleHud();
+	const fuel = candidate.fuel;
+	const validFuel =
+		fuel &&
+		typeof fuel.current === 'number' &&
+		Number.isFinite(fuel.current) &&
+		typeof fuel.capacity === 'number' &&
+		Number.isFinite(fuel.capacity) &&
+		fuel.capacity > 0;
+	const adjacent = (value: unknown): string | null => (typeof value === 'string' && /^(?:N|R|[1-9]|1[0-9]|20)$/.test(value) ? value : null);
+	return {
+		visible: true,
+		previousGear: adjacent(candidate.previousGear),
+		nextGear: adjacent(candidate.nextGear),
+		fuel: validFuel ? { current: Math.max(0, Math.min(fuel.current, fuel.capacity)), capacity: fuel.capacity } : null,
+		speed: Math.max(0, Math.round(candidate.speed)),
+		gear: typeof candidate.gear === 'string' && /^(?:N|R|—|[1-9]|1[0-9]|20)$/.test(candidate.gear) ? candidate.gear : '—',
+		status: {
+			engine: candidate.status?.engine === true,
+			seatbelt: candidate.status?.seatbelt === true,
+			locks: candidate.status?.locks === true,
+			fuel: candidate.status?.fuel === true,
+		},
+	};
+}

@@ -16,6 +16,10 @@ import { gameplayModule } from './screens/hud/hud';
 import { gameMenuModule } from './screens/hud/game-menu/game-menu';
 import { chatModule } from './screens/hud/chat/chat';
 import { mapStatusModule } from './screens/hud/map-status/map-status';
+import { addressModule } from './screens/hud/address/address';
+import { compassModule } from './screens/hud/compass/compass';
+import { speedometerModule } from './screens/hud/speedometer/speedometer';
+import { bodycamModule } from './screens/hud/bodycam/bodycam';
 
 Alpine.plugin(mask);
 
@@ -24,6 +28,10 @@ const application = new UiApplication([
 	gameMenuModule,
 	chatModule,
 	mapStatusModule,
+	bodycamModule,
+	compassModule,
+	speedometerModule,
+	addressModule,
 	characterSelectionModule,
 	characterCreationModule,
 	photoStudioModule,

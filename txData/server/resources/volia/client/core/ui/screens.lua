@@ -25,6 +25,13 @@ local pauseMenuActive
 local recoveryFocus = false
 local uiHasFocus = false
 local uiHidesRadar = false
+local gameplayHudVisible = false
+function Volia.UI.isGameplayHudVisible() return gameplayHudVisible end
+local function setGameplayHudVisible(value)
+	if gameplayHudVisible == value then return end
+	gameplayHudVisible = value
+	TriggerEvent('volia:ui:gameplay-hud-visible', value)
+end
 local uiSession
 
 local function invokeScreenCallback(callback, screen, stage, screenId)
@@ -168,6 +175,7 @@ local function failCurrentScreen(failure)
 	closeCurrentScreen()
 	currentScreenDefinition = nil
 	uiHasFocus, uiHidesRadar = false, false
+	setGameplayHudVisible(false)
 	recoveryFocus = true
 	syncNuiFocus()
 	syncRadar()
@@ -351,6 +359,7 @@ Volia.UI.callback('ui-ready', function(data, callback)
 	end
 	uiSession = data.sessionId
 	uiHasFocus, uiHidesRadar = false, false
+	setGameplayHudVisible(false)
 	syncNuiFocus()
 	syncRadar()
 	syncPauseMenuState(true)
@@ -365,6 +374,7 @@ Volia.UI.callback('ui-interaction-state', function(data, callback)
 	end
 	uiHasFocus = type(data) == 'table' and data.focus == true
 	uiHidesRadar = type(data) == 'table' and data.hideRadar == true
+	setGameplayHudVisible(data.gameplayHudVisible == true)
 	syncNuiFocus()
 	syncRadar()
 	callback({ ok = true })

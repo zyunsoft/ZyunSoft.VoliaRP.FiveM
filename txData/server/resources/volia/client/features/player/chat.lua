@@ -5,6 +5,13 @@ local currentServerSessionId
 
 Volia.UI.serverCallback('chat-send')
 Volia.UI.serverCallback('chat-context')
+Volia.UI.serverCallback('chat-rollback')
+
+local function validIdentifier(value, maximumLength, allowColon)
+	if type(value) ~= 'string' or #value < 1 or #value > maximumLength then return false end
+	local pattern = allowColon and '^[%w:_%-]+$' or '^[%w_%-]+$'
+	return value:match(pattern) ~= nil
+end
 
 local function updateContext(characterId, serverSessionId)
 	if type(serverSessionId) ~= 'string' or serverSessionId == '' or #serverSessionId > 96 then return end
@@ -42,6 +49,11 @@ RegisterNetEvent(contract.messageEvent, function(envelope)
 		or type(message.sequence) ~= 'number' or message.sequence < 0 or message.sequence % 1 ~= 0
 		or type(message.serverTime) ~= 'string' or not message.serverTime:match('^%d%d:%d%d:%d%d$')
 		or type(message.text) ~= 'string'
+		or type(message.canRollback) ~= 'boolean'
+		or type(message.rollbackRemainingMs) ~= 'number' or message.rollbackRemainingMs < 0
+		or message.rollbackRemainingMs > contract.rollback.windowSeconds * 1000
+		or message.rollbackRemainingMs % 1 ~= 0
+		or (message.rollbackStatus ~= 'active' and message.rollbackStatus ~= contract.rollback.status)
 		or type(author.playerId) ~= 'number' or author.playerId < 0 or author.playerId % 1 ~= 0
 		or type(author.displayName) ~= 'string' or #author.displayName < 1 or #author.displayName > 96
 		or type(message.metadata) ~= 'table' or not Chat.hasValidMetadata(message.type, message.metadata)
@@ -49,6 +61,21 @@ RegisterNetEvent(contract.messageEvent, function(envelope)
 		return
 	end
 	Volia.UI.send({ type = 'chat:message', payload = envelope })
+end)
+
+RegisterNetEvent(contract.rollback.event, function(payload)
+	if source ~= 65535 then return end
+	if type(payload) ~= 'table'
+		or not Chat.hasOnlyModelFields(payload, 'rollbackEvent')
+		or not Chat.hasRequiredModelFields(payload, 'rollbackEvent')
+		or not validIdentifier(payload.messageId, 96, true)
+		or payload.status ~= contract.rollback.status
+		or type(payload.rolledBackAt) ~= 'number' or payload.rolledBackAt < 0
+		or payload.serverSessionId ~= currentServerSessionId
+	then
+		return
+	end
+	Volia.UI.send({ type = 'chat:message-rolled-back', payload = payload })
 end)
 
 AddEventHandler('volia:ui:ready', function()

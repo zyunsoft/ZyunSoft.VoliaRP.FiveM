@@ -3,6 +3,7 @@
 	:data-chat-type='message.type'
 	:data-chat-ui-key='message.uiKey'
 	:data-chat-message-id='message.messageId || message.uiKey'
+	:data-chat-rollback-status='message.rollbackStatus'
 	:data-delivery='message.delivery'
 	x-init='$store.chat.observeMessage($el)'
 >
@@ -65,8 +66,47 @@
 						x-text='message.delivery === "unknown" ? "Статус невідомий" : "Не надіслано"'
 					></span>
 				</template>
+				<template
+					x-if='message.canRollback && message.rollbackStatus === "active" && message.delivery === "accepted" && !message.optimistic && message.rollbackDeadline > $store.chat.rollbackClock'
+				>
+					<button
+						class='chat-rollback-button ml-auto inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-bold'
+						type='button'
+						:disabled='rollbackPendingMessageId === message.messageId'
+						:aria-label='"Відкотити повідомлення о " + message.serverTime'
+						:title='"Відкотити повідомлення о " + message.serverTime'
+						x-on:click='rollbackMessage(message)'
+					>
+						<iconify-icon
+							class='animate-spin'
+							x-show='rollbackPendingMessageId === message.messageId'
+							icon='lucide:loader-circle'
+							width='14'
+							height='14'
+							aria-hidden='true'
+						></iconify-icon>
+						<iconify-icon
+							x-show='rollbackPendingMessageId !== message.messageId'
+							icon='lucide:rotate-ccw'
+							width='14'
+							height='14'
+							aria-hidden='true'
+						></iconify-icon>
+						<span x-text='rollbackPendingMessageId === message.messageId ? "Відкочення…" : "Відкат"'></span>
+					</button>
+				</template>
+				<template x-if='message.rollbackStatus === "rolledBack"'>
+					<span
+						class='ml-auto inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md bg-slate-400/10 px-2 text-sm font-bold text-slate-300'
+					>
+						<iconify-icon icon='lucide:rotate-ccw' width='14' height='14' aria-hidden='true'></iconify-icon>
+						Відкачено
+					</span>
+				</template>
 			</header>
-			<p class='mb-0 mt-1.5 min-w-0 break-words pt-1.5 text-xl font-semibold leading-snug'><span x-text='message.text'></span></p>
+			<p class='mb-0 mt-1.5 min-w-0 break-words pt-1.5 text-xl font-semibold leading-snug'>
+				<span :class='message.rollbackStatus === "rolledBack" ? "line-through" : ""' x-text='message.text'></span>
+			</p>
 		</div>
 	</div>
 </article>

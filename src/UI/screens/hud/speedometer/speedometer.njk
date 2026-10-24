@@ -1,0 +1,99 @@
+<aside class='ui-speedometer text-slate-100' x-data='hudSpeedometer' x-show='vehicle.visible' role='group' aria-label='Спідометр'>
+	<div
+		class='ui-speedometer-fuel'
+		data-vehicle-indicator='fuel'
+		:data-active='vehicle.status.fuel ? "true" : "false"'
+		:aria-label='"Пальне: " + (vehicle.status.fuel ? "доступне" : "відсутнє")'
+	>
+		<svg class='ui-speedometer-fuel-dial' viewBox='0 0 240 200' fill='none' aria-hidden='true'>
+			<path class='ui-speedometer-track' d='M 47 193 A 103 103 0 1 1 219 147'></path>
+			<path
+				class='ui-speedometer-fuel-arc'
+				d='M 47 193 A 103 103 0 1 1 219 147'
+				pathLength='100'
+				:style='"stroke-dashoffset:" + (vehicle.fuel ? 100 - vehicle.fuel.current / vehicle.fuel.capacity * 100 : 100)'
+				:data-low-fuel='vehicle.fuel && vehicle.fuel.current / vehicle.fuel.capacity <= lowFuelRatio ? "true" : "false"'
+			></path>
+		</svg>
+		<div class='ui-speedometer-fuel-reading'>
+			<iconify-icon icon='lucide:fuel' width='1em' height='1em' aria-hidden='true'></iconify-icon>
+			<strong
+				class='font-display tabular-nums'
+				data-vehicle-fuel-current
+				x-text='vehicle.fuel ? Math.round(vehicle.fuel.current) : "—"'
+			></strong>
+			<span
+				class='tabular-nums'
+				data-vehicle-fuel-capacity
+				x-text='vehicle.fuel ? "/ " + Math.round(vehicle.fuel.capacity) + " л" : "Пальне"'
+			></span>
+		</div>
+	</div>
+	<div class='ui-speedometer-main'>
+		<svg class='ui-speedometer-dial' viewBox='0 0 240 200' fill='none' aria-hidden='true'>
+			<path class='ui-speedometer-track' d='M 47 193 A 103 103 0 1 1 219 147' pathLength='100'></path>
+			<path
+				class='ui-speedometer-progress'
+				d='M 47 193 A 103 103 0 1 1 219 147'
+				pathLength='100'
+				:style='"stroke-dashoffset:" + (100 - Math.min(vehicle.speed / dialLimitKmh, 1) * 100)'
+			></path>
+		</svg>
+		<div class='ui-speedometer-center'>
+			<div class='ui-speedometer-speed'>
+				<span>км/год</span>
+				<strong class='font-display tabular-nums' data-vehicle-speed x-text='vehicle.speed' aria-label='Швидкість'></strong>
+			</div>
+			<div class='ui-speedometer-gears'>
+				<span
+					class='ui-speedometer-adjacent tabular-nums'
+					data-vehicle-previous-gear
+					x-text='vehicle.previousGear ?? ""'
+					aria-label='Попередня передача'
+				></span>
+				<div class='ui-speedometer-gear' title='Передача'>
+					<strong class='font-display tabular-nums' data-vehicle-gear x-text='vehicle.gear' aria-label='Поточна передача'></strong>
+				</div>
+				<span
+					class='ui-speedometer-adjacent tabular-nums'
+					data-vehicle-next-gear
+					x-text='vehicle.nextGear ?? ""'
+					aria-label='Наступна передача'
+				></span>
+			</div>
+		</div>
+	</div>
+	<div class='ui-speedometer-statuses' aria-label='Стан транспорту'>
+		{% for id,
+			icon,
+			label in[
+				[
+					'engine',
+					'mdi:engine-outline',
+					'Двигун'
+				],
+				[
+					'seatbelt',
+					'mdi:seatbelt',
+					'Ремінь безпеки'
+				],
+				[
+					'locks',
+					'lucide:lock-keyhole',
+					'Замки дверей'
+				]
+			]
+		%}
+			<div
+				class='ui-speedometer-indicator'
+				data-vehicle-indicator='{{ id }}'
+				:data-active='vehicle.status.{{ id }} ? "true" : "false"'
+				:aria-label='"{{ label }}: " + (vehicle.status.{{ id }} ? "увімкнено" : "вимкнено")'
+				title='{{ label }}'
+			>
+				<iconify-icon icon='{{ icon }}' width='1em' height='1em' aria-hidden='true'></iconify-icon>
+				<kbd x-text='keyHints.{{ id }}'></kbd>
+			</div>
+		{% endfor %}
+	</div>
+</aside>

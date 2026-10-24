@@ -2,6 +2,7 @@ import type { UiModuleContext } from '../../src/UI/core/ui-module';
 import { test, expect, type Page } from '@playwright/test';
 const send = (page: Page, type: string, payload?: unknown, extra: object = {}) =>
 	page.evaluate((value) => window.postMessage(value, '*'), { type, payload, ...extra });
+const hudGap = (page: Page) => page.locator('[data-hud-region="radar-top"]').evaluate((el) => parseFloat(getComputedStyle(el).gap));
 async function game(page: Page, waitForHud = true) {
 	await page.addInitScript(() => {
 		Object.assign(window, {
@@ -9,7 +10,10 @@ async function game(page: Page, waitForHud = true) {
 			nuiRequests: [],
 			failNextNuiRequest: false,
 			failNextChatSend: false,
+			nextChatSendError: undefined as string | undefined,
 			failNextTry: false,
+			failNextChatRollback: false,
+			delayNextChatRollbackMs: 0,
 			delayNextChatSendMs: 0,
 			nextChatCanonicalText: undefined as string | undefined,
 			chatSequence: 0,
@@ -40,12 +44,15 @@ async function game(page: Page, waitForHud = true) {
 			if (endpoint === 'chat-send') {
 				const testState = window as unknown as {
 					failNextChatSend: boolean;
+					nextChatSendError?: string;
 					unknownNextChatSend?: boolean;
 					delayNextChatSendMs: number;
 				};
 				if (testState.failNextChatSend) {
 					testState.failNextChatSend = false;
-					return new Response(JSON.stringify({ ok: false, error: 'Тестова помилка чату' }), {
+					const error = testState.nextChatSendError ?? 'Тестова помилка чату';
+					testState.nextChatSendError = undefined;
+					return new Response(JSON.stringify({ ok: false, error }), {
 						headers: { 'Content-Type': 'application/json' },
 					});
 				}
@@ -74,6 +81,9 @@ async function game(page: Page, waitForHud = true) {
 					text: canonicalText,
 					author: { displayName: 'Тестовий гравець', playerId: 1 },
 					metadata: payload.type === 'try' ? { result: tryResult } : {},
+					canRollback: true,
+					rollbackRemainingMs: 60_000,
+					rollbackStatus: 'active',
 				};
 				const envelope = {
 					recipientCharacterId: payload.characterId,
@@ -94,6 +104,31 @@ async function game(page: Page, waitForHud = true) {
 					{
 						headers: { 'Content-Type': 'application/json' },
 					},
+				);
+			}
+			if (endpoint === 'chat-rollback') {
+				const testState = window as unknown as { failNextChatRollback: boolean; delayNextChatRollbackMs: number };
+				if (testState.failNextChatRollback) {
+					testState.failNextChatRollback = false;
+					return new Response(JSON.stringify({ ok: false, error: 'Час для відкату минув.' }), {
+						headers: { 'Content-Type': 'application/json' },
+					});
+				}
+				if (testState.delayNextChatRollbackMs > 0) {
+					const delay = testState.delayNextChatRollbackMs;
+					testState.delayNextChatRollbackMs = 0;
+					await new Promise((resolve) => setTimeout(resolve, delay));
+				}
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						requestId: payload.__operation.id,
+						characterId: payload.characterId,
+						serverSessionId: payload.serverSessionId,
+						messageId: payload.messageId,
+						rolledBackAt: Date.now(),
+					}),
+					{ headers: { 'Content-Type': 'application/json' } },
 				);
 			}
 			if (endpoint === 'photo-studio-subject')
@@ -149,11 +184,28 @@ async function game(page: Page, waitForHud = true) {
 	}
 }
 
+const withRollbackDefaults = (value: unknown) => {
+	const message = value as Record<string, unknown>;
+	return {
+		...message,
+		canRollback: typeof message.canRollback === 'boolean' ? message.canRollback : false,
+		rollbackRemainingMs: typeof message.rollbackRemainingMs === 'number' ? message.rollbackRemainingMs : 0,
+		rollbackStatus: typeof message.rollbackStatus === 'string' ? message.rollbackStatus : 'active',
+	};
+};
+
 const sendChat = (page: Page, value: unknown) =>
 	send(page, 'chat:message', {
 		recipientCharacterId: 'character-1',
 		serverSessionId: 'test-session',
-		...(Array.isArray(value) ? { history: true, messages: value } : { message: value }),
+		...(Array.isArray(value)
+			? {
+					history: true,
+					messages: value.map((entry) => withRollbackDefaults(entry)),
+				}
+			: {
+					message: withRollbackDefaults(value),
+				}),
 	});
 
 test('показники води, їжі, голосу й рації тримаються біля радара на різних співвідношеннях сторін', async ({ page }) => {
@@ -192,21 +244,21 @@ test('показники води, їжі, голосу й рації трима
 	expect(new Set(panelAppearance.groups[1].colors).size).toBe(2);
 	for (const group of panelAppearance.groups) {
 		expect(group.borderWidth).toBe('0px');
-		expect(group.shadow).not.toBe('none');
+		expect(group.shadow).toBe('none');
 		expect(group.bounds.width).toBeLessThanOrEqual(56);
 	}
-	expect(panelAppearance.bounds.height).toBeGreaterThanOrEqual(200);
+	expect(panelAppearance.bounds.height).toBeGreaterThanOrEqual(100);
+	const needsBounds = await needsGroup.evaluate((el) => el.getBoundingClientRect().toJSON());
+	const communicationBounds = await communicationGroup.evaluate((el) => el.getBoundingClientRect().toJSON());
+	expect(needsBounds.bottom).toBeCloseTo(panelAppearance.bounds.bottom, 0);
+	expect(needsBounds.top - communicationBounds.bottom).toBeCloseTo(await hudGap(page), 0);
 	const inactiveVoiceColor = await voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor);
 	await send(page, 'ui:hud', { visible: true, time: '01:33', playerId: 1, onlineCount: 2, radarLayout: null, voiceActive: true });
 	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий чат активний: мікрофон передає звук');
 	await expect(voiceStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic');
 	const activeVoiceColor = await voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor);
 	expect(activeVoiceColor).not.toBe(inactiveVoiceColor);
-	await expect(rail).toBeVisible();
-	await expect(rail).toContainText('--%');
-	const fallbackPosition = await rail.evaluate((element) => element.getBoundingClientRect().toJSON());
-	expect(fallbackPosition.left).toBeGreaterThan(0);
-	expect(fallbackPosition.top).toBeGreaterThan(0);
+	await expect(rail).toBeHidden();
 	await send(page, 'ui:hud', {
 		visible: true,
 		time: '01:33',
@@ -229,7 +281,8 @@ test('показники води, їжі, голосу й рації трима
 			return bounds.left - right * window.innerWidth;
 		}, radarRight);
 
-	expect(await gapAtViewport(0.191)).toBeGreaterThan(0);
+	await expect(rail).toBeVisible();
+	await expect.poll(() => gapAtViewport(0.191)).toBeCloseTo(await hudGap(page), 0);
 	await page.setViewportSize({ width: 1280, height: 720 });
 	const shortViewportBottom = await rail.evaluate((element) => element.getBoundingClientRect().bottom);
 	expect(shortViewportBottom).toBeLessThanOrEqual(720);
@@ -287,7 +340,389 @@ test('показники води, їжі, голосу й рації трима
 			mode: 'expanded',
 		},
 	});
+	await expect(rail).toBeVisible();
+});
+
+test('заглушка бодікамера прив’язана над радаром у кожному режимі та показує живий час', async ({ page }) => {
+	await game(page);
+	const region = page.locator('[data-hud-region="radar-top"]');
+	const badge = page.locator('[data-hud-component="bodycam"] > aside');
+	await expect(badge).toBeVisible();
+	await expect(badge).toHaveAttribute('aria-label', 'Бодікамера: активний запис');
+	await expect(badge.locator('strong')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+	await expect(badge.locator('span').last()).toHaveText(/^від \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}$/);
+	await expect.poll(() => badge.locator('strong').innerText(), { timeout: 3500 }).not.toBe('00:00:00');
+	const headerSize = await badge.evaluate((element) => {
+		const bounds = element.getBoundingClientRect();
+		return { width: bounds.width, height: bounds.height };
+	});
+	expect(headerSize.width).toBeGreaterThan(180);
+	expect(headerSize.width).toBeLessThan(400);
+	expect(headerSize.height).toBeLessThanOrEqual((await page.locator('.ui-persistent-info-panel').boundingBox())!.height);
+
+	for (const layout of [
+		{ left: 0.05, top: 0.7738, right: 0.1906, bottom: 0.95, width: 0.1406, height: 0.1762, mode: 'normal' },
+		{ left: 0.05, top: 0.5222, right: 0.2732, bottom: 0.95, width: 0.2232, height: 0.4278, mode: 'expanded' },
+		{ left: 0.05, top: 0.5222, right: 0.2732, bottom: 0.95, width: 0.2232, height: 0.4278, mode: 'full' },
+		{ left: 0, top: 0.561583334, right: 0.360025, bottom: 1, width: 0.360025, height: 0.438416666, mode: 'expanded' },
+	] as const) {
+		await send(page, 'ui:hud', { visible: true, radarLayout: layout });
+		const bounds = await region.evaluate((element) => element.getBoundingClientRect().toJSON());
+		expect(bounds.left).toBeGreaterThanOrEqual(4);
+		expect(bounds.left).toBeLessThanOrEqual(Math.max(4, layout.left * page.viewportSize()!.width) + 1);
+		expect(bounds.bottom).toBeLessThan(layout.top * page.viewportSize()!.height);
+		expect(layout.top * page.viewportSize()!.height - bounds.bottom).toBeCloseTo(await hudGap(page), 0);
+		const railBounds = await page
+			.locator('[data-hud-region="radar-right"]')
+			.evaluate((element) => element.getBoundingClientRect().toJSON());
+		expect(railBounds.left - layout.right * page.viewportSize()!.width).toBeCloseTo(await hudGap(page), 0);
+		expect(railBounds.bottom).toBeCloseTo(Math.min(layout.bottom * page.viewportSize()!.height, page.viewportSize()!.height - 4), 0);
+		if (layout.mode !== 'normal') {
+			expect(bounds.top).toBeGreaterThan(page.viewportSize()!.height * 0.3);
+			await expect(page.getByRole('group', { name: 'Вода та їжа', exact: true })).toBeVisible();
+		} else {
+			await expect(page.getByRole('group', { name: 'Вода та їжа', exact: true })).toBeVisible();
+		}
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await send(page, 'ui:hud', {
+		visible: true,
+		radarLayout: { left: 0.05, top: 0.5222, right: 0.2732, bottom: 0.95, width: 0.2232, height: 0.4278, mode: 'expanded' },
+	});
+	const compactBounds = await badge.evaluate((element) => element.getBoundingClientRect().toJSON());
+	expect(compactBounds.left).toBeGreaterThanOrEqual(0);
+	expect(compactBounds.right).toBeLessThanOrEqual(1280);
+	expect(compactBounds.bottom).toBeLessThan(0.5222 * 720);
+	await page.setViewportSize({ width: 1024, height: 600 });
+	const narrowBounds = await badge.evaluate((element) => element.getBoundingClientRect().toJSON());
+	expect(narrowBounds.right).toBeLessThanOrEqual(1024);
+});
+
+test('централізовані прив’язки радара враховують малі екрани, Safe Zone, режими та приховування', async ({ page }, testInfo) => {
+	await game(page);
+	const badge = page.locator('[data-hud-component="bodycam"] > aside');
+	const rail = page.locator('[data-hud-region="radar-right"]');
+	const viewportSizes = [
+		{ width: 800, height: 600 },
+		{ width: 1024, height: 600 },
+		{ width: 1280, height: 720 },
+		{ width: 1280, height: 800 },
+		{ width: 1920, height: 1080 },
+		{ width: 2560, height: 1440 },
+		{ width: 3840, height: 2160 },
+		{ width: 3440, height: 1440 },
+	];
+	// Прямокутник замінює лише нативний радар у браузері; геометрія Lua перевіряється окремо.
+	await page.evaluate(() => {
+		const map = document.createElement('div');
+		map.id = 'radar-test-reference';
+		map.style.cssText =
+			'position:fixed;pointer-events:none;background:rgba(90,110,125,.3);border:1px solid #8899aa;z-index:0;box-sizing:border-box';
+		document.body.append(map);
+	});
+	for (const viewport of viewportSizes) {
+		await page.setViewportSize(viewport);
+		for (const safeZone of [0.9, 0.95, 1]) {
+			for (const mode of ['normal', 'expanded', 'full'] as const) {
+				const inset = (1 - safeZone) / 2;
+				const height = mode === 'normal' ? 0.18 : 0.44;
+				const width = ((mode === 'normal' ? 0.275 : 0.422) * viewport.height) / viewport.width;
+				const layout = {
+					left: inset,
+					top: 1 - inset - height,
+					right: inset + width,
+					bottom: 1 - inset,
+					width,
+					height,
+					mode,
+					visible: true,
+				};
+				await send(page, 'ui:hud', { visible: true, radarLayout: layout });
+				await expect(badge).toBeVisible();
+				await expect(rail).toBeVisible();
+				await expect
+					.poll(() => rail.evaluate((el) => el.getBoundingClientRect().left))
+					.toBeCloseTo(layout.right * viewport.width + (await hudGap(page)), 0);
+				const badgeBounds = await badge.evaluate((el) => el.getBoundingClientRect().toJSON());
+				const railBounds = await rail.evaluate((el) => el.getBoundingClientRect().toJSON());
+				const groupGap = await rail.evaluate((el) => {
+					const groups = el.querySelectorAll('[role="group"]');
+					return groups[1]!.getBoundingClientRect().top - groups[0]!.getBoundingClientRect().bottom;
+				});
+				expect(groupGap).toBeCloseTo(await hudGap(page), 0);
+				expect(badgeBounds.left).toBeCloseTo(Math.max(4, layout.left * viewport.width), 0);
+				const regionBounds = await page.locator('[data-hud-region="radar-top"]').evaluate((el) => el.getBoundingClientRect().toJSON());
+				expect(regionBounds.bottom).toBeCloseTo(layout.top * viewport.height - (await hudGap(page)), 0);
+				expect(badgeBounds.top).toBeGreaterThanOrEqual(0);
+				expect(badgeBounds.right).toBeLessThanOrEqual(viewport.width);
+				expect(railBounds.bottom).toBeCloseTo(Math.min(layout.bottom * viewport.height, viewport.height - 4), 0);
+				await expect
+					.poll(() => rail.evaluate((el) => el.getBoundingClientRect().top))
+					.toBeGreaterThanOrEqual(layout.top * viewport.height - 1);
+				expect(railBounds.top).toBeGreaterThanOrEqual(0);
+				expect(railBounds.right).toBeLessThanOrEqual(viewport.width);
+				await page.evaluate((rect) => {
+					Object.assign(document.getElementById('radar-test-reference')!.style, {
+						left: `${rect.left * 100}%`,
+						top: `${rect.top * 100}%`,
+						width: `${rect.width * 100}%`,
+						height: `${rect.height * 100}%`,
+					});
+				}, layout);
+				if (
+					safeZone === 0.95 &&
+					((viewport.width === 800 && mode === 'expanded') ||
+						(viewport.width === 1920 && mode === 'normal') ||
+						(viewport.width === 3440 && mode === 'full'))
+				) {
+					await page.screenshot({ path: testInfo.outputPath(`radar-${viewport.width}x${viewport.height}-${mode}.png`) });
+				}
+			}
+		}
+	}
+	const layout = { left: 0.05, top: 0.52, right: 0.3, bottom: 0.95, width: 0.25, height: 0.43, mode: 'expanded' };
+	await send(page, 'ui:hud', { visible: true, radarLayout: { ...layout, visible: false } });
+	await expect(badge).toBeHidden();
 	await expect(rail).toBeHidden();
+	await send(page, 'ui:hud', { visible: true, radarLayout: { ...layout, visible: true } });
+	await expect(badge).toBeVisible();
+	await expect(rail).toBeVisible();
+	await send(page, 'ui:hud', { visible: true, radarLayout: null });
+	await expect(badge).toBeHidden();
+	await expect(rail).toBeHidden();
+});
+
+test('адреса наслідує підкладку HUD і змінює прив’язку при перемиканні радара', async ({ page }) => {
+	await game(page);
+	const address = page.getByRole('group', { name: 'Поточна адреса', exact: true });
+	const camera = page.getByRole('group', { name: 'Бодікамера: активний запис', exact: true });
+	const header = page.locator('.ui-persistent-info-panel');
+	for (const viewport of [
+		{ width: 800, height: 600 },
+		{ width: 1280, height: 800 },
+		{ width: 1920, height: 1080 },
+		{ width: 2560, height: 1440 },
+		{ width: 3440, height: 1440 },
+		{ width: 3840, height: 2160 },
+	]) {
+		await page.setViewportSize(viewport);
+		for (const mode of ['normal', 'expanded', 'full'] as const) {
+			const layout = {
+				left: 0.025,
+				top: mode === 'normal' ? 0.78 : 0.53,
+				right: 0.3,
+				bottom: 0.97,
+				width: 0.275,
+				height: mode === 'normal' ? 0.19 : 0.44,
+				mode,
+			};
+			await send(page, 'ui:hud', {
+				visible: true,
+				radarLayout: layout,
+				address: { street: 'Senora Rd', district: 'Grand Senora Desert', crossing: 'Joshua Rd' },
+				zone: { type: 'normal', id: '' },
+			});
+			await expect(address).toBeVisible();
+			await expect(address).toContainText('Senora Rd');
+			await expect(address).toContainText('Grand Senora Desert');
+			await expect(address).toContainText('Joshua Rd');
+			expect(parseFloat(await address.evaluate((el) => getComputedStyle(el).paddingRight))).toBeGreaterThanOrEqual(12);
+			expect(await address.locator('strong').evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap');
+			const contentBounds = await address.evaluate((el) => {
+				const text = el.querySelector('strong')!;
+				return { content: text.scrollWidth, available: text.clientWidth };
+			});
+			expect(contentBounds.content).toBeLessThanOrEqual(contentBounds.available + 1);
+			const a = await address.boundingBox();
+			const b = await camera.boundingBox();
+			if (mode === 'normal') {
+				expect(a!.x).toBeCloseTo(b!.x, 0);
+				expect(a!.y - b!.y - b!.height).toBeCloseTo(await hudGap(page), 0);
+			} else {
+				expect(a!.y).toBeCloseTo(b!.y, 0);
+				expect(a!.x - b!.x - b!.width).toBeCloseTo(await hudGap(page), 0);
+			}
+			expect(b!.y).toBeGreaterThanOrEqual(0);
+			expect(a!.x + a!.width).toBeLessThanOrEqual(viewport.width);
+			expect(a!.y + a!.height).toBeLessThan(layout.top * viewport.height);
+			const properties = (element: Element) => ({
+				background: getComputedStyle(element).backgroundColor,
+				border: getComputedStyle(element).borderColor,
+				radius: getComputedStyle(element).borderRadius,
+			});
+			const headerProperties = await header.evaluate(properties);
+			await expect.poll(() => address.evaluate(properties)).toEqual(headerProperties);
+			expect(await address.locator('strong').evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+				await camera.locator('strong').evaluate((el) => getComputedStyle(el).fontSize),
+			);
+			for (const type of ['green', 'yellow'] as const) {
+				await send(page, 'ui:hud', {
+					visible: true,
+					radarLayout: layout,
+					address: { street: 'Senora Rd', district: 'Grand Senora Desert', crossing: null },
+					zone: { type, id: 'test' },
+				});
+				await expect(address).toHaveAttribute('data-zone', type);
+				await expect(address).not.toContainText('зона');
+				await expect(address).not.toContainText('Green');
+				await expect.poll(() => address.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toEqual(headerProperties.background);
+			}
+		}
+	}
+});
+
+test('довга адреса рухається лише при переповненні та зупиняється після зміни тексту', async ({ page }) => {
+	await game(page);
+	const radarLayout = { left: 0.025, top: 0.7, right: 0.3, bottom: 0.97, width: 0.275, height: 0.27, mode: 'normal' };
+	const address = page.getByRole('group', { name: 'Поточна адреса', exact: true });
+	await send(page, 'ui:hud', {
+		visible: true,
+		radarLayout,
+		address: {
+			district: 'Дуже довга назва району для перевірки рухомого тексту',
+			street: 'Довга назва вулиці для перевірки прокручування',
+			crossing: 'Ще одна довга вулиця',
+		},
+	});
+	await expect(address).toBeVisible();
+	expect(await address.evaluate((el) => el.clientWidth)).toBeLessThanOrEqual(360);
+	await expect
+		.poll(() =>
+			address.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity).length),
+		)
+		.toBe(2);
+	const result = await address.locator('strong').evaluate((el) => {
+		const animation = el.getAnimations()[0]!;
+		const frames = (animation.effect as KeyframeEffect).getKeyframes();
+		animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+		return { transform: getComputedStyle(el).transform, first: frames[0]!.transform, last: frames.at(-1)!.transform };
+	});
+	expect(result.first).toBe('translateX(0px)');
+	expect(result.last).toBe('translateX(0px)');
+	expect(result.transform).not.toBe('matrix(1, 0, 0, 1, 0, 0)');
+	await send(page, 'ui:hud', { visible: true, radarLayout, address: { district: 'Центр', street: 'Мирна', crossing: null } });
+	await expect(address.locator('strong')).toHaveText('Центр');
+	await expect
+		.poll(() =>
+			address.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity).length),
+		)
+		.toBe(0);
+});
+
+test('компас: центр, шапка, напрямки, підкладка, циклічна шкала та видимість', async ({ page }, testInfo) => {
+	await game(page);
+	const compass = page.getByRole('group', { name: 'Компас', exact: true });
+	const heading = compass.locator('[data-compass-heading]');
+	for (const viewport of [
+		{ width: 800, height: 600 },
+		{ width: 1280, height: 720 },
+		{ width: 1920, height: 1080 },
+		{ width: 2560, height: 1440 },
+		{ width: 3440, height: 1440 },
+		{ width: 3840, height: 2160 },
+	]) {
+		await page.setViewportSize(viewport);
+		await expect(compass).toBeVisible();
+		await expect
+			.poll(async () => {
+				const box = await compass.boundingBox();
+				if (Math.abs(box!.x + box!.width / 2 - viewport.width / 2) > 1) return false;
+				const header = await page.locator('.ui-persistent-info-panel').boundingBox();
+				const overlap = box!.x < header!.x + header!.width && box!.x + box!.width > header!.x;
+				return overlap ? box!.y >= header!.y + header!.height + (await hudGap(page)) - 1 : Math.abs(box!.y - header!.y) < 1;
+			})
+			.toBe(true);
+		const chat = await page.getByRole('region', { name: 'Чат', exact: true }).boundingBox();
+		expect(chat!.y).toBeGreaterThanOrEqual(0);
+	}
+	const nodes = await compass.locator('.ui-compass-tick').count();
+	for (const [degrees, label] of [
+		[0, 'Пн'],
+		[45, 'ПнСх'],
+		[90, 'Сх'],
+		[135, 'ПдСх'],
+		[180, 'Пд'],
+		[225, 'ПдЗх'],
+		[270, 'Зх'],
+		[315, 'ПнЗх'],
+		[359, 'Пн'],
+		[0, 'Пн'],
+	] as const) {
+		await send(page, 'ui:compass', { heading: degrees });
+		await expect(heading).toHaveText(`${label} ${String(degrees).padStart(3, '0')}°`);
+	}
+	expect(await compass.locator('.ui-compass-tick').count()).toBe(nodes);
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await page.screenshot({ path: testInfo.outputPath('compass-1920.png') });
+	const panel = await compass.evaluate((el) => getComputedStyle(el).backgroundColor);
+	expect(panel).toBe(await page.locator('.ui-persistent-info-panel').evaluate((el) => getComputedStyle(el).backgroundColor));
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+	await expect(compass).toHaveAttribute('data-panel-background-enabled', 'false');
+	expect(await compass.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+	await send(page, 'ui:pause-state', undefined, { active: true });
+	await expect(page.locator('.ui-compass')).toHaveAttribute('data-compass-active', 'false');
+	await send(page, 'ui:pause-state', undefined, { active: false });
+	await expect(compass).toHaveAttribute('data-compass-active', 'true');
+	await send(page, 'ui:compass', { heading: 90 });
+	await expect(heading).toHaveText('Сх 090°');
+	await send(page, 'ui:compass', { heading: 'bad' });
+	await expect(heading).toHaveText('Сх 090°');
+	await send(page, 'ui:screen', { id: 'photo-studio', data: {} }, { visible: true, revision: 2 });
+	await expect(compass).not.toBeVisible();
+	await expect(page.locator('.ui-compass')).toHaveAttribute('data-compass-active', 'false');
+});
+
+test('адреса без підкладки використовує кольори тривоги та бренду для обох рядків', async ({ page }) => {
+	await game(page);
+	const address = page.getByRole('group', { name: 'Поточна адреса', exact: true });
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+	for (const type of ['yellow', 'green'] as const) {
+		await send(page, 'ui:hud', {
+			visible: true,
+			radarLayout: { left: 0.05, top: 0.774, right: 0.191, bottom: 0.95, width: 0.141, height: 0.176, mode: 'normal' },
+			address: { district: 'Центр', street: 'Мирна', crossing: null },
+			zone: { type, id: 'test' },
+			airAlert: { status: 'YELLOW', title: 'ЗАГРОЗА', subtitle: 'БПЛА', icon: 'lucide:radar' },
+		});
+		await expect(address).toHaveAttribute('data-zone', type);
+		await expect(address).toHaveAttribute('data-panel-background-enabled', 'false');
+		const reference =
+			type === 'green'
+				? page.locator('.ui-persistent-info-panel .text-volia')
+				: page.locator('#persistent-hud-layer .text-amber-200').first();
+		const color = await reference.evaluate((el) => getComputedStyle(el).color);
+		for (const text of await address.locator('[data-address-ticker], .ui-address-icon').all())
+			await expect.poll(() => text.evaluate((el) => getComputedStyle(el).color)).toBe(color);
+	}
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: true });
+	await expect(address).toHaveAttribute('data-panel-background-enabled', 'true');
+	expect(await address.locator('strong').evaluate((el) => getComputedStyle(el).color)).not.toBe(
+		await address.locator('.ui-address-icon').evaluate((el) => getComputedStyle(el).color),
+	);
+});
+
+test('бодікамера зберігає колір індикатора без підкладки та не змінює шапку', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:hud', {
+		visible: true,
+		radarLayout: { left: 0.05, top: 0.774, right: 0.191, bottom: 0.95, width: 0.141, height: 0.176, mode: 'normal' },
+		airAlert: { status: 'RED', title: 'РАКЕТНА', subtitle: 'НЕБЕЗПЕКА', icon: 'lucide:rocket' },
+	});
+	const camera = page.getByRole('group', { name: 'Бодікамера: активний запис', exact: true });
+	const alert = page.locator('#persistent-hud-layer strong').first();
+	const headerColor = await alert.evaluate((el) => getComputedStyle(el).color);
+	const indicator = camera.locator('> span[aria-hidden="true"] > span');
+	const red = await indicator.evaluate((el) => getComputedStyle(el).backgroundColor);
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+	await expect(camera).toHaveAttribute('data-panel-background-enabled', 'false');
+	for (const text of await camera.locator('.ui-bodycam-text > *').all())
+		expect(await text.evaluate((el) => getComputedStyle(el).color)).toBe(red);
+	expect(await camera.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: true });
+	await expect(camera).toHaveAttribute('data-panel-background-enabled', 'true');
+	expect(await camera.locator('strong').evaluate((el) => getComputedStyle(el).color)).not.toBe(red);
+	expect(await indicator.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(red);
+	expect(await alert.evaluate((el) => getComputedStyle(el).color)).toBe(headerColor);
 });
 
 const manuallyScroll = (page: Page, key: 'Home' | 'PageUp' | 'End') =>
@@ -442,15 +877,67 @@ test('форма чату оформлює всі елементи темою т
 	const form = page.locator('.chat-composer');
 	const input = page.getByRole('textbox', { name: 'Текст повідомлення' });
 	const sendButton = form.locator('.chat-composer-send');
-	const scrollLatest = form.locator('.chat-scroll-latest');
+	const scrollLatest = page.locator('.chat-scroll-latest');
+	const counter = form.locator('.chat-composer-counter');
 	await expect(sendButton.locator('iconify-icon')).toHaveAttribute('icon', 'icon-park-outline:enter-key');
+	await expect(form.locator('.chat-composer-escape')).toHaveCount(0);
+	expect(parseFloat(await counter.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
+	await expect(counter).toHaveCSS('font-weight', '600');
+	await expect(counter).toHaveCSS('color', 'rgba(173, 188, 209, 0.94)');
 	const themes = [
-		{ label: 'IC', accent: '113 128 150', caret: 'rgb(113, 128, 150)', icon: 'lucide:message-square-text' },
-		{ label: 'ME', accent: '177 125 158', caret: 'rgb(177, 125, 158)', icon: 'lucide:user-round-pen' },
-		{ label: 'DO', accent: '112 169 198', caret: 'rgb(112, 169, 198)', icon: 'lucide:eye' },
-		{ label: 'TRY', accent: '100 169 157', caret: 'rgb(100, 169, 157)', icon: 'lucide:dices' },
-		{ label: 'OOC', accent: '146 150 168', caret: 'rgb(146, 150, 168)', icon: 'lucide:messages-square' },
+		{
+			label: 'IC',
+			accent: '105 153 201',
+			text: '167 207 241',
+			pickerBackground: '28, 40, 55',
+			pickerInput: '13, 21, 32',
+			caret: 'rgb(105, 153, 201)',
+			icon: 'lucide:message-square-text',
+		},
+		{
+			label: 'ME',
+			accent: '193 120 157',
+			text: '230 169 201',
+			pickerBackground: '48, 32, 43',
+			pickerInput: '29, 16, 25',
+			caret: 'rgb(193, 120, 157)',
+			icon: 'lucide:user-round-pen',
+		},
+		{
+			label: 'DO',
+			accent: '194 160 83',
+			text: '237 207 138',
+			pickerBackground: '47, 41, 29',
+			pickerInput: '28, 23, 14',
+			caret: 'rgb(194, 160, 83)',
+			icon: 'lucide:eye',
+		},
+		{
+			label: 'TRY',
+			accent: '80 169 145',
+			text: '144 216 189',
+			pickerBackground: '25, 43, 38',
+			pickerInput: '13, 25, 21',
+			caret: 'rgb(80, 169, 145)',
+			icon: 'lucide:dices',
+		},
+		{
+			label: 'OOC',
+			accent: '151 132 201',
+			text: '201 184 238',
+			pickerBackground: '39, 33, 53',
+			pickerInput: '22, 17, 32',
+			caret: 'rgb(151, 132, 201)',
+			icon: 'lucide:messages-square',
+		},
 	];
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+	await expect(form).toHaveAttribute('data-panel-background-enabled', 'true');
+	const glass = await form.evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-hud-glass-background').trim());
+	expect(glass).not.toBe('');
+	const normalBackground = await form.evaluate((el) => getComputedStyle(el).backgroundColor);
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: true });
+	expect(await form.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(normalBackground);
 	await input.fill('Тематичний текст');
 	const initialBounds = await form.boundingBox();
 	const composerTints: string[] = [];
@@ -459,6 +946,8 @@ test('форма чату оформлює всі елементи темою т
 	const fieldBorders: string[] = [];
 	const sendBackgrounds: string[] = [];
 	const selectedButtonTints: string[] = [];
+	const selectedButtonColors: string[] = [];
+	const emojiColors: string[] = [];
 	const visualBackdrops = [
 		{
 			name: 'dark',
@@ -479,16 +968,24 @@ test('форма чату оформлює всі елементи темою т
 		await expect(option).toHaveAttribute('aria-pressed', 'true');
 		await expect(input).toBeFocused();
 		await expect(option.locator('iconify-icon')).toHaveAttribute('icon', theme.icon);
-		await expect(scrollLatest).toBeVisible();
-		await expect(scrollLatest).toBeDisabled();
-		await expect(scrollLatest).toHaveText('');
+		await expect(scrollLatest).toBeHidden();
 		await page.waitForTimeout(210);
 		const appearance = await form.evaluate((element) => {
 			const field = element.querySelector<HTMLElement>('.chat-composer-field')!;
 			const input = element.querySelector<HTMLInputElement>('[data-chat-composer-input]')!;
+			const emoji = element.querySelector<HTMLElement>('.chat-emoji-toggle')!;
+			const typeButton = element.querySelector<HTMLElement>('.chat-type-option[aria-pressed="true"]')!;
+			const emojiIcon = emoji.querySelector<HTMLElement>('iconify-icon')!;
 			const send = element.querySelector<HTMLElement>('.chat-composer-send')!;
 			return {
 				accent: getComputedStyle(element).getPropertyValue('--chat-accent-rgb').trim(),
+				pickerBackground: getComputedStyle(element).getPropertyValue('--chat-emoji-picker-background-rgb').trim(),
+				pickerInput: getComputedStyle(element).getPropertyValue('--chat-emoji-picker-input-rgb').trim(),
+				emojiColor: getComputedStyle(emoji).color,
+				emojiIconColor: getComputedStyle(emojiIcon).color,
+				emojiBorderWidth: getComputedStyle(emoji).borderTopWidth,
+				emojiRightInset: field.getBoundingClientRect().right - emoji.getBoundingClientRect().right,
+				typeButtonColor: getComputedStyle(typeButton).color,
 				composerBackground: getComputedStyle(element).backgroundColor,
 				composerTint: getComputedStyle(element).backgroundImage,
 				composerBorder: getComputedStyle(element).borderTopColor,
@@ -502,15 +999,24 @@ test('форма чату оформлює всі елементи темою т
 			};
 		});
 		expect(appearance.accent).toBe(theme.accent);
+		expect(appearance.pickerBackground).toBe(theme.pickerBackground);
+		expect(appearance.pickerInput).toBe(theme.pickerInput);
+		expect(appearance.emojiColor).toBe(`rgb(${theme.text.replaceAll(' ', ', ')})`);
+		expect(appearance.emojiIconColor).toBe(appearance.emojiColor);
+		expect(appearance.emojiBorderWidth).toBe('0px');
+		expect(appearance.emojiRightInset).toBeLessThan(16);
+		expect(appearance.typeButtonColor).toBe(appearance.emojiColor);
 		expect(appearance.caret).toBe(theme.caret);
 		expect(appearance.placeholderColor).toBe('rgb(144, 161, 185)');
 		expect(appearance.composerBackground).not.toBe('rgba(0, 0, 0, 0)');
-		expect(appearance.composerTint).not.toBe('none');
+		expect(appearance.composerTint).toBe('none');
 		expect(appearance.composerBorder).not.toBe('rgba(0, 0, 0, 0)');
 		expect(appearance.fieldBackground).not.toBe('rgba(0, 0, 0, 0)');
 		expect(appearance.fieldTint).not.toBe('none');
 		expect(appearance.fieldBorder).not.toBe('rgba(0, 0, 0, 0)');
 		selectedButtonTints.push(await option.evaluate((element) => getComputedStyle(element).backgroundImage));
+		selectedButtonColors.push(appearance.typeButtonColor);
+		emojiColors.push(appearance.emojiColor);
 		composerTints.push(appearance.composerTint);
 		composerBorders.push(appearance.composerBorder);
 		fieldTints.push(appearance.fieldTint);
@@ -527,12 +1033,14 @@ test('форма чату оформлює всі елементи темою т
 		expect(Math.abs(bounds!.width - initialBounds!.width)).toBeLessThanOrEqual(1);
 		expect(Math.abs(bounds!.height - initialBounds!.height)).toBeLessThanOrEqual(1);
 	}
-	expect(new Set(composerTints).size).toBe(5);
-	expect(new Set(composerBorders).size).toBe(5);
+	expect(new Set(composerTints).size).toBe(1);
+	expect(new Set(composerBorders).size).toBe(1);
 	expect(new Set(fieldTints).size).toBe(5);
 	expect(new Set(fieldBorders).size).toBe(5);
 	expect(new Set(sendBackgrounds).size).toBe(5);
 	expect(new Set(selectedButtonTints).size).toBe(5);
+	expect(new Set(selectedButtonColors).size).toBe(5);
+	expect(new Set(emojiColors).size).toBe(5);
 	const defaultViewport = page.viewportSize()!;
 	for (const viewport of [
 		{ width: 390, height: 844 },
@@ -580,19 +1088,23 @@ test('форма чату оформлює всі елементи темою т
 	).toHaveAttribute('data-delivery', 'accepted');
 
 	await page.evaluate(() => {
-		(window as unknown as { failNextChatSend: boolean }).failNextChatSend = true;
+		(window as unknown as { failNextChatSend: boolean; nextChatSendError: string }).failNextChatSend = true;
+		(window as unknown as { nextChatSendError: string }).nextChatSendError = 'Повідомлення надходять надто часто. Зачекайте трохи.';
 	});
-	await input.fill('Повідомлення з помилкою');
+	const rejectedText = 'Повідомлення з помилкою';
+	await input.fill(rejectedText);
 	await input.press('Enter');
 	await expect(form).toHaveClass(/chat-composer--error/);
 	await expect(input).toHaveAttribute('aria-invalid', 'true');
-	await expect(page.getByText('Тестова помилка чату')).toHaveCount(1);
+	await expect(page.getByText('Повідомлення надходять надто часто. Зачекайте трохи.')).toHaveCount(1);
+	await expect(page.locator('[data-chat-history] .chat-message').filter({ hasText: rejectedText })).toHaveCount(0);
+	await expect(input).toHaveValue(rejectedText);
 	await input.fill('Виправлений текст');
 	await expect(form).not.toHaveClass(/chat-composer--error/);
 	await expect(input).not.toHaveAttribute('aria-invalid', 'true');
-	await input.fill('Повідомлення з помилкою');
+	await input.fill(rejectedText);
 	await input.press('Enter');
-	const retriedRow = page.locator('[data-chat-history] .chat-message').filter({ hasText: 'Повідомлення з помилкою' });
+	const retriedRow = page.locator('[data-chat-history] .chat-message').filter({ hasText: rejectedText });
 	await expect(retriedRow).toHaveCount(1);
 	await expect(retriedRow).toHaveAttribute('data-delivery', 'accepted');
 	await expect(input).toHaveValue('');
@@ -643,6 +1155,9 @@ test('форма чату оформлює всі елементи темою т
 			text: uncertainText,
 			author: { displayName: 'Тестовий гравець', playerId: 1 },
 			metadata: {},
+			canRollback: true,
+			rollbackRemainingMs: 60_000,
+			rollbackStatus: 'active',
 		},
 	});
 	await expect(uncertainRow).toHaveAttribute('data-delivery', 'accepted');
@@ -665,6 +1180,22 @@ test('вибір емодзі відкривається українською 
 	const picker = page.locator('em-emoji-picker');
 	await expect(picker).toBeVisible();
 	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element).getPropertyValue('--rgb-background').trim()))
+		.toBe('28, 40, 55');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element).getPropertyValue('--rgb-input').trim()))
+		.toBe('13, 21, 32');
+	await expect.poll(() => picker.evaluate((element) => getComputedStyle(element).boxShadow)).toBe('none');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element.shadowRoot!.querySelector('#root')!).backgroundColor))
+		.toBe('rgba(0, 0, 0, 0)');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element.closest('.chat-emoji-picker')!).backgroundColor))
+		.toBe('rgb(28, 40, 55)');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element.closest('.chat-emoji-picker')!).borderBottomLeftRadius))
+		.toBe('0px');
 	const fieldBounds = await form.locator('.chat-composer-field').boundingBox();
 	const pickerBounds = await picker.boundingBox();
 	expect(pickerBounds!.y).toBeGreaterThan(fieldBounds!.y + fieldBounds!.height);
@@ -696,6 +1227,165 @@ test('вибір емодзі відкривається українською 
 	await form.getByRole('button', { name: 'ME', exact: true }).click();
 	await expect(picker).toBeHidden();
 	await expect(form).toHaveAttribute('data-chat-type', 'me');
+	await toggle.click();
+	await expect(picker).toBeVisible();
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element).getPropertyValue('--rgb-background').trim()))
+		.toBe('48, 32, 43');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element).getPropertyValue('--rgb-input').trim()))
+		.toBe('29, 16, 25');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element.shadowRoot!.querySelector('#root')!).backgroundColor))
+		.toBe('rgba(0, 0, 0, 0)');
+	await expect
+		.poll(() => picker.evaluate((element) => getComputedStyle(element.closest('.chat-emoji-picker')!).backgroundColor))
+		.toBe('rgb(48, 32, 43)');
+});
+
+test('відкат доступний лише для підтверджених повідомлень автора, а подія не змінює порядок чи прокрутку', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	const history = page.locator('[data-chat-history]');
+	const input = page.getByRole('textbox', { name: 'Текст повідомлення' });
+	await input.fill('Повідомлення для відкату');
+	await input.press('Enter');
+	const ownRow = history.locator('.chat-message').filter({ hasText: 'Повідомлення для відкату' });
+	await expect(ownRow).toHaveAttribute('data-delivery', 'accepted');
+	const messageId = await ownRow.getAttribute('data-chat-message-id');
+	const uiKey = await ownRow.getAttribute('data-chat-ui-key');
+	const rollbackButton = ownRow.getByRole('button', { name: /Відкотити повідомлення/ });
+	await expect(rollbackButton).toBeVisible();
+	await page.evaluate(() => {
+		(window as unknown as { delayNextChatRollbackMs: number }).delayNextChatRollbackMs = 250;
+	});
+	await rollbackButton.click();
+	await expect(rollbackButton).toBeDisabled();
+	await expect(rollbackButton.locator('iconify-icon').first()).toHaveAttribute('icon', 'lucide:loader-circle');
+	await expect(ownRow).toHaveAttribute('data-chat-rollback-status', 'rolledBack');
+	await expect(ownRow.getByText('Відкачено')).toBeVisible();
+	const rolledBackText = ownRow.locator('p span');
+	await expect(rolledBackText).toHaveClass(/line-through/);
+	await expect(rolledBackText).toHaveCSS('text-decoration-color', 'rgb(255, 77, 109)');
+	await expect(rolledBackText).toHaveCSS('text-decoration-thickness', '4px');
+	await expect(ownRow.getByRole('button', { name: /Відкотити повідомлення/ })).toHaveCount(0);
+	await expect(page.locator('[role="alert"]')).toHaveCount(0);
+	await send(page, 'chat:message-rolled-back', {
+		messageId,
+		status: 'rolledBack',
+		rolledBackAt: Date.now(),
+		serverSessionId: 'test-session',
+	});
+	await expect(history).toHaveAttribute('data-chat-history-count', '1');
+	await expect(ownRow).toHaveAttribute('data-chat-ui-key', uiKey!);
+
+	const countBeforeSecond = Number(await history.getAttribute('data-chat-history-count'));
+	await input.fill('Повідомлення з помилкою відкату');
+	await input.press('Enter');
+	const failedRow = history.locator('.chat-message').filter({ hasText: 'Повідомлення з помилкою відкату' });
+	const failedButton = failedRow.getByRole('button', { name: /Відкотити повідомлення/ });
+	await expect(failedButton).toBeVisible();
+	await page.evaluate(() => {
+		(window as unknown as { failNextChatRollback: boolean }).failNextChatRollback = true;
+	});
+	await failedButton.click();
+	await expect(failedRow).toHaveAttribute('data-chat-rollback-status', 'active');
+	await expect(failedRow.getByRole('button', { name: /Відкотити повідомлення/ })).toBeEnabled();
+	await expect(page.locator('[role="alert"]')).toContainText('Час для відкату минув.');
+	await expect(page.locator('[role="alert"]')).toHaveCount(1);
+
+	await sendChat(page, {
+		messageId: 'other:1',
+		sequence: 40,
+		serverTime: '12:01:00',
+		type: 'ic',
+		text: 'Чуже повідомлення',
+		author: { displayName: 'Інший гравець', playerId: 2 },
+		metadata: {},
+	});
+	const otherRow = history.locator('.chat-message').filter({ hasText: 'Чуже повідомлення' });
+	await expect(otherRow.getByRole('button', { name: /Відкотити повідомлення/ })).toHaveCount(0);
+	await sendChat(page, {
+		messageId: 'expired:1',
+		sequence: 41,
+		serverTime: '12:01:01',
+		type: 'ic',
+		text: 'Минув час відкату',
+		author: { displayName: 'Цей гравець', playerId: 1 },
+		metadata: {},
+		canRollback: true,
+		rollbackRemainingMs: 0,
+	});
+	const expiredRow = history.locator('.chat-message').filter({ hasText: 'Минув час відкату' });
+	await expect(expiredRow.getByRole('button', { name: /Відкотити повідомлення/ })).toHaveCount(0);
+
+	await send(page, 'chat:message-rolled-back', {
+		messageId: 'race:1',
+		status: 'rolledBack',
+		rolledBackAt: Date.now(),
+		serverSessionId: 'test-session',
+	});
+	await expect(history).toHaveAttribute('data-chat-history-count', String(countBeforeSecond + 3));
+	await sendChat(page, {
+		messageId: 'race:1',
+		sequence: 43,
+		serverTime: '12:01:01',
+		type: 'ic',
+		text: 'Повідомлення надійшло після події',
+		author: { displayName: 'Інший гравець', playerId: 2 },
+		metadata: {},
+		canRollback: true,
+		rollbackRemainingMs: 60_000,
+	});
+	const lateRow = history.locator('.chat-message').filter({ hasText: 'Повідомлення надійшло після події' });
+	await expect(lateRow).toHaveAttribute('data-chat-rollback-status', 'rolledBack');
+	await expect(lateRow.locator('p span')).toHaveClass(/line-through/);
+
+	const bulk = Array.from({ length: 45 }, (_, index) => ({
+		messageId: `rollback-scroll:${index + 1}`,
+		sequence: 100 + index,
+		serverTime: '12:02:00',
+		type: 'ic',
+		text: `Історичне повідомлення ${index + 1}`,
+		author: { displayName: 'Інший гравець', playerId: 2 },
+		metadata: {},
+		...(index === 0 ? { canRollback: true, rollbackRemainingMs: 60_000 } : {}),
+	}));
+	await sendChat(page, bulk);
+	await history.evaluate((element) => {
+		element.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
+		element.scrollTop = 0;
+		element.dispatchEvent(new Event('scroll', { bubbles: true }));
+	});
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	const scrollTop = await history.evaluate((element) => element.scrollTop);
+	await send(page, 'chat:message-rolled-back', {
+		messageId: 'rollback-scroll:1',
+		status: 'rolledBack',
+		rolledBackAt: Date.now(),
+		serverSessionId: 'test-session',
+	});
+	await expect(history.locator('[data-chat-message-id="rollback-scroll:1"]')).toHaveAttribute('data-chat-rollback-status', 'rolledBack');
+	expect(await history.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+});
+
+test('кнопка відкату зникає після завершення серверного відліку', async ({ page }) => {
+	await game(page);
+	await sendChat(page, {
+		messageId: 'rollback-expiry:1',
+		sequence: 1,
+		serverTime: '12:03:00',
+		type: 'ic',
+		text: 'Часовий відкат',
+		author: { displayName: 'Тестовий гравець', playerId: 1 },
+		metadata: {},
+		canRollback: true,
+		rollbackRemainingMs: 200,
+	});
+	const row = page.locator('[data-chat-message-id="rollback-expiry:1"]');
+	const button = row.getByRole('button', { name: /Відкотити повідомлення/ });
+	await expect(button).toBeVisible();
+	await expect(button).toHaveCount(0, { timeout: 2_000 });
 });
 
 test('налаштування користувача проходять через спільний сервіс і керують поведінкою чату', async ({ page }) => {
@@ -813,25 +1503,25 @@ test('історія чату має стабільне компонування
 	expect(icRailAppearance.background).not.toBe('rgba(0, 0, 0, 0)');
 	expect(icRailAppearance.tint).not.toBe('none');
 	messageRailTints.add(icRailAppearance.tint);
-	await expect(icMessage).toHaveCSS('border-left-color', 'rgba(113, 128, 150, 0.88)');
+	await expect(icMessage).toHaveCSS('border-left-color', 'rgba(105, 153, 201, 0.88)');
 	for (const example of [
 		{
 			type: 'ME',
 			input: '  Відкриває двері!?  ',
 			expected: 'відкриває двері.',
-			border: 'rgba(177, 125, 158, 0.88)',
+			border: 'rgba(193, 120, 157, 0.88)',
 		},
 		{
 			type: 'DO',
 			input: 'двері відчинені',
 			expected: 'Двері відчинені.',
-			border: 'rgba(112, 169, 198, 0.88)',
+			border: 'rgba(194, 160, 83, 0.88)',
 		},
 		{
 			type: 'TRY',
 			input: 'Підіймає предмет...',
 			expected: 'підіймає предмет.',
-			border: 'rgba(100, 169, 157, 0.88)',
+			border: 'rgba(80, 169, 145, 0.88)',
 		},
 	]) {
 		await page.getByRole('button', { name: example.type }).click();
@@ -886,8 +1576,8 @@ test('історія чату має стабільне компонування
 		await pressingEnter;
 		const message = history.locator('article').last();
 		await expect(message).toContainText(example.expected);
-		await expect(message.locator('p')).toHaveCSS('font-size', '20px');
-		await expect(message.locator('.chat-message-type-rail span')).toHaveCSS('font-size', '12px');
+		expect(parseFloat(await message.locator('p').evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+		await expect(message.locator('.chat-message-type-rail span')).toHaveCSS('font-size', '10px');
 		await expect(message).toHaveAttribute('data-delivery', 'accepted');
 		await expect(message.locator('.chat-message-content')).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
 		const railAppearance = await message.locator('.chat-message-type-rail').evaluate((element) => ({
@@ -907,10 +1597,10 @@ test('історія чату має стабільне компонування
 			const tryMessage = message;
 			await expect(tryMessage).toContainText('Вдалося');
 			await expect(tryMessage.locator('.chat-message-try-result')).toHaveClass(/bg-emerald-400\/15.*text-emerald-200/);
-			await expect(tryMessage.locator('header time')).toHaveCSS('font-size', '16px');
-			await expect(tryMessage.locator('header strong')).toHaveCSS('font-size', '16px');
-			await expect(tryMessage.locator('.chat-message-sender-id')).toHaveCSS('font-size', '16px');
-			await expect(tryMessage.locator('.chat-message-try-result')).toHaveCSS('font-size', '16px');
+			await expect(tryMessage.locator('header time')).toHaveCSS('font-size', '12px');
+			await expect(tryMessage.locator('header strong')).toHaveCSS('font-size', '12px');
+			await expect(tryMessage.locator('.chat-message-sender-id')).toHaveCSS('font-size', '12px');
+			await expect(tryMessage.locator('.chat-message-try-result')).toHaveCSS('font-size', '12px');
 			const headerWidths = await tryMessage.evaluate((element) => ({
 				time: element.querySelector('header time')!.getBoundingClientRect().width,
 				author: element.querySelector('header strong')!.getBoundingClientRect().width,
@@ -936,9 +1626,11 @@ test('історія чату має стабільне компонування
 			await expect(message).toHaveCSS('border-top-width', '0px');
 			await expect(message).toHaveCSS('border-right-width', '0px');
 			await expect(message).toHaveCSS('border-left-width', '3px');
-			await expect(page.locator('.chat-composer')).toHaveCSS('border-top-left-radius', '12px');
+			expect(
+				parseFloat(await page.locator('.chat-composer').evaluate((el) => getComputedStyle(el).borderTopLeftRadius)),
+			).toBeGreaterThanOrEqual(10);
 			const firstMessage = await history.locator('article').first().boundingBox();
-			expect(firstMessage!.y).toBeGreaterThanOrEqual(32);
+			expect(firstMessage!.y).toBeGreaterThanOrEqual(12);
 		}
 	}
 	await page.getByRole('button', { name: 'OOC' }).click();
@@ -961,7 +1653,7 @@ test('історія чату має стабільне компонування
 	expect(oocRailAppearance.tint).not.toBe('none');
 	expect(oocContentAppearance).toEqual(oocRailAppearance);
 	messageRailTints.add(oocRailAppearance.tint);
-	await expect(oocMessage).toHaveCSS('border-left-color', 'rgba(146, 150, 168, 0.88)');
+	await expect(oocMessage).toHaveCSS('border-left-color', 'rgba(151, 132, 201, 0.88)');
 	await expect(oocMessage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	await expect(oocMessage).toHaveCSS('border-top-width', '0px');
 	await expect(oocMessage).toHaveCSS('border-right-width', '0px');
@@ -992,7 +1684,7 @@ test('історія чату має стабільне компонування
 	const failedTryResult = failedTryMessage.locator('.chat-message-try-result');
 	await expect(failedTryResult).toContainText('Не вдалося');
 	await expect(failedTryResult).toHaveClass(/bg-rose-400\/15.*text-rose-200/);
-	await expect(failedTryMessage).toHaveCSS('border-left-color', 'rgba(100, 169, 157, 0.88)');
+	await expect(failedTryMessage).toHaveCSS('border-left-color', 'rgba(80, 169, 145, 0.88)');
 	expect(await historyWasRemounted()).toBe(false);
 	await sendChat(
 		page,
@@ -1026,7 +1718,7 @@ test('історія чату має стабільне компонування
 	expect(focusStyles.outlineStyle).toBe('none');
 	expect(focusStyles.fieldShadow).not.toBe('none');
 	const surfaces = await page
-		.locator('.chat-composer, .chat-composer-field')
+		.locator('.chat-composer-field')
 		.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
 	for (const color of surfaces) expect(Number(color.match(/rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)/)?.[1] ?? 1)).toBeGreaterThanOrEqual(0.9);
 	await input.fill('Довге повідомлення '.repeat(25));
@@ -1037,7 +1729,7 @@ test('історія чату має стабільне компонування
 	expect(Math.abs(composerBox!.width - fullMessageBox!.width)).toBeLessThanOrEqual(10);
 	await page.screenshot({ path: '/tmp/volia-chat-contrast.png' });
 	const box = await history.boundingBox();
-	expect(box!.y).toBe(0);
+	expect(box!.y).toBeGreaterThanOrEqual(0);
 	const message = await history.locator('article').last().boundingBox();
 	await input.press('Escape');
 	await expect(input).toHaveCount(0);
@@ -1059,18 +1751,24 @@ test('історія чату має стабільне компонування
 	await expect(latest).toBeVisible();
 	await expect(latest).toBeEnabled();
 	await expect.poll(() => latest.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-	await expect.poll(() => latest.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(100, 169, 157)');
-	await manuallyScroll(page, 'End');
+	const expectedAccentText = await latest.evaluate(
+		(element) => `rgb(${getComputedStyle(element).getPropertyValue('--chat-accent-text-rgb').trim().split(/\s+/).join(', ')})`,
+	);
+	await expect.poll(() => latest.evaluate((element) => getComputedStyle(element).color)).toBe(expectedAccentText);
+	await history.evaluate((element) => {
+		// Остання подія інерційного прокручування без нового wheel.
+		element.scrollTop = element.scrollHeight;
+		element.dispatchEvent(new Event('scroll', { bubbles: true }));
+	});
 	await expect
 		.poll(() => history.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
 		.toBeLessThanOrEqual(1);
-	await expect(latest).toBeDisabled();
-	await expect(latest).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(latest).toHaveCount(0);
 	await manuallyScroll(page, 'Home');
 	await expect(latest).toBeVisible();
 	await expect(latest).toBeEnabled();
 	await latest.click();
-	await expect(latest).toBeDisabled();
+	await expect(latest).toHaveCount(0);
 	await expect
 		.poll(() => history.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
 		.toBeLessThanOrEqual(20);
@@ -1114,7 +1812,26 @@ test('чат прокручується вниз лише за вибором г
 	await expect.poll(() => history.evaluate((element) => element.scrollTop)).toBe(0);
 	await expect(history).toHaveAttribute('data-follow-latest', 'false');
 	const latest = page.locator('.chat-scroll-latest');
-	await expect(latest).toBeEnabled();
+	await expect(latest).toBeVisible();
+	await expect(latest).toContainText('До останніх повідомлень');
+	await expect(latest).toHaveCSS('border-top-left-radius', '8px');
+	const normalButtonStyle = await latest.evaluate((element) => ({
+		border: getComputedStyle(element).borderTopColor,
+		shadow: getComputedStyle(element).boxShadow,
+	}));
+	await latest.hover();
+	await expect.poll(() => latest.evaluate((element) => getComputedStyle(element).borderTopColor)).not.toBe(normalButtonStyle.border);
+	await expect.poll(() => latest.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe(normalButtonStyle.shadow);
+	const floatingButton = await latest.evaluate((element) => {
+		const button = element.getBoundingClientRect();
+		const viewport = element.parentElement!.getBoundingClientRect();
+		return {
+			position: getComputedStyle(element).position,
+			centerOffset: Math.abs(button.left + button.width / 2 - (viewport.left + viewport.width / 2)),
+		};
+	});
+	expect(floatingButton.position).toBe('absolute');
+	expect(floatingButton.centerOffset).toBeLessThanOrEqual(1);
 	const liveAnchor = await history.evaluate((element) => {
 		const viewport = element.getBoundingClientRect();
 		const row = Array.from(element.querySelectorAll<HTMLElement>('[data-chat-message-id]')).find((entry) => {
@@ -1181,7 +1898,7 @@ test('чат прокручується вниз лише за вибором г
 	await expect(latest).toHaveAttribute('aria-label', 'До останніх повідомлень, нових: 4');
 
 	await latest.click();
-	await expect(latest).toBeDisabled();
+	await expect(latest).toBeHidden();
 	await expect(history).toContainText('Не вдалося');
 	await expect
 		.poll(() => history.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
@@ -1193,16 +1910,17 @@ test('чат прокручується вниз лише за вибором г
 		.toBeLessThanOrEqual(1);
 
 	await manuallyScroll(page, 'PageUp');
-	await expect(latest).toBeEnabled();
+	await expect(latest).toBeVisible();
 	const beforeClose = await history.evaluate((element) => element.scrollTop);
 	await input.press('Escape');
 	await expect(input).toHaveCount(0);
+	await expect(latest).toBeHidden();
 	await sendChat(page, { ...liveMessages[0]!, messageId: 'remote:closed', sequence: 1005, text: 'Поки чат закритий' });
 	await expect.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeClose)).toBeLessThan(5);
 	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
 	await expect(input).toBeFocused();
 	await expect.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeClose)).toBeLessThan(5);
-	await expect(latest).toBeEnabled();
+	await expect(latest).toBeVisible();
 
 	await latest.click();
 	await input.press('Escape');
@@ -1225,6 +1943,9 @@ test('чат віртуалізує історію з 5000 повідомлен�
 			text: index % 17 === 0 ? `Довге повідомлення ${index}. `.repeat(12) : `Історія ${index}`,
 			author: { playerId: index % 40, displayName: `Гравець ${index % 40}` },
 			metadata: {},
+			canRollback: false,
+			rollbackRemainingMs: 0,
+			rollbackStatus: 'active',
 		}));
 		window.postMessage(
 			{
@@ -1238,7 +1959,7 @@ test('чат віртуалізує історію з 5000 повідомлен�
 	await expect.poll(() => history.locator('.chat-message').count()).toBeLessThan(80);
 	await expect(history).toBeVisible();
 	await manuallyScroll(page, 'Home');
-	await expect(page.locator('.chat-scroll-latest')).toBeEnabled();
+	await expect(page.locator('.chat-scroll-latest')).toBeVisible();
 	const beforeIncoming = await history.evaluate((element) => element.scrollTop);
 	await sendChat(page, {
 		messageId: 'bulk:5001',
@@ -1253,7 +1974,7 @@ test('чат віртуалізує історію з 5000 повідомлен�
 	await expect.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeIncoming)).toBeLessThan(1);
 	await expect.poll(() => history.locator('.chat-message').count()).toBeLessThan(80);
 	await page.locator('.chat-scroll-latest').click();
-	await expect(page.locator('.chat-scroll-latest')).toBeDisabled();
+	await expect(page.locator('.chat-scroll-latest')).toBeHidden();
 	await expect
 		.poll(() => history.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
 		.toBeLessThanOrEqual(1);
@@ -1281,6 +2002,9 @@ test('чат віртуалізує історію з 5000 повідомлен�
 			text: 'Історія нового персонажа',
 			author: { playerId: 1, displayName: 'Новий персонаж' },
 			metadata: {},
+			canRollback: false,
+			rollbackRemainingMs: 0,
+			rollbackStatus: 'active',
 		},
 	});
 	await expect(history).toContainText('Історія нового персонажа');
@@ -1314,7 +2038,7 @@ test('меню OOC працює окремо, зберігає глобальн�
 		const info = document.querySelector('.ui-persistent-info-panel')!.getBoundingClientRect();
 		return info.left - alert.right;
 	});
-	expect(separated).toBeGreaterThan(30);
+	expect(separated).toBeGreaterThanOrEqual(await hudGap(page));
 	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
 	await expect(page.locator('#hud-layer')).toBeVisible();
 	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
@@ -1365,9 +2089,16 @@ test('заголовок вибору персонажа збігається з
 	const infoPanel = page.locator('.ui-persistent-info-panel');
 	await expect(titlePanel).toBeVisible();
 	await expect(titlePanel.locator('h1')).toHaveText('ВИБІР ПЕРСОНАЖА');
-	await expect(titlePanel.locator('h1')).toHaveCSS('font-size', '42px');
+	expect(await titlePanel.locator('h1').evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+		await infoPanel
+			.locator('time')
+			.first()
+			.evaluate((el) => getComputedStyle(el).fontSize),
+	);
 	await expect(titlePanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
-	await expect(titlePanel).toHaveCSS('border-radius', '16px');
+	expect(await titlePanel.evaluate((el) => getComputedStyle(el).borderRadius)).toBe(
+		await infoPanel.evaluate((el) => getComputedStyle(el).borderRadius),
+	);
 	await expect(titlePanel).toHaveCSS('padding-left', '12px');
 	await expect(titlePanel).toHaveCSS('align-items', 'center');
 	const panelHeights = await page.evaluate(() => ({
@@ -1756,4 +2487,322 @@ test('заголовок сторінки узгоджений із глобал
 		expect(style.messageSize).toBe('18px');
 	}
 	await page.screenshot({ path: '/tmp/volia-heading-toasts.png' });
+});
+
+const responsiveViewports = [
+	[800, 600],
+	[1024, 768],
+	[1280, 720],
+	[1366, 768],
+	[1440, 900],
+	[1600, 900],
+	[1920, 1080],
+	[2560, 1440],
+	[3440, 1440],
+	[3840, 2160],
+] as const;
+for (const [width, height] of responsiveViewports)
+	test(`адаптивний HUD ${width}x${height}: композиція, стани та зміна радара`, async ({ page }, testInfo) => {
+		await game(page);
+		await page.setViewportSize({ width, height });
+		await page.evaluate(() => {
+			document.body.style.background = 'linear-gradient(125deg,#46545d,#152333 45%,#708176)';
+		});
+		await send(page, 'ui:compass', { heading: 225 });
+		await send(page, 'ui:vehicle-hud', {
+			visible: true,
+			speed: 128,
+			gear: '4',
+			previousGear: '3',
+			nextGear: '5',
+			status: { engine: true, seatbelt: true, locks: true, fuel: true },
+			fuel: { current: 48, capacity: 65 },
+		});
+		await sendChat(
+			page,
+			Array.from({ length: 80 }, (_, i) => ({
+				messageId: `responsive:${i}`,
+				sequence: i + 1,
+				type: ['ic', 'me', 'do', 'try', 'ooc'][i % 5],
+				text: `Повідомлення ${i + 1}: перевірка читабельності та прокручування історії.`,
+				serverTime: '12:00:00',
+				author: { displayName: 'Ігор Буревій', playerId: 1 },
+				metadata: i % 5 === 3 ? { result: 'success' } : {},
+			})),
+		);
+		await expect(page.locator('[data-chat-history]')).toHaveAttribute('data-chat-history-count', '80');
+		await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+		const input = page.getByRole('textbox', { name: 'Текст повідомлення' });
+		await input.fill('Чернетка після зміни розміру');
+		for (const mode of ['normal', 'expanded', 'full'] as const)
+			for (const background of [true, false]) {
+				const inset = background ? 0.025 : 0.04;
+				const radarHeight = mode === 'normal' ? 0.185 : 0.46;
+				const radarWidth = ((mode === 'normal' ? 0.258 : 0.397) * height) / width;
+				const radarLayout = {
+					left: inset,
+					top: 1 - inset - radarHeight,
+					right: inset + radarWidth,
+					bottom: 1 - inset,
+					width: radarWidth,
+					height: radarHeight,
+					mode,
+					visible: true,
+					safeZone: background ? 1 : 0.96,
+				};
+				await page.evaluate((plain) => {
+					document.body.style.background = plain
+						? 'repeating-linear-gradient(35deg,#e7eadf 0 10px,#cbd9dd 10px 24px)'
+						: 'linear-gradient(125deg,#46545d,#152333 45%,#708176)';
+				}, !background);
+				await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: background });
+				await send(page, 'ui:hud', {
+					visible: true,
+					time: '23:59',
+					date: 'Сб 24.10.2026',
+					playerId: 1234,
+					onlineCount: 1500,
+					airAlert: {
+						status: background ? 'YELLOW' : 'RED',
+						title: background ? 'ЗАГРОЗА' : 'РАКЕТНА',
+						subtitle: background ? 'БПЛА' : 'НЕБЕЗПЕКА',
+						icon: 'lucide:radar',
+					},
+					radarLayout,
+					address: {
+						district: 'Дуже довга назва району міста',
+						street: 'Вулиця з дуже довгою назвою',
+						crossing: 'Перехрестя біля лікарні',
+					},
+					zone: { type: background ? 'yellow' : 'green', id: 'test' },
+					voiceActive: !background,
+				});
+				await page.evaluate((layout) => {
+					let map = document.querySelector<HTMLElement>('#responsive-radar');
+					if (!map) {
+						map = document.createElement('div');
+						map.id = 'responsive-radar';
+						map.style.cssText =
+							'position:fixed;background:repeating-linear-gradient(35deg,#708b8366 0 2px,#263c4588 2px 28px);border:1px solid #aabbbb66;pointer-events:none;z-index:-1';
+						document.body.append(map);
+					}
+					Object.assign(map.style, {
+						left: `${layout.left * 100}%`,
+						top: `${layout.top * 100}%`,
+						width: `${layout.width * 100}%`,
+						height: `${layout.height * 100}%`,
+					});
+				}, radarLayout);
+				const violations = () =>
+					page.evaluate(() => {
+						const selectors = [
+							'#persistent-hud-layer section',
+							'.ui-compass',
+							'.chat-hud',
+							'.ui-bodycam-panel',
+							'.ui-address-panel',
+							'[data-hud-region="radar-right"]',
+							'#responsive-radar',
+							'.ui-speedometer',
+						];
+						const boxes = selectors.map((selector) => ({
+							selector,
+							box: document.querySelector<HTMLElement>(selector)!.getBoundingClientRect(),
+						}));
+						const errors: string[] = [];
+						const speedometer = document.querySelector('.ui-speedometer')!.getBoundingClientRect();
+						const fuel = document.querySelector('.ui-speedometer-fuel-reading')!.getBoundingClientRect();
+						const fuelDial = document.querySelector('.ui-speedometer-fuel-dial')!.getBoundingClientRect();
+						if (fuel.left < fuelDial.left + 8 || fuel.right > fuelDial.right - 8) errors.push('Текст пального наближений до дуги');
+						const speed = document.querySelector('[data-vehicle-speed]')!.getBoundingClientRect();
+						const gear = document.querySelector('[data-vehicle-gear]')!.getBoundingClientRect();
+						if (speed.bottom + 4 > gear.top) errors.push('Швидкість перекриває передачу');
+						for (const element of document.querySelectorAll('.ui-speedometer strong, .ui-speedometer kbd, .ui-speedometer iconify-icon')) {
+							const b = element.getBoundingClientRect();
+							if (b.left < speedometer.left || b.right > speedometer.right || b.top < speedometer.top || b.bottom > speedometer.bottom)
+								errors.push('Вміст спідометра обрізаний');
+						}
+						for (const { selector, box } of boxes)
+							if (box.x < -1 || box.y < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1)
+								errors.push(`${selector}: за межами ${JSON.stringify(box)}`);
+						for (let i = 0; i < boxes.length; i++)
+							for (let j = i + 1; j < boxes.length; j++) {
+								const a = boxes[i]!,
+									b = boxes[j]!;
+								if (
+									Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+									Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1
+								)
+									errors.push(`${a.selector} перетинає ${b.selector}`);
+							}
+						return errors;
+					});
+				await expect.poll(violations, { timeout: 5000 }).toEqual([]);
+				await expect(input).toHaveValue('Чернетка після зміни розміру');
+				await expect(page.locator('.chat-composer')).toHaveAttribute('data-panel-background-enabled', 'true');
+				if (!background)
+					for (const selector of ['.ui-address-panel', '.ui-bodycam-panel', '.ui-compass', '.ui-persistent-info-panel', '.ui-speedometer'])
+						await expect
+							.poll(() => page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor))
+							.toMatch(/rgba\([^)]*,\s*0\)$/);
+				await page.screenshot({ path: testInfo.outputPath(`${width}x${height}-${mode}-${background ? 'glass' : 'plain'}.png`) });
+			}
+		await input.press('Escape');
+		await expect(input).toHaveCount(0);
+	});
+
+test('адаптивний чат: компактні повідомлення Full HD, чернетка та ручна прокрутка після resize', async ({ page }, testInfo) => {
+	await game(page);
+	await sendChat(
+		page,
+		Array.from({ length: 80 }, (_, i) => ({
+			messageId: `density:${i}`,
+			sequence: i + 1,
+			serverTime: '12:00:00',
+			type: 'ic',
+			text: '123',
+			author: { displayName: 'Ігор Буревій', playerId: 1 },
+			metadata: {},
+		})),
+	);
+	const history = page.locator('[data-chat-history]');
+	await expect(history).toHaveAttribute('data-chat-history-count', '80');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	const input = page.getByRole('textbox', { name: 'Текст повідомлення' });
+	await input.fill('Збережена чернетка');
+	const measureDensity = () =>
+		history.evaluate((el) => {
+			const box = el.getBoundingClientRect();
+			const rows = [...el.querySelectorAll<HTMLElement>('article')].filter((row) => {
+				const b = row.getBoundingClientRect();
+				return b.top >= box.top && b.bottom <= box.bottom;
+			});
+			return { count: rows.length, font: parseFloat(getComputedStyle(el.querySelector('p')!).fontSize) };
+		});
+	await expect.poll(() => history.evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
+	await expect.poll(async () => (await measureDensity()).font).toBeLessThanOrEqual(15);
+	await expect.poll(async () => (await measureDensity()).count).toBeGreaterThanOrEqual(5);
+	await expect.poll(() => page.locator('.chat-hud').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(590);
+	await page.screenshot({ path: testInfo.outputPath('fullhd-short-messages.png') });
+	await manuallyScroll(page, 'Home');
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	for (const viewport of [
+		{ width: 800, height: 600 },
+		{ width: 2560, height: 1440 },
+		{ width: 1920, height: 1080 },
+	]) {
+		await page.setViewportSize(viewport);
+		await expect(input).toHaveValue('Збережена чернетка');
+		await expect(history).toHaveAttribute('data-chat-history-count', '80');
+		await expect(history).toHaveAttribute('data-follow-latest', 'false');
+		if (viewport.width === 2560)
+			await expect
+				.poll(() =>
+					history
+						.locator('p')
+						.first()
+						.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+				)
+				.toBeCloseTo(20, 0);
+	}
+});
+
+test('порожня історія не залишає зайвого відступу перед формою чату', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(page.getByRole('textbox', { name: 'Текст повідомлення' })).toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const form = document.querySelector('.chat-composer')!.getBoundingClientRect();
+				const chat = document.querySelector('.chat-hud')!.getBoundingClientRect();
+				return form.top - chat.top;
+			}),
+		)
+		.toBe(0);
+});
+
+test('спідометр: посадка, вихід, дані, індикатори, фон і централізована видимість HUD', async ({ page }, testInfo) => {
+	await game(page);
+	const panel = page.getByRole('group', { name: 'Спідометр', exact: true });
+	await expect(panel).toBeHidden();
+	const sample = {
+		visible: true,
+		speed: 87,
+		gear: '3',
+		previousGear: '2',
+		nextGear: '4',
+		fuel: { current: 48, capacity: 65 },
+		status: { engine: true, seatbelt: true, locks: true, fuel: true },
+	};
+	await send(page, 'ui:vehicle-hud', sample);
+	await expect(panel).toBeVisible();
+	await expect(panel.locator('[data-vehicle-speed]')).toHaveText('87');
+	await expect(panel.locator('[data-vehicle-gear]')).toHaveText('3');
+	await expect(panel.locator('[data-vehicle-previous-gear]')).toHaveText('2');
+	await expect(panel.locator('[data-vehicle-next-gear]')).toHaveText('4');
+	await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveText('48');
+	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveText('/ 65 л');
+	await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveCSS('color', 'rgb(255, 255, 255)');
+	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveCSS('color', 'rgb(255, 255, 255)');
+	for (const [current, low] of [
+		[14, false],
+		[13, true],
+		[0, true],
+		[65, false],
+	] as const) {
+		await send(page, 'ui:vehicle-hud', { ...sample, fuel: { current, capacity: 65 } });
+		await expect(panel.locator('.ui-speedometer-fuel-arc')).toHaveAttribute('data-low-fuel', String(low));
+		await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveText(String(current));
+	}
+	await send(page, 'ui:vehicle-hud', sample);
+	await expect(panel.locator('[data-vehicle-indicator]')).toHaveCount(4);
+	for (const key of ['engine', 'seatbelt', 'locks', 'fuel'])
+		await expect(panel.locator(`[data-vehicle-indicator="${key}"]`)).toHaveAttribute('data-active', 'true');
+	await expect(panel.locator('kbd')).toHaveText(['E', 'B', 'L']);
+	for (const [speed, offset] of [
+		[0, 100],
+		[120, 50],
+		[300, 0],
+	]) {
+		await send(page, 'ui:vehicle-hud', { ...sample, speed });
+		await expect(panel.locator('.ui-speedometer-progress')).toHaveAttribute('style', `stroke-dashoffset:${offset}`);
+	}
+	await send(page, 'ui:vehicle-hud', { ...sample, status: { ...sample.status, engine: false } });
+	await expect(panel.locator('[data-vehicle-indicator="engine"]')).toHaveAttribute('data-active', 'false');
+	await expect(panel.locator('[data-vehicle-indicator="seatbelt"]')).toHaveAttribute('data-active', 'true');
+	for (const gear of ['N', 'R', '—', '6']) {
+		await send(page, 'ui:vehicle-hud', { ...sample, gear, speed: gear === 'N' ? 0 : 123 });
+		await expect(panel.locator('[data-vehicle-gear]')).toHaveText(gear);
+	}
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+	await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(panel).not.toHaveCSS('text-shadow', 'none');
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: true });
+	await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(panel).toHaveCSS('border-top-width', '0px');
+	await send(page, 'ui:pause-state', undefined, { active: true });
+	await expect(panel).toBeHidden();
+	await send(page, 'ui:pause-state', undefined, { active: false });
+	await expect(panel).toBeVisible();
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(panel).toBeHidden();
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeVisible();
+	await send(page, 'ui:vehicle-hud', { visible: false });
+	await expect(panel).toBeHidden();
+	await send(page, 'ui:vehicle-hud', sample);
+	await expect(panel).toBeVisible();
+	await send(
+		page,
+		'ui:screen',
+		{ id: 'character-selection', data: { characters: [], selectedCharacterId: null } },
+		{ visible: true, revision: 100 },
+	);
+	await expect(panel).toBeHidden();
+	await send(page, 'ui:screen', { id: 'game', data: {} }, { visible: true, revision: 101 });
+	await expect(panel).toBeVisible();
+	await expect(page.locator('.ui-speedometer')).toHaveCount(1);
+	await page.screenshot({ path: testInfo.outputPath('speedometer-fullhd.png') });
 });

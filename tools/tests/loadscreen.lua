@@ -38,6 +38,7 @@ local function fixture()
 	PlayerId = function()
 		return 0
 	end
+	dofile('txData/server/resources/volia/client/core/player/protection.lua')
 	dofile('txData/server/resources/volia/client/core/ui/page-scope.lua')
 	dofile('txData/server/resources/volia/client/core/ui/screens.lua')
 	callbacks['ui-ready']({

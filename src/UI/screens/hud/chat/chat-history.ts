@@ -2,6 +2,7 @@ import contract from '../../../../../txData/server/resources/volia/shared/player
 import { isChatMessageType, type ChatMessageType, type PlayerChatMessageType } from './chat-presentation';
 
 export type DeliveryState = (typeof contract.models.uiDeliveryStates)[number];
+export type ChatRollbackStatus = 'active' | 'rolledBack';
 
 export interface RecipientChatMessage {
 	messageId: string;
@@ -11,6 +12,9 @@ export interface RecipientChatMessage {
 	text: string;
 	author: { playerId: number; displayName: string };
 	metadata?: Record<string, unknown>;
+	canRollback: boolean;
+	rollbackRemainingMs: number;
+	rollbackStatus: ChatRollbackStatus;
 }
 
 export interface ChatHistoryItem {
@@ -23,6 +27,10 @@ export interface ChatHistoryItem {
 	text: string;
 	type: ChatMessageType;
 	metadata?: Record<string, unknown>;
+	canRollback: boolean;
+	rollbackDeadline: number;
+	rollbackStatus: ChatRollbackStatus;
+	rolledBackAt?: number;
 	delivery: DeliveryState;
 	optimistic: boolean;
 	order: number;
@@ -40,6 +48,67 @@ const uiDeliveryStates: readonly string[] = contract.models.uiDeliveryStates;
 const acknowledgementSuccessRequired = contract.required.acknowledgementSuccess;
 const requestId = new RegExp(contract.schema.requestIdPattern);
 const characterId = new RegExp(contract.schema.characterIdPattern);
+const rollbackMessageId = new RegExp(contract.schema.messageIdPattern);
+
+export interface ChatRollbackEvent {
+	messageId: string;
+	status: 'rolledBack';
+	rolledBackAt: number;
+	serverSessionId: string;
+}
+
+export interface ChatRollbackAcknowledgement {
+	ok: true;
+	requestId: string;
+	characterId: string;
+	serverSessionId: string;
+	messageId: string;
+	rolledBackAt: number;
+	operationId: string;
+}
+
+const rollbackEventFields = new Set<string>(contract.models.rollbackEvent);
+const rollbackEventRequired = contract.required.rollbackEvent;
+const rollbackAcknowledgementFields = new Set<string>(contract.models.rollbackAcknowledgement);
+const rollbackAcknowledgementRequired = contract.required.rollbackAcknowledgement;
+
+export const isChatRollbackEvent = (value: unknown, serverSessionId: string): value is ChatRollbackEvent => {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const event = value as Partial<ChatRollbackEvent>;
+	return (
+		!Object.keys(value).some((key) => !rollbackEventFields.has(key)) &&
+		rollbackEventRequired.every((key) => Object.hasOwn(value, key)) &&
+		typeof event.messageId === 'string' &&
+		rollbackMessageId.test(event.messageId) &&
+		event.status === 'rolledBack' &&
+		Number.isSafeInteger(event.rolledBackAt) &&
+		(event.rolledBackAt ?? -1) >= 0 &&
+		event.serverSessionId === serverSessionId
+	);
+};
+
+export const isSuccessfulChatRollbackAcknowledgement = (value: unknown): value is ChatRollbackAcknowledgement => {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const acknowledgement = value as Record<string, unknown>;
+	return (
+		!Object.keys(acknowledgement).some((key) => key !== 'operationId' && !rollbackAcknowledgementFields.has(key)) &&
+		rollbackAcknowledgementRequired.every((key) => Object.hasOwn(acknowledgement, key)) &&
+		acknowledgement.ok === true &&
+		typeof acknowledgement.requestId === 'string' &&
+		requestId.test(acknowledgement.requestId) &&
+		typeof acknowledgement.characterId === 'string' &&
+		characterId.test(acknowledgement.characterId) &&
+		typeof acknowledgement.serverSessionId === 'string' &&
+		requestId.test(acknowledgement.serverSessionId) &&
+		typeof acknowledgement.operationId === 'string' &&
+		requestId.test(acknowledgement.operationId) &&
+		acknowledgement.operationId === acknowledgement.requestId &&
+		typeof acknowledgement.messageId === 'string' &&
+		rollbackMessageId.test(acknowledgement.messageId) &&
+		Number.isSafeInteger(acknowledgement.rolledBackAt) &&
+		(acknowledgement.rolledBackAt as number) >= 0
+	);
+};
 
 export const isRecipientChatMessage = (value: unknown): value is RecipientChatMessage => {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -53,6 +122,11 @@ export const isRecipientChatMessage = (value: unknown): value is RecipientChatMe
 		typeof item.serverTime !== 'string' ||
 		!serverTime.test(item.serverTime) ||
 		!isChatMessageType(item.type) ||
+		typeof item.canRollback !== 'boolean' ||
+		!Number.isSafeInteger(item.rollbackRemainingMs) ||
+		(item.rollbackRemainingMs ?? -1) < 0 ||
+		(item.rollbackRemainingMs ?? Number.MAX_SAFE_INTEGER) > contract.rollback.windowSeconds * 1000 ||
+		(item.rollbackStatus !== 'active' && item.rollbackStatus !== 'rolledBack') ||
 		typeof item.text !== 'string' ||
 		Array.from(item.text).length < 1 ||
 		Array.from(item.text).length > maximumLength ||
@@ -116,6 +190,10 @@ export const isChatHistoryItem = (value: unknown): value is ChatHistoryItem => {
 		typeof item.serverTime !== 'string' ||
 		!serverTime.test(item.serverTime) ||
 		!isChatMessageType(item.type) ||
+		typeof item.canRollback !== 'boolean' ||
+		!Number.isSafeInteger(item.rollbackDeadline) ||
+		(item.rollbackDeadline ?? -1) < 0 ||
+		(item.rollbackStatus !== 'active' && item.rollbackStatus !== 'rolledBack') ||
 		typeof item.text !== 'string' ||
 		Array.from(item.text).length < 1 ||
 		Array.from(item.text).length > maximumLength ||
@@ -138,6 +216,7 @@ export const isChatHistoryItem = (value: unknown): value is ChatHistoryItem => {
 	if (item.requestId !== undefined && (typeof item.requestId !== 'string' || !requestId.test(item.requestId))) return false;
 	if (item.metadata !== undefined && (typeof item.metadata !== 'object' || item.metadata === null || Array.isArray(item.metadata)))
 		return false;
+	if (item.rolledBackAt !== undefined && (!Number.isSafeInteger(item.rolledBackAt) || item.rolledBackAt < 0)) return false;
 	return true;
 };
 
@@ -178,6 +257,10 @@ export class ChatHistory {
 		return this.byRequestId.get(requestId);
 	}
 
+	getByMessageId(messageId: string): ChatHistoryItem | undefined {
+		return this.byMessageId.get(messageId);
+	}
+
 	getByKey(uiKey: string): ChatHistoryItem | undefined {
 		return this.byUiKey.get(uiKey);
 	}
@@ -201,16 +284,6 @@ export class ChatHistory {
 		const found = this.byRequestId.get(requestId);
 		if (found) return found;
 
-		const retry = [...this.items].reverse().find((item) => item.delivery === 'failed' && item.type === type && item.text === text);
-		if (retry) {
-			if (retry.requestId) this.byRequestId.delete(retry.requestId);
-			retry.requestId = requestId;
-			retry.delivery = 'pending';
-			retry.optimistic = true;
-			this.byRequestId.set(requestId, retry);
-			return retry;
-		}
-
 		const item: ChatHistoryItem = {
 			uiKey: `chat:${requestId}`,
 			requestId,
@@ -218,6 +291,9 @@ export class ChatHistory {
 			author: { playerId: null, displayName: 'Ви' },
 			text,
 			type,
+			canRollback: false,
+			rollbackDeadline: 0,
+			rollbackStatus: 'active',
 			delivery: 'pending',
 			optimistic: true,
 			order: this.nextOrder++,
@@ -229,7 +305,11 @@ export class ChatHistory {
 		return item;
 	}
 
-	upsert(message: RecipientChatMessage, requestId?: string): { item: ChatHistoryItem; added: boolean; moved: boolean; changed: boolean } {
+	upsert(
+		message: RecipientChatMessage,
+		requestId?: string,
+		rollbackDeadline = 0,
+	): { item: ChatHistoryItem; added: boolean; moved: boolean; changed: boolean } {
 		let item = requestId ? this.byRequestId.get(requestId) : undefined;
 		item ??= this.byMessageId.get(message.messageId);
 		if (!item) {
@@ -240,6 +320,9 @@ export class ChatHistory {
 				author: message.author,
 				text: message.text,
 				type: message.type,
+				canRollback: message.canRollback,
+				rollbackDeadline,
+				rollbackStatus: message.rollbackStatus,
 				...(message.metadata ? { metadata: message.metadata } : {}),
 				messageId: message.messageId,
 				sequence: message.sequence,
@@ -265,6 +348,9 @@ export class ChatHistory {
 			item.author.playerId === message.author.playerId &&
 			item.author.displayName === message.author.displayName &&
 			item.metadata?.result === message.metadata?.result &&
+			(item.rollbackStatus === 'rolledBack' || item.rollbackStatus === message.rollbackStatus) &&
+			(item.rollbackStatus === 'rolledBack' || item.canRollback === message.canRollback) &&
+			(item.rollbackStatus === 'rolledBack' || item.rollbackDeadline === rollbackDeadline) &&
 			item.delivery === 'accepted' &&
 			(!requestId || item.requestId === requestId);
 		if (unchanged) return { item, added: false, moved: false, changed: false };
@@ -277,6 +363,11 @@ export class ChatHistory {
 		item.text = message.text;
 		item.type = message.type;
 		item.metadata = message.metadata;
+		if (item.rollbackStatus !== 'rolledBack') {
+			item.canRollback = message.canRollback;
+			item.rollbackDeadline = rollbackDeadline;
+			item.rollbackStatus = message.rollbackStatus;
+		}
 		item.delivery = 'accepted';
 		item.optimistic = false;
 		if (requestId) item.requestId = requestId;
@@ -292,6 +383,29 @@ export class ChatHistory {
 		if (!item || item.delivery === 'accepted') return false;
 		item.delivery = delivery;
 		return true;
+	}
+
+	discardFailedOptimistic(requestId: string): boolean {
+		const item = this.byRequestId.get(requestId);
+		if (!item || item.delivery !== 'failed' || !item.optimistic || item.messageId !== undefined) return false;
+		const index = this.items.indexOf(item);
+		if (index < 0) return false;
+		this.items.splice(index, 1);
+		this.byUiKey.delete(item.uiKey);
+		this.byRequestId.delete(requestId);
+		return true;
+	}
+
+	markRolledBack(messageId: string, rolledBackAt: number): ChatHistoryItem | undefined {
+		const item = this.byMessageId.get(messageId);
+		if (!item) return undefined;
+		if (item.rollbackStatus !== 'rolledBack') {
+			item.rollbackStatus = 'rolledBack';
+			item.rolledBackAt = rolledBackAt;
+		} else if (item.rolledBackAt === undefined || rolledBackAt < item.rolledBackAt) {
+			item.rolledBackAt = rolledBackAt;
+		}
+		return item;
 	}
 
 	clear(): void {

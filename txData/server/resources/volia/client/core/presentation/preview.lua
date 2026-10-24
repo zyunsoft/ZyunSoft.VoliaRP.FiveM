@@ -58,7 +58,7 @@ local function restorePedBehavior(session, ped)
 		SetPedCanUseAutoConversationLookat(ped, true)
 		SetPedMoveRateOverride(ped, 1.0)
 		SetBlockingOfNonTemporaryEvents(ped, false)
-		SetPedCanRagdoll(ped, true)
+		Volia.Player.Protection.setCanRagdoll(ped, true)
 		session.poseLocked = false
 	end
 end
@@ -115,7 +115,7 @@ local function captureEntity(session, entity)
 	session.poseLocked = false
 	session.poseApplied = false
 	if session.profile.ped and session.profile.ped.invincible and entity == PlayerPedId() then
-		SetPlayerInvincible(PlayerId(), true)
+		Volia.Player.Protection.refresh()
 	end
 end
 
@@ -162,7 +162,7 @@ local function lockPedBehavior(session, ped)
 	SetPedCanPlayAmbientBaseAnims(ped, allowBlink)
 	SetPedCanPlayGestureAnims(ped, false)
 	SetPedCanPlayVisemeAnims(ped, false, false)
-	SetPedCanRagdoll(ped, false)
+	Volia.Player.Protection.setCanRagdoll(ped, false)
 	SetPedCanHeadIk(ped, false)
 	SetPedCanArmIk(ped, false)
 	SetPedCanTorsoIk(ped, false)
@@ -310,10 +310,6 @@ function Volia.Presentation.start(owner, profile)
 	if type(cameraProfile.focusPoints) ~= 'table' or focusDefinition == nil then
 		return false
 	end
-	local wasInvincible
-	if profile.ped and profile.ped.invincible then
-		wasInvincible = GetPlayerInvincible(PlayerId())
-	end
 	local session = {
 		owner = owner,
 		profile = profile,
@@ -329,7 +325,7 @@ function Volia.Presentation.start(owner, profile)
 		animationLoaded = false,
 		poseLocked = false,
 		poseApplied = false,
-		wasInvincible = wasInvincible,
+		protectionRelease = profile.ped and profile.ped.invincible and Volia.Player.Protection.acquire('preview:' .. owner) or nil,
 		fov = cameraProfile.fov or 35.0,
 		horizontalOffset = 0.0,
 		height = 0.0,
@@ -358,7 +354,7 @@ function Volia.Presentation.update(owner)
 	local pedProfile = session.profile.ped or {}
 	local inWater = IsEntityInWater(entity)
 	if pedProfile.invincible and entity == PlayerPedId() then
-		SetPlayerInvincible(PlayerId(), true)
+		Volia.Player.Protection.refresh()
 	end
 	if pedProfile.freeze == true then
 		if inWater and pedProfile.releaseInWater ~= false then
@@ -552,9 +548,9 @@ function Volia.Presentation.stop(owner)
 			end)
 		end
 	end
-	if session.wasInvincible ~= nil then
+	if session.protectionRelease ~= nil then
 		cleanup(function()
-			SetPlayerInvincible(PlayerId(), session.wasInvincible)
+			session.protectionRelease()
 		end)
 	end
 	return released

@@ -107,6 +107,10 @@ test('HUD accepts radar bounds and rejects invalid layout data', () => {
 		},
 	});
 	assert.equal(hud.snapshot().radarLayout?.right, 0.191);
+	assert.equal(hud.snapshot().radarLayout?.visible, true);
+	const layout = hud.snapshot().radarLayout!;
+	hud.update({ visible: true, radarLayout: { ...layout, visible: false } });
+	assert.equal(hud.snapshot().radarLayout?.visible, false);
 	hud.update({ visible: true, radarLayout: { left: -1, mode: 'normal' } });
 	assert.equal(hud.snapshot().radarLayout, null);
 });
@@ -269,4 +273,19 @@ test('async page activation coalesces updates and cannot publish after cancellat
 	assert.equal(screens.current?.id, 'game');
 	assert.deepEqual(states, [{ value: 2 }]);
 	assert.equal(cleaned, 2);
+});
+
+test('адреса й зона мають безпечні значення без клієнтського визначення пріоритетів', () => {
+	const hud = new UiHudManager();
+	hud.update({
+		visible: true,
+		address: { street: 'Senora Rd', district: 'Grand Senora Desert', crossing: 'Joshua Rd' },
+		zone: { type: 'green', id: 'green' },
+	});
+	assert.equal(hud.snapshot().address.crossing, 'Joshua Rd');
+	assert.equal(hud.snapshot().zone.type, 'green');
+	hud.update({ visible: true, address: { street: '', district: null, crossing: 0 }, zone: { type: 'forged' } });
+	assert.equal(hud.snapshot().address.street, 'Поза вулицями');
+	assert.equal(hud.snapshot().address.district, 'Невідома місцевість');
+	assert.equal(hud.snapshot().zone.type, 'normal');
 });

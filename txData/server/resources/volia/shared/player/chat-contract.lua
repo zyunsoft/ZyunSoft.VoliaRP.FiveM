@@ -23,6 +23,9 @@ local requiredModels = {
 	'recipientAuthorSignature',
 	'recipientMessage',
 	'recipientEnvelope',
+	'rollbackRequest',
+	'rollbackAcknowledgement',
+	'rollbackEvent',
 	'acknowledgement',
 	'uiMessage',
 	'uiDeliveryStates',
@@ -67,6 +70,11 @@ end
 local caseRules = { preserve = true, ['lower-first'] = true, ['upper-first'] = true }
 local endingRules = { preserve = true, period = true }
 local sources = { player = true, server = true }
+local rollbackDeliveryPolicies = {}
+for _, policy in ipairs(contract.rollback and contract.rollback.deliveryPolicies or {}) do
+	assert(type(policy) == 'string' and not rollbackDeliveryPolicies[policy], 'Повторна політика доставки відкату')
+	rollbackDeliveryPolicies[policy] = true
+end
 for _, definition in ipairs(contract.types) do
 	assert(type(definition.id) == 'string' and not Chat.types[definition.id], 'Некоректний або повторний тип чату')
 	assert(sources[definition.source] and type(definition.send) == 'boolean', 'Некоректне правило джерела чату: ' .. definition.id)
@@ -79,6 +87,9 @@ for _, definition in ipairs(contract.types) do
 		'Некоректне правило форматування чату: ' .. definition.id
 	)
 	assert(type(definition.metadata) == 'table' and type(definition.presentation) == 'table', 'Некоректні метадані типу чату')
+	assert(type(definition.allowRollback) == 'boolean', 'Не задано правило відкату типу чату: ' .. definition.id)
+	assert(rollbackDeliveryPolicies[definition.rollbackDelivery], 'Некоректна політика доставки відкату: ' .. definition.id)
+	assert(not definition.allowRollback or definition.rollbackDelivery ~= 'disabled', 'Тип чату дозволяє відкат без політики доставки: ' .. definition.id)
 	Chat.types[definition.id] = definition
 end
 
@@ -99,4 +110,12 @@ function Chat.hasValidMetadata(typeId, metadata)
 end
 
 assert(contract.limits.maximumHistory >= 5000, 'Контракт історії чату має зберігати щонайменше 5000 записів')
+assert(type(contract.rollback) == 'table'
+	and type(contract.rollback.windowSeconds) == 'number' and contract.rollback.windowSeconds > 0
+	and type(contract.rollback.retentionSeconds) == 'number' and contract.rollback.retentionSeconds >= contract.rollback.windowSeconds
+	and type(contract.rollback.maximumTrackedMessages) == 'number' and contract.rollback.maximumTrackedMessages >= 1
+	and type(contract.rollback.pendingEventTtlMs) == 'number' and contract.rollback.pendingEventTtlMs > 0
+	and type(contract.rollback.maximumPendingEvents) == 'number' and contract.rollback.maximumPendingEvents >= 1
+	and type(contract.rollback.operation) == 'string' and type(contract.rollback.event) == 'string'
+	and contract.rollback.status == 'rolledBack', 'Некоректні налаштування відкату чату')
 Volia.Player.Chat = Chat

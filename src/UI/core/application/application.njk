@@ -1,4 +1,9 @@
-<div class='relative isolate grid h-full w-full grid-cols-1 grid-rows-1' x-data='uiApplication' :style='radarLayoutStyle()'>
+<div
+	class='relative isolate grid h-full w-full grid-cols-1 grid-rows-1'
+	x-data='uiApplication'
+	:style='radarLayoutStyle()'
+	:data-radar-mode='hud.radarLayout?.mode ?? "normal"'
+>
 	<header
 		class='
 			absolute
@@ -29,7 +34,12 @@
 		x-cloak
 	>
 		<template x-for='region in hudRegions' :key='region'>
-			<div class='ui-hud-region' :data-hud-region='region' x-data='uiHudRegion(region)'>
+			<div
+				class='ui-hud-region'
+				:data-hud-region='region'
+				x-show='!region.startsWith("radar-") || (hud.radarLayout !== null && hud.radarLayout.visible)'
+				x-data='uiHudRegion(region)'
+			>
 				<template x-for='component in components' :key='component.id'>
 					<div
 						class='pointer-events-none min-h-0 min-w-0'

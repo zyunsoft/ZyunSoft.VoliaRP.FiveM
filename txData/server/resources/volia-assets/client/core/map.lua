@@ -19,7 +19,32 @@ local displayModes = {
 	{ id = Map.DisplayMode.EXPANDED, expanded = true, fullMap = false },
 	{ id = Map.DisplayMode.FULL, expanded = true, fullMap = true },
 }
+-- Координати відповідають компонентам minimap та bigmap із frontend.xml GTA V.
+-- GetScriptGfxPosition переводить ці якорі у фактичні координати поточного екрана.
+local radarComponents = {
+	[Map.DisplayMode.NORMAL] = {
+		left = -0.0045,
+		bottom = 0.002,
+		visibleWidthInScreenHeights = 31 / 120,
+		visibleTopInsetInScreenHeights = 1 / 150,
+		height = 0.188888,
+	},
+	[Map.DisplayMode.EXPANDED] = {
+		left = -0.003975,
+		bottom = 0.022,
+		visibleWidthInScreenHeights = 1 / 2.52,
+		visibleTopInsetInScreenHeights = 0.0264,
+		height = 0.460416666,
+	},
+}
+-- Відступ видимої маски від технічного якоря, у частках висоти екрана.
+-- Це модель стандартного радара: FiveM не повертає прямокутник видимих пікселів маски.
+local radarMaskHorizontalInsetInScreenHeights = 1 / 120
 local activeDisplayModeIndex = 1
+local cachedRadarGeometry
+local cachedRadarGeometryKey
+local lastRadarLayoutSignature
+
 
 local profiles = {}
 local profileOrder = {}
@@ -30,68 +55,149 @@ local running = true
 
 local profileCheckIntervalMilliseconds = 500
 local inactiveRadarWaitMilliseconds = 250
-local radarLayoutCheckIntervalMilliseconds = 500
+local radarLayoutCheckIntervalMilliseconds = 100
 
-function Map.calculateRadarLayout(screenWidth, screenHeight, safeZone, mode)
+local function getActiveDisplayMode()
+	if type(IsBigmapActive) ~= 'function' then
+		return displayModes[activeDisplayModeIndex].id
+	end
+
+	local bigmapActive = IsBigmapActive()
+	if bigmapActive ~= true and bigmapActive ~= 1 then
+		return Map.DisplayMode.NORMAL
+	end
+
+	if type(IsBigmapFull) == 'function' then
+		local bigmapFull = IsBigmapFull()
+		if bigmapFull == true or bigmapFull == 1 then
+			return Map.DisplayMode.FULL
+		end
+	end
+
+	return Map.DisplayMode.EXPANDED
+end
+
+local function getDisplayModeIndex(mode)
+	for index, displayMode in ipairs(displayModes) do
+		if displayMode.id == mode then
+			return index
+		end
+	end
+
+	return 1
+end
+
+function Map.calculateRadarLayout(left, top, right, bottom, mode)
 	local function isFinite(value)
 		return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
 	end
-	if not isFinite(screenWidth) or not isFinite(screenHeight) or screenWidth <= 0 or screenHeight <= 0 then
-		return nil
-	end
-	if not isFinite(safeZone) then
+	if not isFinite(left) or not isFinite(top) or not isFinite(right) or not isFinite(bottom)
+		or right <= left or bottom <= top then
 		return nil
 	end
 
-	local aspectRatio = screenWidth / screenHeight
-	local inset = math.max(0, math.min((1 - safeZone) / 2, 0.05))
-	local width = 1 / (4 * aspectRatio)
-	local height = 1 / 5.674
-	local left = inset
-	local bottom = 1 - inset
-	local top = bottom - height
-	local right = left + width
+	-- Компонент GTA може виходити за екран; HUD прив'язується до його видимої частини.
+	left = math.max(0, left)
+	top = math.max(0, top)
+	right = math.min(1, right)
+	bottom = math.min(1, bottom)
+	if right <= left or bottom <= top then
+		return nil
+	end
+
+	local displayMode = mode == Map.DisplayMode.FULL and Map.DisplayMode.FULL
+		or mode == Map.DisplayMode.EXPANDED and Map.DisplayMode.EXPANDED
+		or Map.DisplayMode.NORMAL
 
 	return {
 		left = left,
 		top = top,
 		right = right,
 		bottom = bottom,
-		width = width,
-		height = height,
-		mode = (mode == Map.DisplayMode.NORMAL or mode == Map.DisplayMode.EXPANDED or mode == Map.DisplayMode.FULL)
-				and mode
-			or Map.DisplayMode.NORMAL,
+		width = right - left,
+		height = bottom - top,
+		mode = displayMode,
 	}
 end
 
+local function nativeBoolean(value)
+	return value == true or value == 1
+end
+
+local function isRadarVisible()
+	return not (type(IsRadarHidden) == 'function' and nativeBoolean(IsRadarHidden()))
+		and not (type(IsPauseMenuActive) == 'function' and nativeBoolean(IsPauseMenuActive()))
+end
+
 function Map.getRadarLayout()
-	if type(GetActiveScreenResolution) ~= 'function' or type(GetSafeZoneSize) ~= 'function' then
+	if type(SetScriptGfxAlign) ~= 'function'
+		or type(GetActiveScreenResolution) ~= 'function'
+		or type(GetScriptGfxPosition) ~= 'function'
+		or type(ResetScriptGfxAlign) ~= 'function' then
 		return nil
 	end
 
+	local mode = getActiveDisplayMode()
+	local component = mode == Map.DisplayMode.NORMAL
+		and radarComponents[Map.DisplayMode.NORMAL]
+		or radarComponents[Map.DisplayMode.EXPANDED]
+	local alignLeft = string.byte('L')
+	local alignBottom = string.byte('B')
 	local screenWidth, screenHeight = GetActiveScreenResolution()
-	return Map.calculateRadarLayout(screenWidth, screenHeight, GetSafeZoneSize(), Map.getDisplayMode())
-end
-
-local function publishRadarLayout()
-	local layout = Map.getRadarLayout()
-	if layout ~= nil and type(TriggerEvent) == 'function' then
-		TriggerEvent('volia:map:radar-layout', layout)
+	if type(screenWidth) ~= 'number' or type(screenHeight) ~= 'number'
+		or screenWidth <= 0 or screenHeight <= 0 then
+		return nil
 	end
+
+	local safeZone = type(GetSafeZoneSize) == 'function' and GetSafeZoneSize() or 1
+	local key = ('%s:%s:%s:%s'):format(screenWidth, screenHeight, safeZone, mode)
+	if key ~= cachedRadarGeometryKey then
+		SetScriptGfxAlign(alignLeft, alignBottom)
+		local left, top = GetScriptGfxPosition(component.left, component.bottom - component.height)
+		-- Нульова вертикальна координата задає нижній якір HUD, а не край текстури за екраном.
+		local _, bottom = GetScriptGfxPosition(component.left, 0)
+		ResetScriptGfxAlign()
+		left = left + radarMaskHorizontalInsetInScreenHeights * screenHeight / screenWidth
+		top = top + component.visibleTopInsetInScreenHeights
+		local right = left + component.visibleWidthInScreenHeights * screenHeight / screenWidth
+		cachedRadarGeometry = Map.calculateRadarLayout(left, top, right, bottom, mode)
+		cachedRadarGeometryKey = cachedRadarGeometry ~= nil and key or nil
+	end
+
+	if cachedRadarGeometry == nil then return nil end
+	local layout = {}
+	for name, value in pairs(cachedRadarGeometry) do layout[name] = value end
+	layout.visible = isRadarVisible()
+	layout.safeZone = safeZone
+	return layout
 end
 
-AddEventHandler('volia:map:request-radar-layout', publishRadarLayout)
+local function publishRadarLayout(force)
+	if not running then return end
+	local layout = Map.getRadarLayout()
+	if layout == nil then return end
+	local signature = ('%.6f:%.6f:%.6f:%.6f:%s:%s:%.3f'):format(
+		layout.left, layout.top, layout.right, layout.bottom, layout.mode, tostring(layout.visible), layout.safeZone)
+	if force ~= true and signature == lastRadarLayoutSignature then return end
+	lastRadarLayoutSignature = signature
+	TriggerEvent('volia:map:radar-layout', layout)
+end
+
+AddEventHandler('volia:map:request-radar-layout', function() publishRadarLayout(true) end)
 
 function Map.getDisplayMode()
-	return displayModes[activeDisplayModeIndex].id
+	return getActiveDisplayMode()
 end
 
 function Map.cycleDisplayMode()
-	activeDisplayModeIndex = activeDisplayModeIndex % #displayModes + 1
+	activeDisplayModeIndex = getDisplayModeIndex(getActiveDisplayMode()) % #displayModes + 1
 	local mode = displayModes[activeDisplayModeIndex]
 	SetBigmapActive(mode.expanded, mode.fullMap)
 	publishRadarLayout()
+	CreateThread(function()
+		Wait(0)
+		publishRadarLayout()
+	end)
 	return mode.id
 end
 
@@ -349,22 +455,8 @@ CreateThread(function()
 end)
 
 CreateThread(function()
-	local lastLayout
 	while running do
-		local layout = Map.getRadarLayout()
-		if layout ~= nil then
-			local signature = ('%.5f:%.5f:%.5f:%.5f:%s'):format(
-				layout.left,
-				layout.top,
-				layout.right,
-				layout.bottom,
-				layout.mode
-			)
-			if signature ~= lastLayout then
-				lastLayout = signature
-				TriggerEvent('volia:map:radar-layout', layout)
-			end
-		end
+		publishRadarLayout()
 		Wait(radarLayoutCheckIntervalMilliseconds)
 	end
 end)

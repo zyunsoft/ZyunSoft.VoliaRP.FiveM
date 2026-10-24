@@ -55,11 +55,7 @@ function UI.createScreenScope(id, definition, isCurrent)
 	end
 	function scope:activate()
 		if definition.invincible then
-			self.previousInvincible = GetPlayerInvincible(PlayerId())
-			self:own(function()
-				SetPlayerInvincible(PlayerId(), self.previousInvincible)
-			end)
-			SetPlayerInvincible(PlayerId(), true)
+			self:own(Volia.Player.Protection.acquire('page:' .. id))
 		end
 		self:own(function()
 			if self.previousVisible ~= nil then
@@ -98,7 +94,7 @@ function UI.createScreenScope(id, definition, isCurrent)
 			return
 		end
 		if definition.invincible then
-			SetPlayerInvincible(PlayerId(), true)
+			Volia.Player.Protection.refresh()
 		end
 		if self.visible ~= nil then
 			self:setVisible(self.visible)

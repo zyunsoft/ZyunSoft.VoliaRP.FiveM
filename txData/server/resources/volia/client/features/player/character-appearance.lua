@@ -381,7 +381,7 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 				SetEntityVisible(ped, preservedRuntimeState.visible, false)
 				FreezeEntityPosition(ped, preservedRuntimeState.frozen)
 			end
-			SetPlayerInvincible(PlayerId(), preservedRuntimeState.invincible)
+			Volia.Player.Protection.restore(preservedRuntimeState.invincible)
 		end
 		if not ok and generations[playerKey] == generation then
 			failAppearance(playerServerId, tostring(failure))

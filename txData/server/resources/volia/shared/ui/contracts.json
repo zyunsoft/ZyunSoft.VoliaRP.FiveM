@@ -47,8 +47,11 @@
 		"ui:user-settings",
 		"photo-studio:capture",
 		"chat:message",
+		"chat:message-rolled-back",
 		"chat:context",
-		"ui:operation-result"
+		"ui:operation-result",
+		"ui:compass",
+		"ui:vehicle-hud"
 	],
 	"callbacks": [
 		"ui-ready",
@@ -80,6 +83,7 @@
 		"photo-studio-crop-result",
 		"photo-studio-close",
 		"chat-send",
+		"chat-rollback",
 		"ui-screen-retry"
 	],
 	"keyBindings": [
@@ -140,6 +144,7 @@
 		},
 		"chat-context": {},
 		"chat-send": {},
+		"chat-rollback": {},
 		"player-setting-update": {
 			"target": "client"
 		},
@@ -172,5 +177,17 @@
 		"character-creation-complete": "Персонажа збережено.",
 		"air-alert-location-select": "Налаштування збережено.",
 		"photo-studio-close": "Режим зйомки завершено."
+	},
+	"hud": {
+		"compass": {
+			"enabled": true
+		},
+		"vehicle": {
+			"keyHints": {
+				"engine": "E",
+				"seatbelt": "B",
+				"locks": "L"
+			}
+		}
 	}
 }

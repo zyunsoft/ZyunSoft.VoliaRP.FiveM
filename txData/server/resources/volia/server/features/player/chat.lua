@@ -489,6 +489,54 @@ local epoch = ('chat-%x-%x-%x'):format(os.time(), GetGameTimer(), math.random(1,
 local resolver = Volia.Player.ChatAcquaintanceResolver
 local serverSessionId = epoch
 local messageEvent = contract.messageEvent
+local rollbackPolicy = contract.rollback
+local rollbackStates, rollbackOrder, rollbackHead, rollbackCount = {}, {}, 1, 0
+local function elapsedGameMilliseconds(now, startedAt)
+	local elapsed = now - startedAt
+	if elapsed < 0 then elapsed = elapsed + 4294967296 end
+	return elapsed
+end
+
+local function pruneRollbackStates(now)
+	while rollbackHead <= #rollbackOrder do
+		local messageId = rollbackOrder[rollbackHead]
+		local state = rollbackStates[messageId]
+		if state and elapsedGameMilliseconds(now, state.createdAt) < rollbackPolicy.retentionSeconds * 1000
+			and rollbackCount <= rollbackPolicy.maximumTrackedMessages then break end
+		rollbackOrder[rollbackHead] = false
+		rollbackHead = rollbackHead + 1
+		if state then
+			rollbackStates[messageId] = nil
+			rollbackCount = rollbackCount - 1
+		end
+	end
+	if rollbackHead > 256 and rollbackHead > #rollbackOrder / 2 then
+		local compacted = {}
+		for index = rollbackHead, #rollbackOrder do
+			local messageId = rollbackOrder[index]
+			if messageId and rollbackStates[messageId] then compacted[#compacted + 1] = messageId end
+		end
+		rollbackOrder, rollbackHead = compacted, 1
+	end
+end
+
+local function retainRollbackState(messageId, characterId, definition, createdAt)
+	local now = GetGameTimer()
+	pruneRollbackStates(now)
+	rollbackStates[messageId] = {
+		authorCharacterId = characterId,
+		type = definition.id,
+		allowRollback = definition.allowRollback,
+		deliveryPolicy = definition.rollbackDelivery,
+		recipients = definition.rollbackDelivery == 'recipients' and {} or nil,
+		createdAt = createdAt,
+		status = 'active',
+	}
+	rollbackOrder[#rollbackOrder + 1] = messageId
+	rollbackCount = rollbackCount + 1
+	pruneRollbackStates(now)
+	return rollbackStates[messageId]
+end
 local function validIdentifier(value, maximumLength, allowColon)
 	if type(value) ~= 'string' or #value < 1 or #value > maximumLength then return false end
 	local pattern = allowColon and '^[%w:_%-]+$' or '^[%w_%-]+$'
@@ -527,6 +575,72 @@ end)
 Volia.UI.Requests.register('chat-context', function(player, _, done)
 	local character = playing(player)
 	done({ok=true,characterId=character and tostring(character.id) or '',serverSessionId=serverSessionId})
+end)
+
+Volia.UI.Requests.register('chat-rollback', function(player, data, done, metadata)
+	local character = playing(player)
+	if not character then return done({ok=false,error='Відкат доступний лише під час гри.'}) end
+	if type(data) ~= 'table' or not Chat.hasOnlyModelFields(data, 'rollbackRequest')
+		or not Chat.hasRequiredModelFields(data, 'rollbackRequest') then
+		return done({ok=false,error='Некоректний запит відкату.'})
+	end
+	if type(metadata) ~= 'table' or not validIdentifier(metadata.id, 96, true)
+		or not validIdentifier(data.messageId, 96, true) then
+		return done({ok=false,error='Некоректний ідентифікатор повідомлення.'})
+	end
+	if data.serverSessionId ~= serverSessionId or data.characterId ~= tostring(character.id) then
+		return done({ok=false,unknown=true,error='Контекст персонажа або сесію чату змінено.'})
+	end
+	local now = GetGameTimer()
+	pruneRollbackStates(now)
+	local state = rollbackStates[data.messageId]
+	if not state then return done({ok=false,error='Повідомлення недоступне для відкату.'}) end
+	local definition = Chat.types[state.type]
+	if not definition or not state.allowRollback or not definition.allowRollback then
+		return done({ok=false,error='Відкат заборонено для цього типу повідомлення.'})
+	end
+	if state.authorCharacterId ~= tostring(character.id) then return done({ok=false,error='Можна відкотити лише власне повідомлення.'}) end
+	if state.status ~= 'active' then return done({ok=false,error='Повідомлення вже відкочено.'}) end
+	if elapsedGameMilliseconds(now, state.createdAt) > rollbackPolicy.windowSeconds * 1000 then
+		return done({ok=false,error='Час для відкату минув.'})
+	end
+
+	local rolledBackAt = os.time() * 1000
+	state.status = rollbackPolicy.status
+	state.rolledBackAt = rolledBackAt
+	local event = {
+		messageId = data.messageId,
+		status = rollbackPolicy.status,
+		rolledBackAt = rolledBackAt,
+		serverSessionId = serverSessionId,
+	}
+	if not Chat.hasOnlyModelFields(event, 'rollbackEvent') or not Chat.hasRequiredModelFields(event, 'rollbackEvent') then
+		state.status = 'active'
+		state.rolledBackAt = nil
+		return done({ok=false,error='Не вдалося підготувати подію відкату.'})
+	end
+	if state.deliveryPolicy == 'global' then
+		TriggerClientEvent(rollbackPolicy.event, -1, event)
+	elseif state.deliveryPolicy == 'recipients' then
+		for recipient, recipientCharacterId in pairs(state.recipients or {}) do
+			local activeCharacter = playing(recipient)
+			if activeCharacter and tostring(activeCharacter.id) == recipientCharacterId then
+				TriggerClientEvent(rollbackPolicy.event, recipient, event)
+			end
+		end
+	else
+		state.status = 'active'
+		state.rolledBackAt = nil
+		return done({ok=false,error='Для цього типу не налаштовано доставку відкату.'})
+	end
+	done({
+		ok = true,
+		requestId = metadata.id,
+		characterId = tostring(character.id),
+		serverSessionId = serverSessionId,
+		messageId = data.messageId,
+		rolledBackAt = rolledBackAt,
+	})
 end)
 
 Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
@@ -637,6 +751,8 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 		or not canonical.serverTime:match('^%d%d:%d%d:%d%d$') then
 		return done({ok=false,error='Некоректна серверна модель повідомлення.'})
 	end
+	local rollbackCreatedAt = GetGameTimer()
+	local rollbackState = retainRollbackState(canonical.messageId, canonical.authorCharacterId, definition, rollbackCreatedAt)
 	local origin=GetEntityCoords(ped)
 	local bucket=GetPlayerRoutingBucket(player)
 	local authorMessage
@@ -648,6 +764,10 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 			local position=GetEntityCoords(target)
 			local distance=(position.x-origin.x)^2+(position.y-origin.y)^2+(position.z-origin.z)^2
 			if distance<=contract.routing.radius^2 then
+				local recipientCharacterId = tostring(recipientCharacter.id)
+				if rollbackState.deliveryPolicy == 'recipients' then
+					rollbackState.recipients[recipient] = recipientCharacterId
+				end
 				local displayName
 				if tostring(recipientCharacter.id) == canonical.authorCharacterId then
 					displayName = canonical.authorFirstName .. ' ' .. canonical.authorLastName
@@ -664,8 +784,10 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 					text=canonical.text,
 					author={playerId=canonical.authorPlayerId,displayName=displayName},
 					metadata=canonical.metadata,
+					canRollback=definition.allowRollback and recipientCharacterId == canonical.authorCharacterId,
+					rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
+					rollbackStatus='active',
 				}
-				local recipientCharacterId = tostring(recipientCharacter.id)
 				local envelope = {
 					recipientCharacterId=recipientCharacterId,
 					serverSessionId=serverSessionId,
@@ -690,7 +812,10 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 	if not authorMessage then
 		local displayName=canonical.authorFirstName..' '..canonical.authorLastName
 		authorMessage={messageId=canonical.messageId,sequence=canonical.sequence,serverTime=canonical.serverTime,type=canonical.type,
-			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata}
+			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata,
+			canRollback=definition.allowRollback,
+			rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
+			rollbackStatus='active'}
 	end
 	if not Chat.hasOnlyModelFields(authorMessage.author, 'recipientAuthorSignature')
 		or not Chat.hasRequiredModelFields(authorMessage.author, 'recipientAuthorSignature')

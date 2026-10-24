@@ -1,4 +1,3 @@
-import './chat.css';
 import Alpine from 'alpinejs';
 import ukrainianEmojiI18n from '@emoji-mart/data/i18n/uk.json';
 
@@ -18,7 +17,9 @@ import {
 import {
 	ChatHistory,
 	ChatVirtualWindow,
+	isChatRollbackEvent,
 	isSuccessfulChatAcknowledgement,
+	isSuccessfulChatRollbackAcknowledgement,
 	isRecipientChatMessage,
 	type RecipientChatMessage,
 	type ChatHistoryItem,
@@ -42,6 +43,7 @@ interface ChatStore {
 	composerOpen: boolean;
 	followLatest: boolean;
 	newMessages: number;
+	rollbackClock: number;
 	topSpacer: number;
 	bottomSpacer: number;
 	historyLength: number;
@@ -57,9 +59,11 @@ interface ChatStore {
 	appendDemo(type: PlayerChatMessageType, text: string): void;
 	appendOptimistic(requestId: string, type: PlayerChatMessageType, text: string): void;
 	setDelivery(requestId: string, state: DeliveryState): void;
+	discardRejected(requestId: string): void;
 	accept(message: unknown, requestId: string, characterId: unknown, serverSessionId: unknown): boolean;
 	isAcceptedRequest(requestId: string): boolean;
 	receive(payload: unknown): string | undefined;
+	markRolledBack(payload: unknown): boolean;
 	label(type: ChatMessageType): string;
 	icon(type: ChatMessageType): string;
 }
@@ -89,6 +93,8 @@ interface ChatComposerController {
 	selectType(type: PlayerChatMessageType): void;
 	confirmReceived(requestId: string): void;
 	resetForContext(): void;
+	rollbackPendingMessageId: string | null;
+	rollbackMessage(message: ChatHistoryItem): Promise<void>;
 	sending: boolean;
 	send(event: SubmitEvent): Promise<void>;
 }
@@ -152,6 +158,9 @@ const demoMessages: RecipientChatMessage[] = [
 		type: 'me',
 		author: { playerId: 22, displayName: 'Zephyr Pekrasnyi' },
 		text: 'відкрив двері.',
+		canRollback: false,
+		rollbackRemainingMs: 0,
+		rollbackStatus: 'active',
 	},
 	{
 		messageId: 'demo:2',
@@ -160,6 +169,9 @@ const demoMessages: RecipientChatMessage[] = [
 		type: 'me',
 		author: { playerId: 22, displayName: 'Zephyr Pekrasnyi' },
 		text: 'зачинив двері.',
+		canRollback: false,
+		rollbackRemainingMs: 0,
+		rollbackStatus: 'active',
 	},
 	{
 		messageId: 'demo:3',
@@ -168,6 +180,9 @@ const demoMessages: RecipientChatMessage[] = [
 		type: 'do',
 		author: { playerId: 11, displayName: 'Громадянка' },
 		text: 'На бланку інформація: вміст генетичного профілю не збігається з ДНК-профілем підозрюваного. Дата: 2026.07.31.',
+		canRollback: false,
+		rollbackRemainingMs: 0,
+		rollbackStatus: 'active',
 	},
 	{
 		messageId: 'demo:4',
@@ -177,6 +192,9 @@ const demoMessages: RecipientChatMessage[] = [
 		author: { playerId: 8, displayName: 'Ігор Буревій' },
 		text: 'спробував підняти предмет.',
 		metadata: { result: 'success' },
+		canRollback: false,
+		rollbackRemainingMs: 0,
+		rollbackStatus: 'active',
 	},
 	{
 		messageId: 'demo:5',
@@ -185,6 +203,9 @@ const demoMessages: RecipientChatMessage[] = [
 		type: 'ic',
 		author: { playerId: 8, displayName: 'Ігор Буревій' },
 		text: 'Вітаю, як справи?',
+		canRollback: false,
+		rollbackRemainingMs: 0,
+		rollbackStatus: 'active',
 	},
 ];
 
@@ -195,12 +216,14 @@ const createChatStore = (isGame: boolean): ChatStore => {
 	let resizeObserver: ResizeObserver | null = null;
 	let resizeFrame = 0;
 	const pendingResizeEntries = new Map<HTMLElement, ResizeObserverEntry>();
+	const pendingRollbacks = new Map<string, { rolledBackAt: number; receivedAt: number }>();
 	let mutationObserver: MutationObserver | null = null;
 	let programmaticScroll = false;
 	let programmaticScrollTimer = 0;
 	let userScrollIntent = false;
 	let userScrollIntentTimer = 0;
 	let disposed = false;
+	let rollbackClockTimer = 0;
 	const pendingRenderFrames = new Set<number>();
 	let demoSequence = 5;
 	let renderedKeys: string[] = [];
@@ -214,12 +237,16 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		composerOpen: false,
 		followLatest: true,
 		newMessages: 0,
+		rollbackClock: Math.ceil(performance.now()),
 		topSpacer: 0,
 		bottomSpacer: 0,
 		historyLength: 0,
 		canSend: !isGame,
 		dispose() {
 			disposed = true;
+			if (rollbackClockTimer) window.clearInterval(rollbackClockTimer);
+			rollbackClockTimer = 0;
+			pendingRollbacks.clear();
 			resizeObserver?.disconnect();
 			resizeObserver = null;
 			mutationObserver?.disconnect();
@@ -250,6 +277,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			this.topSpacer = 0;
 			this.bottomSpacer = 0;
 			this.newMessages = 0;
+			pendingRollbacks.clear();
 			this.followLatest = true;
 			if (historyElement) setScrollTop(0);
 		},
@@ -328,10 +356,16 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			userScrollIntent = false;
 			if (userScrollIntentTimer) window.clearTimeout(userScrollIntentTimer);
 			userScrollIntentTimer = 0;
-			if (!fromUser && programmaticScroll) return;
-			if (!fromUser) return;
-			programmaticScroll = false;
 			const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
+			if (remaining <= historyBottomTolerance) {
+				this.followLatest = true;
+				this.newMessages = 0;
+				return;
+			}
+			if (!fromUser && programmaticScroll) return;
+			// Інерційні scroll-події можуть прийти вже після завершення жесту.
+			if (!fromUser && remaining > historyBottomTolerance) return;
+			programmaticScroll = false;
 			this.followLatest = remaining <= historyBottomTolerance;
 			if (this.followLatest) this.newMessages = 0;
 		},
@@ -356,6 +390,9 @@ const createChatStore = (isGame: boolean): ChatStore => {
 				type,
 				text,
 				author: { playerId: 8, displayName: 'Ігор Буревій' },
+				canRollback: false,
+				rollbackRemainingMs: 0,
+				rollbackStatus: 'active',
 				...(type === 'try' ? { metadata: { result: Math.random() < 0.5 ? ('success' as const) : ('failure' as const) } } : {}),
 			};
 			applyMessages([message]);
@@ -374,6 +411,14 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		setDelivery(requestId, state) {
 			if (!history.setDelivery(requestId, state)) return;
 			refreshWindow(true);
+		},
+		discardRejected(requestId) {
+			const anchor = this.followLatest ? null : captureAnchor();
+			if (!history.setDelivery(requestId, 'failed') || !history.discardFailedOptimistic(requestId)) return;
+			virtualWindow.sync(history.all());
+			this.historyLength = history.length;
+			refreshWindow(true);
+			afterRender(() => finishMutation(anchor));
 		},
 		isAcceptedRequest(requestId) {
 			return history.getByRequestId(requestId)?.delivery === 'accepted';
@@ -417,6 +462,27 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			applyMessages([envelope.message], requestId);
 			return requestId && this.isAcceptedRequest(requestId) ? requestId : undefined;
 		},
+		markRolledBack(payload) {
+			if (!this.serverSessionId || !isChatRollbackEvent(payload, this.serverSessionId)) return false;
+			prunePendingRollbacks();
+			const item = history.markRolledBack(payload.messageId, payload.rolledBackAt);
+			if (!item) {
+				pendingRollbacks.delete(payload.messageId);
+				pendingRollbacks.set(payload.messageId, { rolledBackAt: payload.rolledBackAt, receivedAt: performance.now() });
+				while (pendingRollbacks.size > chatContract.rollback.maximumPendingEvents) {
+					const oldest = pendingRollbacks.keys().next().value as string | undefined;
+					if (oldest === undefined) break;
+					pendingRollbacks.delete(oldest);
+				}
+				return false;
+			}
+			const visible = this.messages.find((message) => message.uiKey === item.uiKey);
+			if (visible) {
+				visible.rollbackStatus = 'rolledBack';
+				visible.rolledBackAt = item.rolledBackAt;
+			}
+			return true;
+		},
 		label(type) {
 			return chatTypeLabel(type);
 		},
@@ -424,15 +490,33 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			return chatTypeIcon(type);
 		},
 	};
+	const prunePendingRollbacks = (): void => {
+		const now = performance.now();
+		for (const [id, update] of pendingRollbacks) {
+			if (now - update.receivedAt > chatContract.rollback.pendingEventTtlMs) pendingRollbacks.delete(id);
+		}
+	};
 	const state = (): ChatStore => (Alpine.store('chat') as ChatStore | undefined) ?? store;
 
 	const applyMessages = (incoming: readonly RecipientChatMessage[], requestId?: string, countAsNew = true): { changed: boolean } => {
 		const current = state();
+		current.rollbackClock = Math.ceil(performance.now());
 		const anchor = current.followLatest ? null : captureAnchor();
 		let added = 0;
 		let changed = false;
 		for (let index = 0; index < incoming.length; index++) {
-			const result = history.upsert(incoming[index]!, index === 0 ? requestId : undefined);
+			const message = incoming[index]!;
+			const existingMessage = history.getByMessageId(message.messageId);
+			const rollbackDeadline =
+				existingMessage?.rollbackDeadline ??
+				(message.canRollback && message.rollbackStatus === 'active' ? Math.ceil(performance.now() + message.rollbackRemainingMs) : 0);
+			const result = history.upsert(message, index === 0 ? requestId : undefined, rollbackDeadline);
+			prunePendingRollbacks();
+			const pendingRollback = pendingRollbacks.get(message.messageId);
+			if (pendingRollback) {
+				history.markRolledBack(message.messageId, pendingRollback.rolledBackAt);
+				pendingRollbacks.delete(message.messageId);
+			}
 			if (result.added) added++;
 			changed ||= result.changed;
 		}
@@ -540,6 +624,12 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		virtualWindow.sync(history.all());
 		refreshWindow();
 	}
+	rollbackClockTimer = window.setInterval(() => {
+		if (!disposed) {
+			state().rollbackClock = Math.ceil(performance.now());
+			prunePendingRollbacks();
+		}
+	}, 250);
 	return store;
 };
 
@@ -553,11 +643,14 @@ const createChatComposer = (
 	let pendingRequestId: string | undefined;
 	let pendingText: string | undefined;
 	let pendingAbortController: AbortController | undefined;
+	let rollbackGeneration = 0;
+	let pendingRollbackAbortController: AbortController | undefined;
 	let composerForm: HTMLElement | null = null;
 	return {
 		type: defaultChatMessageType,
 		sending: false,
 		sendState: 'idle',
+		rollbackPendingMessageId: null,
 		text: '',
 		input: null,
 		emojiPickerEnabled: canUseChatEmojiPicker(),
@@ -624,7 +717,7 @@ const createChatComposer = (
 					this.emojiPickerHost.append(picker);
 					const layoutStyle = document.createElement('style');
 					layoutStyle.textContent =
-						'#root { display: flex; flex-direction: column; height: 100%; overflow: hidden; } #nav { flex: 0 0 auto; } .scroll { flex: 1 1 0%; min-height: 0; overscroll-behavior: contain; }';
+						'#root { display: flex; flex-direction: column; height: 100%; overflow: hidden; background-color: transparent; } #nav { flex: 0 0 auto; } .scroll { flex: 1 1 0%; min-height: 0; overscroll-behavior: contain; }';
 					picker.shadowRoot?.append(layoutStyle);
 				}
 				this.updateEmojiPickerAccent();
@@ -700,13 +793,102 @@ const createChatComposer = (
 		resetForContext() {
 			this.closeEmojiPicker();
 			generation++;
+			rollbackGeneration++;
 			pendingAbortController?.abort();
+			pendingRollbackAbortController?.abort();
+			nui.abandonPending('chat-rollback');
 			pendingAbortController = undefined;
+			pendingRollbackAbortController = undefined;
+			this.rollbackPendingMessageId = null;
 			pendingRequestId = undefined;
 			pendingText = undefined;
 			this.text = '';
 			this.sending = false;
 			this.sendState = 'idle';
+		},
+		async rollbackMessage(message) {
+			const store = Alpine.store('chat') as ChatStore;
+			if (
+				!message.canRollback ||
+				message.rollbackStatus !== 'active' ||
+				!message.messageId ||
+				message.rollbackDeadline <= store.rollbackClock ||
+				this.rollbackPendingMessageId !== null
+			)
+				return;
+			if (!store.characterId || !store.serverSessionId) {
+				notifications.error('Чат не має підтвердженого контексту персонажа.', { title: 'Чат' });
+				return;
+			}
+			const messageId = message.messageId;
+			const requestCharacterId = store.characterId;
+			const requestServerSessionId = store.serverSessionId;
+			const ownGeneration = ++rollbackGeneration;
+			const abortController = new AbortController();
+			pendingRollbackAbortController = abortController;
+			this.rollbackPendingMessageId = messageId;
+			let operationId: string | undefined;
+			const showError = (reason: unknown): void => {
+				const detail = typeof reason === 'string' && reason.length > 0 ? reason : 'Не вдалося відкотити повідомлення.';
+				notifications.error(detail, { title: 'Чат' });
+			};
+			try {
+				const submit = () =>
+					nui.post<{
+						requestId?: string;
+						characterId?: string;
+						serverSessionId?: string;
+						messageId?: string;
+						rolledBackAt?: number;
+						unknown?: boolean;
+					}>(
+						'chat-rollback',
+						{ messageId, characterId: requestCharacterId, serverSessionId: requestServerSessionId },
+						abortController.signal,
+						undefined,
+						(id) => {
+							operationId = id;
+						},
+					);
+				let result = await submit();
+				while (rollbackGeneration === ownGeneration && !abortController.signal.aborted && (result.pending || result.transportFailure)) {
+					result = await submit();
+				}
+				if (
+					rollbackGeneration !== ownGeneration ||
+					abortController.signal.aborted ||
+					store.characterId !== requestCharacterId ||
+					store.serverSessionId !== requestServerSessionId
+				)
+					return;
+				if (
+					result.ok === true &&
+					isSuccessfulChatRollbackAcknowledgement(result) &&
+					operationId !== undefined &&
+					result.operationId === operationId &&
+					result.requestId === operationId &&
+					result.messageId === messageId &&
+					result.characterId === requestCharacterId &&
+					result.serverSessionId === requestServerSessionId
+				) {
+					store.markRolledBack({
+						messageId,
+						status: chatContract.rollback.status,
+						rolledBackAt: result.rolledBackAt,
+						serverSessionId: requestServerSessionId,
+					});
+				} else if (result.ok === true) {
+					showError('Сервер не підтвердив відкат повідомлення.');
+				}
+			} catch (error: unknown) {
+				if (rollbackGeneration === ownGeneration && !abortController.signal.aborted)
+					showError(error instanceof Error ? error.message : undefined);
+			} finally {
+				if (rollbackGeneration === ownGeneration) {
+					pendingRollbackAbortController = undefined;
+					this.rollbackPendingMessageId = null;
+				}
+			}
 		},
 		async send(event) {
 			event.preventDefault();
@@ -810,7 +992,7 @@ const createChatComposer = (
 						this.confirmReceived(operationId);
 						this.sendState = 'idle';
 					} else {
-						if (operationId) store.setDelivery(operationId, 'failed');
+						if (operationId) store.discardRejected(operationId);
 						if (pendingRequestId === operationId) {
 							pendingRequestId = undefined;
 							pendingText = undefined;
@@ -846,9 +1028,13 @@ export const chatModule: UiModule = {
 		context.store('chat', chat);
 		context.scope.own(() => chat.dispose());
 		let composer: ChatComposerController | undefined;
+		context.scope.own(() => composer?.resetForContext());
 		context.nui.on('chat:message', (message) => {
 			const requestId = (Alpine.store('chat') as ChatStore).receive(message.payload);
 			if (requestId) composer?.confirmReceived(requestId);
+		});
+		context.nui.on('chat:message-rolled-back', (message) => {
+			(Alpine.store('chat') as ChatStore).markRolledBack(message.payload);
 		});
 		context.nui.on('chat:context', (message) => {
 			const chat = Alpine.store('chat') as ChatStore;
@@ -857,7 +1043,10 @@ export const chatModule: UiModule = {
 			const nextServerSessionId = typeof payload?.serverSessionId === 'string' ? payload.serverSessionId : null;
 			const contextChanged = chat.characterId !== nextCharacterId || chat.serverSessionId !== nextServerSessionId;
 			const contextWasKnown = chat.characterId !== null || chat.serverSessionId !== null;
-			if (contextChanged) context.nui.abandonPending('chat-send');
+			if (contextChanged) {
+				context.nui.abandonPending('chat-send');
+				context.nui.abandonPending('chat-rollback');
+			}
 			chat.setContext(nextCharacterId, nextServerSessionId);
 			if (contextChanged && contextWasKnown) composer?.resetForContext();
 		});

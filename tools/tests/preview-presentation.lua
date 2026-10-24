@@ -161,6 +161,8 @@ SetPedCanPlayAmbientIdles = function(_, blockIdleClips, removeIdleClipIfPlaying)
 end
 
 dofile('tools/tests/ui-contracts.lua')(_G)
+AddEventHandler = function(name, callback) events[name] = callback end
+dofile(root .. 'client/core/player/protection.lua')
 dofile(root .. 'client/core/presentation/preview.lua')
 
 local profile = {

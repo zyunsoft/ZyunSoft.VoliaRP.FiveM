@@ -79,6 +79,7 @@ e.Volia.World = {
 	},
 	Weather = { setPresentationOverride = noop, clearPresentationOverride = noop },
 }
+r.load('client/core/player/protection.lua')
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
 local UI = e.Volia.UI
@@ -146,6 +147,7 @@ r.advance(50)
 assert(camera and focus)
 r.emit('onClientResourceStop', 0, 'volia')
 assert(not camera and not invincible and not frozen and not focus and radar and cleanups == 3)
+r.emit('onClientResourceStart', 0, 'volia')
 failActivation = true
 open('character-creation')
 assert(
@@ -164,6 +166,12 @@ interaction({ sessionId = 'page-test', focus = false }, function(result)
 	assert(result.ok)
 end)
 assert(UI.isGameplayInputAvailable())
+interaction({ sessionId = 'page-test', focus = false, gameplayHudVisible = true }, function(result) assert(result.ok) end)
+assert(UI.isGameplayHudVisible(), 'Спільний стан видимості HUD доступний локальним компонентам')
+interaction({ sessionId = 'old-session', gameplayHudVisible = false }, function(result) assert(not result.ok) end)
+assert(UI.isGameplayHudVisible(), 'Застаріла сесія не змінює видимість HUD')
+interaction({ sessionId = 'page-test', gameplayHudVisible = false }, function(result) assert(result.ok) end)
+assert(not UI.isGameplayHudVisible())
 local setInvincible = e.SetPlayerInvincible
 local firstNative = true
 e.SetPlayerInvincible = function(player, value)

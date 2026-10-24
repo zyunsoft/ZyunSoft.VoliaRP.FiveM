@@ -15,11 +15,9 @@
 		from-slate-950/85
 		via-slate-950/35
 		to-transparent
-		[--creation-panel-left:2rem]
+		[--creation-panel-left:var(--ui-layout-edge)]
 		[--creation-panel-width:min(440px,38vw)]
-		max-[800px]:[--creation-panel-left:2rem]
 		max-[800px]:[--creation-panel-width:min(360px,calc(100vw-2rem))]
-		max-[600px]:[--creation-panel-left:1rem]
 		max-[600px]:[--creation-panel-width:min(340px,calc(100vw-1.5rem))]
 	'
 	x-data='characterCreation'
@@ -45,7 +43,7 @@
 			bg-[#06101f]/88
 			shadow-2xl
 			backdrop-blur-md
-			max-[800px]:left-8
+			max-[800px]:left-[var(--creation-panel-left)]
 			max-[800px]:top-[max(8rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			max-[800px]:bottom-8
 			max-[600px]:left-4

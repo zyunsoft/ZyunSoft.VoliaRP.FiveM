@@ -19,8 +19,19 @@ export interface HudRadarLayout {
 	width: number;
 	height: number;
 	mode: 'normal' | 'expanded' | 'full';
+	safeZone?: number;
+	visible: boolean;
 }
 
+export interface HudAddress {
+	street: string;
+	district: string;
+	crossing: string | null;
+}
+export interface HudZone {
+	type: 'normal' | 'yellow' | 'green';
+	id: string;
+}
 export interface HudState {
 	visible: boolean;
 	date: string | null;
@@ -31,6 +42,8 @@ export interface HudState {
 	airAlert: HudAirAlertState | null;
 	radarLayout: HudRadarLayout | null;
 	voiceActive: boolean;
+	address: HudAddress;
+	zone: HudZone;
 }
 
 const initialState: HudState = {
@@ -43,6 +56,8 @@ const initialState: HudState = {
 	airAlert: null,
 	radarLayout: null,
 	voiceActive: false,
+	address: { street: 'Поза вулицями', district: 'Невідома місцевість', crossing: null },
+	zone: { type: 'normal', id: '' },
 };
 
 function normalizeRadarLayout(value: unknown): HudRadarLayout | null {
@@ -74,6 +89,9 @@ function normalizeRadarLayout(value: unknown): HudRadarLayout | null {
 		width: candidate.width!,
 		height: candidate.height!,
 		mode: candidate.mode,
+		visible: candidate.visible !== false,
+		safeZone:
+			typeof candidate.safeZone === 'number' && Number.isFinite(candidate.safeZone) ? Math.min(1, Math.max(0.8, candidate.safeZone)) : 1,
 	};
 }
 
@@ -111,6 +129,9 @@ export class UiHudManager {
 					}
 				: null;
 		const radarLayout = normalizeRadarLayout(candidate.radarLayout);
+		const address = candidate.address;
+		const zone = candidate.zone;
+		const label = (value: unknown, fallback: string): string => (typeof value === 'string' && value.trim() !== '' ? value : fallback);
 		this.setState({
 			visible: candidate.visible === true,
 			date: typeof candidate.date === 'string' ? candidate.date : null,
@@ -121,6 +142,12 @@ export class UiHudManager {
 			airAlert,
 			radarLayout,
 			voiceActive: candidate.voiceActive === true,
+			address: {
+				street: label(address?.street, initialState.address.street),
+				district: label(address?.district, initialState.address.district),
+				crossing: typeof address?.crossing === 'string' && address.crossing.trim() !== '' ? address.crossing : null,
+			},
+			zone: { type: zone?.type === 'green' || zone?.type === 'yellow' ? zone.type : 'normal', id: label(zone?.id, '') },
 		});
 	}
 

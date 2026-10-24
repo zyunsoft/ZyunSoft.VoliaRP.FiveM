@@ -1,11 +1,36 @@
 @import 'tailwindcss';
+@import './screens/hud/chat/chat.css';
 @source './screens/hud/map-status/map-status.njk';
 
 @source './**/*.{html,njk,ts}';
 
 :root {
-	--ui-hud-edge-inset: 2rem;
+	--ui-radar-gap: var(--ui-layout-gap);
+	--ui-radar-side-gap: var(--ui-layout-gap);
+	--ui-radar-group-gap: var(--ui-layout-gap);
+	--ui-radar-edge: 4px;
+	--ui-layout-edge: clamp(12px, 1.25vw, 32px);
+	--ui-chat-preferred-width: clamp(420px, 30.5vw, 900px);
+	--ui-chat-message-font: clamp(14px, calc(1.666667vh - 4px), 24px);
+	--ui-chat-meta-font: clamp(12px, 1.111111vh, 18px);
+	--ui-chat-input-font: clamp(14px, calc(1.111111vh + 2px), 20px);
+	--ui-chat-control-size: clamp(32px, 2.777778vh, 44px);
+	--ui-chat-history-budget: clamp(156px, calc(51vh - 226.8px), 700px);
+	--ui-chat-row-padding-y: clamp(5px, calc(0.833333vh - 4px), 8px);
+	--ui-chat-row-padding-x: clamp(8px, calc(1.111111vh - 4px), 12px);
+	--ui-chat-row-gap: clamp(4px, calc(0.555556vh - 2px), 6px);
+	--ui-layout-gap: clamp(8px, 0.8333vh, 12px);
+	--ui-safe-x: 0px;
+	--ui-safe-y: 0px;
+	--ui-hud-edge-inset: max(var(--ui-layout-edge), var(--ui-safe-y));
+	--ui-text-primary: clamp(26px, 3vh, 46px);
+	--ui-text-secondary: clamp(14px, 1.5vh, 22px);
+	--ui-panel-height: calc(var(--ui-text-primary) + var(--ui-text-secondary) + 24px);
+	--ui-icon-size: clamp(24px, 2.5vh, 36px);
+	--ui-status-width: clamp(52px, 3vw, 56px);
+	--ui-radius: clamp(10px, 0.85vw, 16px);
 	--ui-hud-glass-background: rgb(8 15 27 / 38%);
+	--ui-hud-glass-border: rgb(148 163 184 / 16%);
 }
 
 @theme {
@@ -55,9 +80,9 @@ button:not(:disabled) {
 
 .ui-hud-glass-panel {
 	box-sizing: border-box;
-	height: 82px;
-	border-radius: 1rem;
-	border-color: rgba(148, 163, 184, 0.16);
+	height: var(--ui-panel-height);
+	border-radius: var(--ui-radius);
+	border-color: var(--ui-hud-glass-border);
 	background-color: var(--ui-hud-glass-background);
 	background-clip: padding-box;
 	box-shadow: none;
@@ -74,10 +99,38 @@ button:not(:disabled) {
 	border-color: transparent;
 	background-color: transparent;
 	backdrop-filter: none;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.ui-hud-glass-panel[data-panel-background-enabled='false'] iconify-icon {
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 65%));
 }
 
 .ui-persistent-info-panel {
 	text-shadow: none;
+}
+
+.ui-bodycam-panel {
+	--ui-bodycam-accent: 248 113 113;
+	border-color: rgb(var(--ui-bodycam-accent) / 40%);
+	background-color: rgb(65 16 25 / 90%);
+}
+
+.ui-bodycam-panel[data-panel-background-enabled='false'] {
+	border-color: transparent;
+	background-color: transparent;
+}
+
+.ui-bodycam-panel[data-panel-background-enabled='false'] .ui-bodycam-text > * {
+	color: rgb(var(--ui-bodycam-accent));
+}
+
+.ui-bodycam-panel > span[aria-hidden='true'] {
+	background-color: rgb(var(--ui-bodycam-accent) / 30%);
+}
+
+.ui-bodycam-panel > span[aria-hidden='true'] > span {
+	background-color: rgb(var(--ui-bodycam-accent));
 }
 
 @layer components {
@@ -202,79 +255,456 @@ body {
 	position: absolute;
 	display: flex;
 	flex-direction: column;
-	gap: 0.5rem;
-	max-width: calc(100vw - 4rem);
+	gap: var(--ui-layout-gap);
 	pointer-events: none;
+	max-width: calc(100vw - 2 * var(--ui-layout-edge));
 }
 .ui-hud-region[data-hud-region='top-left'] {
-	top: 0;
-	left: 2rem;
+	left: var(--ui-chat-left, var(--ui-layout-edge));
+	top: var(--ui-chat-top, var(--ui-layout-edge));
+	width: var(--ui-chat-width, min(780px, 45vw));
 }
 .ui-hud-region[data-hud-region='top-right'] {
-	top: 2rem;
-	right: 2rem;
-	align-items: flex-end;
+	right: var(--ui-layout-edge);
+	top: calc(var(--ui-persistent-height, 82px) + var(--ui-layout-edge) + var(--ui-layout-gap));
 }
 .ui-hud-region[data-hud-region='bottom-left'] {
-	bottom: 2rem;
-	left: 2rem;
+	left: var(--ui-layout-edge);
+	bottom: var(--ui-layout-edge);
 }
 .ui-hud-region[data-hud-region='bottom-right'] {
-	bottom: 2rem;
-	right: 2rem;
-	align-items: flex-end;
+	right: var(--ui-layout-edge);
+	bottom: var(--ui-layout-edge);
 }
 .ui-hud-region[data-hud-region='center'] {
-	top: 50%;
 	left: 50%;
+	top: 50%;
 	transform: translate(-50%, -50%);
 }
-.ui-hud-region[data-hud-region='radar-right'] {
+.ui-hud-region[data-hud-region^='radar-'] {
 	position: fixed;
-	top: max(0.5rem, min(var(--ui-radar-top, 77%), calc(100vh - 14rem - 0.5rem)));
-	left: calc(var(--ui-radar-right, 19%) + clamp(0.5rem, 0.8vw, 0.875rem));
-	width: clamp(3rem, 3.2vw, 3.5rem);
-	max-width: calc(100vw - var(--ui-radar-right, 19%) - 1rem);
 	z-index: 10;
 }
-@media (max-width: 640px) {
-	.ui-hud-region {
-		max-width: calc(100vw - 2rem);
-	}
-	.ui-hud-region[data-hud-region='top-left'],
-	.ui-hud-region[data-hud-region='bottom-left'] {
-		left: 1rem;
-	}
-	.ui-hud-region[data-hud-region='top-right'],
-	.ui-hud-region[data-hud-region='bottom-right'] {
-		right: 1rem;
-	}
-	.ui-hud-region[data-hud-region^='top-'] {
-		top: 1rem;
-	}
-	.ui-hud-region[data-hud-region^='bottom-'] {
-		bottom: 1rem;
-	}
+.ui-hud-region[data-hud-region='radar-top'] {
+	left: max(var(--ui-radar-edge), var(--ui-radar-left));
+	bottom: calc(100% - var(--ui-radar-top) + var(--ui-radar-gap));
+	width: max-content;
+	max-width: var(--ui-radar-top-available, calc(100vw - 32px));
+	gap: var(--ui-layout-gap);
+	align-items: flex-start;
+}
+[data-radar-mode='expanded'] .ui-hud-region[data-hud-region='radar-top'],
+[data-radar-mode='full'] .ui-hud-region[data-hud-region='radar-top'] {
+	flex-direction: row;
+}
+.ui-hud-region[data-hud-region='radar-right'] {
+	left: calc(var(--ui-radar-right) + var(--ui-radar-side-gap));
+	bottom: max(var(--ui-radar-edge), calc(100% - var(--ui-radar-bottom)));
+	width: var(--ui-status-width);
+	--ui-radar-group-gap: var(--ui-layout-gap);
 }
 
-.ui-hud-region[data-hud-region='top-left'] {
-	max-width: calc(100vw - var(--ui-persistent-width, 0px) - 6rem);
+.ui-address-panel[data-zone='yellow'] {
+	--ui-hud-glass-background: rgb(69 48 8 / 38%);
+	--ui-address-accent: var(--color-amber-200);
 }
-.ui-hud-region[data-hud-region='top-right'] {
-	top: calc(2rem + var(--ui-persistent-height, 0px) + 0.5rem);
+.ui-address-panel[data-zone='green'] {
+	--ui-hud-glass-background: rgb(8 52 39 / 38%);
+	--ui-address-accent: var(--color-volia);
 }
-@media (max-width: 1200px) {
-	.ui-hud-region[data-hud-region='top-left'] {
-		top: 0;
-		max-width: calc(100vw - 4rem);
+.ui-address-panel[data-zone='yellow'] .ui-address-icon {
+	font-size: var(--ui-icon-size);
+	color: var(--ui-address-accent);
+}
+.ui-address-panel[data-zone='green'] .ui-address-icon {
+	font-size: var(--ui-icon-size);
+	color: var(--ui-address-accent);
+}
+.ui-address-panel[data-panel-background-enabled='false'][data-zone='yellow'] [data-address-ticker],
+.ui-address-panel[data-panel-background-enabled='false'][data-zone='green'] [data-address-ticker] {
+	color: var(--ui-address-accent);
+}
+
+.ui-address-panel {
+	max-width: min(360px, var(--ui-radar-top-available, 360px));
+	height: auto;
+	min-height: var(--ui-panel-height);
+}
+.ui-hud-region[data-hud-region='radar-top'] > [data-hud-component] {
+	flex-shrink: 0;
+}
+
+/* Незалежна верхня область: геометрію шапки вимірює спільний UiRuntime. */
+.ui-hud-region[data-hud-region='top-center'] {
+	top: var(--ui-compass-top, var(--ui-hud-edge-inset));
+	left: 50%;
+	width: var(--ui-compass-width, 420px);
+	max-width: calc(100vw - 64px);
+	transform: translateX(-50%);
+}
+.ui-compass {
+	position: relative;
+	width: 100%;
+	height: var(--ui-panel-height);
+}
+.ui-compass-viewport {
+	position: absolute;
+	inset: 5px 10px 24px;
+	overflow: hidden;
+	mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
+}
+.ui-compass-tape {
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 0;
+	height: 100%;
+	will-change: transform;
+}
+.ui-compass-tick {
+	position: absolute;
+	top: 0;
+	width: 40px;
+	height: 100%;
+	margin-left: -20px;
+	text-align: center;
+	color: rgb(203 213 225 / 60%);
+	font-size: clamp(12px, 1vh, 14px);
+	font-weight: 600;
+}
+.ui-compass-tick i {
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	width: 1px;
+	height: 6px;
+	background: currentColor;
+}
+.ui-compass-tick-major {
+	color: rgb(226 232 240 / 90%);
+	font-size: clamp(14px, 1.25vh, 18px);
+	font-weight: 700;
+}
+.ui-compass-tick-major i {
+	height: 11px;
+}
+.ui-compass-pointer {
+	position: absolute;
+	left: 50%;
+	top: calc(var(--ui-panel-height) - 34px);
+	width: 2px;
+	height: 10px;
+	transform: translateX(-50%);
+	background: var(--color-volia);
+}
+.ui-compass-heading {
+	position: absolute;
+	bottom: 4px;
+	left: 50%;
+	transform: translateX(-50%);
+	font-size: clamp(14px, 1.25vh, 18px);
+	line-height: 1.2;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: rgb(241 245 249 / 95%);
+}
+.ui-compass[data-panel-background-enabled='false'] {
+	text-shadow: 0 1px 2px rgb(0 0 0 / 65%);
+}
+
+/* Спільні розміри вмісту; компоненти не визначають власних breakpoint-масштабів. */
+.ui-hud-primary {
+	font-size: var(--ui-text-primary);
+	height: auto;
+}
+.ui-bodycam-panel {
+	height: var(--ui-panel-height);
+	border-radius: var(--ui-radius);
+	gap: var(--ui-layout-gap);
+	padding: 8px 12px;
+}
+.ui-bodycam-panel > span[aria-hidden] {
+	width: var(--ui-icon-size);
+	height: var(--ui-icon-size);
+}
+.ui-bodycam-panel > span[aria-hidden] > span {
+	width: 56%;
+	height: 56%;
+}
+.ui-address-icon {
+	font-size: var(--ui-icon-size);
+	width: var(--ui-icon-size);
+	height: var(--ui-icon-size);
+}
+.ui-address-panel {
+	gap: var(--ui-layout-gap);
+}
+.ui-persistent-header {
+	min-height: 0;
+	right: max(var(--ui-layout-edge), var(--ui-safe-x));
+	top: var(--ui-hud-edge-inset);
+	gap: var(--ui-layout-gap);
+}
+.ui-persistent-header > .ui-hud-shadow {
+	min-height: 0;
+	gap: var(--ui-layout-gap);
+}
+.ui-persistent-header > .ui-hud-shadow iconify-icon {
+	width: var(--ui-icon-size);
+	height: var(--ui-icon-size);
+}
+.ui-persistent-info-panel {
+	gap: var(--ui-layout-gap);
+}
+.ui-persistent-info-panel > .grid {
+	height: auto;
+	min-height: 0;
+	gap: 4px;
+}
+.ui-persistent-info-panel > span {
+	height: calc(var(--ui-panel-height) * 0.5);
+}
+.ui-persistent-info-panel .ui-hud-secondary {
+	font-size: var(--ui-text-secondary);
+}
+.ui-persistent-info-panel time {
+	white-space: nowrap;
+}
+.ui-hud-region[data-hud-region='radar-right'] aside {
+	height: min(244px, calc(var(--ui-radar-height) - var(--ui-radar-edge)));
+	gap: var(--ui-layout-gap);
+}
+.ui-hud-region[data-hud-region='radar-right'] [role='group'] {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	border-radius: var(--ui-radius);
+}
+.ui-hud-region[data-hud-region='radar-right'] [role='group'] > div {
+	flex: 1;
+	min-height: 0;
+	padding: 2px 4px;
+	gap: 4px;
+}
+.ui-hud-region[data-hud-region='radar-right'] iconify-icon {
+	font-size: clamp(16px, 1.8vh, 23px);
+	width: clamp(16px, 1.8vh, 23px);
+	height: clamp(16px, 1.8vh, 23px);
+}
+.ui-hud-region[data-hud-region='radar-right'] .font-display {
+	font-size: clamp(13px, 1.3vh, 18px);
+}
+[data-hud-mode='compact'] .ui-persistent-header {
+	flex-wrap: nowrap;
+}
+[data-hud-mode='compact'] .ui-persistent-header > .ui-hud-shadow strong {
+	font-size: clamp(19px, 2.4vh, 30px);
+}
+[data-hud-mode='compact'] .ui-persistent-header > .ui-hud-shadow span {
+	font-size: 12px;
+}
+[data-hud-mode='compact'] .ui-persistent-header > .h-10 {
+	display: none;
+}
+[data-hud-mode='compact'] .ui-address-panel {
+	max-width: min(220px, calc(var(--ui-radar-top-available) - 210px));
+	padding-right: 12px;
+}
+[data-hud-mode='compact'] .ui-bodycam-panel {
+	padding: 6px 10px;
+}
+[data-hud-mode='compact'] .ui-address-panel strong {
+	font-size: var(--ui-text-primary);
+}
+.ui-address-panel[data-panel-background-enabled='false'],
+.ui-bodycam-panel[data-panel-background-enabled='false'] {
+	text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+:root {
+	--ui-layout-compact: 0;
+}
+@media (max-width: 1399px), (max-height: 849px) {
+	:root {
+		--ui-layout-compact: 1;
 	}
 }
-@media (max-width: 640px) {
-	.ui-hud-region[data-hud-region='top-left'] {
-		top: 0;
+[data-status-mode='compact'] .ui-hud-region[data-hud-region='radar-right'] [role='group'] > div {
+	flex-direction: row;
+	gap: 2px;
+	padding: 2px;
+}
+
+[data-status-mode='compact'] .ui-hud-region[data-hud-region='radar-right'] [role='group'] > div {
+	gap: 4px;
+}
+.ui-hud-region[data-hud-region='radar-right'] [role='group'] {
+	box-shadow: none;
+	border-radius: 12px;
+}
+
+/* Спільний компактніший пресет інформаційних панелей навколо радара. */
+.ui-hud-region[data-hud-region^='radar-'],
+.ui-speedometer {
+	--ui-text-primary: clamp(24px, calc(4.444444vh - 22px), 46px);
+	--ui-text-secondary: clamp(14px, calc(1.111111vh + 2px), 20px);
+	--ui-panel-height: calc(var(--ui-text-primary) + var(--ui-text-secondary) + 20px);
+	--ui-icon-size: clamp(22px, calc(3.888889vh - 20px), 36px);
+}
+
+/* Vehicle HUD is always transparent and shares Safe Zone and responsive sizing. */
+.ui-speedometer {
+	position: relative;
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr) auto;
+	align-items: end;
+	gap: clamp(8px, 0.555556vh, 12px);
+	height: auto;
+	width: clamp(340px, 25vw, 560px);
+	padding: clamp(10px, 0.833333vh, 18px);
+	font-size: var(--ui-text-secondary);
+	line-height: 1.2;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+.ui-speedometer iconify-icon {
+	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 65%));
+}
+.ui-speedometer-main {
+	position: relative;
+	aspect-ratio: 240 / 200;
+	align-self: end;
+	min-width: 0;
+}
+.ui-speedometer-dial,
+.ui-speedometer-fuel-dial {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	stroke-width: 9;
+	stroke-linecap: round;
+}
+.ui-speedometer-track {
+	stroke: rgb(148 163 184 / 30%);
+}
+.ui-speedometer-progress,
+.ui-speedometer-fuel-arc {
+	stroke: var(--color-volia);
+	stroke-dasharray: 100;
+	transition:
+		stroke-dashoffset 100ms linear,
+		stroke 150ms ease;
+}
+.ui-speedometer-fuel-arc[data-low-fuel='true'] {
+	stroke: var(--color-red-400);
+}
+.ui-speedometer-center {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 120%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+}
+.ui-speedometer-speed {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	font-weight: 700;
+	color: #cbd5e1;
+}
+.ui-speedometer-speed strong {
+	font-size: calc(var(--ui-text-primary) * 2);
+	line-height: 1;
+	color: white;
+}
+.ui-speedometer-gear strong {
+	display: block;
+	font-size: var(--ui-text-primary);
+	min-width: 1.2em;
+	padding: 2px 5px;
+	border-radius: 6px;
+	line-height: 1;
+	text-align: center;
+	color: #102923;
+	background: var(--color-volia);
+}
+.ui-speedometer-statuses {
+	display: grid;
+	gap: 10px;
+	padding-bottom: 4px;
+}
+.ui-speedometer-indicator {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 7px;
+	color: #94a3b8;
+}
+.ui-speedometer-indicator[data-active='true'] {
+	color: var(--color-volia);
+}
+.ui-speedometer-indicator iconify-icon,
+.ui-speedometer-fuel iconify-icon {
+	font-size: calc(var(--ui-icon-size) * 0.8);
+}
+.ui-speedometer-indicator kbd {
+	font: inherit;
+	font-weight: 800;
+	line-height: 1.25;
+	min-width: 1.4em;
+	text-align: center;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+}
+.ui-speedometer-fuel {
+	position: relative;
+	width: clamp(88px, 7vw, 140px);
+	aspect-ratio: 240 / 200;
+	color: white;
+	font-weight: 700;
+}
+.ui-speedometer-fuel-dial {
+	stroke-width: 12;
+}
+.ui-speedometer-fuel-reading {
+	position: absolute;
+	inset: calc(12% + 6px) 16% auto;
+	height: 88%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+.ui-speedometer-gears {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ui-speedometer-adjacent {
+	min-width: 2ch;
+	text-align: center;
+	font-size: var(--ui-text-secondary);
+	font-weight: 700;
+	color: #94a3b8;
+}
+.ui-speedometer-fuel strong {
+	font-size: var(--ui-text-primary);
+	line-height: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+	.ui-speedometer-progress,
+	.ui-speedometer-fuel-arc {
+		transition: none;
 	}
-	.ui-hud-region[data-hud-region='top-right'] {
-		top: calc(2rem + var(--ui-persistent-height, 0px) + 0.5rem);
-		max-width: calc(100vw - 2rem);
-	}
+}
+.ui-hud-region[data-hud-region='bottom-right'] {
+	right: max(var(--ui-layout-edge), var(--ui-safe-x));
+	bottom: max(var(--ui-layout-edge), var(--ui-safe-y));
 }
