@@ -64,6 +64,7 @@ export class UiRuntime {
 					...(typeof value.retryScreen === 'string'
 						? {
 								action: {
+									key: `screen-retry:${value.retryScreen}`,
 									label: 'Спробувати знову',
 									run: async () => {
 										if (application.screens.current?.id === value.retryScreen)
@@ -119,7 +120,7 @@ export class UiRuntime {
 				},
 			});
 		}
-		const layout = new UiHudLayout(host, application.hud);
+		const layout = new UiHudLayout(host, application.hud, application.overlays);
 		this.scope.own(() => layout.destroy());
 		this.syncVisibility();
 	}
@@ -233,6 +234,7 @@ export class UiRuntime {
 			title: 'Інтерфейс',
 			durationMs: 0,
 			action: {
+				key: 'interface-recovery',
 				label: 'Спробувати знову',
 				run: () => {
 					this.application.notifications.dismiss(notificationId);

@@ -1,15 +1,15 @@
 <aside class='flex flex-col gap-[var(--ui-radar-group-gap)]' aria-label='Показники персонажа'>
-	<div class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40' role='group' aria-label='Голосовий чат і рація'>
+	<div class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40' role='group' aria-label='Голосовий чат і рація' x-data='voiceStatus'>
 		<div
 			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-1 text-white'
-			:class="hud.voiceActive ? 'bg-emerald-700/90' : 'bg-slate-700/90'"
-			:aria-label="hud.voiceActive ? 'Голосовий чат активний: мікрофон передає звук' : 'Голосовий чат неактивний: мікрофон не передає звук'"
+			:class="microphone(hud.voice).muted ? 'bg-red-800/90' : microphone(hud.voice).transmitting ? 'bg-emerald-700/90' : 'bg-slate-700/90'"
+			:aria-label='voiceLabel(hud.voice)'
 			role='img'
-			:title="hud.voiceActive ? 'Голосовий чат активний: мікрофон передає звук' : 'Голосовий чат неактивний: мікрофон не передає звук'"
+			:title='voiceLabel(hud.voice)'
 		>
 			<iconify-icon
 				class='text-white'
-				:icon="hud.voiceActive ? 'lucide:mic' : 'lucide:mic-off'"
+				:icon="microphone(hud.voice).transmitting ? 'lucide:mic' : 'lucide:mic-off'"
 				width='1em'
 				height='1em'
 				aria-hidden='true'

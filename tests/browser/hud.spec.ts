@@ -208,6 +208,42 @@ const sendChat = (page: Page, value: unknown) =>
 				}),
 	});
 
+test('HUD показує серверне обмеження мікрофона без увімкнення рації', async ({ page }) => {
+	await game(page);
+	const communication = page.locator('[role="group"][aria-label="Голосовий чат і рація"]');
+	const microphone = communication.locator(':scope > div').nth(0);
+	const voice = {
+		enabled: true,
+		connected: true,
+		talking: true,
+		canTransmit: true,
+		canReceive: true,
+		muted: false,
+		deaf: false,
+		routes: [
+			{
+				id: 'proximity',
+				kind: 'proximity',
+				label: 'Голос поруч',
+				connected: true,
+				canTransmit: true,
+				canReceive: true,
+				muted: false,
+				deaf: false,
+				reasons: [],
+			},
+		],
+	};
+	await send(page, 'ui:hud', { visible: true, voice });
+	await expect(microphone).toHaveAttribute('aria-label', 'Голосовий чат активний: мікрофон передає звук');
+	await send(page, 'ui:hud', { visible: true, voiceActive: true, voice: { ...voice, muted: true, canTransmit: false } });
+	await expect(microphone).toHaveAttribute('aria-label', 'Мікрофон вимкнено: передавання голосу обмежено');
+	await expect(microphone.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic-off');
+	await expect(communication.locator(':scope > div').nth(1)).toHaveAttribute('aria-label', 'Рація: функція ще не доступна');
+	await send(page, 'ui:hud', { visible: true, voice: { ...voice, enabled: false, connected: false } });
+	await expect(microphone).toHaveAttribute('aria-label', 'Голосовий зв’язок не підключено');
+});
+
 test('показники води, їжі, голосу й рації тримаються біля радара на різних співвідношеннях сторін', async ({ page }) => {
 	await game(page);
 	const rail = page.locator('[data-hud-region="radar-right"]');
@@ -223,7 +259,7 @@ test('показники води, їжі, голосу й рації трима
 	await expect(needsGroup.locator(':scope > div').nth(1)).toHaveAttribute('aria-label', 'Їжа: дані поки недоступні');
 	const voiceStatus = communicationGroup.locator(':scope > div').nth(0);
 	const radioStatus = communicationGroup.locator(':scope > div').nth(1);
-	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий чат неактивний: мікрофон не передає звук');
+	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий зв’язок не підключено');
 	await expect(voiceStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic-off');
 	await expect(radioStatus).toHaveAttribute('aria-label', 'Рація: функція ще не доступна');
 	await expect(radioStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:radio-tower');
@@ -654,10 +690,19 @@ test('компас: центр, шапка, напрямки, підкладка
 	expect(await compass.locator('.ui-compass-tick').count()).toBe(nodes);
 	await page.setViewportSize({ width: 1920, height: 1080 });
 	await page.screenshot({ path: testInfo.outputPath('compass-1920.png') });
-	const panel = await compass.evaluate((el) => getComputedStyle(el).backgroundColor);
+	await expect(compass).toHaveCSS('border-top-width', '0px');
+	await expect(page.locator('.ui-persistent-info-panel')).toHaveCSS('border-top-width', '0px');
+	await expect(compass.locator('.ui-compass-tick:not(.ui-compass-tick-major) span')).toHaveText(
+		Array(nodes - (await compass.locator('.ui-compass-tick-major').count())).fill(''),
+	);
+	const scale = (await compass.locator('.ui-compass-viewport').boundingBox())!;
+	const readout = (await heading.boundingBox())!;
+	expect(readout.y).toBeGreaterThan(scale.y + scale.height);
+	const panel = await compass.locator('.ui-compass-backdrop').evaluate((el) => getComputedStyle(el).fill);
 	expect(panel).toBe(await page.locator('.ui-persistent-info-panel').evaluate((el) => getComputedStyle(el).backgroundColor));
 	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
 	await expect(compass).toHaveAttribute('data-panel-background-enabled', 'false');
+	await expect(compass.locator('.ui-compass-backdrop')).toBeHidden();
 	expect(await compass.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 	await send(page, 'ui:pause-state', undefined, { active: true });
 	await expect(page.locator('.ui-compass')).toHaveAttribute('data-compass-active', 'false');
@@ -670,6 +715,47 @@ test('компас: центр, шапка, напрямки, підкладка
 	await send(page, 'ui:screen', { id: 'photo-studio', data: {} }, { visible: true, revision: 2 });
 	await expect(compass).not.toBeVisible();
 	await expect(page.locator('.ui-compass')).toHaveAttribute('data-compass-active', 'false');
+});
+
+test('тривога перемикає текст, іконку й анімацію та вміщується на вузькому екрані', async ({ page }) => {
+	await game(page);
+	const alert = page.locator('#persistent-hud-layer .ui-hud-shadow').first();
+	for (const width of [1920, 900, 390]) {
+		await page.setViewportSize({ width, height: 1080 });
+		for (const status of ['RED', 'YELLOW', null, 'YELLOW', 'RED', null] as const) {
+			await send(page, 'ui:hud', {
+				visible: true,
+				time: '12:00',
+				date: 'Пн 26.10.2026',
+				playerId: 1,
+				onlineCount: 2,
+				airAlert: status
+					? {
+							status,
+							title: status === 'RED' ? 'РАКЕТНА' : 'ЗАГРОЗА',
+							subtitle: status === 'RED' ? 'НЕБЕЗПЕКА' : 'БПЛА',
+							icon: status === 'RED' ? 'lucide:rocket' : 'lucide:radar',
+						}
+					: null,
+			});
+			if (!status) {
+				await expect(alert).toBeHidden();
+				continue;
+			}
+			await expect(alert).toBeVisible();
+			await expect(alert).toHaveClass(status === 'RED' ? /ui-air-alert-pulse-red/ : /ui-air-alert-pulse-yellow/);
+			await expect(alert).not.toHaveClass(status === 'RED' ? /ui-air-alert-pulse-yellow/ : /ui-air-alert-pulse-red/);
+			await expect(alert.locator('strong')).toHaveText(status === 'RED' ? 'РАКЕТНА' : 'ЗАГРОЗА');
+			await expect(alert.locator('div > span')).toHaveText(status === 'RED' ? 'НЕБЕЗПЕКА' : 'БПЛА');
+			await expect(alert.locator('iconify-icon')).toHaveAttribute('icon', status === 'RED' ? 'lucide:rocket' : 'lucide:radar');
+			expect(await alert.evaluate((el) => getComputedStyle(el, '::before').animationName)).toBe(
+				status === 'RED' ? 'ui-air-alert-pulse-red' : 'none',
+			);
+			const bounds = (await alert.boundingBox())!;
+			expect(bounds.x).toBeGreaterThanOrEqual(0);
+			expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+		}
+	}
 });
 
 test('адреса без підкладки використовує кольори тривоги та бренду для обох рядків', async ({ page }) => {
@@ -686,11 +772,29 @@ test('адреса без підкладки використовує кольо
 		});
 		await expect(address).toHaveAttribute('data-zone', type);
 		await expect(address).toHaveAttribute('data-panel-background-enabled', 'false');
+		await expect(address).toHaveCSS('border-top-width', '0px');
+		for (const text of await address.locator('[data-address-ticker]').all()) {
+			const lineHeightRatio = await text.evaluate((el) => {
+				const style = getComputedStyle(el);
+				return Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize);
+			});
+			expect(lineHeightRatio).toBeGreaterThanOrEqual(1.09);
+		}
 		const reference =
 			type === 'green'
 				? page.locator('.ui-persistent-info-panel .text-volia')
 				: page.locator('#persistent-hud-layer .text-amber-200').first();
 		const color = await reference.evaluate((el) => getComputedStyle(el).color);
+		if (type === 'yellow') {
+			const alert = page.locator('.ui-air-alert-pulse-yellow');
+			await expect(alert).toHaveCSS('opacity', '1');
+			await expect(alert).toHaveCSS('animation-name', 'none');
+			for (const line of await alert.locator('strong, div > span').all()) {
+				await expect(line).toHaveCSS('color', color);
+				await expect(line).toHaveCSS('opacity', '1');
+			}
+			await expect(alert.locator('iconify-icon')).toHaveCSS('animation-name', 'ui-air-alert-pulse-yellow');
+		}
 		for (const text of await address.locator('[data-address-ticker], .ui-address-icon').all())
 			await expect.poll(() => text.evaluate((el) => getComputedStyle(el).color)).toBe(color);
 	}
@@ -709,6 +813,7 @@ test('бодікамера зберігає колір індикатора бе
 		airAlert: { status: 'RED', title: 'РАКЕТНА', subtitle: 'НЕБЕЗПЕКА', icon: 'lucide:rocket' },
 	});
 	const camera = page.getByRole('group', { name: 'Бодікамера: активний запис', exact: true });
+	await expect(camera).toHaveCSS('border-top-width', '0px');
 	const alert = page.locator('#persistent-hud-layer strong').first();
 	const headerColor = await alert.evaluate((el) => getComputedStyle(el).color);
 	const indicator = camera.locator('> span[aria-hidden="true"] > span');
@@ -879,6 +984,7 @@ test('форма чату оформлює всі елементи темою т
 	const sendButton = form.locator('.chat-composer-send');
 	const scrollLatest = page.locator('.chat-scroll-latest');
 	const counter = form.locator('.chat-composer-counter');
+	await expect(form).toHaveCSS('border-top-width', '0px');
 	await expect(sendButton.locator('iconify-icon')).toHaveAttribute('icon', 'icon-park-outline:enter-key');
 	await expect(form.locator('.chat-composer-escape')).toHaveCount(0);
 	expect(parseFloat(await counter.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
@@ -941,7 +1047,6 @@ test('форма чату оформлює всі елементи темою т
 	await input.fill('Тематичний текст');
 	const initialBounds = await form.boundingBox();
 	const composerTints: string[] = [];
-	const composerBorders: string[] = [];
 	const fieldTints: string[] = [];
 	const fieldBorders: string[] = [];
 	const sendBackgrounds: string[] = [];
@@ -988,7 +1093,7 @@ test('форма чату оформлює всі елементи темою т
 				typeButtonColor: getComputedStyle(typeButton).color,
 				composerBackground: getComputedStyle(element).backgroundColor,
 				composerTint: getComputedStyle(element).backgroundImage,
-				composerBorder: getComputedStyle(element).borderTopColor,
+				composerBorderWidth: getComputedStyle(element).borderTopWidth,
 				fieldBackground: getComputedStyle(field).backgroundColor,
 				fieldTint: getComputedStyle(field).backgroundImage,
 				fieldBorder: getComputedStyle(field).borderTopColor,
@@ -1010,7 +1115,7 @@ test('форма чату оформлює всі елементи темою т
 		expect(appearance.placeholderColor).toBe('rgb(144, 161, 185)');
 		expect(appearance.composerBackground).not.toBe('rgba(0, 0, 0, 0)');
 		expect(appearance.composerTint).toBe('none');
-		expect(appearance.composerBorder).not.toBe('rgba(0, 0, 0, 0)');
+		expect(appearance.composerBorderWidth).toBe('0px');
 		expect(appearance.fieldBackground).not.toBe('rgba(0, 0, 0, 0)');
 		expect(appearance.fieldTint).not.toBe('none');
 		expect(appearance.fieldBorder).not.toBe('rgba(0, 0, 0, 0)');
@@ -1018,7 +1123,6 @@ test('форма чату оформлює всі елементи темою т
 		selectedButtonColors.push(appearance.typeButtonColor);
 		emojiColors.push(appearance.emojiColor);
 		composerTints.push(appearance.composerTint);
-		composerBorders.push(appearance.composerBorder);
 		fieldTints.push(appearance.fieldTint);
 		fieldBorders.push(appearance.fieldBorder);
 		sendBackgrounds.push(appearance.sendBackground);
@@ -1034,7 +1138,6 @@ test('форма чату оформлює всі елементи темою т
 		expect(Math.abs(bounds!.height - initialBounds!.height)).toBeLessThanOrEqual(1);
 	}
 	expect(new Set(composerTints).size).toBe(1);
-	expect(new Set(composerBorders).size).toBe(1);
 	expect(new Set(fieldTints).size).toBe(5);
 	expect(new Set(fieldBorders).size).toBe(5);
 	expect(new Set(sendBackgrounds).size).toBe(5);
@@ -2010,6 +2113,113 @@ test('чат віртуалізує історію з 5000 повідомлен�
 	await expect(history).toContainText('Історія нового персонажа');
 });
 
+test('OOC зберігає компонування чату, поки HUD прихований', async ({ page }) => {
+	await game(page);
+	await sendChat(
+		page,
+		Array.from({ length: 32 }, (_, index) => ({
+			messageId: `ooc-layout:${index}`,
+			sequence: index + 1,
+			serverTime: '12:00:00',
+			type: 'ic',
+			text: `Повідомлення для перевірки компонування ${index}.`,
+			author: { displayName: 'Тестовий гравець', playerId: 1 },
+			metadata: {},
+		})),
+	);
+	const history = page.locator('[data-chat-history]');
+	await expect(history).toHaveAttribute('data-chat-history-count', '32');
+	const layout = () =>
+		page.evaluate(async () => {
+			for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
+			const host = document.querySelector<HTMLElement>('#app')!;
+			return {
+				mode: host.dataset.chatMode,
+				values: ['--ui-chat-left', '--ui-chat-top', '--ui-chat-width', '--ui-chat-history-height'].map((name) =>
+					host.style.getPropertyValue(name),
+				),
+			};
+		});
+	const before = await layout();
+	expect(before.values.every((value) => value !== '')).toBe(true);
+	const height = await history.evaluate((element) => element.getBoundingClientRect().height);
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(page.locator('.ui-game-menu')).toBeVisible();
+	expect(await layout()).toEqual(before);
+	const updateRadar = (visible: boolean) =>
+		send(page, 'ui:hud', {
+			visible: true,
+			time: '01:33',
+			date: 'Чт 22.10.2026',
+			playerId: 1,
+			onlineCount: 2,
+			radarLayout: { left: 0.05, top: 0.774, right: 0.191, bottom: 0.95, width: 0.141, height: 0.176, mode: 'normal', visible },
+		});
+	await updateRadar(false);
+	await layout();
+	await page.keyboard.press('Escape');
+	await expect(history).toBeVisible();
+	expect(await layout()).toEqual(before);
+	await updateRadar(true);
+	expect(await layout()).toEqual(before);
+	expect(await history.evaluate((element) => element.getBoundingClientRect().height)).toBeCloseTo(height, 1);
+	await updateRadar(false);
+	await page.setViewportSize({ width: 900, height: 900 });
+	const resized = await layout();
+	expect(resized.values).not.toEqual(before.values);
+	const chatBounds = await page.locator('.chat-hud').boundingBox();
+	expect(chatBounds!.x).toBeGreaterThanOrEqual(0);
+	expect(chatBounds!.x + chatBounds!.width).toBeLessThanOrEqual(900);
+});
+
+test('нові повідомлення під OOC не перемикають видиму історію на перші рядки', async ({ page }) => {
+	await game(page);
+	await page.setViewportSize({ width: 800, height: 600 });
+	const history = page.locator('[data-chat-history]');
+	const messages = Array.from({ length: 60 }, (_, index) => ({
+		messageId: `ooc-history:${index}`,
+		sequence: index + 1,
+		serverTime: '12:00:00',
+		type: 'ic',
+		text: `Повідомлення ${index}. ${'Довгий рядок '.repeat((index % 4) + 1)}`,
+		author: { displayName: 'Гравець', playerId: 1 },
+		metadata: {},
+	}));
+	await sendChat(page, messages);
+	await expect(history).toHaveAttribute('data-chat-history-count', '60');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(history).toBeHidden();
+	await sendChat(page, { ...messages[0], messageId: 'ooc-history:hidden', sequence: 61, text: 'Повідомлення під OOC' });
+	await expect(history).toHaveAttribute('data-chat-history-count', '61');
+	expect(await history.evaluate((el) => el.clientHeight)).toBeGreaterThan(0);
+	await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+	const frames = await page.evaluate(async () => {
+		const frames: { first: string | null; height: number; remaining: number }[] = [];
+		window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*');
+		for (let frame = 0; frame < 16; frame++) {
+			await new Promise(requestAnimationFrame);
+			const el = document.querySelector<HTMLElement>('[data-chat-history]')!;
+			if (getComputedStyle(el).visibility === 'hidden') continue;
+			frames.push({
+				first: el.querySelector('[data-chat-ui-key]')?.getAttribute('data-chat-ui-key') ?? null,
+				height: el.clientHeight,
+				remaining: el.scrollHeight - el.clientHeight - el.scrollTop,
+			});
+		}
+		return frames;
+	});
+	expect(frames.length).toBeGreaterThan(0);
+	expect(new Set(frames.map((frame) => frame.first)).size).toBe(1);
+	expect(new Set(frames.map((frame) => frame.height)).size).toBe(1);
+	for (const frame of frames) expect(frame.remaining).toBeLessThanOrEqual(1);
+	await send(page, 'ui:pause-state', undefined, { active: true });
+	await expect(history).toBeHidden();
+	await send(page, 'ui:pause-state', undefined, { active: false });
+	await expect(history).toBeVisible();
+});
+
 test('меню OOC працює окремо, зберігає глобальну шапку й закривається клавішею Escape', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -2577,6 +2787,9 @@ for (const [width, height] of responsiveViewports)
 					zone: { type: background ? 'yellow' : 'green', id: 'test' },
 					voiceActive: !background,
 				});
+				const addressHeight = (await page.locator('.ui-address-panel').boundingBox())!.height;
+				const bodycamHeight = (await page.locator('.ui-bodycam-panel').boundingBox())!.height;
+				expect(addressHeight).toBeCloseTo(bodycamHeight, 1);
 				await page.evaluate((layout) => {
 					let map = document.querySelector<HTMLElement>('#responsive-radar');
 					if (!map) {
@@ -2738,13 +2951,83 @@ test('спідометр: посадка, вихід, дані, індикато
 	await send(page, 'ui:vehicle-hud', sample);
 	await expect(panel).toBeVisible();
 	await expect(panel.locator('[data-vehicle-speed]')).toHaveText('87');
+	await expect(panel.locator('[data-vehicle-speed]')).toHaveCSS('font-style', 'normal');
+	await expect(panel.locator('[data-vehicle-speed]')).toHaveCSS('color', 'rgb(255, 255, 255)');
 	await expect(panel.locator('[data-vehicle-gear]')).toHaveText('3');
+	await expect(panel.locator('[data-vehicle-gear]')).toHaveCSS('font-style', 'normal');
 	await expect(panel.locator('[data-vehicle-previous-gear]')).toHaveText('2');
 	await expect(panel.locator('[data-vehicle-next-gear]')).toHaveText('4');
 	await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveText('48');
-	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveText('/ 65 л');
-	await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveCSS('color', 'rgb(255, 255, 255)');
-	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveCSS('color', 'rgb(255, 255, 255)');
+	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveText('65 л');
+	await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveCSS('color', 'rgb(94, 233, 181)');
+	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveCSS('color', 'rgb(94, 233, 181)');
+	const panelBounds = (await panel.boundingBox())!;
+	const statusesBounds = (await panel.locator('.ui-speedometer-statuses').boundingBox())!;
+	const arcEndpointX = await panel.locator('.ui-speedometer-dial .ui-speedometer-track').evaluate((element) => {
+		const path = element as SVGGeometryElement;
+		const endpoint = path.getPointAtLength(path.getTotalLength());
+		return new DOMPoint(endpoint.x, endpoint.y).matrixTransform(path.getScreenCTM()!).x;
+	});
+	expect(Math.abs(statusesBounds.x + statusesBounds.width - arcEndpointX)).toBeLessThan(panelBounds.width * 0.015);
+	const fuelArcBounds = (await panel.locator('.ui-speedometer-fuel-arc').boundingBox())!;
+	expect(fuelArcBounds.width).toBeGreaterThan(panelBounds.width * 0.27);
+	await expect(panel.locator('.ui-speedometer-fuel-dial')).toHaveCSS('overflow', 'visible');
+	const firstStatusIcon = panel.locator('.ui-speedometer-indicator iconify-icon').first();
+	const firstStatusKey = panel.locator('.ui-speedometer-indicator kbd').first();
+	expect((await firstStatusIcon.boundingBox())!.height).toBeGreaterThanOrEqual((await firstStatusKey.boundingBox())!.height * 0.95);
+	const gearPanel = panel.locator('.ui-speedometer-gears');
+	const gearText = () => panel.locator('[data-vehicle-gear]');
+	const highlight = panel.locator('.ui-speedometer-gear-highlight');
+	const fixedHighlight = (await highlight.boundingBox())!;
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await send(page, 'ui:vehicle-hud', { ...sample, gear: '4', previousGear: '3', nextGear: '5' });
+	await expect(gearPanel).toHaveAttribute('data-gear-moving', 'true');
+	const frames = await page.evaluate(async (sample) => {
+		const gears = document.querySelector<HTMLElement>('.ui-speedometer-gears')!;
+		const highlight = gears.querySelector('.ui-speedometer-gear-highlight')!;
+		const samples: { time: number; position: number; highlightX: number }[] = [];
+		let target = '4';
+		let published = '';
+		let start = 0;
+		return await new Promise<typeof samples>((resolve) => {
+			const tick = (now: number) => {
+				if (!start) start = now;
+				const elapsed = now - start;
+				target = elapsed >= 340 ? '5' : elapsed >= 220 ? '2' : elapsed >= 100 ? '6' : '4';
+				// Same-gear telemetry continues at 20 Hz while shifts skip and reverse.
+				const signature = target + ':' + Math.floor(elapsed / 50);
+				if (signature !== published) {
+					window.postMessage(
+						{
+							type: 'ui:vehicle-hud',
+							payload: { ...sample, gear: target, previousGear: String(Number(target) - 1), nextGear: String(Number(target) + 1) },
+						},
+						'*',
+					);
+					published = signature;
+				}
+				samples.push({ time: now, position: Number(gears.dataset.gearPosition), highlightX: highlight.getBoundingClientRect().x });
+				if (elapsed >= 1200) resolve(samples);
+				else requestAnimationFrame(tick);
+			};
+			requestAnimationFrame(tick);
+		});
+	}, sample);
+	expect(frames.filter((frame) => Math.abs(frame.position - Math.round(frame.position)) > 0.01).length).toBeGreaterThan(10);
+	for (let index = 1; index < frames.length; index++) {
+		const previous = frames[index - 1];
+		const frame = frames[index];
+		expect(Math.abs(frame.position - previous.position) / ((frame.time - previous.time) / 1000)).toBeLessThan(60);
+		expect(Math.abs(frame.highlightX - fixedHighlight.x)).toBeLessThan(0.1);
+	}
+	await expect(gearPanel).toHaveAttribute('data-gear-moving', 'false');
+	await expect(gearText()).toHaveText('5');
+	const activeDigit = (await panel.locator('[data-gear-index="5"]').boundingBox())!;
+	expect(Math.abs(activeDigit.x + activeDigit.width / 2 - fixedHighlight.x - fixedHighlight.width / 2)).toBeLessThan(0.5);
+	await send(page, 'ui:vehicle-hud', { ...sample, gear: '2', previousGear: '1', nextGear: '3' });
+	await expect(gearPanel).toHaveAttribute('data-gear-moving', 'true');
+	await expect(gearText()).toHaveText('2');
+	await expect(gearPanel).toHaveAttribute('data-gear-moving', 'false');
 	for (const [current, low] of [
 		[14, false],
 		[13, true],
@@ -2756,6 +3039,8 @@ test('спідометр: посадка, вихід, дані, індикато
 		await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveText(String(current));
 	}
 	await send(page, 'ui:vehicle-hud', sample);
+	await expect(panel.locator('.ui-speedometer-units')).toHaveText('км/год');
+	await expect(panel.locator('[data-turn-indicator]')).toHaveCount(0);
 	await expect(panel.locator('[data-vehicle-indicator]')).toHaveCount(4);
 	for (const key of ['engine', 'seatbelt', 'locks', 'fuel'])
 		await expect(panel.locator(`[data-vehicle-indicator="${key}"]`)).toHaveAttribute('data-active', 'true');
@@ -2770,10 +3055,18 @@ test('спідометр: посадка, вихід, дані, індикато
 	}
 	await send(page, 'ui:vehicle-hud', { ...sample, status: { ...sample.status, engine: false } });
 	await expect(panel.locator('[data-vehicle-indicator="engine"]')).toHaveAttribute('data-active', 'false');
+	await expect(panel.locator('[data-vehicle-speed]')).toHaveCSS('color', 'rgb(141, 148, 158)');
 	await expect(panel.locator('[data-vehicle-indicator="seatbelt"]')).toHaveAttribute('data-active', 'true');
 	for (const gear of ['N', 'R', '—', '6']) {
 		await send(page, 'ui:vehicle-hud', { ...sample, gear, speed: gear === 'N' ? 0 : 123 });
-		await expect(panel.locator('[data-vehicle-gear]')).toHaveText(gear);
+		if (gear === '—') {
+			await expect(panel.locator('.ui-speedometer-gears')).toBeHidden();
+			await expect(gearText()).toHaveText('');
+		} else {
+			await expect(panel.locator('.ui-speedometer-gears')).toBeVisible();
+			await expect(gearText()).toHaveText(gear);
+			await expect(gearPanel).toHaveAttribute('data-gear-moving', 'false');
+		}
 	}
 	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
 	await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

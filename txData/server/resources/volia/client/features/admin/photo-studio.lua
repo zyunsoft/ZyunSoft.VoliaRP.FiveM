@@ -272,7 +272,7 @@ end)
 Volia.UI.callback('photo-studio-camera', function(data, callback)
 	local ok = active and not busy and Presentation.configureCamera(owner, data)
 	if ok then
-		update()
+		pageScope:present()
 	end
 	callback({
 		ok = ok,

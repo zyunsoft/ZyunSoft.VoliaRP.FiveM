@@ -15,6 +15,9 @@
 		"burst": 4,
 		"messagesPerSecond": 1
 	},
+	"errorCodes": {
+		"rateLimited": "rate_limited"
+	},
 	"rollback": {
 		"windowSeconds": 60,
 		"retentionSeconds": 180,
@@ -79,6 +82,7 @@
 			"pending",
 			"transportFailure",
 			"cancelled",
+			"errorCode",
 			"operationId",
 			"error"
 		],

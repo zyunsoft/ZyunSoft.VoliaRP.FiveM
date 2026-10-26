@@ -97,6 +97,7 @@ end
 local function syncRadar()
 	local screenHidesRadar = currentScreenDefinition ~= nil and currentScreenDefinition.hideRadar == true
 	DisplayRadar(not screenHidesRadar and not uiHidesRadar)
+	TriggerEvent('volia:map:request-radar-layout')
 end
 
 function Volia.UI.isScreenContextCurrent(context)

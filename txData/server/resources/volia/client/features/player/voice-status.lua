@@ -1,15 +1,72 @@
-local lastVoiceStatus
+local Voice = Volia.Voice
+local serverState = { enabled = false, connected = false, canTransmit = false, canReceive = false, muted = false, deaf = false, routes = {} }
+local talking = false
+local lastState
 
-CreateThread(function()
-	while true do
-		local rawVoiceStatus = NetworkIsPlayerTalking(PlayerId())
-		-- Enhanced може повертати числовий BOOL; у Lua число 0 також істинне.
-		local isVoiceActive = rawVoiceStatus == true or rawVoiceStatus == 1
-		if isVoiceActive ~= lastVoiceStatus then
-			lastVoiceStatus = isVoiceActive
-			TriggerEvent('volia:voice:status-changed', isVoiceActive)
+local function same(first, second)
+	if type(first) ~= type(second) then return false end
+	if type(first) ~= 'table' then return first == second end
+	for key, value in pairs(first) do if not same(value, second[key]) then return false end end
+	for key in pairs(second) do if first[key] == nil then return false end end
+	return true
+end
+
+function Voice.getState()
+	local state = { talking = talking, transmitting = talking and serverState.canTransmit, routes = {} }
+	for _, key in ipairs({ 'enabled', 'connected', 'canTransmit', 'canReceive', 'muted', 'deaf' }) do state[key] = serverState[key] end
+	for _, route in ipairs(serverState.routes) do
+		local copy = {}
+		for key, value in pairs(route) do
+			if key == 'reasons' then
+				copy.reasons = {}
+				for index, reason in ipairs(value) do copy.reasons[index] = reason end
+			else copy[key] = value end
 		end
+		copy.transmitting = talking and route.canTransmit
+		state.routes[#state.routes + 1] = copy
+	end
+	return state
+end
 
-		Wait(150)
+local function emit()
+	local state = Voice.getState()
+	if same(state, lastState) then return end
+	lastState = state
+	TriggerEvent(Voice.Events.Changed, state)
+end
+
+RegisterNetEvent(Voice.Events.Snapshot, function(payload)
+	if source ~= 65535 or type(payload) ~= 'table' or type(payload.routes) ~= 'table' then return end
+	local normalized = { routes = {} }
+	for _, key in ipairs({ 'enabled', 'connected', 'canTransmit', 'canReceive', 'muted', 'deaf' }) do
+		if type(payload[key]) ~= 'boolean' then return end
+		normalized[key] = payload[key]
+	end
+	for _, route in ipairs(payload.routes) do
+		if type(route) ~= 'table' or type(route.id) ~= 'string' or type(route.kind) ~= 'string' or type(route.label) ~= 'string'
+			or type(route.reasons) ~= 'table' then return end
+		local copy = { id = route.id, kind = route.kind, label = route.label, reasons = {} }
+		for _, key in ipairs({ 'connected', 'canTransmit', 'canReceive', 'muted', 'deaf' }) do
+			if type(route[key]) ~= 'boolean' then return end
+			copy[key] = route[key]
+		end
+		for _, reason in ipairs(route.reasons) do
+			if type(reason) ~= 'string' then return end
+			copy.reasons[#copy.reasons + 1] = reason
+		end
+		normalized.routes[#normalized.routes + 1] = copy
+	end
+	serverState = normalized
+	emit()
+end)
+
+AddEventHandler('volia:ui:ready', function() TriggerServerEvent(Voice.Events.Request) end)
+CreateThread(function()
+	TriggerServerEvent(Voice.Events.Request)
+	while true do
+		local raw = NetworkIsPlayerTalking(PlayerId())
+		talking = raw == true or raw == 1
+		emit()
+		Wait(Voice.Config.statusPollMilliseconds)
 	end
 end)

@@ -1,0 +1,12 @@
+<div
+	class='ui-interaction-target'
+	x-data='hudReticles'
+	x-init='mount()'
+	x-effect='setActive(gameplayHud && hud.visible && hudVisibility === "all")'
+	x-show='visible'
+	x-cloak
+	role='img'
+	:aria-label='`Доступна взаємодія: ${label}`'
+>
+	<iconify-icon icon='lucide:pointer' width='28' height='28' aria-hidden='true'></iconify-icon>
+</div>

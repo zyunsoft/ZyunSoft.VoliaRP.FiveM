@@ -3,21 +3,33 @@
 
 {% macro stylePicker() %}
 	<div
-		class='fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-6 backdrop-blur-sm max-[600px]:p-3'
+		class='fixed inset-0 z-50 grid place-items-center bg-(--ui-editor-control-background) p-6 backdrop-blur-sm max-[600px]:p-3'
 		x-show='activeStylePicker !== null'
 		x-cloak
 		x-on:click='closePickerFromBackdrop($event)'
 		:aria-hidden='activeStylePicker === null'
 	>
 		<section
-			class='flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#07111f]/98 shadow-2xl'
+			class='
+				flex
+				max-h-[85vh]
+				w-full
+				max-w-3xl
+				flex-col
+				overflow-hidden
+				rounded-(--ui-radius)
+				border
+				border-(--ui-editor-border)
+				bg-(--ui-editor-dialog-background)
+				shadow-none
+			'
 			role='dialog'
 			aria-modal='true'
 			aria-labelledby='style-picker-title'
 			data-appearance-picker='style'
 			x-on:keydown='trapPickerFocus($event)'
 		>
-			<header class='flex items-center justify-between gap-4 border-b border-white/10 px-6 py-5'>
+			<header class='flex items-center justify-between gap-4 border-b border-(--ui-editor-border) px-6 py-5'>
 				<h2
 					id='style-picker-title'
 					class='m-0 font-display text-2xl font-bold text-white'
@@ -55,12 +67,12 @@
 										x-on:pointerleave='clearPickerHover(`style:${option.value}`)'
 										x-on:click='selectStyle(option.value)'
 									>
-										<span class='block aspect-square w-full overflow-hidden bg-slate-950/40'>
+										<span class='block aspect-square w-full overflow-hidden bg-(--ui-editor-inset-background)'>
 											{{ appearanceStylePreview('group.control', 'option.value', 'styleNumber(group.control, option.value)') }}
 										</span>
 										<span class='sr-only' x-text='option.label'></span>
 										<span
-											class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
+											class='absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-(--ui-editor-control-background) text-volia'
 											x-show='selectedStyle(option.value, group.catalog)'
 											aria-hidden='true'
 										>
@@ -81,7 +93,7 @@
 										place-items-center
 										rounded-lg
 										border
-										border-white/15
+										border-(--ui-editor-border)
 										bg-white/5
 										text-slate-200
 										transition-colors
@@ -109,7 +121,7 @@
 										place-items-center
 										rounded-lg
 										border
-										border-white/15
+										border-(--ui-editor-border)
 										bg-white/5
 										text-slate-200
 										transition-colors

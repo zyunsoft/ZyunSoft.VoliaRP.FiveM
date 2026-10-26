@@ -59,6 +59,39 @@ function createCompass(context: UiModuleContext) {
 			root = element;
 			tape = element.querySelector('[data-compass-tape]');
 			label = element.querySelector('[data-compass-heading]');
+			const shape = element.querySelector('[data-compass-backdrop-shape]');
+			const resize = new ResizeObserver(() => {
+				const width = element.clientWidth;
+				const height = element.clientHeight;
+				if (!width || !height || !shape) return;
+				const shoulder = height * 0.64;
+				const left = (width - 140) / 2;
+				const right = width - left;
+				const join = Math.max(0, Math.min(10, left - 14));
+				shape.setAttribute(
+					'd',
+					[
+						'M 14 0',
+						`H ${width - 14}`,
+						`Q ${width} 0 ${width} 14`,
+						`V ${shoulder - 14}`,
+						`Q ${width} ${shoulder} ${width - 14} ${shoulder}`,
+						`H ${right + join}`,
+						`Q ${right} ${shoulder} ${right} ${shoulder + join}`,
+						`V ${height - 12}`,
+						`Q ${right} ${height} ${right - 12} ${height}`,
+						`H ${left + 12}`,
+						`Q ${left} ${height} ${left} ${height - 12}`,
+						`V ${shoulder + join}`,
+						`Q ${left} ${shoulder} ${left - join} ${shoulder}`,
+						'H 14',
+						`Q 0 ${shoulder} 0 ${shoulder - 14}`,
+						'V 14 Q 0 0 14 0 Z',
+					].join(' '),
+				);
+			});
+			resize.observe(element);
+			unsubscribers.push(() => resize.disconnect());
 			unsubscribers.push(
 				context.nui.on('ui:compass', (message) => {
 					const value = message.payload as { heading?: unknown } | null;

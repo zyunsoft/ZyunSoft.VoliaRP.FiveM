@@ -22,7 +22,7 @@
 						place-items-center
 						rounded-lg
 						border
-						border-white/15
+						border-(--ui-editor-border)
 						text-slate-400
 						transition-colors
 						hover:border-volia/50
@@ -83,7 +83,7 @@
 							size-6
 							place-items-center
 							rounded-md
-							bg-slate-950/60
+							bg-(--ui-editor-inset-background)
 							text-slate-400
 							transition-colors
 							group-hover:text-volia
@@ -101,7 +101,7 @@
 						place-items-center
 						rounded-lg
 						border
-						border-white/15
+						border-(--ui-editor-border)
 						text-slate-400
 						transition-colors
 						hover:border-volia/50
@@ -173,7 +173,7 @@
 				:class='
 					section.styleGroup.compact && section.styleGroup.colors.length === 0
 										? "grid min-w-0 flex-1 gap-3"
-										: "grid gap-3 border-t border-white/10 pt-4"
+										: "grid gap-3 border-t border-(--ui-editor-border) pt-4"
 				'
 			>
 				<span class='flex items-center justify-between gap-3 text-base font-semibold text-slate-300'>

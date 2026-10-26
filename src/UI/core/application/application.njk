@@ -20,7 +20,7 @@
 		x-cloak
 	>
 		<div
-			class='ui-hud-glass-panel ui-page-title-panel flex w-fit max-w-full items-center rounded-xl border px-3 py-0'
+			class='ui-hud-glass-panel ui-page-title-panel flex w-fit max-w-full items-center rounded-xl px-3 py-0'
 			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
 		>
 			<h1 class='ui-hud-primary m-0 text-[42px] text-slate-50' x-text='pageTitle'></h1>
@@ -30,7 +30,7 @@
 	<div
 		id='hud-layer'
 		class='relative z-10 [grid-area:1/1] pointer-events-none'
-		x-show='gameplayHud && hud.visible && hudVisibility === "all"'
+		:style='{ visibility: gameplayHud && hud.visible && hudVisibility === "all" ? "inherit" : "hidden" }'
 		x-cloak
 	>
 		<template x-for='region in hudRegions' :key='region'>

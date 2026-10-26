@@ -29,7 +29,14 @@
 	--ui-icon-size: clamp(24px, 2.5vh, 36px);
 	--ui-status-width: clamp(52px, 3vw, 56px);
 	--ui-radius: clamp(10px, 0.85vw, 16px);
-	--ui-hud-glass-background: rgb(8 15 27 / 38%);
+	--ui-surface-rgb: 8 15 27;
+	--ui-hud-glass-background: rgb(var(--ui-surface-rgb) / 38%);
+	--ui-editor-panel-background: rgb(var(--ui-surface-rgb) / 90%);
+	--ui-editor-dialog-background: rgb(var(--ui-surface-rgb) / 98%);
+	--ui-editor-control-background: rgb(var(--ui-surface-rgb) / 75%);
+	--ui-editor-inset-background: rgb(var(--ui-surface-rgb) / 40%);
+	--ui-editor-border: var(--ui-hud-glass-border);
+	--ui-editor-border-strong: rgb(148 163 184 / 28%);
 	--ui-hud-glass-border: rgb(148 163 184 / 16%);
 }
 
@@ -82,7 +89,7 @@ button:not(:disabled) {
 	box-sizing: border-box;
 	height: var(--ui-panel-height);
 	border-radius: var(--ui-radius);
-	border-color: var(--ui-hud-glass-border);
+	border: 0;
 	background-color: var(--ui-hud-glass-background);
 	background-clip: padding-box;
 	box-shadow: none;
@@ -112,7 +119,7 @@ button:not(:disabled) {
 
 .ui-bodycam-panel {
 	--ui-bodycam-accent: 248 113 113;
-	border-color: rgb(var(--ui-bodycam-accent) / 40%);
+	border: 0;
 	background-color: rgb(65 16 25 / 90%);
 }
 
@@ -193,13 +200,13 @@ button:not(:disabled) {
 	animation: ui-air-alert-pulse-red 0.9s ease-in-out infinite;
 }
 
-.ui-air-alert-pulse-yellow {
+.ui-air-alert-pulse-yellow > iconify-icon {
 	animation: ui-air-alert-pulse-yellow 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.ui-air-alert-pulse-red::before,
-	.ui-air-alert-pulse-yellow {
+	.ui-air-alert-pulse-yellow > iconify-icon {
 		animation: none;
 	}
 }
@@ -327,8 +334,9 @@ body {
 
 .ui-address-panel {
 	max-width: min(360px, var(--ui-radar-top-available, 360px));
-	height: auto;
-	min-height: var(--ui-panel-height);
+	height: var(--ui-panel-height);
+	min-height: 0;
+	padding-block: 6px;
 }
 .ui-hud-region[data-hud-region='radar-top'] > [data-hud-component] {
 	flex-shrink: 0;
@@ -343,13 +351,28 @@ body {
 	transform: translateX(-50%);
 }
 .ui-compass {
+	--ui-compass-font-size: clamp(16px, 1.5vh, 22px);
 	position: relative;
 	width: 100%;
-	height: var(--ui-panel-height);
+	height: clamp(70px, 6.4vh, 94px);
+	background-color: transparent;
+	overflow: visible;
+}
+.ui-compass-backdrop {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: var(--ui-hud-glass-background);
+	pointer-events: none;
+}
+.ui-compass[data-panel-background-enabled='false'] .ui-compass-backdrop {
+	display: none;
 }
 .ui-compass-viewport {
 	position: absolute;
-	inset: 5px 10px 24px;
+	inset: 6px 12px auto;
+	height: calc(64% - 12px);
 	overflow: hidden;
 	mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
 }
@@ -382,7 +405,7 @@ body {
 }
 .ui-compass-tick-major {
 	color: rgb(226 232 240 / 90%);
-	font-size: clamp(14px, 1.25vh, 18px);
+	font-size: var(--ui-compass-font-size);
 	font-weight: 700;
 }
 .ui-compass-tick-major i {
@@ -391,7 +414,7 @@ body {
 .ui-compass-pointer {
 	position: absolute;
 	left: 50%;
-	top: calc(var(--ui-panel-height) - 34px);
+	top: calc(64% - 16px);
 	width: 2px;
 	height: 10px;
 	transform: translateX(-50%);
@@ -399,10 +422,10 @@ body {
 }
 .ui-compass-heading {
 	position: absolute;
-	bottom: 4px;
+	bottom: 5px;
 	left: 50%;
 	transform: translateX(-50%);
-	font-size: clamp(14px, 1.25vh, 18px);
+	font-size: var(--ui-compass-font-size);
 	line-height: 1.2;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
@@ -414,6 +437,11 @@ body {
 }
 
 /* Спільні розміри вмісту; компоненти не визначають власних breakpoint-масштабів. */
+.ui-address-panel,
+.ui-bodycam-panel {
+	--ui-info-text-primary: calc(var(--ui-text-primary) * 0.78);
+	--ui-info-text-secondary: calc(var(--ui-text-secondary) * 1.22);
+}
 .ui-hud-primary {
 	font-size: var(--ui-text-primary);
 	height: auto;
@@ -497,7 +525,7 @@ body {
 	font-size: clamp(13px, 1.3vh, 18px);
 }
 [data-hud-mode='compact'] .ui-persistent-header {
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
 }
 [data-hud-mode='compact'] .ui-persistent-header > .ui-hud-shadow strong {
 	font-size: clamp(19px, 2.4vh, 30px);
@@ -516,7 +544,7 @@ body {
 	padding: 6px 10px;
 }
 [data-hud-mode='compact'] .ui-address-panel strong {
-	font-size: var(--ui-text-primary);
+	font-size: var(--ui-info-text-primary);
 }
 .ui-address-panel[data-panel-background-enabled='false'],
 .ui-bodycam-panel[data-panel-background-enabled='false'] {
@@ -554,28 +582,38 @@ body {
 	--ui-icon-size: clamp(22px, calc(3.888889vh - 20px), 36px);
 }
 
-/* Vehicle HUD is always transparent and shares Safe Zone and responsive sizing. */
+/* Vehicle dial composition follows the shared HUD palette and background setting. */
 .ui-speedometer {
+	--ui-speedometer-width: clamp(320px, 23vw, 520px);
+	--ui-speedometer-status-inset-right: 7.5%;
+	--ui-speedometer-status-inset-bottom: 8%;
+	--ui-speedometer-status-gap: 1.35cqw;
 	position: relative;
-	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr) auto;
-	align-items: end;
-	gap: clamp(8px, 0.555556vh, 12px);
-	height: auto;
-	width: clamp(340px, 25vw, 560px);
-	padding: clamp(10px, 0.833333vh, 18px);
+	container-type: inline-size;
+	width: var(--ui-speedometer-width);
+	aspect-ratio: 430 / 300;
+	pointer-events: auto;
+	cursor: none;
 	font-size: var(--ui-text-secondary);
-	line-height: 1.2;
-	text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+	line-height: 1;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 65%);
 }
-.ui-speedometer iconify-icon {
-	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 65%));
+.ui-speedometer-backdrop {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: var(--ui-hud-glass-background);
+	pointer-events: none;
+}
+.ui-speedometer[data-panel-background-enabled='false'] .ui-speedometer-backdrop {
+	display: none;
 }
 .ui-speedometer-main {
-	position: relative;
-	aspect-ratio: 240 / 200;
-	align-self: end;
-	min-width: 0;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
 }
 .ui-speedometer-dial,
 .ui-speedometer-fuel-dial {
@@ -583,11 +621,12 @@ body {
 	inset: 0;
 	width: 100%;
 	height: 100%;
-	stroke-width: 9;
+	fill: none;
+	stroke-width: 10;
 	stroke-linecap: round;
 }
 .ui-speedometer-track {
-	stroke: rgb(148 163 184 / 30%);
+	stroke: rgb(148 163 184 / 40%);
 }
 .ui-speedometer-progress,
 .ui-speedometer-fuel-arc {
@@ -597,106 +636,160 @@ body {
 		stroke-dashoffset 100ms linear,
 		stroke 150ms ease;
 }
+.ui-speedometer-dial {
+	stroke-width: 13;
+}
+.ui-speedometer-progress {
+	stroke: white;
+}
+.ui-speedometer[data-engine-running='false'] .ui-speedometer-speed strong {
+	color: #8d949e;
+}
 .ui-speedometer-fuel-arc[data-low-fuel='true'] {
 	stroke: var(--color-red-400);
 }
 .ui-speedometer-center {
 	position: absolute;
-	inset: 0 0 auto;
-	height: 120%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 10px;
+	inset: 0;
 }
 .ui-speedometer-speed {
-	display: grid;
-	justify-items: center;
-	gap: 6px;
-	font-weight: 700;
-	color: #cbd5e1;
+	display: contents;
+	font-weight: 800;
+	color: #a6adb7;
+}
+.ui-speedometer-units {
+	position: absolute;
+	top: 27%;
+	left: 39%;
+	width: 45%;
+	justify-content: center;
+	display: flex;
+	align-items: center;
+	gap: 2cqw;
+	font-size: 4.3cqw;
 }
 .ui-speedometer-speed strong {
-	font-size: calc(var(--ui-text-primary) * 2);
+	position: absolute;
+	top: 36%;
+	left: 34%;
+	width: 55%;
+	text-align: center;
+	font-family: var(--font-sans);
+	font-size: 19cqw;
+	font-weight: 850;
 	line-height: 1;
 	color: white;
 }
-.ui-speedometer-gear strong {
-	display: block;
-	font-size: var(--ui-text-primary);
-	min-width: 1.2em;
-	padding: 2px 5px;
-	border-radius: 6px;
-	line-height: 1;
-	text-align: center;
-	color: #102923;
+.ui-speedometer-gears {
+	--gear-position: 0;
+	--gear-step: 10cqw;
+	position: absolute;
+	inset: auto 23% 8% 46%;
+	height: 8cqw;
+	overflow: hidden;
+}
+.ui-speedometer-gear-highlight {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 8cqw;
+	height: 8cqw;
+	transform: translate(-50%, -50%);
+	border-radius: 2cqw;
 	background: var(--color-volia);
 }
+.ui-speedometer-gears-track {
+	position: absolute;
+	inset: 0;
+	transform: translate3d(calc(var(--gear-position) * -1 * var(--gear-step)), 0, 0);
+	will-change: transform;
+}
+.ui-speedometer-gear-digit {
+	position: absolute;
+	left: calc(50% + var(--gear-index) * var(--gear-step));
+	top: 50%;
+	transform: translate3d(-50%, -50%, 0) scale(var(--gear-scale, 0.68));
+	font-family: var(--font-sans);
+	font-size: 6.5cqw;
+	font-weight: 850;
+	line-height: 1;
+	color: white;
+	opacity: 0;
+}
 .ui-speedometer-statuses {
+	position: absolute;
+	right: var(--ui-speedometer-status-inset-right);
+	bottom: var(--ui-speedometer-status-inset-bottom);
 	display: grid;
-	gap: 10px;
-	padding-bottom: 4px;
+	gap: var(--ui-speedometer-status-gap);
 }
 .ui-speedometer-indicator {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 7px;
-	color: #94a3b8;
+	gap: var(--ui-speedometer-status-gap);
+	color: #8d949e;
 }
 .ui-speedometer-indicator[data-active='true'] {
-	color: var(--color-volia);
+	color: white;
 }
-.ui-speedometer-indicator iconify-icon,
-.ui-speedometer-fuel iconify-icon {
-	font-size: calc(var(--ui-icon-size) * 0.8);
+.ui-speedometer-indicator iconify-icon {
+	flex: none;
+	width: 5.5cqw;
+	height: 5.5cqw;
+	font-size: 5.5cqw;
 }
 .ui-speedometer-indicator kbd {
-	font: inherit;
-	font-weight: 800;
-	line-height: 1.25;
-	min-width: 1.4em;
-	text-align: center;
-	border: 1px solid currentColor;
-	border-radius: 4px;
+	display: grid;
+	place-items: center;
+	width: 5.5cqw;
+	height: 5.5cqw;
+	border-radius: 1.5cqw;
+	font-family: var(--font-sans);
+	font-size: 4cqw;
+	font-weight: 850;
+	color: #17212b;
+	background: #8d949e;
+}
+.ui-speedometer-indicator[data-active='true'] kbd {
+	background: white;
 }
 .ui-speedometer-fuel {
-	position: relative;
-	width: clamp(88px, 7vw, 140px);
-	aspect-ratio: 240 / 200;
-	color: white;
-	font-weight: 700;
+	position: absolute;
+	left: 6%;
+	bottom: 3.5%;
+	width: 28%;
+	height: 46%;
+	font-weight: 800;
+	color: var(--color-volia);
 }
 .ui-speedometer-fuel-dial {
-	stroke-width: 12;
+	stroke-width: 19;
+	overflow: visible;
 }
 .ui-speedometer-fuel-reading {
 	position: absolute;
-	inset: calc(12% + 6px) 16% auto;
-	height: 88%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 4px;
+	inset: 29% 31% auto 29%;
+	display: grid;
+	justify-items: center;
+	gap: 0.75cqw;
 	white-space: nowrap;
 }
-.ui-speedometer-gears {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.ui-speedometer-adjacent {
-	min-width: 2ch;
-	text-align: center;
-	font-size: var(--ui-text-secondary);
-	font-weight: 700;
-	color: #94a3b8;
-}
 .ui-speedometer-fuel strong {
-	font-size: var(--ui-text-primary);
+	width: 100%;
+	padding-bottom: 0.6cqw;
+	border-bottom: clamp(1px, 0.35cqw, 2px) solid currentColor;
+	font-family: var(--font-sans);
+	font-size: 6cqw;
+	font-weight: 850;
+	text-align: center;
 	line-height: 1;
+}
+.ui-speedometer-fuel-reading > span {
+	font-family: var(--font-display);
+	font-size: 5cqw;
+	font-weight: 500;
+	opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
 	.ui-speedometer-progress,
@@ -705,6 +798,6 @@ body {
 	}
 }
 .ui-hud-region[data-hud-region='bottom-right'] {
-	right: max(var(--ui-layout-edge), var(--ui-safe-x));
-	bottom: max(var(--ui-layout-edge), var(--ui-safe-y));
+	right: var(--ui-layout-edge);
+	bottom: var(--ui-layout-edge);
 }

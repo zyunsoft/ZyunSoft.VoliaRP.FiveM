@@ -30,12 +30,12 @@
 			<div class='grid gap-1'>
 				<strong
 					class='font-display text-[length:var(--ui-text-primary)] font-extrabold leading-none tracking-wide'
-					:class="hud.airAlert?.status === 'RED' ? 'text-red-200' : hud.airAlert?.status === 'YELLOW' ? 'text-amber-100' : 'text-emerald-200'"
+					:class="hud.airAlert?.status === 'RED' ? 'text-red-200' : hud.airAlert?.status === 'YELLOW' ? 'text-amber-200' : 'text-emerald-200'"
 					x-text='hud.airAlert?.title'
 				></strong>
 				<span
-					class='text-[length:var(--ui-text-secondary)] font-bold leading-none text-white/85'
-					:class="hud.airAlert?.status === 'RED' ? 'text-red-200' : hud.airAlert?.status === 'YELLOW' ? 'text-amber-100' : 'text-emerald-200'"
+					class='text-[length:var(--ui-text-secondary)] font-bold leading-none'
+					:class="hud.airAlert?.status === 'RED' ? 'text-red-200' : hud.airAlert?.status === 'YELLOW' ? 'text-amber-200' : 'text-emerald-200'"
 					x-text='hud.airAlert?.subtitle'
 				></span>
 			</div>
@@ -46,7 +46,7 @@
 		</template>
 
 		<div
-			class='ui-hud-glass-panel ui-persistent-info-panel flex shrink-0 items-center gap-x-5 gap-y-3 rounded-xl border px-3 py-2'
+			class='ui-hud-glass-panel ui-persistent-info-panel flex shrink-0 items-center gap-x-5 gap-y-3 rounded-xl px-3 py-2'
 			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
 		>
 			<div class='grid h-16 shrink-0 content-center justify-items-center gap-1.5'>

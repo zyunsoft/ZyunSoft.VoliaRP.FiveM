@@ -9,17 +9,17 @@
 >
 	<div class='flex min-w-0 items-stretch'>
 		<div class='chat-message-type-rail grid w-11 shrink-0 content-center justify-items-center gap-1 px-1 py-2.5'>
-			<iconify-icon class='opacity-90' :icon='$store.chat.icon(message.type)' width='17' height='17' aria-hidden='true'></iconify-icon>
+			<iconify-icon class='opacity-90' :icon='$store.chat.icon(message.type)' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 			<span class='text-xs font-extrabold tracking-wide' x-text='$store.chat.label(message.type)'></span>
 		</div>
 		<div class='chat-message-content min-w-0 flex-1 px-3 py-2'>
 			<header class='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
 				<time class='inline-flex shrink-0 items-center gap-1.5 text-base font-semibold leading-none tabular-nums text-slate-300'>
-					<iconify-icon class='shrink-0 opacity-80' icon='lucide:clock-3' width='16' height='16' aria-hidden='true'></iconify-icon>
+					<iconify-icon class='shrink-0 opacity-80' icon='lucide:clock-3' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 					<span x-text='message.serverTime'></span>
 				</time>
 				<span class='inline-flex min-w-0 items-center gap-1.5'>
-					<iconify-icon class='shrink-0 opacity-80' icon='lucide:user-round' width='14' height='14' aria-hidden='true'></iconify-icon>
+					<iconify-icon class='shrink-0 opacity-80' icon='lucide:user-round' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 					<strong
 						class='min-w-0 max-w-[min(9rem,36vw)] truncate text-base leading-none font-extrabold'
 						:title='message.author.displayName'
@@ -50,8 +50,8 @@
 						<template x-if='message.metadata?.result'>
 							<iconify-icon
 								:icon='message.metadata.result === "success" ? "lucide:circle-check" : "lucide:circle-x"'
-								width='14'
-								height='14'
+								width='1em'
+								height='1em'
 								aria-hidden='true'
 							></iconify-icon>
 						</template>
@@ -81,15 +81,15 @@
 							class='animate-spin'
 							x-show='rollbackPendingMessageId === message.messageId'
 							icon='lucide:loader-circle'
-							width='14'
-							height='14'
+							width='1em'
+							height='1em'
 							aria-hidden='true'
 						></iconify-icon>
 						<iconify-icon
 							x-show='rollbackPendingMessageId !== message.messageId'
 							icon='lucide:rotate-ccw'
-							width='14'
-							height='14'
+							width='1em'
+							height='1em'
 							aria-hidden='true'
 						></iconify-icon>
 						<span x-text='rollbackPendingMessageId === message.messageId ? "Відкочення…" : "Відкат"'></span>
@@ -99,7 +99,7 @@
 					<span
 						class='ml-auto inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md bg-slate-400/10 px-2 text-sm font-bold text-slate-300'
 					>
-						<iconify-icon icon='lucide:rotate-ccw' width='14' height='14' aria-hidden='true'></iconify-icon>
+						<iconify-icon icon='lucide:rotate-ccw' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 						Відкачено
 					</span>
 				</template>

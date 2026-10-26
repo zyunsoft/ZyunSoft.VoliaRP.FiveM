@@ -1,5 +1,5 @@
 <aside
-	class='ui-hud-glass-panel ui-compass rounded-xl border text-slate-200'
+	class='ui-hud-glass-panel ui-compass rounded-xl text-slate-200'
 	x-data='hudCompass'
 	x-init='mount($el)'
 	x-effect='setActive(gameplayHud && hud.visible && hudVisibility === "all")'
@@ -8,6 +8,9 @@
 	aria-label='Компас'
 	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
 >
+	<svg class='ui-compass-backdrop' aria-hidden='true'>
+		<path data-compass-backdrop-shape></path>
+	</svg>
 	<div class='ui-compass-viewport' aria-hidden='true'>
 		<div class='ui-compass-tape' data-compass-tape>
 			<template x-for='tick in ticks' :key='tick.degrees'>

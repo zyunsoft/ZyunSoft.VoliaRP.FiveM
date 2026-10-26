@@ -109,6 +109,23 @@ local oldHandler = stateBagHandlers[oldHandlerId].callback
 oldHandler('global', locationStateKey, 'red')
 assert(airAlert.getSelectedAlertType() == 'red')
 
+runtime.emit(updatedEvent, 1, { locations = { 'Київ' } })
+assert(airAlert.getSelectedLocationName() == nil and airAlert.getSelectedAlertType() == nil)
+assert(env.Volia.Player.Settings.get('airAlertLocationName') == 'Львів', 'Зникнення локації не стирає збережений вибір')
+env.GlobalState[locationStateKey] = 'red'
+runtime.emit(updatedEvent, 1, { locations = { 'Київ', 'Львів' } })
+assert(airAlert.getSelectedLocationName() == 'Львів' and airAlert.getSelectedAlertType() == 'red',
+	'Повернення локації автоматично відновлює вибір і поточну тривогу')
+local requestsBeforeReselect = #requests
+nuiCallbacks['air-alert-location-select']({ locationName = 'Львів' }, function(response) selectionResponse = response end)
+assert(selectionResponse.ok and selectionResponse.selectedLocationName == 'Львів' and #requests == requestsBeforeReselect)
+for _, status in ipairs({ 'yellow', 'none', 'red' }) do
+	stateBagHandlers[nextStateBagHandlerId].callback('global', locationStateKey, status)
+	assert(airAlert.getSelectedAlertType() == status, 'Відновлена підписка приймає зміни стану тривоги')
+end
+oldHandlerId = nextStateBagHandlerId
+oldHandler = stateBagHandlers[oldHandlerId].callback
+
 nuiCallbacks['air-alert-location-select']({ locationName = 'Київ' }, function(response)
 	selectionResponse = response
 end)
@@ -139,5 +156,9 @@ assert(selectionResponse.ok == true and selectionResponse.selectedLocationName =
 assert(airAlert.getSelectedLocationName() == nil)
 assert(airAlert.getSelectedAlertType() == nil)
 assert(removedStateBagHandlers[nextStateBagHandlerId] == true)
+runtime.emit(updatedEvent, 1, { locations = { 'Львів' } })
+runtime.emit(updatedEvent, 1, { locations = { 'Київ', 'Львів' } })
+assert(airAlert.getSelectedLocationName() == nil and airAlert.getSelectedAlertType() == nil,
+	'Оновлення списку не повертає вибір, який гравець вимкнув')
 
 print('Успішно: перевірка клієнтського вибору, state bag підписки та null-режиму')

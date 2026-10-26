@@ -4,6 +4,7 @@ local ped, currentModel, visible, invincible, frozen = 10, 'mp_m_freemode_01', t
 local appliedHair, appliedOverlay, profile, presentationActive, headBlend
 local camera = { distance = 1.25, angle = 0, elevation = 0, fov = 35, height = 0 }
 local cameraStarts = 0
+local cameraUpdates = 0
 local bareComponents = {}
 local screenshots, captureMessages, nextFrameTasks = {}, {}, {}
 local function noop() end
@@ -55,7 +56,9 @@ env = setmetatable({
 				cameraStarts = cameraStarts + 1
 				return true
 			end,
-			update = function()
+			update = function(owner)
+				assert(owner == 'photo-studio')
+				cameraUpdates = cameraUpdates + 1
 				return true
 			end,
 			configureCamera = function(_, values)
@@ -203,6 +206,23 @@ local function choose(data)
 	return result
 end
 choose({ subject = 'hair', gender = 1, code = 'hair2' })
+local beforeCameraStarts, beforeCameraUpdates = cameraStarts, cameraUpdates
+local cameraResult, cameraResponses = nil, 0
+callbacks['photo-studio-camera']({ distance = 1.6, angle = 25, elevation = 8, fov = 40, height = 0.2 }, function(value)
+	cameraResult, cameraResponses = value, cameraResponses + 1
+end)
+assert(cameraResponses == 1 and cameraResult.ok, 'Camera edits must answer NUI once without calling a missing global')
+assert(cameraResult.camera.distance == 1.6 and cameraResult.camera.angle == 25 and cameraResult.camera.fov == 40
+	and cameraResult.camera.elevation == 8 and cameraResult.camera.height == 0.2, 'NUI receives the updated camera state')
+assert(cameraStarts == beforeCameraStarts and cameraUpdates == beforeCameraUpdates + 1,
+	'Camera edits update the current scoped presentation without restarting it')
+local configureCamera = env.Volia.Presentation.configureCamera
+env.Volia.Presentation.configureCamera = function() return false end
+local rejectedCamera
+callbacks['photo-studio-camera']({ distance = -1 }, function(value) rejectedCamera = value end)
+assert(rejectedCamera and not rejectedCamera.ok and rejectedCamera.error, 'Rejected camera edits answer NUI with an error')
+assert(cameraUpdates == beforeCameraUpdates + 1, 'Rejected camera edits do not refresh the presentation')
+env.Volia.Presentation.configureCamera = configureCamera
 assert(
 	appliedHair == 'hair2'
 		and #requests == 0

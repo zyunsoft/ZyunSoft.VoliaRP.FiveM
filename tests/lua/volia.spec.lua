@@ -312,7 +312,7 @@ test(
 	function()
 		local r = Runtime.new()
 		local commands, mappings, toggles, events, blocked = {}, {}, {}, {}, {}
-		local active, gameplayInputAvailable = false, false
+		local active, gameplayInputAvailable, interactionPressed = false, false, false
 		local controlLoop
 		r.env.RegisterCommand = function(name, handler)
 			assert(commands[name] == nil)
@@ -338,6 +338,9 @@ test(
 		r.env.DisableControlAction = function(group, control, disabled)
 			blocked[#blocked + 1] = { group = group, control = control, disabled = disabled }
 		end
+		r.env.IsDisabledControlJustReleased = function(group, control)
+			return group == 0 and (control == 20 or control == 199) and interactionPressed
+		end
 		r.env.CreateThread = function(callback)
 			controlLoop = callback
 		end
@@ -346,17 +349,16 @@ test(
 		assert(#toggles == 0)
 		active = true
 		commands.volia_chat()
-		commands.volia_game_menu()
-		assert(mappings.volia_chat == 'Y' and mappings.volia_game_menu == 'F1')
-		assert(toggles[1] == 'chat-composer' and toggles[2] == 'game-menu')
-		commands.volia_map_mode()
-		assert(#events == 0, 'Режим мапи недоступний, доки гра не активна')
+		assert(mappings.volia_chat == 'Y' and mappings.volia_game_menu == nil)
+		assert(toggles[1] == 'chat-composer')
+		assert(commands.volia_map_mode == nil and mappings.volia_map_mode == nil)
 		gameplayInputAvailable = true
-		commands.volia_map_mode()
-		assert(mappings.volia_map_mode == 'z')
-		assert(events[1] == 'volia:map:cycle-display-mode')
+		interactionPressed = true
 		r.call(controlLoop)
-		assert(#blocked == 1 and blocked[1].control == 20 and blocked[1].disabled)
+		assert(#blocked == 2 and blocked[1].control == 199 and blocked[1].disabled)
+		assert(blocked[2].control == 20 and blocked[2].disabled)
+		assert(toggles[2] == 'game-menu')
+		assert(events[1] == 'volia:map:cycle-display-mode')
 	end
 )
 print(('Успішно: %s перевірок'):format(count))

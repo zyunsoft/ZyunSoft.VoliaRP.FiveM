@@ -8,7 +8,7 @@
 			cursor-pointer
 			rounded-xl
 			border
-			border-white/15
+			border-(--ui-editor-border)
 			bg-white/5
 			p-2
 			text-center
@@ -31,7 +31,7 @@
 {% endmacro %}
 
 {% macro heritageBlend() %}
-	<div class='grid gap-4 rounded-xl border border-white/10 bg-slate-950/25 p-4'>
+	<div class='grid gap-4 rounded-xl border border-(--ui-editor-border) bg-(--ui-editor-inset-background) p-4'>
 		<div class='grid gap-2' :class='thirdAncestorEnabled ? "grid-cols-3" : "grid-cols-2"'>
 			{{ heritageParent('blend.firstField', 'Перший', 'heritageShare(blend, "first")') }}
 			{{ heritageParent('blend.secondField', 'Другий', 'heritageShare(blend, "second")') }}

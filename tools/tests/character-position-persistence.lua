@@ -4,6 +4,14 @@ local players = {
   [2]={id='two',bucket=7,x=100,y=200,z=300,heading=90},
 }
 local source
+local stored, encoded = {}, {}
+local nextEncoded = 0
+local function clone(value)
+  if type(value) ~= 'table' then return value end
+  local copy = {}
+  for key, item in pairs(value) do copy[key] = clone(item) end
+  return copy
+end
 local gameTimer, unixTime = 4294966000, 5000
 local connection = {characters={{id='one'}}}
 local env = setmetatable({
@@ -13,6 +21,14 @@ local env = setmetatable({
     ServiceClient = {Core={Client={execute=function(operation, callback)
       requests[#requests+1]={operation=operation,callback=callback}
     end}}, Server={PlayerConnection={get=function() return connection end}}},
+  },
+  GetCurrentResourceName=function() return 'volia' end,
+  GetResourceKvpString=function(key) return stored[key] end,
+  SetResourceKvp=function(key, value) stored[key]=value end,
+  DeleteResourceKvp=function(key) stored[key]=nil end,
+  json={
+    encode=function(value) nextEncoded=nextEncoded+1; local key=tostring(nextEncoded); encoded[key]=clone(value); return key end,
+    decode=function(value) return clone(assert(encoded[value])) end,
   },
   GetGameTimer=function() return gameTimer end,
   os={time=function() return unixTime end},
@@ -117,4 +133,26 @@ drop(1)
 assert(#requests==9,'A suspended photo session must never enqueue its temporary position')
 ack(9)
 assert(connection.characters[1].positionX==123,'Late confirmations must not replace the retained game position')
+-- Stopping must return synchronously, preserving both in-flight and newest samples.
+players[2].x=444
+env.Volia.Player.CharacterPositionPersistence.suspend(2)
+assert(requests[#requests].operation.body.positions[1].x==444)
+players[3].x=777
+local beforeStop=#requests
+handlers.onResourceStop('other')
+assert(#requests==beforeStop)
+handlers.onResourceStop('volia')
+assert(#requests==beforeStop, 'Shutdown persists locally without awaiting a network callback')
+local journalKey='player:character-positions:pending'
+local final=env.json.decode(assert(stored[journalKey]))
+assert(final.two.x==444, 'Shutdown retains an in-flight write')
+assert(final.extra3.x==777, 'Shutdown retains the final active position')
+-- Reload the feature with the same resource storage, then replay via the service client.
+threads={}
+assert(loadfile('txData/server/resources/volia/server/features/player/character-position-persistence.lua','t',env))()
+tick(1)
+assert(#requests==beforeStop+1, 'Restart replays the durable queue')
+ack(#requests)
+while stored[journalKey] do ack(#requests) end
+assert(stored[journalKey]==nil, 'Confirmed durable positions leave the journal')
 print('PASS: shared-only batches, thirty-second interval, serial disconnect writes, retry supersession, source reuse, cached disconnect sample, partial acknowledgements, monotonic timestamps, backlog chunking')

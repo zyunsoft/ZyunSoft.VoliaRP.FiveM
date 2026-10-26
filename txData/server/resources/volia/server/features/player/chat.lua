@@ -672,6 +672,7 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 				and type(author.displayName) == 'string' and #author.displayName >= 1 and #author.displayName <= 96
 		elseif valid then
 			if response.error ~= nil and type(response.error) ~= 'string' then valid = false end
+			if response.errorCode ~= nil and response.errorCode ~= contract.errorCodes.rateLimited then valid = false end
 			for _, field in ipairs({'unknown','pending','transportFailure','cancelled'}) do
 				if response[field] ~= nil and type(response[field]) ~= 'boolean' then valid = false end
 			end
@@ -723,7 +724,13 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 	rate.tokens=math.min(contract.rateLimit.burst,rate.tokens+math.max(0,now-rate.at)*contract.rateLimit.messagesPerSecond/1000)
 	rate.at=now
 	rates[player]=rate
-	if rate.tokens<1 then return done({ok=false,error='Повідомлення надходять надто часто. Зачекайте трохи.'}) end
+	if rate.tokens<1 then
+		return done({
+			ok=false,
+			error='Повідомлення надходять надто часто. Зачекайте трохи.',
+			errorCode=contract.errorCodes.rateLimited,
+		})
+	end
 	rate.tokens=rate.tokens-1
 	sequence=sequence+1
 	local canonical={

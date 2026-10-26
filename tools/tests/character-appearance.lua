@@ -884,6 +884,7 @@ Volia.World = {
 }
 local originalCreateThread = CreateThread
 CreateThread = noop -- Do not start the HUD's production timer in this event-driven test.
+dofile(root .. 'shared/player/voice.lua')
 dofile(root .. 'client/features/player/hud.lua')
 CreateThread = originalCreateThread
 for _, event in ipairs({ 'volia:ui:screen:applied', 'volia:ui:ready' }) do

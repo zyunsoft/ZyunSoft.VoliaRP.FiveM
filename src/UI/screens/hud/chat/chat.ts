@@ -999,6 +999,10 @@ const createChatComposer = (
 							pendingAbortController = undefined;
 						}
 						this.sendState = result.cancelled ? 'idle' : 'error';
+						if (result.errorCode === chatContract.errorCodes.rateLimited) {
+							this.sendState = 'idle';
+							this.close();
+						}
 					}
 				}
 			} catch (error: unknown) {

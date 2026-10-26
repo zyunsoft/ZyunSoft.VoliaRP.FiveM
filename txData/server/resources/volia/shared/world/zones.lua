@@ -11,22 +11,42 @@ Zones.Types = {
 function Zones.finite(value)
 	return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
 end
+function Zones.heightBounds(zone)
+	if type(zone) ~= 'table' then return nil end
+	if zone.minZ ~= nil or zone.maxZ ~= nil then
+		if Zones.finite(zone.minZ) and Zones.finite(zone.maxZ) and zone.minZ < zone.maxZ then return zone.minZ, zone.maxZ end
+		return nil
+	end
+	if type(zone.points) ~= 'table' or #zone.points < 4 then return nil end
+	local bottom, top = math.huge, -math.huge
+	for _, point in ipairs(zone.points) do
+		if type(point) ~= 'table' and type(point) ~= 'vector3' or not Zones.finite(point.z) then return nil end
+		bottom, top = math.min(bottom, point.z), math.max(top, point.z)
+	end
+	local depth, height = zone.depth or 3, zone.height or 6
+	if not Zones.finite(depth) or not Zones.finite(height) or depth < 0 or height < 0 then return nil end
+	bottom, top = bottom - depth, top + height
+	if bottom >= top then return nil end
+	return bottom, top
+end
 function Zones.contains(zone, position, bucket)
 	if type(zone) ~= 'table' or Zones.Types[zone.type] == nil
 		or bucket ~= Zones.PublicBucket or zone.bucket ~= Zones.PublicBucket
 		or type(position) ~= 'table' and type(position) ~= 'vector3' then return false end
 	local points = zone.points
+	local minZ, maxZ = Zones.heightBounds(zone)
 	if type(points) ~= 'table' or #points < 4
-		or not Zones.finite(zone.minZ) or not Zones.finite(zone.maxZ) or zone.minZ >= zone.maxZ then return false end
+		or minZ == nil then return false end
 	for _, key in ipairs({ 'x', 'y', 'z' }) do
 		if not Zones.finite(position[key]) then return false end
 	end
-	if position.z < zone.minZ or position.z > zone.maxZ then return false end
+	if position.z < minZ or position.z > maxZ then return false end
 	local area = 0
 	for i, point in ipairs(points) do
-		if type(point) ~= 'table' or not Zones.finite(point.x) or not Zones.finite(point.y) then return false end
+		if type(point) ~= 'table' and type(point) ~= 'vector3' or not Zones.finite(point.x) or not Zones.finite(point.y)
+			or point.z ~= nil and not Zones.finite(point.z) then return false end
 		local nextPoint = points[i % #points + 1]
-		if type(nextPoint) ~= 'table' or not Zones.finite(nextPoint.x) or not Zones.finite(nextPoint.y) then return false end
+		if type(nextPoint) ~= 'table' and type(nextPoint) ~= 'vector3' or not Zones.finite(nextPoint.x) or not Zones.finite(nextPoint.y) then return false end
 		area = area + point.x * nextPoint.y - nextPoint.x * point.y
 	end
 	if math.abs(area) < 0.000001 then return false end

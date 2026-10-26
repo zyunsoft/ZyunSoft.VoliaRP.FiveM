@@ -18,5 +18,6 @@ export interface NuiResponse {
 	transportFailure?: boolean;
 	unknown?: boolean;
 	error?: string;
+	errorCode?: string;
 	cancelled?: boolean;
 }

@@ -42,7 +42,7 @@
 .ui-appearance-picker-option[aria-pressed='true'] {
 	z-index: 1;
 	border: 2px solid var(--color-volia) !important;
-	box-shadow: 0 0 0 1px rgb(7 17 31 / 95%) !important;
+	box-shadow: 0 0 0 1px rgb(var(--ui-surface-rgb) / 95%) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

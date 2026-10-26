@@ -1,7 +1,7 @@
 local Runtime = dofile('tests/lua/runtime.lua')
 local r = Runtime.new()
 local e = r.env
-local focus, radar, invincible, frozen, camera = false, true, false, false, nil
+local focus, cursor, radar, invincible, frozen, camera = false, false, true, false, false, nil
 local environment, cleanups, scopes = {}, 0, {}
 local failFrame, failActivation = false, false
 local noop = function() end
@@ -24,8 +24,8 @@ end
 e.SetPlayerInvincible = function(_, value)
 	invincible = value
 end
-e.SetNuiFocus = function(value)
-	focus = value
+e.SetNuiFocus = function(hasFocus, hasCursor)
+	focus, cursor = hasFocus, hasCursor
 end
 e.DisplayRadar = function(value)
 	radar = value
@@ -123,16 +123,16 @@ local function open(id)
 	r.advance(50)
 end
 open('character-creation')
-assert(focus and not radar and invincible and frozen and camera == 'character-creation')
+assert(focus and cursor and not radar and invincible and frozen and camera == 'character-creation')
 assert(environment['character-creation'])
 local first = scopes[1]
 open('character-creation')
 assert(#scopes == 1 and cleanups == 0, 'State updates must retain activation and camera ownership')
 open('game')
-assert(not focus and radar and not invincible and not frozen and not camera)
+assert(not focus and not cursor and radar and not invincible and not frozen and not camera)
 assert(not environment['character-creation'] and cleanups == 1)
 r.emit('volia:ui:screen:changed', 0, { id = 'character-creation', data = {} }, revision - 1)
-assert(not camera and not focus, 'A delayed old server transition must not reopen a closed page')
+assert(not camera and not focus and not cursor, 'A delayed old server transition must not reopen a closed page or leave the cursor visible')
 assert(not first:isCurrent() and not first:present({ camera = {} }), 'Late work cannot reacquire the camera')
 open('character-creation')
 assert(#scopes == 2 and scopes[2] ~= first)
@@ -146,7 +146,7 @@ end)
 r.advance(50)
 assert(camera and focus)
 r.emit('onClientResourceStop', 0, 'volia')
-assert(not camera and not invincible and not frozen and not focus and radar and cleanups == 3)
+assert(not camera and not invincible and not frozen and not focus and not cursor and radar and cleanups == 3)
 r.emit('onClientResourceStart', 0, 'volia')
 failActivation = true
 open('character-creation')
@@ -161,11 +161,11 @@ local interaction = UI.Contracts.callbacks and r.callbacks['ui-interaction-state
 interaction({ sessionId = 'page-test', focus = true }, function(result)
 	assert(result.ok)
 end)
-assert(not UI.isGameplayInputAvailable(), 'Ігрове керування вимкнене, коли NUI має фокус')
+assert(focus and cursor and not UI.isGameplayInputAvailable(), 'Екран з інтерактивним накладенням має фокус і курсор')
 interaction({ sessionId = 'page-test', focus = false }, function(result)
 	assert(result.ok)
 end)
-assert(UI.isGameplayInputAvailable())
+assert(not focus and not cursor and UI.isGameplayInputAvailable(), 'Закрите накладення відновлює ігрове керування й ховає курсор')
 interaction({ sessionId = 'page-test', focus = false, gameplayHudVisible = true }, function(result) assert(result.ok) end)
 assert(UI.isGameplayHudVisible(), 'Спільний стан видимості HUD доступний локальним компонентам')
 interaction({ sessionId = 'old-session', gameplayHudVisible = false }, function(result) assert(not result.ok) end)

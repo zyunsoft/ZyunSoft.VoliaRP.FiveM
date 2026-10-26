@@ -59,7 +59,7 @@ FiveM користується лише `client/core/ui/key-bindings.lua`. У з
 - `core/player/spawn.lua` — публікація команди спавну.
 - `features/player/connection.lua` — ідентифікатори, завантаження контексту, tempID і кеш підключення.
 - `features/player/session.lua` — оркестрація входу й відновлення після рестарту.
-- `features/player/voice.lua` — єдиний власник просторових голосових каналів Enhanced: підключає лише гравців екрана `game`, відокремлює виміри, прибирає порожні канали та всі свої канали при зупинці ресурсу. Відстань голосу береться зі спільного контракту локального чату (`Chat.Contract.routing.radius`, зараз 20 м). Завершені переходи екрана отримує через `UI.Screens.onChange`, зміни виміру — через `Player.State.onChange`, поточний екран — через `UI.Screens.get`.
+- `core/voice` — єдиний власник голосових каналів Enhanced, учасників і обмежень. `features/player/voice.lua` підключає просторовий голос лише гравцям екрана `game` та відокремлює виміри. Дальність задається незалежно від чату через `volia_voice_proximity_distance` (типово 20 м). Завершені переходи екрана отримує через `UI.Screens.onChange`, зміни виміру — через `Player.State.onChange`, поточний екран — через `UI.Screens.get`.
 - `features/player/character-selection.lua` — узгоджений workflow вибору, прев’ю та переходів редактора.
 - `features/player/user-settings.lua` — whitelist валідаторів, виконання команди, HTTP-збереження й оновлення snapshot. Фіча тривог реєструє лише свій валідатор.
 - `core/service/synchronization.lua` — повторний початковий запит і перехід на сервісні події для поточної погоди, прогнозу та тривог. Фічі зберігають власну перевірку й публікацію даних.
@@ -77,7 +77,7 @@ FiveM користується лише `client/core/ui/key-bindings.lua`. У з
 
 Порядок завантаження залежностей явно визначено в `fxmanifest.lua`.
 
-Стан мікрофона проходить шлях `voice-status.lua` → подія `volia:voice:status-changed` → агрегований `ui:hud` → `UiHudManager` → компонент `map-status`. Компонент лише відображає його; заглушка рації не підміняє голосовий стан.
+Стан мікрофона проходить шлях `voice-status.lua` → подія `volia:voice:state-changed` → агрегований `ui:hud` → `UiHudManager` → компонент `map-status`. Компонент лише відображає його; заглушка рації не підміняє голосовий стан.
 
 У FiveM Enhanced конфігурація `resources/volia/voice.cfg` вмикає `sv_voiceChat` і запускає `voice_internal`. Її слід підключати в `server.cfg` через `exec resources/volia/voice.cfg` перед `ensure volia`. Після зміни цієї конфігурації потрібен повний перезапуск FXServer. Сам `restart volia` її не перечитує. Mumble API потребує окремого режиму сумісності й для цього індикатора не використовується. Індикатор показує передавання голосу в гру; за ввімкненого Push-to-Talk потрібно утримувати призначену в налаштуваннях гри клавішу.
 
@@ -131,3 +131,5 @@ dotnet run --project tools/tests/character-creation-service/CharacterCreationSer
 - Обидва наявні набори UI-контролерів і Python-перевірка імпорту прев’ю — пройдено.
 - .NET-перевірки маршрутів, ownership та операцій створення персонажа — пройдено в devcontainer. Застарілий `playerId` у тесті маршруту замінено на актуальний `userId`; додано перевірку маршрутів налаштувань.
 - Native FiveM, клієнтська фізика та PostgreSQL-перевірка з додатковим параметром не запускалися. Автоматичні моки й Chromium не видаються за ігрову перевірку.
+
+Серверний контракт голосу, межі відповідальності та майбутні інтеграції описані в [voice.md](voice.md).

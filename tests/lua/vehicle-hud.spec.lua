@@ -3,7 +3,7 @@ local r = Runtime.new()
 local e = r.env
 local visible, screen, vehicle, speed, forward, gear, class = false, 'game', 0, 0, 0, 0, 0
 local detections, samples = 0, 0
-local engine = true
+local engine, indicatorLights = true, 0
 e.Volia.UI = {
 	isScreenActive = function(id) return screen == id end,
 	isGameplayHudVisible = function() return visible end,
@@ -18,6 +18,7 @@ e.GetVehicleCurrentGear = function() return gear end
 e.GetVehicleHighGear = function() return 6 end
 e.GetVehicleClass = function() return class end
 e.GetIsVehicleEngineRunning = function(entity) assert(entity == vehicle); return engine end
+e.GetVehicleIndicatorLights = function(entity) assert(entity == vehicle); return indicatorLights end
 r.load('client/features/vehicle/hud-state.lua')
 local Hud = e.Volia.VehicleHud
 assert(Hud.speedKmh(10) == 36 and Hud.speedKmh(-1) == 0 and Hud.speedKmh(0/0) == 0)
@@ -43,7 +44,22 @@ local payload = r.sent[#r.sent].payload
 assert(payload.previousGear == '1' and payload.nextGear == '3')
 assert(payload.visible and payload.speed == 36 and payload.gear == '2')
 assert(payload.fuel.current == 48 and payload.fuel.capacity == 65, 'Числові значення пального поки надходять зі спільної заглушки')
-for _, value in pairs(payload.status) do assert(value == true) end
+assert(payload.status.engine and payload.status.seatbelt and payload.status.locks and payload.status.fuel)
+assert(not payload.status.turnLeft and not payload.status.turnRight)
+local signalCount = #r.sent
+indicatorLights = 1
+r.advance(50)
+assert(r.sent[#r.sent].payload.status.turnLeft and not r.sent[#r.sent].payload.status.turnRight, 'Стан лівого поворотника оновлюється')
+indicatorLights = 2
+r.advance(50)
+assert(not r.sent[#r.sent].payload.status.turnLeft and r.sent[#r.sent].payload.status.turnRight, 'Стан правого поворотника оновлюється')
+indicatorLights = 3
+r.advance(50)
+assert(r.sent[#r.sent].payload.status.turnLeft and r.sent[#r.sent].payload.status.turnRight, 'Аварійка вмикає обидві стрілки')
+indicatorLights = 0
+r.advance(50)
+assert(not r.sent[#r.sent].payload.status.turnLeft and not r.sent[#r.sent].payload.status.turnRight)
+assert(#r.sent == signalCount + 4, 'Зміна лише поворотників публікується в HUD')
 local sent = #r.sent
 r.advance(500)
 assert(#r.sent == sent, 'Незмінний стан не породжує NUI-повідомлення')

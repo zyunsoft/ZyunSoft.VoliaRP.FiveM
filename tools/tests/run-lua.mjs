@@ -45,7 +45,7 @@ try {
 			env: { ...process.env, VOLIA_TEST_CONTRACT: contractPath, VOLIA_TEST_CHAT_TYPES: chatTypesPath },
 		});
 		console.log(`\n${path}\n${result.stdout.trim()}`);
-		if (result.status !== 0 || result.stderr.trim()) {
+		if (result.error || result.status !== 0 || result.stderr.trim()) {
 			failures++;
 			console.error(result.stderr || result.error);
 		}

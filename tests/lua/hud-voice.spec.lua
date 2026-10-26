@@ -35,9 +35,19 @@ env.NetworkIsPlayerTalking = function(playerId)
 end
 env.AddStateBagChangeHandler = function() end
 
+runtime.load('shared/player/voice.lua')
 runtime.load('client/features/player/hud.lua')
 runtime.load('client/features/player/voice-status.lua')
 runtime.advance(1)
+
+local function voiceSnapshot(muted)
+	runtime.emit(env.Volia.Voice.Events.Snapshot, 65535, {
+		enabled = true, connected = true, canTransmit = not muted, canReceive = true, muted = muted, deaf = false,
+		routes = { { id = 'proximity', kind = 'proximity', label = 'Голос поруч', connected = true,
+			canTransmit = not muted, canReceive = true, muted = muted, deaf = false, reasons = {} } },
+	})
+end
+voiceSnapshot(false)
 
 local function latestVoiceState()
 	for index = #runtime.sent, 1, -1 do
@@ -48,6 +58,18 @@ local function latestVoiceState()
 	end
 	return nil
 end
+
+voiceIsActive = true
+runtime.advance(150)
+voiceSnapshot(true)
+assert(latestVoiceState() == false, 'Мут не дозволяє показувати передавання навіть при активному мікрофоні')
+assert(env.Volia.Voice.getState().talking and env.Volia.Voice.getState().muted)
+runtime.emit(env.Volia.Voice.Events.Snapshot, 0, { enabled = true, routes = {} })
+assert(env.Volia.Voice.getState().muted, 'Локальна подія не підміняє серверні обмеження')
+voiceSnapshot(false)
+assert(latestVoiceState() == true, 'Зняття мута відновлює фактичний індикатор')
+voiceIsActive = false
+runtime.advance(150)
 
 assert(latestVoiceState() == false, 'Голос має починатися як неактивний')
 voiceIsActive = true

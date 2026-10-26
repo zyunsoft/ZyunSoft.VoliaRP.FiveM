@@ -1,9 +1,12 @@
 local lastAddress, running = nil, true
+local addressLabels = Volia.World.AddressLabels or {}
 local function validLabel(value)
 	return type(value) == 'string' and value ~= '' and value ~= 'NULL' and value ~= 'INVALID' and value or nil
 end
 local function streetLabel(hash)
-	return type(hash) == 'number' and hash ~= 0 and validLabel(GetStreetNameFromHashKey(hash)) or nil
+	if type(hash) ~= 'number' or hash == 0 then return nil end
+	local label = validLabel(GetStreetNameFromHashKey(hash))
+	return type(addressLabels.street) == 'function' and validLabel(addressLabels.street(hash, label)) or label
 end
 local function update(force)
 	if not Volia.UI.isScreenActive('game') then return end
@@ -14,6 +17,7 @@ local function update(force)
 	local street, crossing = streetLabel(streetHash), streetLabel(crossingHash)
 	local districtCode = GetNameOfZone(position.x, position.y, position.z)
 	local district = validLabel(districtCode) and validLabel(GetLabelText(districtCode)) or nil
+	if type(addressLabels.zone) == 'function' then district = validLabel(addressLabels.zone(districtCode, district)) end
 	local address = { street=street or 'Поза вулицями', district=district or 'Невідома місцевість', crossing=crossing ~= street and crossing or nil }
 	local signature = address.street .. ':' .. address.district .. ':' .. (address.crossing or '')
 	if force or lastAddress ~= signature then

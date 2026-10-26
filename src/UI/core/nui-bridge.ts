@@ -100,6 +100,7 @@ export class NuiBridge {
 			if (operation && !operation.result && payload?.id === operation.id && typeof payload.result?.ok === 'boolean') {
 				operation.result = { ...payload.result, operationId: operation.id };
 				for (const listener of this.resultListeners) listener(payload.name!, operation.result);
+				operation.wakeWait?.();
 			}
 		}
 		for (const handler of this.handlers.get(message.type as string) ?? []) {
@@ -148,17 +149,35 @@ export class NuiBridge {
 		onOperationId?.(operation.id);
 		const deadline = Date.now() + uiContracts.transport.operationWaitMs;
 		while (!this.disposed && !operation.abandoned && !signal?.aborted) {
-			let response =
-				operation.result ??
-				(await this.exchange<T>(
-					endpoint,
-					{
-						...(operation.payload as object),
-						__operation: { id: operation.id, createdAt: operation.createdAt },
-						...(operation.page ? { __page: operation.page } : {}),
-					},
-					signal,
-				));
+			const exchangeController = new AbortController();
+			const abortExchange = () => exchangeController.abort();
+			signal?.addEventListener('abort', abortExchange, { once: true });
+			let wakeResult: (() => void) | undefined;
+			const pushedResult = new Promise<T & NuiResponse>((resolve) => {
+				wakeResult = () => resolve((operation.result ?? { ok: false, cancelled: true }) as T & NuiResponse);
+				operation.wakeWait = wakeResult;
+			});
+			let response: NuiResponse;
+			try {
+				response =
+					(operation.result as (T & NuiResponse) | undefined) ??
+					(await Promise.race([
+						this.exchange<T>(
+							endpoint,
+							{
+								...(operation.payload as object),
+								__operation: { id: operation.id, createdAt: operation.createdAt },
+								...(operation.page ? { __page: operation.page } : {}),
+							},
+							exchangeController.signal,
+						),
+						pushedResult,
+					]));
+			} finally {
+				if (operation.wakeWait === wakeResult) operation.wakeWait = undefined;
+				signal?.removeEventListener('abort', abortExchange);
+				exchangeController.abort();
+			}
 			if (typeof response.ok !== 'boolean' && response.pending !== true) response = { transportFailure: true };
 			if (signal?.aborted || response.cancelled) return { ok: false, cancelled: true } as T & NuiResponse;
 			if (response.unknown)
@@ -170,6 +189,7 @@ export class NuiBridge {
 				if (this.operations.get(endpoint) === operation) this.operations.delete(endpoint);
 				return { ...response, operationId: operation.id } as T & NuiResponse;
 			}
+			if (operation.result) continue;
 			if (Date.now() >= deadline)
 				return {
 					ok: false,

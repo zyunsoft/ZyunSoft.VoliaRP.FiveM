@@ -12,10 +12,37 @@ local busy = false
 local elapsed = 0
 local saveIntervalMilliseconds = 30000
 local sampleIntervalMilliseconds = 1000
+local inFlight
+local stopping = false
+local journalKey = 'player:character-positions:pending'
 local maximumBatchSize = 4096
 
 local function finite(value)
 	return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+-- Resource shutdown cannot await HTTP callbacks. Keep the same queue durable locally.
+local function persistQueue()
+	local positions = {}
+	for id, item in pairs(inFlight or {}) do positions[id] = item.position end
+	for id, item in pairs(pending) do positions[id] = item.position end
+	if next(positions) == nil then DeleteResourceKvp(journalKey)
+	else SetResourceKvp(journalKey, json.encode(positions)) end
+end
+
+local savedQueue = GetResourceKvpString(journalKey)
+if savedQueue then
+	local ok, positions = pcall(json.decode, savedQueue)
+	if ok and type(positions) == 'table' then
+		for id, position in pairs(positions) do
+			if type(id) == 'string' and type(position) == 'table' and position.characterId == id
+				and finite(position.x) and finite(position.y) and finite(position.z) and finite(position.heading)
+				and finite(position.observedAtUnixMilliseconds) then
+				pending[id] = { position = position }
+				observedTimes[id] = position.observedAtUnixMilliseconds
+			end
+		end
+	else Volia.Logger.error('Не вдалося прочитати локальну чергу позицій персонажів.') end
 end
 
 local function currentTimestamp()
@@ -48,7 +75,7 @@ local function sample(playerSource, entry)
 end
 
 local function updateConnection(playerSource, entry, position)
-	if active[playerSource] ~= entry then return end
+	if entry == nil or active[playerSource] ~= entry then return end
 	local connection = Volia.ServiceClient.Server.PlayerConnection.get(playerSource)
 	if connection == nil then return end
 	for _, character in ipairs(connection.characters or {}) do
@@ -61,7 +88,7 @@ local function updateConnection(playerSource, entry, position)
 end
 
 local function flush()
-	if busy or next(pending) == nil then return end
+	if stopping or busy or next(pending) == nil then return end
 	local batch = {}
 	local positions = {}
 	for id, item in pairs(pending) do
@@ -71,9 +98,12 @@ local function flush()
 		if #positions >= maximumBatchSize then break end
 	end
 	busy = true
+	inFlight = batch
+	persistQueue()
 	Client.execute({scope = 'server', operation = 'server.characters.positions.save',
 		path = '/api/fivem/server/characters/positions', method = 'PUT', body = {positions = positions}}, function(response, error)
 		busy = false
+		inFlight = nil
 		local confirmed = {}
 		local validResponse = type(response) == 'table' and type(response.updatedCharacterIds) == 'table'
 		if validResponse then
@@ -86,9 +116,11 @@ local function flush()
 		if error ~= nil or not validResponse then
 			-- Зберігаємо новіші координати, якщо гравці перемістилися під час виконання запиту.
 			for id, item in pairs(batch) do if pending[id] == nil then pending[id] = item end end
+			persistQueue()
 			Volia.Logger.error(('Не вдалося зберегти позиції персонажів: %s'):format(error and error.message or 'некоректна відповідь сервісу'))
 			return
 		end
+		persistQueue()
 		for id in pairs(confirmed) do
 			local item = batch[id]
 			updateConnection(item.source, item.entry, item.position)
@@ -131,8 +163,23 @@ AddEventHandler('playerDropped', function()
 	flush()
 end)
 
+local currentResourceName = GetCurrentResourceName()
+AddEventHandler('onResourceStop', function(resourceName)
+	if resourceName ~= currentResourceName then return end
+
+	stopping = true
+	for playerSource, entry in pairs(active) do
+		local position = sample(playerSource, entry)
+		if position ~= nil then
+			pending[entry.characterId] = {source = playerSource, entry = entry, position = position}
+		end
+	end
+	persistQueue()
+end)
+
 CreateThread(function()
-	while true do
+	flush() -- Replay a previous resource stop through the existing service client.
+	while not stopping do
 		Wait(sampleIntervalMilliseconds)
 		elapsed = elapsed + sampleIntervalMilliseconds
 		for playerSource, entry in pairs(active) do

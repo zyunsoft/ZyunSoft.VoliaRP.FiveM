@@ -2,7 +2,7 @@
 {% from 'screens/character-creation/components/appearance-range.njk' import appearanceRange %}
 
 {% macro appearanceSection() %}
-	<div class='mb-3 overflow-hidden rounded-xl border border-white/10 bg-slate-950/25 last:mb-0'>
+	<div class='mb-3 overflow-hidden rounded-xl border border-(--ui-editor-border) bg-(--ui-editor-inset-background) last:mb-0'>
 		<h3 class='m-0'>
 			<button
 				class='
@@ -40,7 +40,7 @@
 				></iconify-icon>
 			</button>
 		</h3>
-		<div class='border-t border-white/10 px-4' :id='`appearance-section-${section.id}`' x-show='!collapsedSections[section.id]'>
+		<div class='border-t border-(--ui-editor-border) px-4' :id='`appearance-section-${section.id}`' x-show='!collapsedSections[section.id]'>
 			<template x-if='section.styleGroup'>{{ appearanceStyle() }}</template>
 			<template x-if='!section.styleGroup'>
 				<div>

@@ -1,3 +1,5 @@
+import { normalizeVoiceState, type VoiceState } from './ui-voice-state';
+
 export interface HudWeatherState {
 	label: string;
 	icon: string;
@@ -42,6 +44,7 @@ export interface HudState {
 	airAlert: HudAirAlertState | null;
 	radarLayout: HudRadarLayout | null;
 	voiceActive: boolean;
+	voice: VoiceState;
 	address: HudAddress;
 	zone: HudZone;
 }
@@ -56,6 +59,7 @@ const initialState: HudState = {
 	airAlert: null,
 	radarLayout: null,
 	voiceActive: false,
+	voice: normalizeVoiceState(null),
 	address: { street: 'Поза вулицями', district: 'Невідома місцевість', crossing: null },
 	zone: { type: 'normal', id: '' },
 };
@@ -129,6 +133,7 @@ export class UiHudManager {
 					}
 				: null;
 		const radarLayout = normalizeRadarLayout(candidate.radarLayout);
+		const voice = normalizeVoiceState(candidate.voice, candidate.voiceActive);
 		const address = candidate.address;
 		const zone = candidate.zone;
 		const label = (value: unknown, fallback: string): string => (typeof value === 'string' && value.trim() !== '' ? value : fallback);
@@ -141,7 +146,8 @@ export class UiHudManager {
 			weather,
 			airAlert,
 			radarLayout,
-			voiceActive: candidate.voiceActive === true,
+			voiceActive: voice.transmitting,
+			voice,
 			address: {
 				street: label(address?.street, initialState.address.street),
 				district: label(address?.district, initialState.address.district),

@@ -48,6 +48,7 @@ for (const binding of contracts.keyBindings) {
 	assert(Object.hasOwn(contracts.screens, binding.screen));
 	assert.equal(typeof binding.key, 'string');
 	assert(binding.overlay !== undefined || typeof binding.event === 'string', `Missing action for ${binding.command}`);
+	if (binding.control !== undefined) assert(Number.isInteger(binding.control));
 	if (binding.blockedControl !== undefined) assert(Number.isInteger(binding.blockedControl));
 }
 console.log('PASS: screen contracts, callback coverage, transport boundaries and binding ownership');

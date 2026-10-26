@@ -6,6 +6,7 @@ local onlineCountStateKey = Volia.World.OnlineCount.StateKey
 local airAlertDomain = Volia.World.AirAlert
 local lastPayload
 local voiceActive = false
+local voiceState
 
 local weatherLabels = {
 	CLEAR = 'Ясно',
@@ -122,6 +123,7 @@ local function getPresentationState()
 		address = address,
 		zone = zone,
 		voiceActive = voiceActive,
+		voice = voiceState,
 	}
 end
 
@@ -176,13 +178,10 @@ AddEventHandler('volia:air-alert:selected-status:changed', function()
 	syncHud(true)
 end)
 
-AddEventHandler('volia:voice:status-changed', function(isVoiceActive)
-	if type(isVoiceActive) ~= 'boolean' or isVoiceActive == voiceActive then
-		return
-	end
-
-	voiceActive = isVoiceActive
-	syncHud(false)
+AddEventHandler(Volia.Voice.Events.Changed, function(state)
+	voiceState = state
+	voiceActive = state.transmitting == true
+	syncHud(true)
 end)
 
 AddStateBagChangeHandler(weatherStateKey, 'global', function()

@@ -59,7 +59,9 @@ local function listenToSelectedLocation()
 end
 
 local function persistSelection(locationName)
-	selectedLocationName = locationName
+	selectedLocationName = type(locationName) == 'string'
+		and (availableLocationNames == nil or availableLocationNameSet[locationName] == true)
+		and locationName or nil
 	listenToSelectedLocation()
 	sendUiSettings()
 end
@@ -96,12 +98,7 @@ local function receiveLocationNames(payload)
 	availableLocationNames = normalizedNames
 	availableLocationNameSet = normalizedNameSet
 
-	if selectedLocationName ~= nil and normalizedNameSet[selectedLocationName] ~= true then
-		selectedLocationName = nil
-	end
-
-	listenToSelectedLocation()
-	sendUiSettings()
+	persistSelection(userSettings.get('airAlertLocationName'))
 end
 
 function airAlert.getSelectedLocationName()
@@ -130,6 +127,7 @@ Volia.UI.callback('air-alert-location-select', function(data, callback)
 	end
 
 	if userSettings.valuesEqual(locationName, userSettings.get('airAlertLocationName')) then
+		persistSelection(locationName)
 		callback({ ok = true, selectedLocationName = selectedLocationName })
 		return
 	end

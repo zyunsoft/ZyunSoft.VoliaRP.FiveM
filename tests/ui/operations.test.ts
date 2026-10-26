@@ -18,6 +18,59 @@ const setup = (t: TestContext) => {
 	return bridge;
 };
 
+test('рейтліміт завершує очікування одразу після toast без наступного опитування', async (t) => {
+	const bridge = setup(t);
+	let id = '';
+	let attempts = 0;
+	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		id = JSON.parse(String(options?.body)).__operation.id;
+		attempts++;
+		return Response.json({ pending: true });
+	});
+	const order: string[] = [];
+	bridge.onOperationResult(() => order.push('toast'));
+	const action = bridge.post('chat-send', { text: 'test' }).then((result) => {
+		order.push('close');
+		return result;
+	});
+	await flush();
+	bridge.dispatch({
+		type: 'ui:operation-result',
+		payload: { id, name: 'chat-send', result: { ok: false, errorCode: 'rate_limited' } },
+	});
+	await flush();
+	assert.deepEqual(order, ['toast', 'close']);
+	assert.equal((await action).errorCode, 'rate_limited');
+	assert.equal(attempts, 1);
+});
+
+test('подія рейтліміту завершує запит із завислою HTTP-відповіддю', async (t) => {
+	const bridge = setup(t);
+	let id = '';
+	let fetchSignal: AbortSignal | undefined;
+	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		id = JSON.parse(String(options?.body)).__operation.id;
+		fetchSignal = options?.signal as AbortSignal;
+		return new Promise<Response>((_resolve, reject) => {
+			fetchSignal!.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+		});
+	});
+	let completed = false;
+	const action = bridge.post('chat-send', { text: 'test' }).then((result) => {
+		completed = true;
+		return result;
+	});
+	await flush();
+	bridge.dispatch({
+		type: 'ui:operation-result',
+		payload: { id, name: 'chat-send', result: { ok: false, errorCode: 'rate_limited' } },
+	});
+	await flush();
+	assert.equal(completed, true);
+	assert.equal((await action).errorCode, 'rate_limited');
+	assert.equal(fetchSignal?.aborted, true);
+});
+
 test('повільна серверна дія опитує той самий запит без передчасного успіху', async (t) => {
 	const bridge = setup(t);
 	const ids = new Set<string>();

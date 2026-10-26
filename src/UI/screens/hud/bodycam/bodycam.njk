@@ -1,5 +1,5 @@
 <aside
-	class='ui-bodycam-panel flex h-[82px] w-fit max-w-full items-center gap-3 rounded-xl border border-red-800/40 bg-[#541d25]/90 px-3 py-2'
+	class='ui-bodycam-panel flex w-fit max-w-full items-center gap-3 rounded-xl bg-[#541d25]/90'
 	x-data='bodycamPlaceholder'
 	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
 	aria-label='Бодікамера: активний запис'
@@ -10,11 +10,11 @@
 	</span>
 	<span class='ui-bodycam-text flex min-w-0 flex-col gap-0.5'>
 		<strong
-			class='font-display text-[length:var(--ui-text-primary)] font-bold leading-none tracking-wide text-white tabular-nums'
+			class='font-display text-[length:var(--ui-info-text-primary)] font-bold leading-none tracking-wide text-white tabular-nums'
 			x-text='elapsed()'
 		></strong>
 		<span
-			class='whitespace-nowrap text-[length:var(--ui-text-secondary)] font-bold leading-none tracking-wide text-white/90'
+			class='whitespace-nowrap text-[length:var(--ui-info-text-secondary)] font-bold leading-none tracking-wide text-white/90'
 			x-text='`від ${startedDateTime()}`'
 		></span>
 	</span>

@@ -51,7 +51,8 @@
 		"chat:context",
 		"ui:operation-result",
 		"ui:compass",
-		"ui:vehicle-hud"
+		"ui:vehicle-hud",
+		"ui:reticle"
 	],
 	"callbacks": [
 		"ui-ready",
@@ -84,9 +85,17 @@
 		"photo-studio-close",
 		"chat-send",
 		"chat-rollback",
-		"ui-screen-retry"
+		"ui-screen-retry",
+		"reticle-state"
 	],
 	"keyBindings": [
+		{
+			"command": "volia_pointing",
+			"label": "Показувати пальцем (перемикання)",
+			"key": "TAB",
+			"screen": "game",
+			"event": "volia:player:pointing:toggle"
+		},
 		{
 			"command": "volia_chat",
 			"label": "Вiдкрити чат",
@@ -95,19 +104,18 @@
 			"screen": "game"
 		},
 		{
-			"command": "volia_game_menu",
-			"label": "Вiдкрити OOC меню",
-			"key": "F1",
+			"label": "Відкрити OOC меню",
+			"key": "P",
+			"control": 199,
 			"overlay": "game-menu",
 			"screen": "game"
 		},
 		{
-			"command": "volia_map_mode",
 			"label": "Перемкнути режим мапи",
-			"key": "z",
+			"key": "Z",
+			"control": 20,
 			"screen": "game",
-			"event": "volia:map:cycle-display-mode",
-			"blockedControl": 20
+			"event": "volia:map:cycle-display-mode"
 		}
 	],
 	"transport": {
@@ -188,6 +196,12 @@
 				"seatbelt": "B",
 				"locks": "L"
 			}
+		}
+	},
+	"reticles": {
+		"interaction": {
+			"enabled": true,
+			"maxDistance": 3
 		}
 	}
 }

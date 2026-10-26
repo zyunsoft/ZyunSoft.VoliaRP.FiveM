@@ -12,8 +12,8 @@
 		pointer-events-auto
 		overflow-hidden
 		bg-linear-to-r
-		from-slate-950/85
-		via-slate-950/35
+		from-[rgb(var(--ui-surface-rgb)/0.85)]
+		via-[rgb(var(--ui-surface-rgb)/0.35)]
 		to-transparent
 		[--creation-panel-left:var(--ui-layout-edge)]
 		[--creation-panel-width:min(440px,38vw)]
@@ -37,12 +37,12 @@
 			w-[var(--creation-panel-width)]
 			flex-col
 			overflow-hidden
-			rounded-2xl
+			rounded-(--ui-radius)
 			border
-			border-white/15
-			bg-[#06101f]/88
-			shadow-2xl
-			backdrop-blur-md
+			border-(--ui-editor-border)
+			bg-(--ui-editor-panel-background)
+			shadow-none
+			backdrop-blur-none
 			max-[800px]:left-[var(--creation-panel-left)]
 			max-[800px]:top-[max(8rem,calc(var(--ui-persistent-height,64px)+3rem))]
 			max-[800px]:bottom-8
@@ -51,7 +51,7 @@
 			max-[600px]:bottom-6
 		'
 	>
-		<div class='border-b border-white/10 px-6 pt-6 pb-5'>
+		<div class='border-b border-(--ui-editor-border) px-6 pt-6 pb-5'>
 			<p class='m-0 font-display text-3xl font-bold tracking-wide text-white' x-text='activeCategory.label'></p>
 		</div>
 
@@ -63,7 +63,7 @@
 					<button
 						class='flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors'
 						type='button'
-						:class='selectedOutfit.code === outfit.code ? "border-volia/70 bg-volia/10" : "border-white/15 bg-slate-950/40 hover:border-white/35 hover:bg-white/5"'
+						:class='selectedOutfit.code === outfit.code ? "border-volia/70 bg-volia/10" : "border-(--ui-editor-border) bg-(--ui-editor-inset-background) hover:border-(--ui-editor-border-strong) hover:bg-white/5"'
 						:aria-pressed='selectedOutfit.code === outfit.code'
 						x-on:click='selectOutfit(outfit.code)'
 					>
@@ -93,8 +93,8 @@
 							w-full
 							rounded-lg
 							border
-							border-white/15
-							bg-slate-950/60
+							border-(--ui-editor-border)
+							bg-(--ui-editor-inset-background)
 							px-4
 							text-base
 							text-white
@@ -125,8 +125,8 @@
 							w-full
 							rounded-lg
 							border
-							border-white/15
-							bg-slate-950/60
+							border-(--ui-editor-border)
+							bg-(--ui-editor-inset-background)
 							px-4
 							text-base
 							text-white
@@ -157,8 +157,8 @@
 							w-full
 							rounded-lg
 							border
-							border-white/15
-							bg-slate-950/60
+							border-(--ui-editor-border)
+							bg-(--ui-editor-inset-background)
 							px-3
 							text-base
 							text-white
@@ -216,22 +216,22 @@
 			</template>
 		</section>
 
-		<footer class='flex gap-3 border-t border-white/10 p-4'>
+		<footer class='flex gap-3 border-t border-(--ui-editor-border) p-4'>
 			<button
 				class='
 					min-h-12
 					flex-1
 					rounded-lg
 					border
-					border-white/20
-					bg-slate-950/40
+					border-(--ui-editor-border)
+					bg-(--ui-editor-inset-background)
 					px-4
 					text-base
 					font-bold
 					text-slate-200
 					transition
-					hover:border-white/40
-					hover:bg-slate-900/70
+					hover:border-(--ui-editor-border-strong)
+					hover:bg-(--ui-editor-control-background)
 				'
 				type='button'
 				data-step-navigation
@@ -240,7 +240,9 @@
 			>
 				<span class='inline-flex items-center justify-center gap-2'>
 					<span>Назад</span>
-					<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>Z</kbd>
+					<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5 text-xs text-slate-300'>
+						Z
+					</kbd>
 				</span>
 			</button>
 			<button
@@ -265,7 +267,9 @@
 			>
 				<span class='inline-flex items-center justify-center gap-2'>
 					<span>Далі</span>
-					<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>X</kbd>
+					<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5 text-xs text-slate-300'>
+						X
+					</kbd>
 				</span>
 			</button>
 		</footer>
@@ -326,7 +330,7 @@
 							focus-visible:outline-volia
 							max-[600px]:size-11
 						'
-						:class='activeCategoryId === category.id ? "border-volia/70 bg-slate-950/90 text-volia shadow-lg" : "border-white/20 bg-slate-950/70 text-slate-100 hover:border-white/50 hover:bg-slate-900/90"'
+						:class='activeCategoryId === category.id ? "border-volia/70 bg-(--ui-editor-control-background) text-volia shadow-none" : "border-(--ui-editor-border) bg-(--ui-editor-control-background) text-slate-100 hover:border-(--ui-editor-border-strong) hover:bg-(--ui-editor-control-background)"'
 					>
 						<iconify-icon class='block size-6 shrink-0' :icon='category.icon' width='24' height='24' aria-hidden='true'></iconify-icon>
 					</span>
@@ -339,15 +343,15 @@
 							whitespace-nowrap
 							rounded-lg
 							border
-							border-white/15
-							bg-slate-950/95
+							border-(--ui-editor-border)
+							bg-(--ui-editor-control-background)
 							px-3
 							py-2
 							text-base
 							font-bold
 							text-white
 							opacity-0
-							shadow-xl
+							shadow-none
 							transition-opacity
 							group-hover:opacity-100
 							max-[600px]:-translate-x-1/2
@@ -368,7 +372,7 @@
 		<div class='flex gap-2'>
 			<button
 				class='flex min-h-12 items-center gap-2 rounded-lg border px-4 text-base font-bold transition-colors'
-				:class='activeCameraFocus === "face" ? "border-volia/70 bg-slate-950/85 text-volia" : "border-white/20 bg-slate-950/70 text-slate-100 hover:border-white/50"'
+				:class='activeCameraFocus === "face" ? "border-volia/70 bg-(--ui-editor-control-background) text-volia" : "border-(--ui-editor-border) bg-(--ui-editor-control-background) text-slate-100 hover:border-(--ui-editor-border-strong)"'
 				:aria-pressed='activeCameraFocus === "face"'
 				data-camera-control
 				type='button'
@@ -376,11 +380,13 @@
 			>
 				<iconify-icon icon='lucide:scan-face' width='20' height='20' aria-hidden='true'></iconify-icon>
 				Обличчя
-				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>R</kbd>
+				<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5 text-xs text-slate-300'>
+					R
+				</kbd>
 			</button>
 			<button
 				class='flex min-h-12 items-center gap-2 rounded-lg border px-4 text-base font-bold transition-colors'
-				:class='activeCameraFocus === "torso" ? "border-volia/70 bg-slate-950/85 text-volia" : "border-white/20 bg-slate-950/70 text-slate-100 hover:border-white/50"'
+				:class='activeCameraFocus === "torso" ? "border-volia/70 bg-(--ui-editor-control-background) text-volia" : "border-(--ui-editor-border) bg-(--ui-editor-control-background) text-slate-100 hover:border-(--ui-editor-border-strong)"'
 				:aria-pressed='activeCameraFocus === "torso"'
 				data-camera-control
 				type='button'
@@ -388,7 +394,9 @@
 			>
 				<iconify-icon icon='lucide:user-round' width='20' height='20' aria-hidden='true'></iconify-icon>
 				Торс
-				<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5 text-xs text-slate-300'>R</kbd>
+				<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5 text-xs text-slate-300'>
+					R
+				</kbd>
 			</button>
 		</div>
 		<div
@@ -398,13 +406,13 @@
 				gap-3
 				rounded-xl
 				border
-				border-white/12
-				bg-slate-950/85
+				border-(--ui-editor-border)
+				bg-(--ui-editor-control-background)
 				p-4
 				text-sm
 				text-slate-200
-				shadow-xl
-				backdrop-blur-md
+				shadow-none
+				backdrop-blur-none
 			'
 			role='group'
 			aria-label='Керування ракурсом'
@@ -414,14 +422,18 @@
 				<section class='grid min-w-0 content-start gap-2'>
 					<h4 class='m-0 text-xs font-bold uppercase tracking-wider text-slate-400'>Миша</h4>
 					<div class='grid gap-2'>
-						<div class='flex min-h-10 items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[.03] px-3 py-2'>
+						<div
+							class='flex min-h-10 items-center justify-between gap-3 rounded-lg border border-(--ui-editor-border) bg-white/[.03] px-3 py-2'
+						>
 							<span class='flex items-center gap-2 whitespace-nowrap font-semibold'>
 								<iconify-icon class='shrink-0 text-volia' icon='lucide:move' width='16' height='16' aria-hidden='true'></iconify-icon>
 								ЛКМ · перетягування
 							</span>
 							<span class='shrink-0 whitespace-nowrap text-slate-300'>Обертання</span>
 						</div>
-						<div class='flex min-h-10 items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[.03] px-3 py-2'>
+						<div
+							class='flex min-h-10 items-center justify-between gap-3 rounded-lg border border-(--ui-editor-border) bg-white/[.03] px-3 py-2'
+						>
 							<span class='flex items-center gap-2 whitespace-nowrap font-semibold'>
 								<iconify-icon class='shrink-0 text-volia' icon='lucide:mouse' width='16' height='16' aria-hidden='true'></iconify-icon>
 								Колесо миші
@@ -437,7 +449,7 @@
 						content-start
 						gap-2
 						border-l
-						border-white/10
+						border-(--ui-editor-border)
 						pl-4
 						max-[800px]:border-l-0
 						max-[800px]:border-t
@@ -449,31 +461,31 @@
 					<div class='grid grid-cols-2 gap-x-3 gap-y-2 max-[600px]:grid-cols-1'>
 						<div class='flex items-center gap-1.5'>
 							<span class='flex gap-1'>
-								<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>A</kbd>
-								<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>D</kbd>
+								<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>A</kbd>
+								<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>D</kbd>
 							</span>
 							<span class='whitespace-nowrap'>Обертання</span>
 						</div>
 						<div class='flex items-center gap-1.5'>
 							<span class='flex gap-1'>
-								<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>W</kbd>
-								<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>S</kbd>
+								<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>W</kbd>
+								<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>S</kbd>
 							</span>
 							<span class='whitespace-nowrap'>Нахил</span>
 						</div>
 						<div class='flex items-center gap-1.5'>
 							<span class='flex gap-1'>
-								<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>Q</kbd>
-								<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>E</kbd>
+								<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>Q</kbd>
+								<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>E</kbd>
 							</span>
 							<span class='whitespace-nowrap'>Масштаб</span>
 						</div>
 						<div class='flex items-center gap-1.5'>
-							<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>R</kbd>
+							<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>R</kbd>
 							<span class='whitespace-nowrap'>Фокус</span>
 						</div>
 						<div class='flex items-center gap-1.5'>
-							<kbd class='rounded border border-white/20 bg-slate-900/80 px-1.5 py-0.5'>T</kbd>
+							<kbd class='rounded border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-1.5 py-0.5'>T</kbd>
 							<span class='whitespace-nowrap'>Скинути ракурс</span>
 						</div>
 					</div>
@@ -503,7 +515,7 @@
 	></div>
 
 	<div
-		class='fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-6 backdrop-blur-sm max-[600px]:p-3'
+		class='fixed inset-0 z-50 grid place-items-center bg-(--ui-editor-control-background) p-6 backdrop-blur-sm max-[600px]:p-3'
 		x-show='activeColorPicker !== null'
 		x-cloak
 		x-on:click='closePickerFromBackdrop($event)'
@@ -516,11 +528,11 @@
 				w-full
 				flex-col
 				overflow-hidden
-				rounded-2xl
+				rounded-(--ui-radius)
 				border
-				border-white/15
-				bg-[#07111f]/98
-				shadow-2xl
+				border-(--ui-editor-border)
+				bg-(--ui-editor-dialog-background)
+				shadow-none
 				max-[600px]:w-full
 			'
 			role='dialog'
@@ -530,7 +542,7 @@
 			:class='activeColorPicker?.palette === "eyes" ? "max-w-3xl" : "max-w-xl"'
 			:aria-label='activeColorPicker ? `Вибір кольору: ${activeColorPicker.section ? `${activeColorPicker.section} — ` : ""}${activeColorPicker.label}` : "Вибір кольору"'
 		>
-			<header class='flex items-center justify-between gap-4 border-b border-white/10 px-6 py-5 max-[600px]:px-4'>
+			<header class='flex items-center justify-between gap-4 border-b border-(--ui-editor-border) px-6 py-5 max-[600px]:px-4'>
 				<div class='min-w-0'>
 					<p
 						class='m-0 truncate text-base font-semibold text-slate-300'
@@ -572,7 +584,7 @@
 						x-on:click='selectColor(color.value)'
 					>
 						<span
-							class='absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-slate-950/90 text-volia'
+							class='absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-(--ui-editor-control-background) text-volia'
 							x-show='selectedColor(color.value)'
 							aria-hidden='true'
 						>
@@ -582,7 +594,7 @@
 				</template>
 			</div>
 			<nav
-				class='flex items-center justify-center gap-4 border-t border-white/10 px-6 py-4 max-[600px]:px-4'
+				class='flex items-center justify-center gap-4 border-t border-(--ui-editor-border) px-6 py-4 max-[600px]:px-4'
 				aria-label='Сторінки кольорів очей'
 				x-show='activeColorPicker?.palette === "eyes" && eyeColorPageCount() > 1'
 			>
@@ -593,7 +605,7 @@
 						place-items-center
 						rounded-lg
 						border
-						border-white/15
+						border-(--ui-editor-border)
 						bg-white/5
 						text-slate-200
 						transition-colors
@@ -621,7 +633,7 @@
 						place-items-center
 						rounded-lg
 						border
-						border-white/15
+						border-(--ui-editor-border)
 						bg-white/5
 						text-slate-200
 						transition-colors

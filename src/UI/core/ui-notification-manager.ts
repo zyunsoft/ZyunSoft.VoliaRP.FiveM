@@ -1,6 +1,8 @@
 export type UiNotificationType = 'success' | 'info' | 'warning' | 'error' | (string & {});
 
 export interface UiNotificationAction {
+	/** Stable identity of the action and its target, independent of the callback instance. */
+	key: string;
 	label: string;
 	run: () => void;
 }
@@ -34,28 +36,50 @@ export class UiNotificationManager {
 	private nextId = 0;
 
 	push(input: UiNotificationInput): string {
-		const duplicate = this.snapshot().find(
+		const durationMs = input.durationMs ?? UiNotificationManager.defaultDurationMs;
+		const duplicate = this.notifications.find(
 			(notification) =>
 				notification.type === input.type &&
 				notification.message === input.message &&
-				notification.action === undefined &&
-				input.action === undefined,
+				notification.title === input.title &&
+				((notification.action === undefined && input.action === undefined) ||
+					(input.action !== undefined && input.action.key.trim() !== '' && notification.action?.key === input.action.key)),
 		);
-		if (duplicate !== undefined) return duplicate.id;
+		if (duplicate !== undefined) {
+			const index = this.notifications.indexOf(duplicate);
+			if (index >= 0) {
+				this.clearDismissTimer(duplicate.id);
+				this.notifications.splice(index, 1);
+			}
+			const id = `notification:${++this.nextId}`;
+			this.notifications.push({ id, ...input, durationMs });
+			this.notify();
+			this.scheduleDismiss(id, durationMs);
+			return id;
+		}
 
 		const id = `notification:${++this.nextId}`;
-		const durationMs = input.durationMs ?? UiNotificationManager.defaultDurationMs;
 		this.notifications.push({ id, ...input, durationMs });
 		this.notify();
+		this.scheduleDismiss(id, durationMs);
 
-		if (durationMs > 0) {
+		return id;
+	}
+
+	private scheduleDismiss(id: string, durationMs: number): void {
+		this.clearDismissTimer(id);
+
+		if (durationMs > 0)
 			this.timers.set(
 				id,
 				setTimeout(() => this.dismiss(id), durationMs),
 			);
-		}
+	}
 
-		return id;
+	private clearDismissTimer(id: string): void {
+		const timer = this.timers.get(id);
+		if (timer !== undefined) clearTimeout(timer);
+		this.timers.delete(id);
 	}
 
 	success(message: string, options: Omit<UiNotificationInput, 'type' | 'message'> = {}): string {
@@ -80,11 +104,7 @@ export class UiNotificationManager {
 			return;
 		}
 
-		const timer = this.timers.get(id);
-		if (timer !== undefined) {
-			clearTimeout(timer);
-			this.timers.delete(id);
-		}
+		this.clearDismissTimer(id);
 
 		this.notifications.splice(index, 1);
 		this.notify();

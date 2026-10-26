@@ -8,10 +8,8 @@
 		items-center
 		gap-3
 		rounded-xl
-		border
 		pl-3
 		pr-5
-		py-2
 		text-slate-50
 		transition-colors
 		duration-200
@@ -33,7 +31,7 @@
 	<div class='flex min-w-0 flex-1 flex-col gap-0.5'>
 		<div class='overflow-hidden'>
 			<strong
-				class='block w-max whitespace-nowrap font-display text-[length:var(--ui-text-primary)] font-bold leading-none tracking-wide'
+				class='block w-max whitespace-nowrap font-display text-[length:var(--ui-info-text-primary)] font-bold leading-[1.1] tracking-wide'
 				data-address-ticker
 				:title='hud.address.district'
 				x-text='hud.address.district'
@@ -41,7 +39,7 @@
 		</div>
 		<div class='overflow-hidden'>
 			<span
-				class='block w-max whitespace-nowrap text-[length:var(--ui-text-secondary)] font-bold leading-none tracking-wide text-slate-200/85'
+				class='block w-max whitespace-nowrap text-[length:var(--ui-info-text-secondary)] font-bold leading-[1.1] tracking-wide text-slate-200/85'
 				data-address-ticker
 				:title='hud.address.crossing ? `${hud.address.street} / ${hud.address.crossing}` : hud.address.street'
 				x-text='hud.address.crossing ? `${hud.address.street} / ${hud.address.crossing}` : hud.address.street'

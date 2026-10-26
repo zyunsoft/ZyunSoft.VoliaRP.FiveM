@@ -10,12 +10,23 @@
 		x-on:wheel='zoom($event)'
 	></div>
 	<div class='pointer-events-none absolute inset-0 z-30 grid place-items-center' x-show='!capturing' aria-hidden='true'>
-		<div
-			class='relative aspect-square w-[62vmin] border-2 border-volia shadow-[0_0_0_9999px_rgba(2,6,23,0.38),0_0_24px_rgba(71,230,188,0.35)]'
-		>
-			<span class='absolute -top-8 left-1/2 -translate-x-1/2 rounded bg-slate-950/90 px-2 py-1 text-xs font-bold tracking-wider text-volia'>
-				КАДР 1:1
-			</span>
+		<div class='relative aspect-square w-[62vmin] border-2 border-volia shadow-[0_0_0_9999px_rgb(var(--ui-surface-rgb)/0.38)]'>
+			<span
+				class='
+					absolute
+					-top-8
+					left-1/2
+					-translate-x-1/2
+					rounded
+					bg-(--ui-editor-control-background)
+					px-2
+					py-1
+					text-xs
+					font-bold
+					tracking-wider
+					text-volia
+				'
+			>КАДР 1:1</span>
 		</div>
 	</div>
 	<aside
@@ -32,14 +43,14 @@
 			max-w-[calc(100vw-40px)]
 			flex-col
 			overflow-hidden
-			rounded-2xl
+			rounded-(--ui-radius)
 			border
-			border-white/15
-			bg-[#07111f]/95
-			shadow-2xl
+			border-(--ui-editor-border)
+			bg-(--ui-editor-panel-background)
+			shadow-none
 		'
 	>
-		<header class='flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-4'>
+		<header class='flex shrink-0 items-center justify-between gap-3 border-b border-(--ui-editor-border) px-5 py-4'>
 			<div>
 				<h1 class='m-0 font-display text-2xl font-bold'>ЗЙОМКА СЦЕНАРІЇВ</h1>
 				<p class='m-0 text-sm text-slate-400'>Адміністративний інструмент</p>
@@ -53,7 +64,19 @@
 					<label class='flex flex-col gap-2 text-sm font-semibold text-slate-300'>
 						<span>Що фотографуємо</span>
 						<select
-							class='w-full rounded-lg border border-white/20 bg-slate-950 px-3 py-2.5 text-base text-white focus:border-volia focus:outline-none'
+							class='
+								w-full
+								rounded-lg
+								border
+								border-(--ui-editor-border)
+								bg-(--ui-editor-control-background)
+								px-3
+								py-2.5
+								text-base
+								text-white
+								focus:border-volia
+								focus:outline-none
+							'
 							:value='selectedDefinitionId'
 							x-on:change='chooseScenario($event.target.value)'
 						>
@@ -68,7 +91,7 @@
 							<template x-for='item in [{id:1,label:"Чоловік"},{id:2,label:"Жінка"}]' :key='item.id'>
 								<button
 									class='rounded-lg border px-3 py-2 text-sm font-semibold'
-									:class='gender === item.id ? "border-volia text-volia bg-volia/10" : "border-white/20 hover:bg-white/5"'
+									:class='gender === item.id ? "border-volia text-volia bg-volia/10" : "border-(--ui-editor-border) hover:bg-white/5"'
 									type='button'
 									:disabled='!selectedGenderOptions.includes(item.id)'
 									:aria-pressed='gender === item.id'
@@ -81,7 +104,7 @@
 					</div>
 					<div class='flex items-center gap-2'>
 						<button
-							class='grid size-10 shrink-0 place-items-center rounded-lg border border-white/20 hover:border-volia disabled:opacity-30'
+							class='grid size-10 shrink-0 place-items-center rounded-lg border border-(--ui-editor-border) hover:border-volia disabled:opacity-30'
 							:disabled='options.length < 2'
 							aria-label='Попередній варіант'
 							type='button'
@@ -94,7 +117,7 @@
 							<p class='m-0 truncate text-xs text-slate-400' x-text='code'></p>
 						</div>
 						<button
-							class='grid size-10 shrink-0 place-items-center rounded-lg border border-white/20 hover:border-volia disabled:opacity-30'
+							class='grid size-10 shrink-0 place-items-center rounded-lg border border-(--ui-editor-border) hover:border-volia disabled:opacity-30'
 							:disabled='options.length < 2'
 							aria-label='Наступний варіант'
 							type='button'
@@ -107,7 +130,7 @@
 						Номер варіанта
 						<span class='flex items-center gap-2'>
 							<input
-								class='w-20 rounded-lg border border-white/20 bg-slate-950 px-2 py-1.5 text-center text-base text-white'
+								class='w-20 rounded-lg border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-2 py-1.5 text-center text-base text-white'
 								type='number'
 								min='1'
 								:max='options.length'
@@ -146,13 +169,13 @@
 						<span>Додати сценарій до черги</span>
 					</button>
 				</section>
-				<section class='flex flex-col gap-3 border-t border-white/10 pt-4'>
+				<section class='flex flex-col gap-3 border-t border-(--ui-editor-border) pt-4'>
 					<h2 class='m-0 text-base font-bold'>Черга сценаріїв</h2>
 					<div class='ui-scrollbar flex max-h-56 flex-col gap-2 overflow-y-auto pr-1'>
 						<template x-for='item in batchScenarios' :key='item.id'>
 							<article
 								class='rounded-lg border p-3 transition-colors'
-								:class='selectedScenarioId === item.id ? "border-volia/60 bg-volia/5" : "border-white/10"'
+								:class='selectedScenarioId === item.id ? "border-volia/60 bg-volia/5" : "border-(--ui-editor-border)"'
 							>
 								<div class='flex items-start gap-2'>
 									<button
@@ -180,7 +203,7 @@
 								<label class='mt-3 flex items-center justify-between gap-3 text-xs text-slate-400'>
 									<span>Стать у сценарії</span>
 									<select
-										class='rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm font-semibold text-slate-100'
+										class='rounded-md border border-(--ui-editor-border) bg-(--ui-editor-control-background) px-2 py-1.5 text-sm font-semibold text-slate-100'
 										:value='item.gender'
 										x-on:change='updateScenarioGender(item.id,Number($event.target.value))'
 									>
@@ -200,11 +223,11 @@
 						Додайте сценарії до черги. Камера налаштовується спільно для всіх сценаріїв.
 					</p>
 				</section>
-				<section class='flex flex-col gap-3 border-t border-white/10 pt-4'>
+				<section class='flex flex-col gap-3 border-t border-(--ui-editor-border) pt-4'>
 					<div class='flex items-center justify-between'>
 						<h2 class='m-0 text-base font-bold'>Камера</h2>
 						<button
-							class='grid size-8 place-items-center rounded-md border border-white/20 hover:text-volia'
+							class='grid size-8 place-items-center rounded-md border border-(--ui-editor-border) hover:text-volia'
 							type='button'
 							title='Скинути камеру — T'
 							aria-label='Скинути камеру'
@@ -221,7 +244,19 @@
 									<span class='flex items-center justify-between gap-3'>
 										<span class='text-sm font-semibold text-slate-300' x-text='field.label'></span>
 										<input
-											class='w-24 rounded-md border border-white/20 bg-slate-950 px-2 py-1 text-right text-sm tabular-nums text-volia'
+											class='
+												w-24
+												rounded-md
+												border
+												border-(--ui-editor-border)
+												bg-(--ui-editor-control-background)
+												px-2
+												py-1
+												text-right
+												text-sm
+												tabular-nums
+												text-volia
+											'
 											type='number'
 											:min='field.min'
 											:max='field.max'
@@ -240,7 +275,7 @@
 												place-items-center
 												rounded-md
 												border
-												border-white/20
+												border-(--ui-editor-border)
 												text-slate-400
 												hover:border-volia
 												hover:text-volia
@@ -271,7 +306,7 @@
 												place-items-center
 												rounded-md
 												border
-												border-white/20
+												border-(--ui-editor-border)
 												text-slate-400
 												hover:border-volia
 												hover:text-volia
@@ -292,7 +327,7 @@
 				</section>
 			</div>
 		</div>
-		<footer class='flex shrink-0 flex-col gap-3 border-t border-white/10 p-5'>
+		<footer class='flex shrink-0 flex-col gap-3 border-t border-(--ui-editor-border) p-5'>
 			<button
 				class='
 					flex
@@ -309,7 +344,7 @@
 					text-sm
 					font-extrabold
 					text-slate-950
-					hover:bg-[#72f0c7]
+					hover:bg-volia/90
 					disabled:cursor-wait
 					disabled:opacity-45
 				'
@@ -323,12 +358,12 @@
 				></iconify-icon>
 				<span x-text='batchRunning ? "Фотографування сценаріїв" : "Запустити пакетну зйомку"'></span>
 				<span
-					class='rounded-full bg-slate-950/15 px-2 py-0.5 text-xs tabular-nums'
+					class='rounded-full bg-(--ui-editor-inset-background) px-2 py-0.5 text-xs tabular-nums'
 					x-show='batchRunning'
 					x-text='`${batchProgress} / ${batchTotal}`'
 				></span>
 				<span
-					class='rounded-full bg-slate-950/15 px-2 py-0.5 text-xs tabular-nums'
+					class='rounded-full bg-(--ui-editor-inset-background) px-2 py-0.5 text-xs tabular-nums'
 					x-show='!batchRunning'
 					x-text='batchScenarios.length'
 				></span>
@@ -373,8 +408,8 @@
 			right-5
 			rounded-lg
 			border
-			border-white/10
-			bg-slate-950/80
+			border-(--ui-editor-border)
+			bg-(--ui-editor-control-background)
 			px-4
 			py-3
 			text-sm

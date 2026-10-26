@@ -5,8 +5,24 @@ export interface VehicleHudState {
 	previousGear: string | null;
 	nextGear: string | null;
 	fuel: { current: number; capacity: number } | null;
-	status: Record<'engine' | 'seatbelt' | 'locks' | 'fuel', boolean>;
+	status: Record<'engine' | 'seatbelt' | 'locks' | 'fuel' | 'turnLeft' | 'turnRight', boolean>;
 }
+export type GearShiftDirection = 'up' | 'down' | 'none';
+
+function gearPosition(gear: string): number | null {
+	if (gear === 'R') return -1;
+	if (gear === 'N') return 0;
+	if (/^(?:[1-9]|1[0-9]|20)$/.test(gear)) return Number(gear);
+	return null;
+}
+
+export function getGearShiftDirection(previousGear: string, nextGear: string): GearShiftDirection {
+	const previousPosition = gearPosition(previousGear);
+	const nextPosition = gearPosition(nextGear);
+	if (previousPosition === null || nextPosition === null || previousPosition === nextPosition) return 'none';
+	return nextPosition > previousPosition ? 'up' : 'down';
+}
+
 export const emptyVehicleHud = (): VehicleHudState => ({
 	visible: false,
 	speed: 0,
@@ -14,7 +30,7 @@ export const emptyVehicleHud = (): VehicleHudState => ({
 	previousGear: null,
 	nextGear: null,
 	fuel: null,
-	status: { engine: false, seatbelt: false, locks: false, fuel: false },
+	status: { engine: false, seatbelt: false, locks: false, fuel: false, turnLeft: false, turnRight: false },
 });
 
 /** Wire-модель уже містить км/год та централізовано визначену передачу. */
@@ -43,6 +59,8 @@ export function vehicleHudState(value: unknown): VehicleHudState {
 			seatbelt: candidate.status?.seatbelt === true,
 			locks: candidate.status?.locks === true,
 			fuel: candidate.status?.fuel === true,
+			turnLeft: candidate.status?.turnLeft === true,
+			turnRight: candidate.status?.turnRight === true,
 		},
 	};
 }

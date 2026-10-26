@@ -20,6 +20,7 @@ import { addressModule } from './screens/hud/address/address';
 import { compassModule } from './screens/hud/compass/compass';
 import { speedometerModule } from './screens/hud/speedometer/speedometer';
 import { bodycamModule } from './screens/hud/bodycam/bodycam';
+import { reticlesModule } from './screens/hud/reticles/reticles';
 
 Alpine.plugin(mask);
 
@@ -29,6 +30,7 @@ const application = new UiApplication([
 	chatModule,
 	mapStatusModule,
 	bodycamModule,
+	reticlesModule,
 	compassModule,
 	speedometerModule,
 	addressModule,

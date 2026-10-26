@@ -4,6 +4,32 @@ local e = r.env
 r.load('shared/world/zones.lua')
 local Zones = e.Volia.World.Zones
 local function square(size) return {{x=-size,y=-size},{x=size,y=-size},{x=size,y=size},{x=-size,y=size}} end
+r.load('server/features/zones/provider.lua')
+local configuredZones = Zones.Provider.list()
+assert(Zones.resolve(configuredZones, {x=215,y=-920,z=30.7}, 0).type == 'green', 'Green з провайдера має проходити резолвер')
+assert(Zones.resolve(configuredZones, {x=315,y=-920,z=30.7}, 0).type == 'yellow', 'Yellow з провайдера має проходити резолвер')
+assert(Zones.resolve(configuredZones, {x=1000,y=1000,z=30.7}, 0) == nil, 'Поза зонами має лишатися normal')
+for _, sample in ipairs({
+	{position={x=245,y=-890,z=31}, expected='legion-yellow'},
+	{position={x=307,y=-595,z=43.3}, expected='pillbox-green'},
+	{position={x=380,y=-595,z=44}, expected='pillbox-yellow'},
+	{position={x=425,y=-979,z=30.7}, expected='mission-row-green'},
+}) do
+	local zone = Zones.resolve(configuredZones, sample.position, 0)
+	assert(zone and zone.id == sample.expected, 'Тестовий контур має визначати ' .. sample.expected)
+end
+assert(Zones.resolve(configuredZones,{x=450,y=-950,z=31},0) == nil, 'Виріз Mission Row лишається поза зоною')
+assert(Zones.resolve(configuredZones,{x=215,y=-920,z=48},0) == nil, 'Висотні межі заглушок обмежують зони')
+local xyz = {type='green',bucket=0,depth=2,height=5,points={
+	{x=0,y=0,z=10},{x=8,y=0,z=11},{x=8,y=3,z=12},{x=3,y=3,z=13},{x=3,y=8,z=12},{x=0,y=8,z=11}}}
+assert(Zones.contains(xyz,{x=1,y=6,z=8},0), 'XYZ-контур враховує нижній відступ')
+assert(Zones.contains(xyz,{x=1,y=6,z=18},0), 'XYZ-контур враховує верхній відступ')
+assert(not Zones.contains(xyz,{x=1,y=6,z=18.01},0))
+assert(not Zones.contains(xyz,{x=5,y=5,z=12},0), 'Увігнутий виріз XYZ-контру не входить у зону')
+xyz.points[3].z = 0/0
+assert(not Zones.contains(xyz,{x=1,y=1,z=12},0), 'Некоректний Z відхиляється')
+xyz.points[3].z = nil
+assert(not Zones.contains(xyz,{x=1,y=1,z=12},0), 'Без явних меж висоти всі точки мають містити Z')
 local definitions = {
 	{id='yellow',type='yellow',points=square(100),minZ=-100,maxZ=100,bucket=0,priority=900},
 	{id='green-b',type='green',points=square(20),minZ=-20,maxZ=20,bucket=0,priority=0},
