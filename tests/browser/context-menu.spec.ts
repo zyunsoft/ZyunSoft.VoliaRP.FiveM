@@ -63,6 +63,29 @@ async function open(page: Page, toggleKey = 'M') {
 }
 const action = (page: Page, label: string) => page.locator('.ui-context-menu').getByRole('menuitem', { name: label, exact: true });
 
+test('a completed Context Action tap opens each target menu and keeps it open without holding', async ({ page }) => {
+	const f = await fixture(page);
+	for (const [menuId, context, label] of [
+		['target-vehicle', { kind: 'vehicle', networkId: 100 }, 'Оглянути транспорт'],
+		['target-player', { kind: 'player', playerServerId: 42 }, 'Познайомитися'],
+	] as const) {
+		await page.keyboard.press('E');
+		await page.evaluate(
+			({ menuId, context }) =>
+				window.postMessage({ type: 'ui:context-menu', payload: { menuId, allowed: true, toggleKey: 'E', context } }, '*'),
+			{ menuId, context },
+		);
+		await expect(action(page, label)).toBeFocused();
+		await expect(page.getByRole('menuitem')).toHaveCount(3);
+		await expect.poll(() => f.interactions.at(-1)?.focus).toBe(true);
+		await page.keyboard.press('2');
+		await expect(page.locator('.ui-context-menu')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	}
+	expect(f.errors).toEqual([]);
+});
+
 test('mouse, keyboard, nested favorites, original action and reconnect use the same registry and settings', async ({ page }) => {
 	const f = await fixture(page);
 	await open(page);

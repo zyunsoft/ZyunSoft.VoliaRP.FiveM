@@ -107,6 +107,7 @@ client_scripts({
 	'client/core/targeting/registry.lua',
 	'client/features/targeting/providers.lua',
 	'client/features/targeting/scanner.lua',
+	'client/features/context-menu/targets.lua',
 	'client/core/reticles/registry.lua',
 	'client/features/reticles/interaction.lua',
 	'client/features/reticles/controller.lua',

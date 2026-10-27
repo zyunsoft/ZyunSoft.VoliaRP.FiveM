@@ -3,6 +3,8 @@ import { personalMenuModule } from './features/personal-menu/personal-menu';
 import { demoDocumentsMenuModule } from './features/demo-documents/context-menu';
 import { demoActionsMenuModule } from './features/demo-actions/context-menu';
 import { demoSocialMenuModule } from './features/demo-social/context-menu';
+import { targetPlayerMenuModule } from './features/target-player-menu/context-menu';
+import { targetVehicleMenuModule } from './features/target-vehicle-menu/context-menu';
 import { UiRuntime } from './core/application/ui-runtime';
 import '@fontsource-variable/montserrat';
 import '@fontsource-variable/oswald';
@@ -38,6 +40,8 @@ const application = new UiApplication([
 	demoDocumentsMenuModule,
 	demoActionsMenuModule,
 	demoSocialMenuModule,
+	targetPlayerMenuModule,
+	targetVehicleMenuModule,
 	gameMenuModule,
 	chatModule,
 	mapStatusModule,

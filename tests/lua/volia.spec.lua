@@ -368,13 +368,14 @@ test(
 		gameplayInputAvailable = true
 		interactionPressed = true
 		r.call(controlLoop)
-		assert(#blocked == 5 and blocked[1].control == 19 and blocked[1].disabled)
+		assert(#blocked == 6 and blocked[1].control == 19 and blocked[1].disabled)
 		assert(blocked[2].control == 36 and blocked[2].disabled)
 		assert(blocked[3].control == 199 and blocked[3].disabled)
 		assert(blocked[4].control == 20 and blocked[4].disabled)
 		assert(toggles[2] == 'game-menu')
 		assert(events[1] == 'volia:map:cycle-display-mode')
 		assert(blocked[5].control == 244 and blocked[5].disabled)
+		assert(blocked[6].control == 51 and blocked[6].disabled)
 		assert(events[2] == 'volia:context-menu:personal:toggle')
 		interactionPressed = false
 		r.env.IsDisabledControlJustReleased = function(_, control) return control == 244 end
@@ -396,7 +397,10 @@ test(
 		vehicle = true
 		local beforeVehicle = #blocked
 		r.advance(1)
-		for i=beforeVehicle+1,#blocked do assert(blocked[i].control ~= 36, 'Stealth binding does not block vehicle controls') end
+		for i=beforeVehicle+1,#blocked do
+			assert(blocked[i].control ~= 36, 'Stealth binding does not block vehicle controls')
+			assert(blocked[i].control ~= 51, 'Target menu binding does not block engine controls in vehicles')
+		end
 		assert(events[#events]=='volia:player:stance:crouch:released', 'Entering a vehicle releases the held native binding')
 		r.env.IsDisabledControlJustPressed = function() return false end
 		vehicle = false

@@ -158,6 +158,15 @@
 			"screen": "game",
 			"event": "volia:context-menu:personal:toggle",
 			"trigger": "pressed"
+		},
+		{
+			"label": "Контекстне меню цілі",
+			"key": "E",
+			"control": 51,
+			"screen": "game",
+			"event": "volia:context-menu:target:toggle",
+			"trigger": "released",
+			"onFoot": true
 		}
 	],
 	"transport": {
