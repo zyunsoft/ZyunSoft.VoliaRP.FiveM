@@ -20,6 +20,7 @@ export class ContextMenuSession {
 		private readonly registry: Registry,
 		readonly settings: PlayerSettingsStore,
 		private readonly report: (message: string) => void,
+		private readonly validate: (context: ContextMenuContext) => Promise<boolean> = async () => true,
 	) {}
 	get favoritesEnabled() {
 		return this.context !== null && this.registry.menu(this.context.menuId)?.favorites === true;
@@ -147,15 +148,20 @@ export class ContextMenuSession {
 		this.select(row.key);
 		const state = this.registry.state(row.id, this.context);
 		if (!state?.enabled) return;
-		if (state.entry.kind === 'category') {
-			this.levels.push({ parentId: row.id, selectedKey: '', pageIndex: 0 });
-			this.refresh();
-			return;
-		}
+		const menuContext = this.context;
 		const revision = this.revision;
 		this.busy = true;
 		try {
-			await this.registry.execute(row.id, this.context);
+			if (!(await this.validate(menuContext)) || revision !== this.revision || this.context !== menuContext) return;
+			this.refresh();
+			const current = this.rows.find((item) => item.key === row.key);
+			const updatedState = this.registry.state(row.id, menuContext);
+			if (!current?.enabled || !updatedState?.enabled) return;
+			if (updatedState.entry.kind === 'category') {
+				this.levels.push({ parentId: row.id, selectedKey: '', pageIndex: 0 });
+				return;
+			}
+			await this.registry.execute(row.id, menuContext);
 		} catch {
 			if (revision === this.revision) this.report('Не вдалося виконати дію. Спробуйте ще раз.');
 		} finally {

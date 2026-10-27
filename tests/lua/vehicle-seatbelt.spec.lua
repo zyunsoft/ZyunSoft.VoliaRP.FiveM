@@ -4,9 +4,10 @@ local e = r.env
 local ped, vehicle, class, active = 1, 10, 0, true
 local exitBlocks = 0
 local exitPressed, lastWarning = false, nil
+local deferredCallback, deferResponse, pendingChecks = nil, false, 0
 local flyFlags = {[1]=false, [2]=true}
 e.Volia.Vehicle = {tryAction=function() return true end}
-e.Volia.Cooldowns = {tryAction=function() return true end, try=function(key)
+e.Volia.Cooldowns = {tryAction=function() return true end, checkAction=function() pendingChecks=pendingChecks+1; return false end, try=function(key)
 	if key ~= 'vehicle:seatbelt:exit-warning' then return true end
 	if lastWarning and r.now-lastWarning < 3000 then return false end
 	lastWarning=r.now; return true
@@ -17,6 +18,7 @@ e.Volia.UI.isGameplayInputAvailable = function() return active end
 e.Volia.UI.send = function(message) r.sent[#r.sent+1] = message end
 e.Volia.UI.requestServer = function(name, data, callback)
 	assert(name == 'vehicle-seatbelt-toggle')
+	if deferResponse then deferredCallback=callback; return end
 	callback({ok=true,fastened=not data.fastened})
 end
 e.PlayerPedId = function() return ped end
@@ -40,9 +42,19 @@ local seatbelt = e.Volia.Vehicle.Seatbelt
 r.emit('volia:ui:screen:applied', 0, { id = 'game' })
 assert(seatbelt.state(ped, vehicle) == false)
 assert(flyFlags[1] == true, 'Без паска увімкнено стандартний виліт через скло')
+deferResponse=true
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+assert(pendingChecks==1, 'Повтор під час очікування перевіряє спільний КД')
+deferredCallback({ok=true,fastened=true}); deferResponse=false
+assert(seatbelt.state(ped, vehicle) == true)
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+assert(seatbelt.state(ped, vehicle) == false)
 r.emit('volia:vehicle:seatbelt:toggle', 0)
 assert(seatbelt.state(ped, vehicle) == true)
 assert(flyFlags[1] == false, 'Пристебнутий пасок вимикає стандартний виліт')
+assert(seatbelt.state(ped, 0) == nil and seatbelt.state(ped, vehicle) == true, 'Застарілий HUD без авто не скидає активний пасок')
+assert(seatbelt.state(2, vehicle) == nil and seatbelt.state(ped, vehicle) == true, 'Застарілий персонаж не скидає активний пасок')
 r.advance(100)
 assert(exitBlocks > 1, 'Вихід блокується в кожному кадрі, коли ремінь пристебнутий')
 exitPressed=true; r.advance(1)

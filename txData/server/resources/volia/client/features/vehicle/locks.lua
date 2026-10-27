@@ -16,7 +16,9 @@ CreateThread(function()
 			end
 			if vehicle ~= 0 and DoesEntityExist(vehicle) then
 				DisableControlAction(0, control, true)
-				if not pending and yes(IsDisabledControlJustPressed(0, control)) and Volia.Cooldowns.tryAction(Volia.Vehicle.actionCooldownKey, Volia.Vehicle.actionCooldownMilliseconds) then
+				local pressed = yes(IsDisabledControlJustPressed(0, control))
+				if pressed and pending then Volia.Cooldowns.checkAction(Volia.Vehicle.actionCooldownKey) end
+				if pressed and not pending and Volia.Cooldowns.tryAction(Volia.Vehicle.actionCooldownKey, Volia.Vehicle.actionCooldownMilliseconds) then
 					local networkId = NetworkGetNetworkIdFromEntity(vehicle)
 					if networkId and networkId ~= 0 then
 						pending = true

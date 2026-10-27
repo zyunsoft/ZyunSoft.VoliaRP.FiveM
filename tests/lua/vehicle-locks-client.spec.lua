@@ -1,8 +1,10 @@
 local Runtime = dofile('tests/lua/runtime.lua')
 local r, pressed, entity, callback, sounds, blocked = Runtime.new(), false, 10, nil, {}, 0
 local e = r.env
+local pendingChecks = 0
 e.Volia.Vehicle={Controls={cinematicSlowmo=7},actionCooldownKey='vehicle',actionCooldownMilliseconds=1000}
-e.Volia.Cooldowns={tryAction=function() return true end,notifyBlocked=function() blocked=blocked+1 end}
+e.Volia.Cooldowns={tryAction=function() return true end,notifyBlocked=function() blocked=blocked+1 end,
+	checkAction=function() pendingChecks=pendingChecks+1; return false end}
 e.Volia.Targeting={getTarget=function() return {providerId='vehicle',entity=entity} end}
 e.Volia.UI={isScreenActive=function() return true end,isGameplayInputAvailable=function() return true end,
 	send=function() end,requestServer=function(_,_,done) callback=done end}
@@ -18,7 +20,9 @@ e.PlaySoundFromEntity=function(id,name,vehicle,set,network)
 end
 r.load('client/features/vehicle/locks.lua')
 local function request() pressed=true; r.advance(1); assert(callback) end
-request(); callback({ok=true,allowed=true,locked=true})
+request(); pressed=true; r.advance(1)
+assert(pendingChecks==1, 'Повтор під час очікування перевіряє спільний КД')
+callback({ok=true,allowed=true,locked=true})
 assert(sounds[1]=='REMOTE_CONTROL_CLOSE', 'Підтверджене замикання відтворює звук')
 callback({ok=true,allowed=true,locked=true}); assert(#sounds==1, 'Повторна відповідь не дублює звук')
 request(); callback({ok=true,allowed=false}); assert(#sounds==1, 'Відмова без звуку')

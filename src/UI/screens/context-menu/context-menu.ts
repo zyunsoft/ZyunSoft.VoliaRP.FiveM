@@ -8,12 +8,14 @@ interface Snapshot {
 	menuId: string;
 	allowed: boolean;
 	toggleKey: string;
+	validateBeforeAction?: boolean;
 	context?: Readonly<Record<string, unknown>>;
 }
 function panel(context: UiModuleContext) {
 	let root: HTMLElement | null = null;
 	let disposed = false;
 	let closing = false;
+	let validateBeforeAction = false;
 	let instanceId: string | undefined;
 	let nextRepeat = 0,
 		nextWheel = 0,
@@ -25,7 +27,18 @@ function panel(context: UiModuleContext) {
 	const releases: (() => void)[] = [];
 	const animations = new Set<Animation>();
 	const session = Alpine.reactive(
-		new ContextMenuSession(context.contextMenus, context.settings, (message) => context.notifications.error(message)),
+		new ContextMenuSession(
+			context.contextMenus,
+			context.settings,
+			(message) => context.notifications.error(message),
+			async (menuContext) => {
+				if (!validateBeforeAction || !context.nui.isGame) return true;
+				const result = await context.nui.post<{ allowed?: boolean }>('context-menu-validate', { menuId: menuContext.menuId });
+				if (result.ok && result.allowed === true) return true;
+				if (current()) close();
+				return false;
+			},
+		),
 	);
 	const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const current = () => !disposed && context.overlays.current?.instanceId === instanceId;
@@ -136,7 +149,7 @@ function panel(context: UiModuleContext) {
 			root = element;
 			instanceId = context.overlays.current?.instanceId;
 			const data = context.overlays.current?.data as
-				{ menuId?: string; toggleKey?: string; context?: Readonly<Record<string, unknown>> } | undefined;
+				{ menuId?: string; toggleKey?: string; validateBeforeAction?: boolean; context?: Readonly<Record<string, unknown>> } | undefined;
 			if (
 				!data?.menuId ||
 				!session.open(
@@ -149,6 +162,7 @@ function panel(context: UiModuleContext) {
 			}
 			this.toggleKey =
 				typeof data.toggleKey === 'string' && data.toggleKey.length > 0 && data.toggleKey.length <= 32 ? data.toggleKey : 'M';
+			validateBeforeAction = data.validateBeforeAction === true;
 			const toggle = this.toggleKey.toUpperCase();
 			this.keys = {
 				previousSlot: toggle === 'A' ? 'ArrowLeft' : 'A',

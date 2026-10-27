@@ -1,9 +1,15 @@
 local Cooldowns = Volia.Cooldowns
 
 function Cooldowns.notifyBlocked()
-	if not Cooldowns.try('core:cooldown-notification', 1500) then return end
 	Volia.UI.send({type='ui:notification',payload={type='warning',title='Дія недоступна',
 		message='Зачекайте перед наступною дією.'}})
+end
+
+-- Check without starting or extending the action cooldown.
+function Cooldowns.checkAction(key)
+	local remaining = Cooldowns.remaining(key)
+	if remaining > 0 then Cooldowns.notifyBlocked(); return false, remaining end
+	return true, 0
 end
 
 function Cooldowns.tryAction(key, milliseconds)

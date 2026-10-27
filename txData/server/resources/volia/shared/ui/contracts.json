@@ -59,6 +59,7 @@
 	"callbacks": [
 		"ui-ready",
 		"ui-interaction-state",
+		"context-menu-validate",
 		"ui-screen-displayed",
 		"ui-screen-error",
 		"air-alert-settings-request",

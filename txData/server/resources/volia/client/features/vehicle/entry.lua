@@ -70,8 +70,16 @@ CreateThread(function()
 			if not vehicleInAim or not DoesEntityExist(vehicleInAim) then
 				-- Stop GTA from independently entering the nearest vehicle.
 				DisableControlAction(0, 23, true)
-			elseif yes(IsControlJustPressed(0, 23)) then
-				pressedAt, aimedVehicle = now, vehicleInAim
+			else
+				local cooling = Volia.Cooldowns.remaining(Volia.Vehicle.actionCooldownKey) > 0
+				if cooling then DisableControlAction(0, 23, true) end
+				local pressed = cooling and yes(IsDisabledControlJustPressed(0, 23)) or yes(IsControlJustPressed(0, 23))
+				if pressed then
+					if cooling then
+						pressedAt, aimedVehicle = nil, nil
+						Volia.Cooldowns.checkAction(Volia.Vehicle.actionCooldownKey)
+					else pressedAt, aimedVehicle = now, vehicleInAim end
+				end
 			end
 			if pressedAt and (now-pressedAt) % 4294967296 > 2000 then pressedAt, aimedVehicle = nil, nil end
 			local target = GetVehiclePedIsTryingToEnter(ped)

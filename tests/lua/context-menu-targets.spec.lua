@@ -4,6 +4,9 @@ local e = r.env
 local target, released
 local inVehicle, entering, focused = false, false, false
 local exists = { [1] = true, [10] = true, [20] = true }
+local positions = { [1]={x=0,y=0,z=0}, [10]={x=4.5,y=0,z=0}, [20]={x=2,y=0,z=0} }
+local vehicleNetworkId = 100
+local vehicleRotated = false
 local noop = function() end
 e.SetNuiFocus = function(value) focused = value end
 e.DisplayRadar, e.SetFrontendActive, e.DisableFrontendThisFrame = noop, noop, noop
@@ -21,7 +24,15 @@ e.IsEntityAPed, e.IsPedAPlayer = function(entity) return entity == 20 end, funct
 e.NetworkGetPlayerIndexFromPed = function() return 2 end
 e.NetworkIsPlayerActive = function() return 1 end
 e.GetPlayerServerId = function() return 42 end
-e.NetworkGetNetworkIdFromEntity = function() return 100 end
+e.NetworkGetNetworkIdFromEntity = function() return vehicleNetworkId end
+e.GetEntityCoords = function(entity) return positions[entity] end
+e.GetEntityModel = function() return 7 end
+e.GetModelDimensions = function() return {x=-2,y=-1,z=-1}, {x=2,y=1,z=1} end
+e.GetOffsetFromEntityGivenWorldCoords = function(entity, x, y, z)
+	local pos = positions[entity]
+	local dx, dy = x-pos.x, y-pos.y
+	return vehicleRotated and {x=dy,y=-dx,z=z-pos.z} or {x=dx,y=dy,z=z-pos.z}
+end
 e.GetControlInstructionalButton = function(_, control) assert(control == 51); return 't_K' end
 e.IsDisabledControlJustPressed = function() return false end
 e.IsDisabledControlJustReleased = function(_, control) return released and control == 51 end
@@ -47,44 +58,80 @@ end
 local function interaction(menuId)
 	r.callbacks['ui-interaction-state']({sessionId='targets',focus=menuId~=nil,overlayId=menuId and 'context-menu',contextMenuId=menuId}, function(result) assert(result.ok) end)
 end
+local function canAct(menuId)
+	local result
+	r.callbacks['context-menu-validate']({menuId=menuId}, function(value) result=value end)
+	return result.ok and result.allowed
+end
 tap()
 assert(#messages('ui:context-menu') == 0, 'No aimed target means no menu')
 target = { providerId='vehicle', entity=10, distance=2 }
 tap()
 local menus = messages('ui:context-menu')
 assert(#menus == 1 and menus[1].menuId == 'target-vehicle', 'A single short press opens the vehicle menu')
-assert(menus[1].toggleKey == 'K' and menus[1].context.networkId == 100, 'Native rebind and target identity reach NUI')
+assert(menus[1].toggleKey == 'K' and menus[1].context.networkId == 100 and menus[1].validateBeforeAction, 'Native rebind, validation and target identity reach NUI')
 interaction('target-vehicle')
 target = nil -- The scanner clears its result when the menu takes focus.
 r.advance(1000)
 assert(focused and #messages('ui:overlay-close') == 0, 'Releasing the key and losing scanner focus must not close the menu')
+assert(canAct('target-vehicle'), 'Vehicle body is in range even when its center is farther than three meters')
+positions[10] = {x=0,y=4.5,z=0}; vehicleRotated = true
+assert(canAct('target-vehicle'), 'Range follows the orientation and long side of the vehicle')
+positions[10] = {x=4.5,y=0,z=0}; vehicleRotated = false
+positions[1].x = -0.6
+assert(not canAct('target-vehicle'), 'The local player moving away also blocks actions')
+positions[1].x = 0
+positions[10].x = 5.1
+assert(not canAct('target-vehicle'), 'A moving vehicle blocks actions immediately before the overlay guard runs')
+r.advance(1)
+assert(#messages('ui:overlay-close') == 1, 'A distant vehicle closes the menu')
+interaction(nil)
+positions[10].x = 4.5
+target = { providerId='vehicle', entity=10, distance=2 }
+tap(); interaction('target-vehicle'); target = nil; r.advance(50)
+vehicleNetworkId = 101
+assert(not canAct('target-vehicle'), 'Reusing the entity handle for a different network vehicle is rejected')
+r.advance(1)
+assert(#messages('ui:overlay-close') == 2)
+interaction(nil)
+vehicleNetworkId = 100
+target = { providerId='vehicle', entity=10, distance=2 }
+tap(); interaction('target-vehicle'); target = nil; r.advance(50)
 tap()
-assert(#messages('ui:context-menu') == 1, 'Focused NUI owns subsequent input')
+assert(#messages('ui:context-menu') == 3, 'Focused NUI owns subsequent input')
 exists[10] = false
 r.advance(1)
-assert(#messages('ui:overlay-close') == 1, 'A despawned target invalidates the open menu')
+assert(#messages('ui:overlay-close') == 3, 'A despawned target invalidates the open menu')
 interaction(nil)
 exists[10] = true
 target = { providerId='player', entity=20, playerServerId=42, distance=1.5 }
 tap()
 menus = messages('ui:context-menu')
-assert(#menus == 2 and menus[2].menuId == 'target-player' and menus[2].context.playerServerId == 42, 'Another player has a separate menu')
+assert(#menus == 4 and menus[4].menuId == 'target-player' and menus[4].context.playerServerId == 42, 'Another player has a separate menu')
 interaction('target-player')
 target = nil
 r.advance(100)
-assert(#messages('ui:overlay-close') == 1, 'Player menu remains open after a tap too')
+assert(#messages('ui:overlay-close') == 3 and canAct('target-player'), 'Player menu remains open after a tap too')
+positions[20].x = 3.01
+assert(not canAct('target-player'), 'A player moving away blocks actions immediately')
+r.advance(1)
+assert(#messages('ui:overlay-close') == 4, 'A distant player closes the menu')
+interaction(nil)
+positions[20].x = 2
+target = { providerId='player', entity=20, playerServerId=42, distance=1.5 }
+tap(); interaction('target-player'); target = nil; r.advance(50)
 inVehicle = true
 r.advance(1)
-assert(#messages('ui:overlay-close') == 2, 'Vehicle entry closes the target menu')
+assert(#messages('ui:overlay-close') == 5, 'Vehicle entry closes the target menu')
 interaction(nil)
 target = { providerId='vehicle', entity=10, distance=2 }
 tap()
-assert(#messages('ui:context-menu') == 2, 'Context Action remains available to the engine inside a vehicle')
+assert(#messages('ui:context-menu') == 5, 'Context Action remains available to the engine inside a vehicle')
 inVehicle, entering = false, true
 tap()
-assert(#messages('ui:context-menu') == 2, 'No target menu during vehicle entry')
+assert(#messages('ui:context-menu') == 5, 'No target menu during vehicle entry')
 entering = false
 target.distance = 4
 tap()
-assert(#messages('ui:context-menu') == 2, 'Out-of-range targets are rejected')
+assert(#messages('ui:context-menu') == 5, 'Out-of-range targets are rejected')
 io.write('PASS: target menu short press, native rebind, latched lifetime, separate contexts and invalidation\n')

@@ -62,6 +62,46 @@ function fixture() {
 		calls: () => calls,
 	};
 }
+test('activation validates the live context and discards replies after the session closes', async () => {
+	const f = fixture();
+	let calls = 0;
+	f.registry.register({
+		kind: 'action',
+		id: 'test.target',
+		menuId: 'personal',
+		label: 'Ціль',
+		run: () => {
+			calls++;
+		},
+	});
+	let allowed = false;
+	let complete: ((value: boolean) => void) | undefined;
+	let pending = false;
+	const session = new ContextMenuSession(
+		f.registry,
+		f.settings,
+		() => {},
+		() =>
+			pending
+				? new Promise<boolean>((resolve) => {
+						complete = resolve;
+					})
+				: Promise.resolve(allowed),
+	);
+	session.open('personal');
+	await session.activate('item:test.target');
+	assert.equal(calls, 0);
+	allowed = true;
+	await session.activate('item:test.target');
+	assert.equal(calls, 1);
+	pending = true;
+	const action = session.activate('item:test.target');
+	session.close();
+	complete!(true);
+	await action;
+	assert.equal(calls, 1, 'A late validation cannot run an action from a closed menu');
+	f.notifications.clear();
+});
 test('nested favorites update the root immediately, preserve order and execute the original handler', async () => {
 	const f = fixture();
 	await f.session.activate('item:documents');

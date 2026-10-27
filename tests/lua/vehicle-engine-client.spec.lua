@@ -96,6 +96,9 @@ assert(not engine, 'Початковий вимкнений стан відно�
 r.advance(1100)
 defer=true; context=true; r.advance(2)
 assert(responseCallback ~= nil, 'Запит двигуна очікує відповіді')
+local notificationCount=#r.sent
+context=false; r.advance(2); context=true; r.advance(2)
+assert(#r.sent==notificationCount+1 and r.sent[#r.sent].payload.type=='warning', 'Повтор запуску під час очікування показує тост КД')
 inputAvailable=false; responseCallback({ok=true,allowed=true,token='token'})
 context=false; r.advance(2); inputAvailable=true; defer=false
 r.advance(1100); context=true; r.advance(3)

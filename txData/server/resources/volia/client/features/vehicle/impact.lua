@@ -1,9 +1,10 @@
 -- GTA's native ejection is enabled server-wide; handle severe impacts with
 -- scenery as well. Each client only acts on its own unbelted occupant.
 local Seatbelt = Volia.Vehicle.Seatbelt
-local previous
+local previous, lastSample, lastCollisionAt, pendingDeceleration
 local pendingImpact
 local sampleWindow = 250
+local collisionWindow = 100
 local minimumSpeed = 13.9 -- 50 km/h
 local minimumLoss = 8.0
 local function yes(value) return value == true or value == 1 end
@@ -18,35 +19,41 @@ local function startEjection(ped, vehicle, velocity)
 	if pendingImpact then return end
 	local token = {}
 	pendingImpact = token
-	local origin = GetEntityCoords(ped)
-	local localPos = GetOffsetFromEntityGivenWorldCoords(vehicle, origin.x, origin.y, origin.z)
-	local minimum, maximum = GetModelDimensions(GetEntityModel(vehicle))
-	local side = math.max(minimum.x + 0.2, math.min(maximum.x - 0.2, localPos.x))
-	local height = math.max(0.6, localPos.z)
-	local candidates = {
-		GetOffsetFromEntityInWorldCoords(vehicle, side, maximum.y + 0.4, height),
-		GetOffsetFromEntityInWorldCoords(vehicle, minimum.x - 0.5, localPos.y, height),
-		GetOffsetFromEntityInWorldCoords(vehicle, maximum.x + 0.5, localPos.y, height),
-	}
 	local function valid()
-		if not (pendingImpact == token and Volia.UI.isScreenActive('game') and PlayerPedId() == ped
+		return pendingImpact == token and Volia.UI.isScreenActive('game') and PlayerPedId() == ped
 			and DoesEntityExist(vehicle) and GetVehiclePedIsIn(ped, false) == vehicle
-			and Seatbelt.state(ped, vehicle) == false and yes(CanPedRagdoll(ped))) then return false end
-		local current = GetEntityCoords(ped)
-		return (current.x-origin.x)^2 + (current.y-origin.y)^2 + (current.z-origin.z)^2 <= 0.0625
+			and Seatbelt.state(ped, vehicle) == false and yes(CanPedRagdoll(ped))
 	end
 	CreateThread(function()
-		for index, exit in ipairs(candidates) do
-			if not valid() then break end
+		local index, retries, started = 1, 0, GetGameTimer()
+		while index <= 3 and valid() and (GetGameTimer()-started) % 4294967296 < 600 do
+			local origin = GetEntityCoords(ped)
+			local localPos = GetOffsetFromEntityGivenWorldCoords(vehicle, origin.x, origin.y, origin.z)
+			local minimum, maximum = GetModelDimensions(GetEntityModel(vehicle))
+			local side = math.max(minimum.x + 0.2, math.min(maximum.x - 0.2, localPos.x))
+			local height = math.max(0.6, localPos.z)
+			local candidates = {
+				GetOffsetFromEntityInWorldCoords(vehicle, side, maximum.y + 0.4, height),
+				GetOffsetFromEntityInWorldCoords(vehicle, minimum.x - 0.5, localPos.y, height),
+				GetOffsetFromEntityInWorldCoords(vehicle, maximum.x + 0.5, localPos.y, height),
+			}
+			local exit = candidates[index]
 			-- Sweep a body-sized path through world, vehicles and objects; ignore this vehicle.
 			local probe = StartShapeTestCapsule(origin.x, origin.y, origin.z, exit.x, exit.y, exit.z, 0.3, 19, vehicle, 4)
-			local started = GetGameTimer()
+			local probeStarted = GetGameTimer()
 			local status, hit = GetShapeTestResult(probe)
-			while status == 1 and valid() and (GetGameTimer()-started) % 4294967296 < 200 do
+			while status == 1 and valid() and (GetGameTimer()-probeStarted) % 4294967296 < 200 do
 				Wait(0)
 				status, hit = GetShapeTestResult(probe)
 			end
-			if status == 2 and not yes(hit) and valid() then
+			if not valid() then break end
+			local current = GetEntityCoords(ped)
+			local moved = (current.x-origin.x)^2 + (current.y-origin.y)^2 + (current.z-origin.z)^2 > 0.0625
+			if moved then
+				-- Never use an old sweep after movement; try the same exit again from the new position.
+				retries = retries + 1
+				if retries > 3 then break end
+			elseif status == 2 and not yes(hit) then
 				-- Teleport, ragdoll and transfer momentum in the same frame.
 				local impulse = velocity
 				if index > 1 then
@@ -59,6 +66,8 @@ local function startEjection(ped, vehicle, velocity)
 				end
 				eject(ped, vehicle, impulse, exit)
 				break
+			else
+				index = index + 1
 			end
 		end
 		if pendingImpact == token then pendingImpact = nil end
@@ -76,24 +85,35 @@ CreateThread(function()
 			local velocity = GetEntityVelocity(vehicle)
 			local forward = GetEntityForwardVector(vehicle)
 			local speed = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z
-			if previous and previous.ped == ped and previous.vehicle == vehicle
-				and (now - previous.at) % 4294967296 <= sampleWindow
-				and previous.speed >= minimumSpeed and previous.speed - speed >= minimumLoss
-				and speed <= previous.speed * 0.55 and yes(HasEntityCollidedWithAnything(vehicle)) then
-				local impactVelocity = previous.velocity
-				previous = nil
+			if not previous or previous.ped ~= ped or previous.vehicle ~= vehicle then
+				previous, lastSample, lastCollisionAt, pendingDeceleration = nil, nil, nil, nil
+			elseif (now - previous.at) % 4294967296 > sampleWindow then
+				-- Keep the immediately preceding frame when the peak ages out, avoiding a blind frame.
+				previous = lastSample
+			end
+			local collided = yes(HasEntityCollidedWithAnything(vehicle))
+			if collided then lastCollisionAt = now end
+			if pendingDeceleration and (now - pendingDeceleration.at) % 4294967296 > collisionWindow then pendingDeceleration = nil end
+			if previous and previous.speed >= minimumSpeed and previous.speed - speed >= minimumLoss
+				and speed <= previous.speed * 0.55 and not pendingDeceleration then
+				pendingDeceleration = {at=now, velocity=previous.velocity}
+			end
+			local recentCollision = lastCollisionAt and (now-lastCollisionAt) % 4294967296 <= collisionWindow
+			if pendingDeceleration and recentCollision then
+				local impactVelocity = pendingDeceleration.velocity
+				previous, lastSample, lastCollisionAt, pendingDeceleration = nil, nil, nil, nil
 				-- The native may already have ejected this ped in the same frame.
 				if GetVehiclePedIsIn(ped, false) == vehicle and Seatbelt.state(ped, vehicle) == false then
 					startEjection(ped, vehicle, impactVelocity)
 				end
-			elseif not previous or previous.ped ~= ped or previous.vehicle ~= vehicle
-				or (now - previous.at) % 4294967296 > sampleWindow or speed > previous.speed then
-				previous = {ped=ped, vehicle=vehicle, at=now, speed=speed,
+			else
+				lastSample = {ped=ped, vehicle=vehicle, at=now, speed=speed,
 					velocity={x=velocity.x,y=velocity.y,z=velocity.z}}
+				if not previous or speed > previous.speed then previous = lastSample end
 			end
 			Wait(0)
 		else
-			previous = nil
+			previous, lastSample, lastCollisionAt, pendingDeceleration = nil, nil, nil, nil
 			Wait(vehicle ~= 0 and 50 or 250)
 		end
 	end

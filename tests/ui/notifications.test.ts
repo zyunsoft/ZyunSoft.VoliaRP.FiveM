@@ -2,6 +2,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UiNotificationManager } from '../../src/UI/core/ui-notification-manager';
 
+test('повторне повідомлення про затримку залишається одним тостом і поновлює його час', (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const manager = new UiNotificationManager();
+	t.after(() => manager.clear());
+	const options = { title: 'Дія недоступна', durationMs: 1000 };
+	manager.warning('Зачекайте перед наступною дією.', options);
+	t.mock.timers.tick(800);
+	manager.warning('Зачекайте перед наступною дією.', options);
+	assert.equal(manager.snapshot().length, 1);
+	t.mock.timers.tick(200);
+	assert.equal(manager.snapshot().length, 1);
+	t.mock.timers.tick(800);
+	assert.equal(manager.snapshot().length, 0);
+});
+
 test('однакові дії об’єднуються, оновлюють callback і починають таймер заново', (t) => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 	const manager = new UiNotificationManager();

@@ -8,6 +8,35 @@ end
 local menuTargets = {}
 
 local function yes(value) return value == true or value == 1 end
+local function finite(value) return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge end
+
+local function inRange(ped, target, kind)
+	local position = GetEntityCoords(ped)
+	if not position or not finite(position.x) or not finite(position.y) or not finite(position.z) then return false end
+	local point
+	if kind == 'vehicle' then
+		-- Measure from the player to the nearest point in the vehicle's oriented model bounds.
+		point = GetOffsetFromEntityGivenWorldCoords(target, position.x, position.y, position.z)
+		local minimum, maximum = GetModelDimensions(GetEntityModel(target))
+		if not point or not minimum or not maximum then return false end
+		local distanceSquared = 0
+		for _, axis in ipairs({ 'x', 'y', 'z' }) do
+			local value, low, high = point[axis], minimum[axis], maximum[axis]
+			if not finite(value) or not finite(low) or not finite(high) or low > high then return false end
+			local delta = value < low and low - value or value > high and value - high or 0
+			distanceSquared = distanceSquared + delta * delta
+		end
+		return distanceSquared <= interactionRange * interactionRange
+	end
+	point = GetEntityCoords(target)
+	if not position or not point then return false end
+	local distanceSquared = 0
+	for _, axis in ipairs({ 'x', 'y', 'z' }) do
+		if not finite(position[axis]) or not finite(point[axis]) then return false end
+		distanceSquared = distanceSquared + (position[axis] - point[axis])^2
+	end
+	return distanceSquared <= interactionRange * interactionRange
+end
 
 local function resolveTarget(kind, requireGameplayInput)
 	local ped = PlayerPedId()
@@ -39,30 +68,35 @@ local function resolveTarget(kind, requireGameplayInput)
 	end
 end
 
-local function validMenuTarget(kind, target)
+local function validMenuTarget(kind, selection)
+	local target = selection and selection.target
 	if not target or not Volia.UI.isScreenActive('game') or yes(IsPauseMenuActive()) then return false end
 	local ped = PlayerPedId()
 	if yes(IsEntityDead(ped)) or yes(IsPlayerSwitchInProgress()) or yes(IsPedInAnyVehicle(ped, false))
-		or yes(IsPedGettingIntoAVehicle(ped)) or not target.entity or target.entity == 0 or not yes(DoesEntityExist(target.entity)) then return false end
+		or yes(IsPedGettingIntoAVehicle(ped)) or not target.entity or target.entity == 0 or not yes(DoesEntityExist(target.entity))
+		or not inRange(ped, target.entity, kind) then return false end
 	if kind == 'player' then
 		if not yes(IsEntityAPed(target.entity)) or not yes(IsPedAPlayer(target.entity)) or yes(IsEntityDead(target.entity)) then return false end
 		local player = NetworkGetPlayerIndexFromPed(target.entity)
 		return player ~= -1 and player ~= PlayerId() and yes(NetworkIsPlayerActive(player))
 			and GetPlayerServerId(player) == target.playerServerId
 	end
-	return kind == 'vehicle' and yes(IsEntityAVehicle(target.entity))
+	if kind ~= 'vehicle' or not yes(IsEntityAVehicle(target.entity)) then return false end
+	local networkId = selection.data.networkId
+	return not networkId or NetworkGetNetworkIdFromEntity(target.entity) == networkId
 end
 
 local function registerTargetMenu(id, kind)
 	ContextMenus.register(id, {
 		control = binding.control,
+		validateBeforeAction = true,
 		canOpen = function(alreadyOpen)
-			if alreadyOpen then return validMenuTarget(kind, menuTargets[id] and menuTargets[id].target) end
-			return resolveTarget(kind, true) ~= nil
+			if alreadyOpen then return validMenuTarget(kind, menuTargets[id]) end
+			return resolveTarget(kind, true) ~= nil and validMenuTarget(kind, menuTargets[id])
 		end,
 		context = function()
 			local selected = menuTargets[id]
-			if selected and validMenuTarget(kind, selected.target) then return selected.data end
+			if selected and validMenuTarget(kind, selected) then return selected.data end
 			local _, data = resolveTarget(kind)
 			return data or {}
 		end,

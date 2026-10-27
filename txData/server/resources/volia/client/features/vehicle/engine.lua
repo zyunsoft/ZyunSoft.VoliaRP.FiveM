@@ -92,7 +92,7 @@ local function reset()
 	Vehicle.Hold.reset(stopHold)
 end
 local function attempt(ped, vehicle, target)
-	if pending then return end
+	if pending then Volia.Cooldowns.checkAction(Vehicle.actionCooldownKey); return end
 	if not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds) then return end
 	if target then
 		playIgnitionAttempt(ped, vehicle)
@@ -212,7 +212,7 @@ CreateThread(function()
 				if hornLatch and not contextPressed and not yes(IsDisabledControlPressed(0, controls.horn)) then hornLatch = false end
 				local start = yes(IsControlJustPressed(0, controls.context)) or yes(IsDisabledControlJustPressed(0, controls.context))
 				local stop = Vehicle.Hold.update(stopHold, radioPressed, GetGameTimer())
-				if not pending and ((not engineOn and start) or (engineOn and stop)) then
+				if (not engineOn and start) or (engineOn and stop) then
 					if configured then attempt(ped, vehicle, not engineOn)
 					else notify('Зачекайте, поки транспорт буде готовий до керування.') end
 				end

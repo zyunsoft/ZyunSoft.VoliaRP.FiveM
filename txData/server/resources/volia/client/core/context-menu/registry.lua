@@ -29,7 +29,8 @@ local function state(id)
 		local ok, value = pcall(definition.context)
 		if ok and type(value) == 'table' then context = value else available = false end
 	end
-	return { menuId = id, allowed = available, toggleKey = key, context = context }
+	return { menuId = id, allowed = available, toggleKey = key, context = context,
+		validateBeforeAction = definition and definition.validateBeforeAction == true or false }
 end
 function Menus.toggle(id)
 	if definitions[id] == nil then return end
@@ -38,6 +39,10 @@ function Menus.toggle(id)
 end
 AddEventHandler('volia:ui:interaction-state', function(data)
 	activeMenuId = data.overlayId == 'context-menu' and type(data.contextMenuId) == 'string' and data.contextMenuId or nil
+end)
+Volia.UI.callback('context-menu-validate', function(data, callback)
+	local id = type(data) == 'table' and data.menuId or nil
+	callback({ ok = true, allowed = type(id) == 'string' and id == activeMenuId and allowed(id) })
 end)
 Volia.UI.registerOverlayGuard('context-menu', function()
 	return activeMenuId ~= nil and allowed(activeMenuId)

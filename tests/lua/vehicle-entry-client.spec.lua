@@ -9,7 +9,7 @@ local aim, blocks, requests=10, 0, 0
 e.Volia.Targeting={getTarget=function() return aim and {providerId='vehicle',entity=aim} or nil end}
 e.Volia.Vehicle={tryAction=function() return true end,Engine={captureEntry=function(vehicle,seat) assert(vehicle==10 and seat==-1); captures=captures+1 end,
 	cancelEntry=function(vehicle) assert(vehicle==10); cancelled=cancelled+1 end}}
-e.Volia.Cooldowns={tryAction=function() return true end,notifyBlocked=function() end}
+e.Volia.Cooldowns={remaining=function() return 0 end,tryAction=function() return true end,notifyBlocked=function() end}
 e.Volia.UI={
 	isScreenActive=function() return true end,
 	isGameplayInputAvailable=function() return true end,

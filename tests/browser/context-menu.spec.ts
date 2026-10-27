@@ -3,6 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 async function fixture(page: Page) {
 	const settings: Record<string, unknown> = { hudPanelBackgroundEnabled: true, chatAutoCloseAfterSend: false, contextMenuFavorites: [] };
 	let fail = false;
+	let targetAvailable = true;
+	let resolveValidation: (() => void) | undefined;
+	let delayValidation = false;
 	const errors: string[] = [];
 	const interactions: { focus: boolean; overlayId: string | null }[] = [];
 	page.on('pageerror', (error) => {
@@ -16,6 +19,11 @@ async function fixture(page: Page) {
 		const endpoint = route.request().url().split('/').at(-1);
 		const payload = route.request().postDataJSON();
 		if (endpoint === 'ui-interaction-state') interactions.push(payload);
+		if (endpoint === 'context-menu-validate') {
+			if (delayValidation) await new Promise<void>((resolve) => (resolveValidation = resolve));
+			await route.fulfill({ json: { ok: true, allowed: targetAvailable } });
+			return;
+		}
 		if (endpoint === 'player-setting-update') {
 			if (fail) {
 				fail = false;
@@ -47,6 +55,16 @@ async function fixture(page: Page) {
 		boot,
 		errors,
 		interactions,
+		setTargetAvailable: (value: boolean) => {
+			targetAvailable = value;
+		},
+		delayValidation: () => {
+			delayValidation = true;
+		},
+		finishValidation: () => {
+			resolveValidation?.();
+		},
+		validationPending: () => resolveValidation !== undefined,
 		failSave: () => {
 			fail = true;
 		},
@@ -83,6 +101,43 @@ test('a completed Context Action tap opens each target menu and keeps it open wi
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	}
+	expect(f.errors).toEqual([]);
+});
+
+test('target actions are denied when the target moves away or the menu closes during validation', async ({ page }) => {
+	const f = await fixture(page);
+	const openTarget = async () => {
+		await page.evaluate(() =>
+			window.postMessage(
+				{
+					type: 'ui:context-menu',
+					payload: {
+						menuId: 'target-vehicle',
+						allowed: true,
+						toggleKey: 'E',
+						validateBeforeAction: true,
+						context: { kind: 'vehicle', networkId: 100 },
+					},
+				},
+				'*',
+			),
+		);
+		await expect(action(page, 'Оглянути транспорт')).toBeVisible();
+	};
+	await openTarget();
+	f.setTargetAvailable(false);
+	await action(page, 'Оглянути транспорт').click();
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await expect(page.getByText('Ця взаємодія поки недоступна.')).toHaveCount(0);
+	f.setTargetAvailable(true);
+	await openTarget();
+	f.delayValidation();
+	await action(page, 'Оглянути транспорт').click();
+	await expect.poll(f.validationPending).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	f.finishValidation();
+	await expect(page.getByText('Ця взаємодія поки недоступна.')).toHaveCount(0);
 	expect(f.errors).toEqual([]);
 });
 

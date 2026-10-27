@@ -26,11 +26,15 @@ function Seatbelt.reset()
 end
 
 function Seatbelt.state(ped, vehicle)
+	if ped and ped ~= 0 and ped ~= PlayerPedId() then return nil end
 	local dead = ped and ped ~= 0 and IsEntityDead(ped)
+	local occupied = ped and ped ~= 0 and GetVehiclePedIsIn(ped, false) or 0
 	if not ped or ped == 0 or dead == true or dead == 1 or not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) then
-		Seatbelt.reset()
+		-- A late HUD sample must not clear the active belt in a newly entered vehicle.
+		if occupied == 0 or dead == true or dead == 1 or not ped or ped == 0 then Seatbelt.reset() end
 		return nil
 	end
+	if occupied ~= vehicle then return nil end
 	if currentPed ~= ped or currentVehicle ~= vehicle then
 		Seatbelt.reset()
 		currentPed, currentVehicle = ped, vehicle
@@ -48,7 +52,8 @@ function Seatbelt.state(ped, vehicle)
 end
 
 AddEventHandler('volia:vehicle:seatbelt:toggle', function()
-	if pending or not Volia.UI.isGameplayInputAvailable() then return end
+	if not Volia.UI.isGameplayInputAvailable() then return end
+	if pending then Volia.Cooldowns.checkAction(Vehicle.actionCooldownKey); return end
 	local ped = PlayerPedId()
 	local vehicle = GetVehiclePedIsIn(ped, false)
 	local value = Seatbelt.state(ped, vehicle)
