@@ -69,7 +69,7 @@ local overlayDefinitions = {
 		secondary = 'appearanceMakeupSecondaryColorCode',
 		opacity = 'appearanceMakeupOpacity',
 		overlay = 'makeup',
-		colorType = 2,
+		colorType = 1,
 	},
 	{
 		group = 'blush',
@@ -141,6 +141,16 @@ local overlayDefinitions = {
 		colorType = 1,
 	},
 }
+
+local function overlayColors(definition, appearance)
+	local count = definition.colorType == 1 and GetNumHairColors() or GetNumMakeupColors()
+	local function color(value, fallback)
+		if type(value) ~= 'number' or value % 1 ~= 0 or value < 0 or value >= count then return fallback end
+		return value
+	end
+	local primary = color(type(appearance)=='table' and appearance[definition.color], 0)
+	return primary, color(type(appearance)=='table' and appearance[definition.secondary], primary)
+end
 
 local faceFeatureFields = {
 	'appearanceNoseWidth',
@@ -445,7 +455,9 @@ function Appearance.applyHair(appearance, model, ped, changedField)
 		or changedField == 'appearanceHairPrimaryColorCode'
 		or changedField == 'appearanceHairHighlightColorCode'
 	then
-		SetPedHairColor(ped, appearance.appearanceHairPrimaryColorCode, appearance.appearanceHairHighlightColorCode)
+		local primary = appearance.appearanceHairPrimaryColorCode or 0
+		local secondary = appearance.appearanceHairHighlightColorCode or primary
+		SetPedHairColor(ped, primary, secondary)
 	end
 	Volia.Logger.info(
 		('Застосовано зачіску: модель=%s, ped=%s, дані=%s.'):format(
@@ -521,8 +533,11 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 		opacity = appearanceData[definition.opacity] or 1
 	end
 	SetPedHeadOverlay(ped, overlayId, style, opacity)
-	if code ~= nil and definition.colorType ~= nil and appearanceData ~= nil then
-		SetPedHeadOverlayColor(ped, overlayId, definition.colorType, appearanceData[definition.color], appearanceData[definition.secondary])
+	if definition.colorType ~= nil then
+		-- Always write a valid palette type and both indices; nil native arguments
+		-- can leave a different colour in the replicated overlay than on the owner.
+		local primary, secondary = overlayColors(definition, appearanceData)
+		SetPedHeadOverlayColor(ped, overlayId, definition.colorType, primary, secondary)
 	end
 	Volia.Logger.info(
 		('Застосовано шар зовнішності %s: ped=%s, дані=%s.'):format(
@@ -532,6 +547,26 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 		)
 	)
 	return true
+end
+
+-- Repair only native colour differences on streamed remote peds. Replication
+-- may overwrite the local palette after the initial full appearance applied.
+function Appearance.reconcileOverlayColors(ped, gender, read)
+	if type(GetPedHeadOverlayData) ~= 'function' then return end
+	for _, definition in ipairs(overlayDefinitions) do
+		if definition.colorType and not (gender==2 and (definition.group=='beard' or definition.group=='chestHair')) then
+			local data = read(definition.group)
+			if type(data)=='table' and data[definition.code]~=nil then
+				local ok, hasOverlay, style, palette, primary, secondary = pcall(GetPedHeadOverlayData, ped, overlaySlots[definition.overlay])
+				if ok and (hasOverlay==true or hasOverlay==1) and style~=255 then
+					local expectedPrimary, expectedSecondary = overlayColors(definition, data)
+					if palette~=definition.colorType or primary~=expectedPrimary or secondary~=expectedSecondary then
+						SetPedHeadOverlayColor(ped, overlaySlots[definition.overlay], definition.colorType, expectedPrimary, expectedSecondary)
+					end
+				end
+			end
+		end
+	end
 end
 
 ---@param codes table|nil

@@ -8,35 +8,6 @@ end
 local menuTargets = {}
 
 local function yes(value) return value == true or value == 1 end
-local function finite(value) return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge end
-
-local function inRange(ped, target, kind)
-	local position = GetEntityCoords(ped)
-	if not position or not finite(position.x) or not finite(position.y) or not finite(position.z) then return false end
-	local point
-	if kind == 'vehicle' then
-		-- Measure from the player to the nearest point in the vehicle's oriented model bounds.
-		point = GetOffsetFromEntityGivenWorldCoords(target, position.x, position.y, position.z)
-		local minimum, maximum = GetModelDimensions(GetEntityModel(target))
-		if not point or not minimum or not maximum then return false end
-		local distanceSquared = 0
-		for _, axis in ipairs({ 'x', 'y', 'z' }) do
-			local value, low, high = point[axis], minimum[axis], maximum[axis]
-			if not finite(value) or not finite(low) or not finite(high) or low > high then return false end
-			local delta = value < low and low - value or value > high and value - high or 0
-			distanceSquared = distanceSquared + delta * delta
-		end
-		return distanceSquared <= interactionRange * interactionRange
-	end
-	point = GetEntityCoords(target)
-	if not position or not point then return false end
-	local distanceSquared = 0
-	for _, axis in ipairs({ 'x', 'y', 'z' }) do
-		if not finite(position[axis]) or not finite(point[axis]) then return false end
-		distanceSquared = distanceSquared + (position[axis] - point[axis])^2
-	end
-	return distanceSquared <= interactionRange * interactionRange
-end
 
 local function resolveTarget(kind, requireGameplayInput)
 	local ped = PlayerPedId()
@@ -47,8 +18,6 @@ local function resolveTarget(kind, requireGameplayInput)
 	local target = Targeting.getTarget()
 	if not target or target.providerId ~= kind or not target.entity or target.entity == 0
 		or not yes(DoesEntityExist(target.entity)) then return nil end
-	-- Match the interaction reticle's ray-hit range; vehicle centers can be farther away than their doors.
-	if type(target.distance) ~= 'number' or target.distance > interactionRange then return nil end
 
 	if kind == 'player' then
 		if not yes(IsEntityAPed(target.entity)) or not yes(IsPedAPlayer(target.entity)) or yes(IsEntityDead(target.entity)) then return nil end
@@ -73,8 +42,7 @@ local function validMenuTarget(kind, selection)
 	if not target or not Volia.UI.isScreenActive('game') or yes(IsPauseMenuActive()) then return false end
 	local ped = PlayerPedId()
 	if yes(IsEntityDead(ped)) or yes(IsPlayerSwitchInProgress()) or yes(IsPedInAnyVehicle(ped, false))
-		or yes(IsPedGettingIntoAVehicle(ped)) or not target.entity or target.entity == 0 or not yes(DoesEntityExist(target.entity))
-		or not inRange(ped, target.entity, kind) then return false end
+		or yes(IsPedGettingIntoAVehicle(ped)) or not target.entity or target.entity == 0 or not yes(DoesEntityExist(target.entity)) then return false end
 	if kind == 'player' then
 		if not yes(IsEntityAPed(target.entity)) or not yes(IsPedAPlayer(target.entity)) or yes(IsEntityDead(target.entity)) then return false end
 		local player = NetworkGetPlayerIndexFromPed(target.entity)
@@ -86,10 +54,17 @@ local function validMenuTarget(kind, selection)
 	return not networkId or NetworkGetNetworkIdFromEntity(target.entity) == networkId
 end
 
+
 local function registerTargetMenu(id, kind)
 	ContextMenus.register(id, {
 		control = binding.control,
 		validateBeforeAction = true,
+		maxDistance = interactionRange,
+		getTargetEntity = function()
+			local selection = menuTargets[id]
+			return selection and selection.target and selection.target.entity or 0
+		end,
+		distanceMode = kind == 'vehicle' and 'bounds' or 'entity',
 		canOpen = function(alreadyOpen)
 			if alreadyOpen then return validMenuTarget(kind, menuTargets[id]) end
 			return resolveTarget(kind, true) ~= nil and validMenuTarget(kind, menuTargets[id])
@@ -105,6 +80,8 @@ end
 
 registerTargetMenu('target-player', 'player')
 registerTargetMenu('target-vehicle', 'vehicle')
+local seatMenuId = 'target-vehicle-seats'
+registerTargetMenu(seatMenuId, 'vehicle')
 
 -- The central binding handles a single completed press, with no hold threshold.
 -- Opening after release prevents the opening key from also closing the new NUI menu.
@@ -116,6 +93,48 @@ AddEventHandler('volia:context-menu:target:toggle', function()
 	local menuId = target.providerId == 'player' and 'target-player' or 'target-vehicle'
 	menuTargets[menuId] = { target = target, data = data }
 	ContextMenus.toggle(menuId)
+end)
+
+AddEventHandler('volia:context-menu:target:vehicle-seats:open', function(requestedVehicle)
+	local current = Targeting.getTarget()
+	if not current or current.providerId ~= 'vehicle' or current.entity ~= requestedVehicle then return end
+	local target, data = resolveTarget('vehicle', true)
+	if not target or target.entity ~= requestedVehicle then return end
+	if type(data.networkId) ~= 'number' or data.networkId < 1 then
+		Volia.UI.send({type='ui:notification', payload={type='error', title='Транспорт', message='Транспорт недоступний для синхронізації.'}})
+		return
+	end
+	data.availableSeats = {}
+	for _, seat in ipairs(Volia.Vehicle.Seats.available(target.entity)) do
+		data.availableSeats[#data.availableSeats+1] = {seat=seat}
+	end
+	if #data.availableSeats == 0 then
+		Volia.UI.send({type='ui:notification', payload={type='warning', title='Транспорт', message='У транспорті немає вільних місць.'}})
+		return
+	end
+	menuTargets[seatMenuId] = {target=target, data=data}
+	ContextMenus.toggle(seatMenuId)
+end)
+
+Volia.UI.callback('vehicle-enter-seat', function(data, callback)
+	local selection = menuTargets[seatMenuId]
+	local target = selection and selection.target
+	local seat = type(data) == 'table' and data.seat or nil
+	local networkId = type(data) == 'table' and data.networkId or nil
+	if not ContextMenus.canAct(seatMenuId) or not selection or not validMenuTarget('vehicle', selection)
+		or type(seat) ~= 'number' or seat % 1 ~= 0 or seat < -1 or seat > 15 or networkId ~= selection.data.networkId
+		or not target or not target.entity or not yes(IsVehicleSeatFree(target.entity, seat)) then
+		return callback({ok=false, error='Транспорт або обране місце більше недоступні.'})
+	end
+	local available = false
+	for _, item in ipairs(selection.data.availableSeats or {}) do
+		if type(item) == 'table' and item.seat == seat then available = true; break end
+	end
+	if not available then return callback({ok=false, error='Це місце більше недоступне.'}) end
+	if not Volia.Vehicle.Entry or type(Volia.Vehicle.Entry.requestSeat) ~= 'function' then
+		return callback({ok=false, error='Посадка в транспорт тимчасово недоступна.'})
+	end
+	Volia.Vehicle.Entry.requestSeat(target.entity, seat, callback, true)
 end)
 
 AddEventHandler('volia:ui:interaction-state', function(data)

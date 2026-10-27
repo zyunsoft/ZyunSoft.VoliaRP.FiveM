@@ -1,6 +1,7 @@
 local Runtime = dofile('tests/lua/runtime.lua')
 local runtime = Runtime.new()
 local env = runtime.env
+env.Volia.Cooldowns={try=function() return true end}
 local screens, buckets, changes = {}, {}, {}
 local nativeChannels = {}
 local nextChannelId = 0
@@ -164,6 +165,27 @@ assert(channelForPlayer(1) == nil and nativeChannels[failedChannelId] == nil, 'Ð
 joinFailure = false
 runtime.advance(2000)
 assert(channelForPlayer(1) ~= nil)
+
+-- A new client voice connection must recover cached membership without losing restrictions.
+Voice.setRestriction(2,'moderation:ready',{muted=true,deaf=true})
+local beforeReady = joinCalls
+local channelReady = channelForPlayer(2)
+nativeChannels[channelReady].players[2]=nil
+runtime.emit(env.Volia.Voice.Events.Request,2,{ready=true})
+assert(joinCalls==beforeReady+1 and nativeChannels[channelReady].players[2].muted and nativeChannels[channelReady].players[2].deaf,
+ 'Client readiness restores membership and reapplies all server restrictions')
+runtime.emit(env.Volia.Voice.Events.Request,2)
+assert(joinCalls==beforeReady+1,'A normal snapshot request does not reconnect working voice')
+joinFailure=true
+Voice.resync(2,true)
+joinFailure=false
+runtime.advance(2000)
+assert(joinCalls==beforeReady+2 and Voice.getState(2).connected,'Failed reconnects are retried even if a membership was cached')
+Voice.clearRestriction(2,'moderation:ready')
+buckets[2]=13
+runtime.emit('onPlayerBucketChange',0,2)
+runtime.advance(1)
+assert(channelForPlayer(2)~=channelReady,'Native bucket changes reconcile voice without a replicated state write')
 
 creationFailure = true
 update(1, 'game', 10)

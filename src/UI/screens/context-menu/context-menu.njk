@@ -60,7 +60,13 @@
 				</div>
 				<span class='ui-radial-unavailable' x-show='session.selected && !session.selected.enabled'>Недоступно</span>
 				<div class='ui-radial-controls'>
-					<button type='button' data-ui-focus-outline='none' x-on:click='back()' :aria-label='session.depth > 1 ? "Назад" : "Закрити меню"'>
+					<button
+						type='button'
+						data-ui-focus-outline='none'
+						x-show='session.depth > 1 || session.pageCount > 1'
+						x-on:click='back()'
+						:aria-label='session.depth > 1 ? "Назад" : "Закрити меню"'
+					>
 						<kbd x-text='keyLabel(keys.back)'></kbd>
 						<iconify-icon icon='lucide:arrow-left' aria-hidden='true'></iconify-icon>
 					</button>
@@ -92,6 +98,7 @@
 					<button
 						type='button'
 						data-ui-focus-outline='none'
+						x-show='session.pageCount > 1'
 						x-on:click='page(-1)'
 						:disabled='session.pageNumber <= 1'
 						aria-label='Попередня сторінка'
@@ -112,6 +119,7 @@
 					<button
 						type='button'
 						data-ui-focus-outline='none'
+						x-show='session.pageCount > 1'
 						x-on:click='page(1)'
 						:disabled='session.pageNumber >= session.pageCount'
 						aria-label='Наступна сторінка'
@@ -131,8 +139,10 @@
 			<span>
 				<kbd x-text='keyLabel(keys.activate)'></kbd>
 				Дія
-				<kbd x-text='keyLabel(keys.back)'></kbd>
-				/ ПКМ Назад
+				<span x-show='session.depth > 1'>
+					<kbd x-text='keyLabel(keys.back)'></kbd>
+					/ ПКМ Назад
+				</span>
 			</span>
 			<span x-show='session.favoritesEnabled'>
 				<kbd x-text='keys.favorite'></kbd>

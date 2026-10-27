@@ -41,6 +41,8 @@ e.Volia.Targeting = { getTarget = function() return target end }
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
 r.load('client/core/context-menu/registry.lua')
+r.load('shared/player/vehicle.lua')
+r.load('client/features/vehicle/seats.lua')
 r.load('client/features/context-menu/targets.lua')
 r.load('client/core/ui/key-bindings.lua')
 r.callbacks['ui-ready']({version=e.Volia.UI.Contracts.version,sessionId='targets',screenIds={'game','character-selection','character-creation','photo-studio'}}, function(result) assert(result.ok) end)
@@ -131,7 +133,32 @@ inVehicle, entering = false, true
 tap()
 assert(#messages('ui:context-menu') == 5, 'No target menu during vehicle entry')
 entering = false
+positions[10].x = 5.1
 target.distance = 4
 tap()
 assert(#messages('ui:context-menu') == 5, 'Out-of-range targets are rejected')
 io.write('PASS: target menu short press, native rebind, latched lifetime, separate contexts and invalidation\n')
+
+positions[10].x=4.5;target.distance=2
+local seatsFree=true
+e.GetVehicleModelNumberOfSeats=function() return 4 end
+e.IsVehicleSeatFree=function() return seatsFree end
+local entered=0
+e.Volia.Vehicle.Entry={requestSeat=function(entity,seat,callback) entered=entered+1;callback({ok=true}) end}
+r.emit('volia:context-menu:target:vehicle-seats:open',0,10)
+local seatMenu=messages('ui:context-menu')
+assert(seatMenu[#seatMenu].menuId=='target-vehicle-seats' and #seatMenu[#seatMenu].context.availableSeats==4, 'Seat menu contains all free seats')
+interaction('target-vehicle-seats');target=nil
+local result
+r.callbacks['vehicle-enter-seat']({seat=0,networkId=100},function(v) result=v end)
+assert(result.ok and entered==1, 'A valid selected seat uses the common entry handler')
+positions[10].x=6
+r.callbacks['vehicle-enter-seat']({seat=0,networkId=100},function(v) result=v end)
+assert(not result.ok and entered==1, 'Direct seat callbacks also enforce the central menu distance rule')
+r.advance(1);interaction(nil)
+positions[10].x=4.5;target={providerId='vehicle',entity=10,distance=2};seatsFree=false
+local before=#messages('ui:context-menu')
+r.emit('volia:context-menu:target:vehicle-seats:open',0,10)
+assert(#messages('ui:context-menu')==before and #messages('ui:notification')>0, 'No available seats shows a toast instead of an empty menu')
+assert(not e.Volia.ContextMenus.isTargetInRange(99,3,'entity'), 'Native false represented as zero must reject a missing target')
+print('PASS: seat menu, central action validation, moving target and no-seat toast')

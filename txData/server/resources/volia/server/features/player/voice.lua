@@ -15,7 +15,7 @@ Voice.registerRoute('proximity', {
 })
 
 local function reconcile(player)
-	if GetPlayerName(player) == nil then return end
+	if not player or GetPlayerName(player) == nil then return end
 	local screen = Screens.get(player)
 	Voice.setContext(player, {
 		enabled = screen ~= nil and screen.id == 'game',
@@ -33,4 +33,16 @@ State.onChange('player:selectedCharacterId', reconcileAfterState)
 AddEventHandler('onResourceStart', function(resource)
 	if resource ~= GetCurrentResourceName() then return end
 	for _, player in ipairs(GetPlayers()) do reconcile(tonumber(player)) end
+end)
+
+-- The client confirms gameplay readiness after its network session is available.
+-- An initial channel assignment can precede the client's voice connection.
+RegisterNetEvent(Voice.Events.Request, function(data)
+	local player = source
+	if not Volia.Cooldowns.try('voice:sync', 1000, player) then return end
+	reconcile(player)
+	Voice.resync(player, type(data)=='table' and data.ready==true)
+end)
+AddEventHandler('onPlayerBucketChange', function(player)
+	reconcileAfterState(tonumber(player))
 end)

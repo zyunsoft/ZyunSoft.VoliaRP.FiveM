@@ -379,3 +379,15 @@ test('radial slots, hub and controls fit every viewport while keyboard navigatio
 	}
 	expect(f.errors).toEqual([]);
 });
+
+test('single-page root hides back and page arrows while nested menus keep back', async ({ page }) => {
+	await fixture(page);
+	await open(page);
+	await expect(page.locator('.ui-radial-controls button[aria-label="Закрити меню"]')).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Попередня сторінка', exact: true })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Наступна сторінка', exact: true })).toBeHidden();
+	await action(page, 'Документи').click();
+	await expect(page.locator('.ui-radial-controls button[aria-label="Назад"]')).toBeVisible();
+	await page.locator('.ui-radial-controls button[aria-label="Назад"]').click();
+	await expect(page.locator('.ui-radial-controls button[aria-label="Закрити меню"]')).toBeHidden();
+});

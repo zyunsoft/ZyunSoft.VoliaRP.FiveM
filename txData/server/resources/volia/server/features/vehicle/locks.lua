@@ -31,6 +31,10 @@ function Locks.change(player, data, options, done)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity) then
 		return done({ok=false,error='Транспорт недоступний.'})
 	end
+	local occupied = GetVehiclePedIsIn(ped, false)
+	if occupied ~= 0 and (occupied ~= entity or GetPedInVehicleSeat(entity, -1) ~= ped) then
+		return done({ok=false,error='Керувати замками з салону може лише водій.'})
+	end
 	local a,b=GetEntityCoords(ped),GetEntityCoords(entity)
 	if (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 > 64 then return done({ok=false,error='Транспорт надто далеко.'}) end
 	if busy[entity] then return done({ok=false,error='Попередня дія із замком ще триває.'}) end

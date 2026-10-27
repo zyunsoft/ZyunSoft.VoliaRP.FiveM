@@ -9,6 +9,7 @@ e.Volia.ServiceClient={Server={PlayerConnection={get=function() return connectio
 e.Volia.Vehicle={resolve=function(id) return {entity=id} end,checkPolicy=function() return allowed end,consumeAction=function() return true end,
 	publishAttempt=function(_,_,_,_,success,target) messages[#messages+1]={success=success,target=target} end}
 e.Volia.Cooldowns={try=function() return true end}
+e.GetVehiclePedIsIn=function() return 0 end
 e.GetPlayerPed=function() return 4 end
 e.NetworkGetEntityFromNetworkId=function(id) return id==10 and 20 or 0 end
 e.DoesEntityExist=function() return true end
@@ -47,3 +48,7 @@ lockState=2; e.SetVehicleDoorsLocked=function(_,state) lockState=state end
 e.Volia.Vehicle.Locks.change(1,{networkId=10},{targetLocked=false},function(result) future=result end)
 assert(future.ok and future.allowed and lockState==1, 'Помилка підтвердження не залишає замок зайнятим')
 print('Успішно: замки, серверна політика, синхронізація та TRY')
+
+e.GetVehiclePedIsIn=function() return 20 end
+e.GetPedInVehicleSeat=function() return 99 end
+assert(not toggle().ok, 'Passenger cannot change locks even through a direct request')

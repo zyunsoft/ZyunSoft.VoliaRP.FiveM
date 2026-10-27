@@ -1,64 +1,137 @@
-local Runtime = dofile('tests/lua/runtime.lua')
-local r = Runtime.new()
-local e = r.env
-local target, pressed, allowed, tasks, cleared, captures = 0, false, false, 0, 0, 0
-local playerLock = false
-local taskFails = false
-local cancelled=0
-local aim, blocks, requests=10, 0, 0
-e.Volia.Targeting={getTarget=function() return aim and {providerId='vehicle',entity=aim} or nil end}
-e.Volia.Vehicle={tryAction=function() return true end,Engine={captureEntry=function(vehicle,seat) assert(vehicle==10 and seat==-1); captures=captures+1 end,
-	cancelEntry=function(vehicle) assert(vehicle==10); cancelled=cancelled+1 end}}
-e.Volia.Cooldowns={remaining=function() return 0 end,tryAction=function() return true end,notifyBlocked=function() end}
-e.Volia.UI={
-	isScreenActive=function() return true end,
-	isGameplayInputAvailable=function() return true end,
-	send=function() end,
-	requestServer=function(name,data,callback)
-		requests=requests+1
-		assert(name=='vehicle-enter-request' and data.networkId==9 and data.seat==-1)
-		callback({ok=true,allowed=allowed})
-	end,
-}
-e.PlayerPedId=function() return 1 end
-e.GetVehiclePedIsIn=function() return 0 end
-e.IsEntityDead=function() return false end
-e.DisableControlAction=function(_,control) assert(control==23); blocks=blocks+1 end
-e.IsControlJustPressed=function(_,control)
-	assert(control==23)
-	local result=pressed; pressed=false; return result
+local fixture=dofile('tests/lua/vehicle-entry-fixture.lua')
+do
+ local r,e,s=fixture()
+ s.tap();assert(s.requests==1 and s.request.seat==-1)
+ s.reply({ok=true,allowed=true});r.advance(2);assert(s.tasks==1 and s.shuffleBlocked)
+ s.occupied=10;r.advance(50);s.occupied=0;s.trying=0;r.advance(1001);s.tap()
+ assert(s.requests==2,'Completed entry must release authorization for the next attempt')
 end
-e.GetVehiclePedIsTryingToEnter=function() return target end
-e.GetSeatPedIsTryingToEnter=function() return -1 end
-e.PlayerId=function() return 1 end
-e.GetVehicleDoorsLockedForPlayer=function() return playerLock end
-e.SetVehicleDoorsLockedForPlayer=function(_,_,locked) playerLock=locked end
-e.NetworkGetNetworkIdFromEntity=function() return 9 end
-e.DoesEntityExist=function() return true end
-e.ClearPedTasks=function() target=0; cleared=cleared+1 end
-e.TaskEnterVehicle=function(_, vehicle, _, seat)
-	if taskFails then error('task failed') end
-	assert(vehicle==10 and seat==-1); tasks=tasks+1; target=vehicle
+do
+ local r,e,s=fixture()
+ local opened=0;e.AddEventHandler('volia:context-menu:target:vehicle-seats:open',function(vehicle) assert(vehicle==10);opened=opened+1 end)
+ s.held=true;s.pressed=true;r.advance(451)
+ assert(opened==1 and s.requests==0,'Holding F opens seat selection without starting entry')
 end
-r.load('client/features/vehicle/entry.lua')
-aim=nil; pressed=true; target=0; r.advance(2)
-assert(blocks>0 and requests==0, 'Без наведення стандартна посадка вимкнена')
-pressed=false; aim=11; target=10; pressed=true; r.advance(2)
-assert(requests==0 and cleared==1, 'Інший автомобіль не обирається автоматично')
-cleared=0; aim=10
-pressed=true; target=10; r.advance(2)
-assert(cleared==1 and tasks==1 and captures==1 and playerLock, 'Відмова відтворює спробу відчинити замкнені двері')
-r.advance(4001)
-assert(not playerLock and cleared==2, 'Після анімації тимчасове блокування знімається')
-assert(cancelled>=1, 'Невдала посадка відкидає попередній стан двигуна')
-allowed=true; pressed=true; target=10; r.advance(2)
-assert(cleared==3 and tasks==2 and captures==2, 'Дозвіл запускає стандартне завдання посадки')
-target=0; r.advance(2)
-taskFails=true; allowed=false; pressed=true; target=10; r.advance(2)
-assert(not playerLock, 'Помилка анімації не залишає тимчасове блокування')
-taskFails=false; target=0; r.advance(2)
-allowed=false; pressed=true; target=10; r.advance(2)
-assert(playerLock, 'Відмова тимчасово блокує посадку лише для гравця')
-r.emit('onClientResourceStop', 0, 'volia')
-assert(not playerLock, 'Зупинка ресурсу прибирає тимчасове блокування')
-print('Успішно: перехоплення посадки та стандартне завдання після дозволу')
+do
+ local r,e,s=fixture();s.tap();s.seats[-1]=true;s.reply({ok=true,allowed=true});r.advance(2)
+ assert(s.tasks==0 and s.cancelled>0,'A seat occupied during the server request cannot be entered')
+end
+do
+ local r,e,s=fixture();local result
+ e.Volia.Vehicle.Entry.requestSeat(10,-1,function(v) result=v end,true)
+ s.reply({ok=true,allowed=true});s.seats[-1]=true;r.advance(200)
+ assert(result.ok and s.tasks==0 and s.cancelled>0,'Seat availability is rechecked after menu closing')
+ r.advance(1000);s.seats[-1]=nil;s.tap();assert(s.requests==2,'A cancelled delayed task does not lock future entry')
+end
+do
+ local r,e,s=fixture();s.tap();s.screen=false;r.emit('volia:ui:screen:applied',0,{id='character-selection'})
+ s.screen=true;s.reply({ok=true,allowed=true});r.advance(200)
+ assert(s.tasks==0,'Replies from a previous gameplay screen cannot start entry')
+end
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=false});r.advance(2);assert(s.locked and s.tasks==1)
+ s.x=8;r.advance(2);assert(not s.locked,'Moving away cancels the locked-door task and restores locks')
+end
+do
+ local r,e,s=fixture();s.taskFails=true;s.tap();s.reply({ok=true,allowed=true});r.advance(1001)
+ s.taskFails=false;s.tap();assert(s.requests==2 and s.cancelled>0,'A native task failure cannot retain entry authorization')
+end
+print('PASS: tap/hold entry, cancellation, seat races, stale replies, movement and native task failure')
+
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=true});r.advance(2)
+ s.trying=0;s.getting=true -- GTA can remain in an entry transition without reporting a target.
+ r.advance(5100)
+ assert(s.occupied==10 and s.placements==1 and s.tasks==1 and s.requests==1, 'Stuck entry falls back to seating under the original authorization')
+ assert(s.hardClears==1 and s.cancelled==0, 'The stuck task is cleared while the engine entry snapshot is retained')
+end
+do
+ local r,e,s=fixture();local result
+ e.Volia.Vehicle.Entry.requestSeat(10,1,function(v) result=v end,true)
+ s.reply({ok=true,allowed=true});r.advance(5300)
+ assert(result.ok and s.occupied==10 and s.placementSeat==1,'Fallback uses the chosen passenger seat rather than switching to the driver seat')
+end
+for _,reason in ipairs({'occupied','locked','distant','other-vehicle'}) do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=true});r.advance(2)
+ if reason=='occupied' then s.seats[-1]=true
+ elseif reason=='locked' then s.lockStatus=2
+ elseif reason=='distant' then s.x=9
+ else s.occupied=11 end
+ local beforeClears=s.hardClears or 0
+ r.advance(6500)
+ assert(s.tasks==1 and s.taskFlag==1 and s.occupied~=10,'Fallback must not bypass '..reason)
+ if reason=='other-vehicle' then assert((s.hardClears or 0)==beforeClears,'Cancelling old entry must not clear tasks in a different vehicle') end
+end
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=false});r.advance(6500)
+ assert(s.tasks==1 and s.taskFlag==1 and s.occupied==0 and not s.locked,'Policy denial never permits fallback seating')
+end
+do
+ local r,e,s=fixture();s.warpFails=true;s.tap();s.reply({ok=true,allowed=true});r.advance(6200)
+ assert(s.occupied==0 and s.trying==0 and s.hardClears==2,'Even an unsuccessful fallback cannot retain the stuck native task')
+ s.tap();assert(s.requests==2,'A failed fallback restores the ability to try again')
+end
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=true});r.advance(2);s.occupied=10;s.trying=0;r.advance(6500)
+ assert(s.tasks==1 and not s.hardClears,'Normal successful seating is never interrupted or retried')
+end
+print('PASS: authorized fallback, selected seat, stalled native transition, failure deadline and access/range guards')
+
+for _,seat in ipairs({-1,0,1}) do
+ local r,e,s=fixture();s.upsideDown=true
+ e.Volia.Vehicle.Entry.requestSeat(10,seat,function(v) assert(v.ok) end,true)
+ s.reply({ok=true,allowed=true});r.advance(200)
+ assert(s.occupied==10 and s.placementSeat==seat and s.placements==1 and s.tasks==0, 'An overturned vehicle uses immediate direct placement into the chosen seat')
+ r.advance(6000);assert(s.placements==1 and s.cancelled==0, 'Successful direct placement is not repeated and preserves the engine snapshot')
+end
+do
+ local r,e,s=fixture();s.upsideDown=true;s.tap();s.reply({ok=true,allowed=false});r.advance(6500)
+ assert(not s.placements and s.occupied==0, 'An overturned vehicle cannot bypass a denied entry policy')
+end
+print('PASS: immediate direct placement for overturned vehicles and chosen driver/passenger seats')
+
+for _,kind in ipairs({'motorcycle','bicycle','boat','helicopter','plane'}) do
+ local r,e,s=fixture();s.nonCar=true;s.passengers=1
+ e.Volia.Vehicle.Entry.requestSeat(10,0,function(v) assert(v.ok) end,true)
+ s.reply({ok=true,allowed=true});r.advance(200)
+ assert(s.occupied==10 and s.placementSeat==0 and s.tasks==0, 'Direct passenger entry for '..kind)
+end
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=true});r.advance(2)
+ s.occupied=10;s.getting=true;s.notSeated=true
+ r.advance(5300)
+ assert(s.placements==1 and not s.notSeated and not s.getting,'A vehicle reference during an unfinished entry must not count as completed seating')
+end
+print('PASS: non-car passengers and unfinished GTA entry transitions')
+
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=false});r.advance(1100)
+ assert(s.locked,'The visual locked-door attempt can still be running after the shared cooldown')
+ s.tap()
+ assert(s.requests==2 and not s.locked,'A completed policy refusal must allow a new attempt after cooldown rather than report entry in progress')
+end
+print('PASS: denied entry animation does not block a new authorized request after cooldown')
+
+for _,reason in ipairs({'distant','ped-replaced','ragdoll','other-vehicle'}) do
+ local r,e,s=fixture();local result,completions
+ completions=0
+ e.Volia.Vehicle.Entry.requestSeat(10,-1,function(value) result=value;completions=completions+1 end)
+ local staleReply=s.response
+ if reason=='distant' then s.x=20
+ elseif reason=='ped-replaced' then e.PlayerPedId=function() return 2 end
+ elseif reason=='ragdoll' then e.IsPedRagdoll=function() return true end
+ else s.occupied=11 end
+ r.advance(2)
+ assert(result and not result.ok and completions==1,'Pending entry is cancelled immediately when '..reason)
+ staleReply({ok=true,allowed=true});r.advance(2)
+ assert(s.tasks==0 and completions==1,'A late server reply cannot resume a cancelled entry')
+ r.advance(11000);assert(completions==1,'Cancelled request timers cannot complete callbacks twice')
+end
+do
+ local r,e,s=fixture();local result
+ e.Volia.Vehicle.Entry.requestSeat(10,-1,function(value) result=value end,true)
+ s.reply({ok=true,allowed=true})
+ s.x=20;r.advance(1);s.x=0;r.advance(200)
+ assert(result.ok and s.tasks==0,'A cancelled delayed entry must stay cancelled even if the target returns before the task starts')
+end
+print('PASS: pending entry cancellation, stale replies, single completion and delayed task invalidation')

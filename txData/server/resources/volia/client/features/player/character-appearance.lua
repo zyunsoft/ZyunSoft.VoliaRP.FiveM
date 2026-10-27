@@ -124,6 +124,33 @@ local function getExpectedModel(modelName)
 	return GetHashKey(modelName)
 end
 
+local function isPedCurrent(playerServerId, ped, modelName, generation)
+	return generations[tostring(playerServerId)] == generation and getPed(playerServerId) == ped
+		and DoesEntityExist(ped) and GetEntityModel(ped) == getExpectedModel(modelName)
+end
+
+local function observedValue(value)
+	if type(value) ~= 'table' then return value == nil and nilState or value end
+	local copy = {}
+	for field, item in pairs(value) do copy[field] = item end
+	return copy
+end
+
+-- State callbacks replace this cache. Stable colour checks do not deserialize
+-- the same replicated state bags again for every nearby player every second.
+local function readRemoteOverlay(playerServerId, group)
+	local playerKey = tostring(playerServerId)
+	local values = observedState[playerKey]
+	if not values then values = {}; observedState[playerKey] = values end
+	local key = 'player:character:appearance:' .. group
+	local value = values[key]
+	if value == nil then
+		value = observedValue(State.getPlayer(playerServerId, key))
+		values[key] = value
+	end
+	if value ~= nilState then return value end
+end
+
 local function loadLocalModel(modelName, generation, visualCore)
 	local model = getExpectedModel(modelName)
 	if model == nil or not IsModelInCdimage(model) or not IsModelValid(model) then
@@ -201,6 +228,7 @@ local function applyAll(playerServerId, ped, modelName, visualCore, snapshot, is
 
 	local succeeded = true
 	local function apply(label, callback)
+		if isCurrent ~= nil and not isCurrent() then return end
 		local ok, result = xpcall(callback, debug.traceback)
 		if isCurrent ~= nil and not isCurrent() then
 			return
@@ -347,13 +375,15 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 				failAppearance(playerServerId, 'Не знайдено ped очікуваної моделі.')
 				return
 			end
+			local function isCurrent()
+				return isPedCurrent(playerServerId, ped, modelName, generation)
+			end
+			if not isCurrent() then return end
 			Appearance.captureDefaultHair(modelName, ped)
 			repeat
 				pendingReapply[playerKey] = nil
-				local applied = applyAll(playerServerId, ped, modelName, visualCore, snapshot, function()
-					return generations[playerKey] == generation
-				end)
-				if generations[playerKey] ~= generation then
+				local applied = applyAll(playerServerId, ped, modelName, visualCore, snapshot, isCurrent)
+				if not isCurrent() then
 					return
 				end
 				if not applied then
@@ -478,7 +508,7 @@ local function applyChangedState(playerServerId, kind, group, changedField, appe
 		faceApplyRevisions[playerKey] = (faceApplyRevisions[playerKey] or 0) + 1
 		local faceApplyRevision = faceApplyRevisions[playerKey]
 		Appearance.applyFace(appearanceOverride or State.getPlayer(playerServerId, stateKeys.face), ped, changedField, function()
-			return generations[playerKey] == generation and faceApplyRevisions[playerKey] == faceApplyRevision
+			return isPedCurrent(playerServerId, ped, modelName, generation) and faceApplyRevisions[playerKey] == faceApplyRevision
 		end)
 	elseif kind == 'hair' then
 		Appearance.applyHair(appearanceOverride or State.getPlayer(playerServerId, stateKeys.hair), modelName, ped, changedField)
@@ -736,15 +766,7 @@ local function subscribe(key, handler)
 				end
 			end
 		end
-		if type(value) == 'table' then
-			local copy = {}
-			for field, item in pairs(value) do
-				copy[field] = item
-			end
-			previousByKey[key] = copy
-		else
-			previousByKey[key] = value == nil and nilState or value
-		end
+		previousByKey[key] = observedValue(value)
 		handler(playerServerId, value, changedField)
 	end)
 end
@@ -757,12 +779,12 @@ subscribe(stateKeys.visualCore, function(playerServerId, value)
 		appearancePreviewDrafts = {}
 		appearancePreviewFieldRequests = {}
 	end
-	if type(value) == 'table' and value.change == 'face' then
+	if type(value) == 'table' and value.change == 'face' and appearanceStatus[tostring(playerServerId)] ~= 'loading' then
 		local ped = getPed(playerServerId)
 		local expectedModel = getExpectedModel(value.model)
 		local face = Appearance.faceFromValues(value.face)
 		if ped ~= nil and expectedModel ~= nil and GetEntityModel(ped) == expectedModel and face ~= nil then
-			Appearance.applyFace(face, ped)
+			applyChangedState(playerServerId, 'face', nil, nil, face)
 			return
 		end
 	end
@@ -791,14 +813,40 @@ for _, slot in ipairs(clothingSlots) do
 end
 
 CreateThread(function()
-	while not NetworkIsSessionStarted() or not NetworkIsPlayerActive(PlayerId()) do
-		Wait(50)
-	end
-	for _, playerIndex in ipairs(GetActivePlayers()) do
-		local playerServerId = GetPlayerServerId(playerIndex)
-		if playerIndex ~= PlayerId() and State.getPlayer(playerServerId, stateKeys.model) ~= nil then
-			applyCharacter(playerServerId)
+	local remotePeds = {}
+	while true do
+		if NetworkIsSessionStarted() and NetworkIsPlayerActive(PlayerId()) then
+			local visible = {}
+			for _, playerIndex in ipairs(GetActivePlayers()) do
+				if playerIndex ~= PlayerId() then
+					local id = GetPlayerServerId(playerIndex)
+					local ped = getPed(id)
+					local core = State.getPlayer(id, stateKeys.visualCore)
+					local modelName = type(core)=='table' and core.model or State.getPlayer(id, stateKeys.model)
+					local expected = getExpectedModel(modelName)
+					if ped and DoesEntityExist(ped) and expected and GetEntityModel(ped)==expected then
+						local previous = remotePeds[id]
+						visible[id] = {ped=ped, model=expected}
+						if not previous or previous.ped~=ped or previous.model~=expected then
+							applyCharacter(id)
+						elseif appearanceStatus[tostring(id)]=='ready' then
+							Appearance.reconcileOverlayColors(ped, getGender(modelName), function(group)
+								return readRemoteOverlay(id, group)
+							end)
+						end
+					end
+				end
+			end
+			for id in pairs(remotePeds) do
+				if not visible[id] then
+					local key = tostring(id)
+					generations[key] = (generations[key] or 0) + 1
+					appearanceStatus[key], pendingReapply[key], observedState[key], faceApplyRevisions[key] = nil, nil, nil, nil
+				end
+			end
+			remotePeds = visible
 		end
+		Wait(1000)
 	end
 end)
 

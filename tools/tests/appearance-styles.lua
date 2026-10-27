@@ -47,7 +47,11 @@ end
 SetPedHeadOverlay = function(_, id, style, opacity)
 	overlays[id] = { style, opacity }
 end
-SetPedHeadOverlayColor = function() end
+local overlayColors={}
+SetPedHeadOverlayColor = function(_,id,palette,primary,secondary)
+ assert((palette==1 or palette==2) and type(primary)=='number' and type(secondary)=='number')
+ overlayColors[id]={palette,primary,secondary}
+end
 GetEntityModel = function()
 	return 'mp_f_freemode_01'
 end
@@ -213,3 +217,46 @@ for _, definition in ipairs({
 	end
 end
 print('PASS: unwanted Male_Heist and Female_Heist hairstyles are excluded from runtime catalogs')
+
+for _,data in ipairs({
+ {'beard','appearanceBeardCode','appearanceBeardColorCode','appearanceBeardSecondaryColorCode',1,1},
+ {'eyebrows','appearanceEyebrowsCode','appearanceEyebrowsColorCode','appearanceEyebrowsSecondaryColorCode',2,1},
+ {'makeup','appearanceMakeupCode','appearanceMakeupColorCode','appearanceMakeupSecondaryColorCode',4,1},
+ {'chestHair','appearanceChestHairCode','appearanceChestHairColorCode','appearanceChestHairSecondaryColorCode',10,1},
+}) do
+ assert(appearance.applyOverlay(data[1],{[data[2]]='native:0'},1,1))
+ local c=overlayColors[data[5]];assert(c[1]==data[6] and c[2]==0 and c[3]==0,'Missing colours must replicate with an explicit palette and black indices')
+end
+print('PASS: overlay palettes and explicit primary/secondary defaults')
+
+assert(appearance.applyHair({appearanceHairCode='base'},'mp_f_freemode_01',1))
+assert(colors[1]==0 and colors[2]==0,'Default hair colours must never be nil native arguments')
+
+local colorWrites=0
+SetPedHeadOverlayColor=function(ped,id,palette,primary,secondary)
+ assert(ped==88,'Remote colour repair must act on the observed remote ped')
+ overlayColors[id]={palette,primary,secondary};colorWrites=colorWrites+1
+end
+GetPedHeadOverlayData=function(_,id)
+ local c=overlayColors[id] or {0,55,55}
+ return true,0,c[1],c[2],c[3],1.0
+end
+local remoteBeard={appearanceBeardCode='native:0',appearanceBeardColorCode=0,appearanceBeardSecondaryColorCode=0}
+local function remoteState(group) return group=='beard' and remoteBeard or nil end
+overlayColors[1]={0,55,55}
+appearance.reconcileOverlayColors(88,1,remoteState)
+assert(colorWrites==1 and overlayColors[1][1]==1 and overlayColors[1][2]==0 and overlayColors[1][3]==0,
+ 'A replicated green beard with palette zero must recover the authoritative black colour')
+appearance.reconcileOverlayColors(88,1,remoteState)
+assert(colorWrites==1,'Correct remote colours are not reapplied')
+GetNumHairColors=function() return 64 end
+remoteBeard.appearanceBeardColorCode=7;remoteBeard.appearanceBeardSecondaryColorCode=nil
+appearance.reconcileOverlayColors(88,1,remoteState)
+assert(colorWrites==2 and overlayColors[1][2]==7 and overlayColors[1][3]==7,'Missing secondary remote colour uses the selected primary')
+overlayColors[1]={0,55,55}
+appearance.reconcileOverlayColors(88,2,remoteState)
+assert(colorWrites==2,'Colour repair must not enable a beard on a female model')
+GetPedHeadOverlayData=nil
+appearance.reconcileOverlayColors(88,1,remoteState)
+assert(colorWrites==2,'An unavailable native getter does not force repeated writes')
+print('PASS: remote palette repair, preserved black, primary fallback and no redundant writes')

@@ -19,7 +19,12 @@ Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done)
 	local entity = NetworkGetEntityFromNetworkId(data.networkId)
 	if not character or not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity)
-		or GetVehiclePedIsIn(ped, false) ~= 0 or GetPedInVehicleSeat(entity, data.seat) ~= 0 then
+		or GetVehiclePedIsIn(ped, false) ~= 0 then
+		return done({ok=false, error='Транспорт або місце недоступні.'})
+	end
+	local seatsOk, seatCount = pcall(function() return GetVehicleModelNumberOfSeats(GetEntityModel(entity)) end)
+	if (seatsOk and (type(seatCount) ~= 'number' or seatCount < 1 or data.seat > math.min(15, math.floor(seatCount) - 2)))
+		or GetPedInVehicleSeat(entity, data.seat) ~= 0 then
 		return done({ok=false, error='Транспорт або місце недоступні.'})
 	end
 	local from, to = GetEntityCoords(ped), GetEntityCoords(entity)

@@ -9,6 +9,8 @@ e.Volia.UI = {
 	isGameplayHudVisible = function() return visible end,
 	send = function(message) r.sent[#r.sent + 1] = message end,
 }
+local driver = 7
+e.GetPedInVehicleSeat = function() return driver end
 e.PlayerPedId = function() return 7 end
 e.GetVehiclePedIsIn = function(ped, last) assert(ped == 7 and last == false); detections = detections + 1; return vehicle end
 e.DoesEntityExist = function(entity) return entity == vehicle end
@@ -102,6 +104,10 @@ visible = false; r.advance(50); assert(r.sent[#r.sent].payload.visible == false)
 before = samples; r.advance(1000); assert(samples == before)
 visible, screen = true, 'photo-studio'; r.advance(500); assert(samples == before)
 screen = 'game'; r.advance(500); assert(r.sent[#r.sent].payload.visible)
+
+driver=8;r.advance(250);assert(not r.sent[#r.sent].payload.visible, 'Passengers never see the speedometer')
+driver=7;r.advance(250);assert(r.sent[#r.sent].payload.visible, 'Driver HUD returns after an explicit seat change')
+
 r.emit('onClientResourceStop', 0, 'other'); r.advance(50); assert(r.sent[#r.sent].payload.visible)
 r.emit('onClientResourceStop', 0, 'volia'); before = samples; r.advance(500)
 assert(samples == before and r.sent[#r.sent].payload.visible == false, 'Resource stop завершує цикл')

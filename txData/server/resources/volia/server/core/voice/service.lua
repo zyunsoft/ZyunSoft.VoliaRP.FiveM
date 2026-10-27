@@ -82,7 +82,7 @@ local function retry(player, session)
 	end)
 end
 
-function Voice.refresh(player)
+function Voice.refresh(player, reconnect)
 	local session = sessionFor(player)
 	if not session then return false end
 	if session.retry then ClearTimeout(session.retry.timer); session.retry = nil end
@@ -117,7 +117,7 @@ function Voice.refresh(player)
 	end
 	for id, selection in pairs(desired) do
 		local muted, deaf = effects(session, selection.kind)
-		selection.connected = Registry.join(selection.key, routes[id], player, muted or not selection.transmit, deaf or not selection.receive)
+		selection.connected = Registry.join(selection.key, routes[id], player, muted or not selection.transmit, deaf or not selection.receive, reconnect)
 		session.memberships[id] = selection
 		if not selection.connected then retry(player, session) end
 	end
@@ -196,10 +196,12 @@ function Voice.drop(player)
 	for _, member in pairs(session.memberships) do Registry.leave(member.key, player) end
 end
 
-RegisterNetEvent(Voice.Events.Request, function()
-	local session = sessionFor(source)
-	if session then publish(source, session, true) end
-end)
+function Voice.resync(player, reconnect)
+	local session = sessionFor(player)
+	if not session then return end
+	if reconnect then Voice.refresh(player, true) end
+	publish(player, session, true)
+end
 AddEventHandler('playerDropped', function() Voice.drop(source) end)
 AddEventHandler('onResourceStop', function(resource)
 	if resource ~= GetCurrentResourceName() then return end

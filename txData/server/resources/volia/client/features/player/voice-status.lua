@@ -2,6 +2,7 @@ local Voice = Volia.Voice
 local serverState = { enabled = false, connected = false, canTransmit = false, canReceive = false, muted = false, deaf = false, routes = {} }
 local talking = false
 local lastState
+local readyRequested = false
 
 local function same(first, second)
 	if type(first) ~= type(second) then return false end
@@ -60,10 +61,18 @@ RegisterNetEvent(Voice.Events.Snapshot, function(payload)
 	emit()
 end)
 
-AddEventHandler('volia:ui:ready', function() TriggerServerEvent(Voice.Events.Request) end)
+AddEventHandler('volia:ui:ready', function()
+	if readyRequested then TriggerServerEvent(Voice.Events.Request) end
+end)
+AddEventHandler('volia:ui:screen:applied', function(screen)
+	if not screen or screen.id ~= 'game' then readyRequested=false end
+end)
 CreateThread(function()
-	TriggerServerEvent(Voice.Events.Request)
 	while true do
+		if not readyRequested and Volia.UI.isScreenActive('game') and (NetworkIsSessionStarted()==true or NetworkIsSessionStarted()==1) then
+			readyRequested=true
+			TriggerServerEvent(Voice.Events.Request, {ready=true})
+		end
 		local raw = NetworkIsPlayerTalking(PlayerId())
 		talking = raw == true or raw == 1
 		emit()

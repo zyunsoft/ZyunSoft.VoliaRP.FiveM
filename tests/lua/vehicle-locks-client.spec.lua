@@ -33,3 +33,11 @@ assert(sounds[2]=='REMOTE_CONTROL_OPEN', 'Підтверджене відмик�
 request(); entity=11; callback({ok=true,allowed=true,locked=true})
 assert(#sounds==2, 'Видалений або замінений транспорт не озвучується')
 print('PASS: lock and unlock sounds, failures, duplicates and stale vehicle')
+
+e.GetVehiclePedIsIn=function() return 10 end
+e.GetPedInVehicleSeat=function() return 2 end
+local disabled=0
+e.DisableControlAction=function() disabled=disabled+1 end
+callback=nil; pressed=true;r.advance(150)
+local before=disabled;r.advance(10)
+assert(disabled-before==10 and callback==nil, 'Passenger lock control is blocked every frame and never sends a request')

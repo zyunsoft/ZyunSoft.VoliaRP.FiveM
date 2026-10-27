@@ -10,7 +10,12 @@ CreateThread(function()
 		if Volia.UI.isScreenActive('game') and Volia.UI.isGameplayInputAvailable() then
 			local ped = PlayerPedId()
 			local vehicle = GetVehiclePedIsIn(ped, false)
-			if vehicle == 0 then
+			local passenger = false
+			if vehicle ~= 0 and GetPedInVehicleSeat(vehicle, -1) ~= ped then
+				-- Замками з салону керує лише водій.
+				DisableControlAction(0, control, true)
+				vehicle, passenger = 0, true
+			elseif vehicle == 0 then
 				local target = Volia.Targeting.getTarget()
 				vehicle = target and target.providerId == 'vehicle' and target.entity or 0
 			end
@@ -44,7 +49,7 @@ CreateThread(function()
 					end
 				end
 				Wait(0)
-			else Wait(100) end
+			else Wait(passenger and 0 or 100) end
 		else Wait(250) end
 	end
 end)

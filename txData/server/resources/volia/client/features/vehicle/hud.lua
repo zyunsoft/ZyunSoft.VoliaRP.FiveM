@@ -31,8 +31,10 @@ end)
 CreateThread(function()
 	while not stopped do
 		local active = Volia.UI.isScreenActive('game') and Volia.UI.isGameplayHudVisible()
-		local vehicle = active and GetVehiclePedIsIn(PlayerPedId(), false) or 0
-		if vehicle ~= 0 and DoesEntityExist(vehicle) then
+		local ped = PlayerPedId()
+		local vehicle = active and GetVehiclePedIsIn(ped, false) or 0
+		local isDriver = vehicle ~= 0 and GetPedInVehicleSeat(vehicle, -1) == ped
+		if isDriver and DoesEntityExist(vehicle) then
 			local sample, now = Hud.sample(vehicle), GetGameTimer()
 			if vehicle ~= lastVehicle or smoothed == nil then
 				smoothed, shownSpeed = sample.speed, math.floor(sample.speed + 0.5)

@@ -31,7 +31,7 @@ function Registry.leave(key, player)
 	return true
 end
 
-function Registry.join(key, definition, player, muted, deaf)
+function Registry.join(key, definition, player, muted, deaf, reconnect)
 	local channel = channels[key]
 	if not channel then
 		local ok, id = invoke('створення каналу', CreateVoiceChannel, definition.mode, definition.distance or 0)
@@ -43,7 +43,8 @@ function Registry.join(key, definition, player, muted, deaf)
 		channels[key] = channel
 	end
 	local member = channel.players[player]
-	if not member then
+	if not member or reconnect == true or member.reconnect == true then
+		if member then member.reconnect = true end
 		if not invoke('підключення учасника', AddPlayerToVoiceChannel, channel.id, player) then
 			Registry.cleanup()
 			return false

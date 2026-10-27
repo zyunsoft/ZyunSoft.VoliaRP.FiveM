@@ -13,6 +13,10 @@ Volia.Vehicle.Controls = {
 Volia.Vehicle.engineHoldMilliseconds = 1000
 Volia.Vehicle.actionCooldownMilliseconds = 1000
 Volia.Vehicle.actionCooldownKey = 'vehicle:actions'
+Volia.Vehicle.entryPathTimeoutMilliseconds = 5000
+Volia.Vehicle.entryFallbackTimeoutMilliseconds = 1000
+Volia.Vehicle.seatMenuHoldMilliseconds = 450
+Volia.Vehicle.entryControl = 23 -- Стандартна GTA дія входу в транспорт (F).
 
 -- One activation per uninterrupted press; callers reset on context change.
 local Hold = {}
@@ -33,3 +37,11 @@ function Hold.update(state, pressed, now)
 	if progress >= 1 and not state.fired then state.fired = true; return true, progress end
 	return false, progress
 end
+
+-- Two middle parameters are undocumented engine thresholds; keep them explicit.
+Volia.Vehicle.Windscreen = {
+	minimumSpeed = 25.0 / 3.6,
+	secondaryThreshold = 25.0 / 3.6,
+	modifier = 17.0,
+	minimumDamage = 100.0,
+}

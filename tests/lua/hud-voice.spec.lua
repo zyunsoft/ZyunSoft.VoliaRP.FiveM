@@ -1,6 +1,7 @@
 local Runtime = dofile('tests/lua/runtime.lua')
 local runtime = Runtime.new()
 local env = runtime.env
+env.NetworkIsSessionStarted=function() return true end
 local voiceIsActive = false
 env.Volia.World = {
 	Weather = { StateKey = 'weather' },
@@ -12,6 +13,7 @@ env.Volia.World = {
 	},
 }
 env.Volia.UI = {
+ isScreenActive=function() return true end,
 	send = function(message)
 		runtime.sent[#runtime.sent + 1] = message
 	end,
@@ -104,3 +106,20 @@ env.TriggerEvent('volia:map:radar-layout', layout)
 assert(runtime.sent[#runtime.sent].payload.radarLayout.visible, 'Повернення радара показує його компоненти')
 
 print('Успішно: стан мікрофона та центральна геометрія радара передаються до HUD')
+
+local function readyRequests()
+ local count=0
+ for _,message in ipairs(runtime.sent) do
+  if message.event==env.Volia.Voice.Events.Request and message.args[1] and message.args[1].ready then count=count+1 end
+ end
+ return count
+end
+assert(readyRequests()==1,'A gameplay session only sends one readiness handshake')
+runtime.emit('volia:ui:screen:applied',0,{id='character-selection'})
+env.Volia.UI.isScreenActive=function() return false end
+runtime.advance(300)
+local before=readyRequests()
+env.Volia.UI.isScreenActive=function() return true end
+runtime.advance(300)
+assert(readyRequests()==before+1,'Returning to gameplay requests a fresh voice connection')
+print('PASS: voice readiness and screen lifecycle')

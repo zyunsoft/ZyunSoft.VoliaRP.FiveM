@@ -123,6 +123,7 @@ client_scripts({
 	'client/features/vehicle/seatbelt.lua',
 	'client/features/vehicle/impact.lua',
 	'client/features/vehicle/engine.lua',
+	'client/features/vehicle/seats.lua',
 	'client/features/vehicle/entry.lua',
 	'client/features/vehicle/locks.lua',
 	'client/features/vehicle/hud-state.lua',

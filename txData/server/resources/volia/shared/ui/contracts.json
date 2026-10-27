@@ -60,6 +60,7 @@
 		"ui-ready",
 		"ui-interaction-state",
 		"context-menu-validate",
+		"vehicle-enter-seat",
 		"ui-screen-displayed",
 		"ui-screen-error",
 		"air-alert-settings-request",
