@@ -28,12 +28,17 @@ assert(previous:load('set', 'walk', function() return true end))
 local replacement = animations.acquire(1, 'replacement')
 assert(not previous:isActive() and replacement:isActive() and stopped==2 and removals.walk==1)
 local calls=0
+local idleCalls=0
+e.SetPedCanPlayAmbientIdles = function(_, block, remove)
+	assert(block and remove); idleCalls=idleCalls+1
+end
 e.SetPedCanPlayAmbientAnims = function() calls=calls+1 end
 e.SetPedCanPlayAmbientBaseAnims = function() end
 previous:blockAmbient(); previous:setMovement('walk','strafe'); previous:clearMovement(); previous:stopAnimation()
-assert(calls==0, 'A stale owner cannot mutate the replacement animation')
+assert(calls==0 and idleCalls==0, 'A stale owner cannot mutate the replacement animation')
 replacement:blockAmbient(); replacement:blockAmbient()
 assert(calls==1, 'Ambient policy is applied once per active owner, not every frame')
+assert(idleCalls==2, 'Frame-scoped idle suppression is renewed on every update')
 assert(not replacement:load('dict','cancelled',function() return false end) and not requests.cancelled)
 assert(not replacement:play('missing','idle'), 'Playback requires a loaded owned asset')
 loaded=false

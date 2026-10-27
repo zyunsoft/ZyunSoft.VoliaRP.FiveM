@@ -74,7 +74,11 @@ function Scope:load(kind, name, alive)
 	return false
 end
 function Scope:blockAmbient()
-	if not self:isActive() or self.ambientBlocked then return end
+	if not self:isActive() then return end
+	-- Idle tasks can override a held pose without replacing its movement clipset.
+	-- This native only blocks the current frame; persistent ambient flags are separate.
+	SetPedCanPlayAmbientIdles(self.ped, true, true)
+	if self.ambientBlocked then return end
 	self.ambientBlocked = true
 	SetPedCanPlayAmbientAnims(self.ped, false)
 	SetPedCanPlayAmbientBaseAnims(self.ped, false)

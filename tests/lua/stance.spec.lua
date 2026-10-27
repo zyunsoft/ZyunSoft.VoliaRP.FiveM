@@ -30,6 +30,10 @@ local function fixture()
 	e.SetPedMaxMoveBlendRatio = function(_, value) s.maximum=value end
 	e.SetPedCanPlayAmbientAnims = function(_, value) s.ambient=value end
 	e.SetPedCanPlayAmbientBaseAnims = function(_, value) s.ambientBase=value end
+	e.SetPedCanPlayAmbientIdles = function(_, block, remove)
+		assert(block and remove)
+		s.idleBlockedAt=r.now; s.idlePlaying=false
+	end
 	e.IsEntityPlayingAnim = function() return s.animationPlaying ~= false end
 	e.DisableControlAction = function(_, control) s.disabled[control]=true end
 	e.DisablePlayerFiring = function() s.firingDisabled=true end
@@ -217,6 +221,20 @@ do
 end
 
 -- These regressions test pose retention, not just the logical stance flag.
+do
+	local r,_,s=fixture()
+	s.tap()
+	local applications=s.clipApplications
+	r.advance(30000)
+	assert(s.idleBlockedAt==r.now and s.stance.get()=='crouched', 'Idle suppression remains active after prolonged crouching')
+	s.idlePlaying=true; r.advance(1)
+	assert(not s.idlePlaying and s.clipApplications==applications, 'An idle overlay is stopped without restarting the crouch clipset')
+	s.gameplay=false; r.advance(100)
+	assert(s.idleBlockedAt==r.now, 'UI focus does not allow standing idles to replace crouch')
+	s.stance.reset(); local lastBlocked=s.idleBlockedAt
+	r.advance(100)
+	assert(s.idleBlockedAt==lastBlocked and not s.stance.isActive(), 'Releasing the stance stops frame-scoped idle suppression')
+end
 do
 	local r,e,s=fixture()
 	s.tap()
