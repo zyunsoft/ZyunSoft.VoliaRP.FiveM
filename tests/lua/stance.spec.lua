@@ -29,6 +29,8 @@ local function fixture()
 	e.SetPedMinMoveBlendRatio = function(_, value) s.minimum=value end
 	e.SetPedMaxMoveBlendRatio = function(_, value) s.maximum=value end
 	e.SetPedCanPlayAmbientAnims = function(_, value) s.ambient=value end
+	e.SetPedCanPlayAmbientBaseAnims = function(_, value) s.ambientBase=value end
+	e.IsEntityPlayingAnim = function() return s.animationPlaying ~= false end
 	e.DisableControlAction = function(_, control) s.disabled[control]=true end
 	e.DisablePlayerFiring = function() s.firingDisabled=true end
 	e.RequestAnimSet = function(name) s.assets[name]='requested' end
@@ -38,7 +40,8 @@ local function fixture()
 	e.RemoveAnimDict = e.RemoveAnimSet
 	e.SetPedMoveRateOverride = function(_, rate) s.rate=rate end
 	e.SetEntityAnimSpeed = function(_, dictionary, name, rate) s.animationRate=rate end
-	e.SetPedStealthMovement = function(_, value) assert(value==false) end
+	e.GetPedStealthMovement = function() return s.stealth or false end
+	e.SetPedStealthMovement = function(_, value) s.stealth=value; s.stealthChanges=(s.stealthChanges or 0)+1 end
 	e.SetPedMovementClipset = function(ped, name, blend) s.clipPed=ped; s.clip=name; s.clipBlend=blend; s.clipApplications=(s.clipApplications or 0)+1 end
 	e.SetPedStrafeClipset = function(_, name) s.strafe=name end
 	e.ResetPedMovementClipset = function(ped) s.resets[#s.resets+1]=ped; s.clip=nil end
@@ -128,6 +131,19 @@ do
 	assert(s.assets.move_crawl=='removed')
 end
 do
+	local r,_,s=fixture()
+	assert(s.stance.set('prone')); r.advance(110)
+	assert(s.animations[#s.animations].idle, 'Prone idle starts after entering')
+	local count=#s.animations
+	s.animationPlaying=false; r.advance(260)
+	assert(#s.animations==count+1 and s.animations[#s.animations].idle, 'Interrupted prone idle is restored')
+	r.advance(100); assert(#s.animations==count+1, 'Recovery does not restart the animation on every frame')
+	s.animationPlaying=true; r.advance(300)
+	assert(#s.animations==count+1, 'A running pose is not restarted')
+	s.stance.reset()
+	assert(s.ambient and s.ambientBase, 'Releasing the pose restores both ambient policies')
+end
+do
 	local r,e,s=fixture()
 	s.stand(); assert(s.points==1, 'Standing preserves the existing pointing action')
 	s.press(); r.advance(200); s.stand(); r.advance(500); s.release()
@@ -207,7 +223,7 @@ do
 	local applications=s.clipApplications; r.advance(100)
 	assert(s.clipApplications==applications, 'Maintaining a pose does not restart the movement blend each frame')
 	s.clip=nil; s.actionMode=true; r.advance(1)
-	assert(s.clip=='move_ped_crouched' and not s.actionMode and s.ambient==false, 'Idle/action mode cannot silently replace crouch')
+	assert(s.clip=='move_ped_crouched' and not s.actionMode and s.ambient==false and s.ambientBase==false, 'Idle/action mode cannot silently replace crouch')
 	s.gameplay=false; r.emit('volia:ui:interaction-state',0); r.advance(1)
 	assert(s.stance.get()=='crouched' and s.clip and s.minimum==0, 'Opening UI retains crouch without moving')
 	s.paused=true; r.advance(1); assert(s.clip and s.stance.isActive(), 'Pause does not stand the character up')
@@ -220,7 +236,7 @@ do
 	s.stance.set('crouched'); r.advance(110)
 	assert(s.clip and s.stoppedAnimation.name=='front', 'Returning to crouch finishes the rise through knees before applying its gait')
 	s.stand(); r.advance(110)
-	assert(s.ambient==true and s.minimum==0 and s.maximum==3 and s.rate==1, 'Cleanup restores normal locomotion and idle animation policy')
+	assert(s.ambient==true and s.ambientBase==true and s.minimum==0 and s.maximum==3 and s.rate==1, 'Cleanup restores normal locomotion and idle animation policy')
 end
 do
 	local r,e,s=fixture()
@@ -347,9 +363,14 @@ end
 do
 	local r,e,s=fixture()
 	s.crouchPress(); r.advance(300); s.crouchRelease(); r.advance(400)
-	assert(not s.stance.isActive(), 'A short stealth press never crouches')
+	assert(not s.stance.isActive() and s.stealth, 'A short press enables native stealth without crouching')
+	s.crouchPress(); r.advance(100); s.crouchRelease(); r.advance(1)
+	assert(not s.stealth, 'Another short press disables native stealth')
 	s.crouchPress(); r.advance(600); s.crouchRelease(); r.advance(1)
-	assert(s.stance.get()=='crouched' and s.clip, 'Holding the native stealth action crouches')
+	assert(s.stance.get()=='crouched' and s.clip and not s.stealth, 'Holding the native stealth action crouches without toggling stealth')
+	local changes=s.stealthChanges
+	s.crouchPress(); r.advance(100); s.crouchRelease(); r.advance(1)
+	assert(s.stance.get()=='crouched' and s.stealthChanges==changes, 'Short presses do not disrupt an active stance')
 	s.press(); r.advance(600); s.release(); r.advance(1)
 	assert(s.stance.get()=='prone', 'Holding Alt changes from crouching to prone')
 	s.stance.reset()
@@ -359,7 +380,7 @@ do
 	s.crouchPress(); r.advance(250); s.gameplay=false
 	r.emit('volia:ui:interaction-state',0)
 	s.gameplay=true; r.advance(400); s.crouchRelease()
-	assert(not s.stance.isActive(), 'Focus loss cancels a held native stealth action')
+	assert(not s.stance.isActive() and not s.stealth and not s.stealthChanges, 'Focus loss cancels the gesture without toggling stealth')
 	s.crouchPress(); r.advance(250); s.press(); r.advance(350)
 	assert(s.stance.get()=='crouched', 'Independent hold gestures preserve their own timing')
 	r.advance(250); assert(s.stance.get()=='prone', 'Alt remains usable while holding the stealth action')

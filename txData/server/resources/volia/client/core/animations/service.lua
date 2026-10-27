@@ -21,7 +21,10 @@ function Scope:release()
 	if yes(DoesEntityExist(self.ped)) then
 		self:stopAnimation()
 		self:clearMovement()
-		if self.ambientBlocked then SetPedCanPlayAmbientAnims(self.ped, true) end
+		if self.ambientBlocked then
+			SetPedCanPlayAmbientAnims(self.ped, true)
+			SetPedCanPlayAmbientBaseAnims(self.ped, true)
+		end
 	end
 	owners[self.ped] = nil
 	for key, asset in pairs(self.assets) do
@@ -74,6 +77,7 @@ function Scope:blockAmbient()
 	if not self:isActive() or self.ambientBlocked then return end
 	self.ambientBlocked = true
 	SetPedCanPlayAmbientAnims(self.ped, false)
+	SetPedCanPlayAmbientBaseAnims(self.ped, false)
 end
 function Scope:setMovement(movement, strafe, blendIn, recoveryBlend)
 	if not self:isActive() then return end
@@ -127,6 +131,17 @@ function Scope:getAnimationProgress()
 	if not self:isActive() or not self.animation then return nil end
 	return GetEntityAnimCurrentTime(self.ped, self.animation.dictionary, self.animation.name)
 end
+-- Held poses can be replaced by GTA tasks without changing our logical state.
+-- Allow a newly started animation to blend in before checking, and rate-limit recovery.
+function Scope:maintainAnimation()
+	if not self:isActive() or not self.animation then return end
+	local animation = self.animation
+	if (GetGameTimer() - animation.startedAt) % 4294967296 < 250 then return end
+	if not yes(IsEntityPlayingAnim(self.ped, animation.dictionary, animation.name, 3)) then
+		animation.startedAt = GetGameTimer()
+		self:play(animation.dictionary, animation.name, animation.phase, animation.options)
+	end
+end
 function Scope:setPlaybackRate(rate)
 	if not self:isActive() or not self.animation then return end
 	assert(type(rate) == 'number' and rate > 0.0 and rate <= 3.0, 'Invalid animation playback rate')
@@ -140,7 +155,7 @@ function Scope:play(dictionary, name, phase, options)
 	if options.duration then duration = math.min(duration, options.duration) end
 	local taskDuration = options.duration and duration or -1
 	local blendIn, blendOut = options.blendIn or 3.0, options.blendOut or 3.0
-	self.animation = {dictionary=dictionary, name=name}
+	self.animation = {dictionary=dictionary, name=name, phase=phase, options=options, startedAt=GetGameTimer()}
 	if phase ~= nil then
 		local position = GetEntityCoords(self.ped)
 		TaskPlayAnimAdvanced(self.ped, dictionary, name, position.x, position.y, position.z,

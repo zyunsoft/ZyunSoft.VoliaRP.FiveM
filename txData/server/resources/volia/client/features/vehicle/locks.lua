@@ -2,6 +2,9 @@ local pending = false
 local generation = 0
 local control = Volia.Vehicle.Controls.cinematicSlowmo
 local function yes(value) return value == true or value == 1 end
+local function playLockSound(vehicle, locked)
+	PlaySoundFromEntity(-1, locked and 'REMOTE_CONTROL_CLOSE' or 'REMOTE_CONTROL_OPEN', vehicle, 'PI_MENU_SOUNDS', true, 0)
+end
 CreateThread(function()
 	while true do
 		if Volia.UI.isScreenActive('game') and Volia.UI.isGameplayInputAvailable() then
@@ -26,11 +29,14 @@ CreateThread(function()
 							end
 						end)
 						Volia.UI.requestServer('vehicle-locks-toggle', {networkId=networkId}, function(result)
-							if version ~= generation then return end
+							if version ~= generation or not pending then return end
 							ClearTimeout(timeout); pending = false
 							if type(result)=='table' and result.cooldown then Volia.Cooldowns.notifyBlocked(); return end
 							if type(result) ~= 'table' or not result.ok then
 								Volia.UI.send({type='ui:notification',payload={type='error',title='Транспорт',message=type(result)=='table' and result.error or 'Не вдалося змінити замки.'}})
+							elseif result.allowed == true and type(result.locked) == 'boolean' and DoesEntityExist(vehicle)
+								and NetworkGetNetworkIdFromEntity(vehicle) == networkId then
+								playLockSound(vehicle, result.locked)
 							end
 						end)
 					end

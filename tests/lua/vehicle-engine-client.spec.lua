@@ -6,7 +6,9 @@ local vehicle, candidate = 10, 0
 local previousContext = false
 local hasControl = true
 local inputAvailable, defer, responseCallback = true, false, nil
-local operations, disabled, keep, controlRequests, changes = {}, {}, 0, 0, 0
+local delayStart, deferConfirmation, confirmationCallback = false, false, nil
+local denyStart = false
+local operations, disabled, keep, controlRequests, changes, engineCalls, sounds = {}, {}, 0, 0, 0, {}, {}
 e.Volia.UI = {
 	isScreenActive=function() return true end,
 	isGameplayInputAvailable=function() return inputAvailable end,
@@ -14,7 +16,8 @@ e.Volia.UI = {
 	requestServer=function(name,data,callback)
 		operations[#operations+1]={name=name,data=data}
 		if name=='vehicle-engine-request' and defer then responseCallback=callback
-		elseif name=='vehicle-engine-request' then callback({ok=true,allowed=true,token='token'}) else callback({ok=true}) end
+		elseif name=='vehicle-engine-request' then callback({ok=true,allowed=not denyStart,token='token'})
+		elseif deferConfirmation then confirmationCallback=callback else callback({ok=true}) end
 	end,
 }
 e.PlayerPedId=function() return 1 end
@@ -27,7 +30,20 @@ e.NetworkRequestControlOfEntity=function() controlRequests=controlRequests+1 end
 e.NetworkGetNetworkIdFromEntity=function() return 99 end
 e.GetVehiclePedIsTryingToEnter=function() return candidate end
 e.GetSeatPedIsTryingToEnter=function() return -1 end
-e.SetVehicleEngineOn=function(_,value,_,disableAutoStart) assert(disableAutoStart); changes=changes+1; engine=value end
+e.RequestScriptAudioBank=function(name) assert(name=='BARRY3C_IGNITION_FAIL'); return true end
+e.ReleaseNamedScriptAudioBank=function() end
+local nextSoundId=0
+e.GetSoundId=function() nextSoundId=nextSoundId+1; return nextSoundId end
+e.StopSound=function() end
+e.ReleaseSoundId=function() end
+e.PlaySoundFromEntity=function(id, name, entity, soundset, networked)
+	sounds[#sounds+1]={id=id,name=name,entity=entity,soundset=soundset,networked=networked}
+end
+e.SetVehicleEngineOn=function(_,value,instant,disableAutoStart)
+	assert(disableAutoStart); changes=changes+1
+	if not (value and not instant and delayStart) then engine=value end
+	engineCalls[#engineCalls+1]={running=value, instant=instant}
+end
 e.SetVehicleKeepEngineOnWhenAbandoned=function(_, value) if value then keep=keep+1 end end
 e.DisableControlAction=function(_,control) disabled[control]=(disabled[control] or 0)+1 end
 e.IsControlPressed=function(_,control) return control==51 and context end
@@ -47,11 +63,16 @@ r.advance(5)
 assert(keep==1 and disabled[85] and disabled[86], 'У водія вимкнене радіоколесо і сигнал при непрацюючому двигуні')
 context=true; r.advance(5)
 assert(engine and #operations==2 and operations[1].data.running==true, 'Коротке натискання запускає двигун')
+assert(#sounds==1 and sounds[1].id>0 and sounds[1].name=='IGNITION_FAIL' and sounds[1].entity==vehicle and sounds[1].soundset=='BARRY_03_SOUNDSET' and not sounds[1].networked,
+	'Кожна спроба запуску супроводжується звуком від автомобіля')
+assert(engineCalls[#engineCalls].running and not engineCalls[#engineCalls].instant, 'Запуск використовує штатну послідовність транспорту')
 local hornBefore=disabled[86]; r.advance(100)
 assert(disabled[86]>hornBefore and #operations==2, 'Сигнал заблокований до відпускання, дія не повторюється')
 context=false; r.advance(1000)
 radio=true; r.advance(500); radio=false; r.advance(10); assert(engine)
 radio=true; r.advance(1005); assert(not engine and #operations==4 and operations[3].data.running==false)
+assert(not engineCalls[#engineCalls].running and engineCalls[#engineCalls].instant, 'Вимкнення двигуна залишається негайним')
+assert(#sounds==1, 'Вимкнення не відтворює звук спроби запуску')
 r.advance(100); assert(#operations==4, 'Утримування радіо не повторює дію')
 local throttleBlocks=disabled[71] or 0
 engine=true; r.advance(5)
@@ -83,4 +104,25 @@ context=false; driver=false; vehicle=0; r.advance(100)
 local oldRequests, oldChanges=controlRequests, changes
 r.advance(300)
 assert(controlRequests==oldRequests and changes==oldChanges, 'Після виходу водія ресурс не перехоплює керування та не змінює двигун')
+-- Starting before entry configuration completes could otherwise be undone by the entry snapshot.
+vehicle=10; driver=true; hasControl=false; engine=false; r.advance(100)
+local beforeRequests=#operations
+context=true; r.advance(5)
+assert(#operations==beforeRequests, 'Запуск очікує завершення налаштування транспорту')
+context=false; hasControl=true; r.advance(1100)
+delayStart=true; deferConfirmation=true; context=true; r.advance(5)
+assert(confirmationCallback and not engine, 'Сервер підтверджує відкладений запуск')
+confirmationCallback({ok=false, error='Не вдалося підтвердити стан двигуна.'})
+confirmationCallback=nil; context=false; engine=true; r.advance(5)
+assert(not engine, 'Після невдалого підтвердження двигун не заводиться самовільно')
+r.advance(1100); context=true; r.advance(5)
+assert(confirmationCallback and not engine, 'Повторний запуск очікує відповіді')
+context=false; r.advance(12010); engine=true; r.advance(5)
+assert(not engine, 'Захист від самовільного запуску відновлюється після тайм-ауту')
+deferConfirmation=false; delayStart=false; denyStart=true; r.advance(1100)
+local previousSounds=#sounds
+context=true; r.advance(5)
+assert(not engine and #sounds==previousSounds+1, 'Заборонена спроба також відтворює звук, не запускаючи двигун')
+r.advance(500)
+assert(#sounds==previousSounds+1, 'Утримання кнопки не повторює звук')
 print('Успішно: утримування, запуск, вимкнення, сигнал і радіоколесо')

@@ -106,6 +106,7 @@ local function updateProne(current)
 			if not play(current, crawlDictionary, 'onfront_fwd', 1.0, crawlPlayback) then return end
 			current.phase = 'idle'
 		end
+		current.scope:maintainAnimation()
 	elseif current.phase ~= direction or elapsed >= current.animationDuration then
 		if not play(current, crawlDictionary, direction, nil, crawlPlayback) then return end
 		current.phase = direction
@@ -258,7 +259,16 @@ end
 AddEventHandler('volia:player:stance:pressed', function() beginGesture('prone', 'prone') end)
 AddEventHandler('volia:player:stance:released', function() gestures.prone = nil end)
 AddEventHandler('volia:player:stance:crouch:pressed', function() beginGesture('crouch', 'crouched') end)
-AddEventHandler('volia:player:stance:crouch:released', function() gestures.crouch = nil end)
+AddEventHandler('volia:player:stance:crouch:released', function()
+	local gesture = gestures.crouch
+	gestures.crouch = nil
+	if not gesture or gesture.consumed or session
+		or (GetGameTimer() - gesture.startedAt) % 4294967296 >= holdMilliseconds
+		or not available(gesture.ped, true) then return end
+	-- The native control is held by the input router so the hold can be distinguished.
+	-- Restore its normal toggle only for a short, uninterrupted press while standing.
+	SetPedStealthMovement(gesture.ped, not yes(GetPedStealthMovement(gesture.ped)), 'DEFAULT_ACTION')
+end)
 AddEventHandler('volia:player:stance:stand-or-point', function()
 	if session then
 		gestures = {}

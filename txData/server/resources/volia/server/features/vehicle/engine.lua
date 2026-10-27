@@ -93,7 +93,8 @@ Requests.register('vehicle-engine-confirm', function(player, data, done)
 			else Vehicle.publishCompleted(player, 'stopEngine', character, vehicle) end
 			return done({ok=true})
 		end
-		if (GetGameTimer()-started) % 4294967296 >= 2000 then return done({ok=false, error='Не вдалося підтвердити стан двигуна.'}) end
+		local timeout = grant.running and 5000 or 2000
+		if (GetGameTimer()-started) % 4294967296 >= timeout then return done({ok=false, error='Не вдалося підтвердити стан двигуна.'}) end
 		SetTimeout(100, check)
 	end
 	check()

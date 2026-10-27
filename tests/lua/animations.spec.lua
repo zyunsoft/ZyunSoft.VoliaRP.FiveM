@@ -29,6 +29,7 @@ local replacement = animations.acquire(1, 'replacement')
 assert(not previous:isActive() and replacement:isActive() and stopped==2 and removals.walk==1)
 local calls=0
 e.SetPedCanPlayAmbientAnims = function() calls=calls+1 end
+e.SetPedCanPlayAmbientBaseAnims = function() end
 previous:blockAmbient(); previous:setMovement('walk','strafe'); previous:clearMovement(); previous:stopAnimation()
 assert(calls==0, 'A stale owner cannot mutate the replacement animation')
 replacement:blockAmbient(); replacement:blockAmbient()

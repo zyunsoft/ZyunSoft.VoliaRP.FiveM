@@ -15,13 +15,12 @@ local generic = {'в автомобіль', 'автомобіля', 'автом�
 function Vehicle.formatAction(action, gender, vehicleClass, targetLocked)
 	local name = names[vehicleClass] or generic
 	local female = tonumber(gender) == 2
-	local tried = female and 'спробувала' or 'спробував'
-	if action == 'enter' then return tried .. ' сісти ' .. name[1] .. '.' end
-	if action == 'startEngine' then return tried .. ' завести двигун ' .. name[2] .. '.' end
+	if action == 'enter' then return 'сісти ' .. name[1] .. '.' end
+	if action == 'startEngine' then return 'завести двигун ' .. name[2] .. '.' end
 	if action == 'stopEngine' then return (female and 'заглушила' or 'заглушив') .. ' двигун ' .. name[2] .. '.' end
 	if action == 'seatbeltOn' then return (female and 'пристебнула' or 'пристебнув') .. ' пасок безпеки.' end
 	if action == 'seatbeltOff' then return (female and 'відстебнула' or 'відстебнув') .. ' пасок безпеки.' end
-	if action == 'toggleLocks' then return tried .. (targetLocked and ' замкнути ' or ' відімкнути ') .. name[3] .. '.' end
+	if action == 'toggleLocks' then return (targetLocked and 'замкнути ' or 'відімкнути ') .. name[3] .. '.' end
 	return nil
 end
 

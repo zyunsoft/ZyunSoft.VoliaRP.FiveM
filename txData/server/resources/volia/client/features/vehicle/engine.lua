@@ -8,6 +8,9 @@ local entryCapturedAt
 local configured, entrySnapshot = false, nil
 local desiredOff = false
 local ownershipStarted, lastOwnershipRequest
+local ignitionBank = 'BARRY3C_IGNITION_FAIL'
+local audioReady, audioLoading, audioRequested, audioStopped, audioWarned = false, false, false, false, false
+local ignitionSounds = {}
 
 local function yes(value) return value == true or value == 1 end
 local function notify(message)
@@ -27,6 +30,62 @@ local function isDriver(ped, vehicle)
 	return vehicle ~= 0 and DoesEntityExist(vehicle) and GetVehiclePedIsIn(ped, false) == vehicle
 		and GetPedInVehicleSeat(vehicle, -1) == ped
 end
+local function loadIgnitionBank()
+	if audioReady or audioLoading or audioStopped then return end
+	audioLoading = true
+	CreateThread(function()
+		local started = GetGameTimer()
+		while not audioStopped and (GetGameTimer()-started) % 4294967296 < 1500 do
+			audioRequested = true
+			if yes(RequestScriptAudioBank(ignitionBank, false)) then
+				audioReady, audioWarned = true, false
+				break
+			end
+			Wait(50)
+		end
+		audioLoading = false
+		if not audioReady and not audioStopped and not audioWarned then
+			audioWarned = true
+			Volia.Logger.warn('Не вдалося завантажити аудіобанк запуску двигуна.')
+		end
+	end)
+end
+local function playIgnitionAttempt(ped, vehicle)
+	local version = generation
+	loadIgnitionBank()
+	CreateThread(function()
+		local started = GetGameTimer()
+		while not audioReady and not audioStopped and (GetGameTimer()-started) % 4294967296 < 1500 do
+			loadIgnitionBank()
+			Wait(50)
+		end
+		if audioReady and not audioStopped and version == generation and PlayerPedId() == ped and isDriver(ped, vehicle) then
+			local soundId = GetSoundId()
+			if not soundId or soundId < 0 then
+				Volia.Logger.warn('Не вдалося отримати звуковий канал запуску двигуна.')
+				return
+			end
+			ignitionSounds[soundId] = true
+			PlaySoundFromEntity(soundId, 'IGNITION_FAIL', vehicle, 'BARRY_03_SOUNDSET', false, 0)
+			SetTimeout(1500, function()
+				if not ignitionSounds[soundId] then return end
+				StopSound(soundId)
+				ReleaseSoundId(soundId)
+				ignitionSounds[soundId] = nil
+			end)
+		end
+	end)
+end
+AddEventHandler('onClientResourceStop', function(resource)
+	if resource ~= GetCurrentResourceName() then return end
+	audioStopped = true
+	for soundId in pairs(ignitionSounds) do
+		StopSound(soundId)
+		ReleaseSoundId(soundId)
+		ignitionSounds[soundId] = nil
+	end
+	if audioRequested then ReleaseNamedScriptAudioBank(ignitionBank) end
+end)
 local function reset()
 	generation = generation + 1
 	pending, hornLatch = false, false
@@ -35,19 +94,30 @@ end
 local function attempt(ped, vehicle, target)
 	if pending then return end
 	if not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds) then return end
+	if target then
+		playIgnitionAttempt(ped, vehicle)
+	end
 	local networkId = NetworkGetNetworkIdFromEntity(vehicle)
 	if not networkId or networkId == 0 then return notify('Транспорт недоступний для синхронізації.') end
 	pending = true
 	local version = generation
+	local startIssued = false
 	local timeout
-	local function valid() return version == generation and PlayerPedId() == ped and isDriver(ped, vehicle)
-		and NetworkGetNetworkIdFromEntity(vehicle) == networkId and Volia.UI.isGameplayInputAvailable() end
+	local function sameDriver() return version == generation and PlayerPedId() == ped and isDriver(ped, vehicle)
+		and NetworkGetNetworkIdFromEntity(vehicle) == networkId end
+	local function valid() return sameDriver() and Volia.UI.isGameplayInputAvailable() end
+	local function restoreOffIfNeeded()
+		if startIssued and sameDriver() and not running(vehicle) then desiredOff = true end
+	end
 	local function cancel()
 		ClearTimeout(timeout)
 		if version == generation then pending = false end
 	end
-	timeout = SetTimeout(10000, function()
-		if version == generation and pending then pending = false; generation = generation + 1; notify('Сервер не підтвердив дію з двигуном.') end
+	timeout = SetTimeout(12000, function()
+		if version == generation and pending then
+			restoreOffIfNeeded()
+			pending = false; generation = generation + 1; notify('Сервер не підтвердив дію з двигуном.')
+		end
 	end)
 	Volia.UI.requestServer('vehicle-engine-request', {networkId=networkId, running=target}, function(result)
 		if not valid() then cancel(); return end
@@ -67,13 +137,16 @@ local function attempt(ped, vehicle, target)
 			if not yes(NetworkHasControlOfEntity(vehicle)) then
 				ClearTimeout(timeout); pending = false; notify('Не вдалося отримати керування транспортом.'); return
 			end
-			SetVehicleEngineOn(vehicle, target, true, true)
+			-- Let GTA perform the model's normal start sequence; stopping remains immediate.
+			SetVehicleEngineOn(vehicle, target, not target, true)
+			startIssued = target
 			desiredOff = not target
 			if target then hornLatch = true end
 			Volia.UI.requestServer('vehicle-engine-confirm', {token=result.token}, function(confirmation)
 				if version ~= generation then return end
 				ClearTimeout(timeout); pending = false
 				if type(confirmation) ~= 'table' or not confirmation.ok then
+					restoreOffIfNeeded()
 					notify(type(confirmation)=='table' and confirmation.error or 'Не вдалося підтвердити стан двигуна.')
 				end
 			end)
@@ -101,6 +174,7 @@ CreateThread(function()
 		else
 			if current ~= vehicle or currentPed ~= ped then
 				current, currentPed = vehicle, ped; reset()
+				loadIgnitionBank()
 				configured, entrySnapshot = false, nil
 				ownershipStarted, lastOwnershipRequest = GetGameTimer(), nil
 				if entryVehicle == vehicle then entrySnapshot = entryEngine end
@@ -138,8 +212,10 @@ CreateThread(function()
 				if hornLatch and not contextPressed and not yes(IsDisabledControlPressed(0, controls.horn)) then hornLatch = false end
 				local start = yes(IsControlJustPressed(0, controls.context)) or yes(IsDisabledControlJustPressed(0, controls.context))
 				local stop = Vehicle.Hold.update(stopHold, radioPressed, GetGameTimer())
-				if not pending and not engineOn and start then attempt(ped, vehicle, true) end
-				if not pending and engineOn and stop then attempt(ped, vehicle, false) end
+				if not pending and ((not engineOn and start) or (engineOn and stop)) then
+					if configured then attempt(ped, vehicle, not engineOn)
+					else notify('Зачекайте, поки транспорт буде готовий до керування.') end
+				end
 			else
 				Vehicle.Hold.reset(stopHold)
 			end

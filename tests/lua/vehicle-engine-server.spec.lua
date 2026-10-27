@@ -86,4 +86,16 @@ engine=true; r.advance(100)
 assert(customConfirm().ok and #reports==1 and reports[1].success and reports[1].running,
 	'Майбутня механіка отримує результат лише після підтвердження двигуна')
 assert(#attempts==2 and #completed==1, 'Власна механіка керує своїм повідомленням')
+engine=false; allowed=true
+assert(request('vehicle-engine-request',{networkId=10,running=true},'request:slow')().allowed)
+local slowStart=request('vehicle-engine-confirm',{token='request:slow'})
+r.advance(3000)
+assert(slowStart()==nil and #attempts==2, 'Штатному запуску надано час без завчасного повідомлення')
+engine=true; r.advance(100)
+assert(slowStart().ok and #attempts==3 and attempts[3], 'Повільний запуск підтверджується лише після зміни стану')
+engine=false
+assert(request('vehicle-engine-request',{networkId=10,running=true},'request:failed-start')().allowed)
+local failedStart=request('vehicle-engine-confirm',{token='request:failed-start'})
+r.advance(5100)
+assert(not failedStart().ok and #attempts==3, 'Непідтверджений запуск не оголошується успішним')
 print('Успішно: серверні перевірки водія, політики та підтвердження двигуна')
