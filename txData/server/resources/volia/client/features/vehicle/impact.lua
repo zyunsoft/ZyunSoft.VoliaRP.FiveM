@@ -5,8 +5,8 @@ local previous, lastSample, lastCollisionAt, pendingDeceleration
 local pendingImpact
 local sampleWindow = 250
 local collisionWindow = 100
-local minimumSpeed = 13.9 -- 50 km/h
-local minimumLoss = 8.0
+local minimumSpeed = 35.0 / 3.6 -- 35 km/h
+local minimumLoss = 5.0 -- 18 km/h
 local function yes(value) return value == true or value == 1 end
 
 local function eject(ped, vehicle, velocity, exit)
