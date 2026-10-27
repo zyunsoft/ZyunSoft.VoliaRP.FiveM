@@ -41,7 +41,15 @@ function Hud.status(vehicle)
 	local status = Hud.placeholders()
 	local running = GetIsVehicleEngineRunning(vehicle)
 	local indicators = GetVehicleIndicatorLights(vehicle)
+	local belt = Volia.Vehicle and Volia.Vehicle.Seatbelt and Volia.Vehicle.Seatbelt.state(PlayerPedId(), vehicle)
+	if Volia.Vehicle and Volia.Vehicle.Seatbelt then
+		status.seatbelt = belt == true
+		status.seatbeltSupported = belt ~= nil
+	else
+		status.seatbeltSupported = true
+	end
 	status.engine = running == true or running == 1
+	if type(GetVehicleDoorLockStatus) == 'function' then status.locks = GetVehicleDoorLockStatus(vehicle) >= 2 end
 	status.turnLeft = indicators == 1 or indicators == 3
 	status.turnRight = indicators == 2 or indicators == 3
 	return status

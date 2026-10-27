@@ -52,9 +52,11 @@ function htmlTemplatePlugin(templateRoot: string, isProductionBuild: boolean): P
 			return `export default ${JSON.stringify(template)};`;
 		},
 		handleHotUpdate({ file, server }) {
-			return [...templateDependencies.entries()]
+			const templates = [...templateDependencies.entries()]
 				.filter(([, dependencies]) => dependencies.has(file))
 				.flatMap(([id]) => server.moduleGraph.getModuleById(id) ?? []);
+			// Let Vite update TypeScript and CSS normally when no template depends on this file.
+			if (templates.length) return templates;
 		},
 	};
 }

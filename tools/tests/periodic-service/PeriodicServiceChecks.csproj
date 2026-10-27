@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Presentation/BackgroundServices/PeriodicBackgroundService.cs" Link="PeriodicBackgroundService.cs" />
+  </ItemGroup>
+</Project>

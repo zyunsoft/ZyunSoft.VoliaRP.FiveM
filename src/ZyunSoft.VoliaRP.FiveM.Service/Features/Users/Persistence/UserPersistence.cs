@@ -103,6 +103,9 @@ internal sealed class UserPersistence(
 				true),
 			updated_at = @UpdatedAt
 		WHERE inventory_id = @UserId
+			AND (CAST(@ExpectedValueJson AS text) IS NULL
+				OR COALESCE(settings -> @SettingName, 'null'::jsonb) = CAST(@ExpectedValueJson AS jsonb)
+				OR COALESCE(settings -> @SettingName, 'null'::jsonb) = CAST(@ValueJson AS jsonb))
 		RETURNING settings::text;
 		""";
 
@@ -209,6 +212,7 @@ internal sealed class UserPersistence(
 		SettingName settingName,
 		string valueJson,
 		DateTimeOffset now,
+		string? expectedValueJson = null,
 		CancellationToken cancellationToken = default)
 	{
 		if (userId == Guid.Empty)
@@ -226,6 +230,7 @@ internal sealed class UserPersistence(
 				UserId = userId,
 				SettingName = settingName.Value,
 				ValueJson = valueJson,
+				ExpectedValueJson = expectedValueJson,
 				UpdatedAt = now
 			},
 			cancellationToken);

@@ -49,7 +49,18 @@ for (const binding of contracts.keyBindings) {
 	assert.equal(typeof binding.key, 'string');
 	assert(binding.overlay !== undefined || typeof binding.event === 'string', `Missing action for ${binding.command}`);
 	if (binding.control !== undefined) assert(Number.isInteger(binding.control));
+	if (binding.trigger !== undefined) assert(['pressed', 'released'].includes(binding.trigger));
+	if (binding.onFoot !== undefined) {
+		assert.equal(typeof binding.onFoot, 'boolean');
+		assert(Number.isInteger(binding.control));
+	}
 	if (binding.blockedControl !== undefined) assert(Number.isInteger(binding.blockedControl));
+	if (binding.releaseEvent !== undefined) {
+		assert.equal(typeof binding.releaseEvent, 'string');
+		assert(binding.control !== undefined || typeof binding.command === 'string');
+		if (binding.control !== undefined) assert.equal(binding.trigger, 'pressed');
+		assert.equal(binding.overlay, undefined);
+	}
 }
 console.log('PASS: screen contracts, callback coverage, transport boundaries and binding ownership');
 const overlays = new Set();

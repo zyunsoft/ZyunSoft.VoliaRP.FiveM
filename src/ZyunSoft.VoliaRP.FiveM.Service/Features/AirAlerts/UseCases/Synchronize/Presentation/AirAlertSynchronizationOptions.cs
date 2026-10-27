@@ -5,5 +5,5 @@ internal sealed class AirAlertSynchronizationOptions
 {
 	internal const string SectionName = "Service:AirAlerts:Synchronization";
 
-	public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
+	public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(4);
 }

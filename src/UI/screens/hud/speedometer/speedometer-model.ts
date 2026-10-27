@@ -5,7 +5,7 @@ export interface VehicleHudState {
 	previousGear: string | null;
 	nextGear: string | null;
 	fuel: { current: number; capacity: number } | null;
-	status: Record<'engine' | 'seatbelt' | 'locks' | 'fuel' | 'turnLeft' | 'turnRight', boolean>;
+	status: Record<'engine' | 'seatbelt' | 'seatbeltSupported' | 'locks' | 'fuel' | 'turnLeft' | 'turnRight', boolean>;
 }
 export type GearShiftDirection = 'up' | 'down' | 'none';
 
@@ -30,7 +30,7 @@ export const emptyVehicleHud = (): VehicleHudState => ({
 	previousGear: null,
 	nextGear: null,
 	fuel: null,
-	status: { engine: false, seatbelt: false, locks: false, fuel: false, turnLeft: false, turnRight: false },
+	status: { engine: false, seatbelt: false, seatbeltSupported: true, locks: false, fuel: false, turnLeft: false, turnRight: false },
 });
 
 /** Wire-модель уже містить км/год та централізовано визначену передачу. */
@@ -57,6 +57,7 @@ export function vehicleHudState(value: unknown): VehicleHudState {
 		status: {
 			engine: candidate.status?.engine === true,
 			seatbelt: candidate.status?.seatbelt === true,
+			seatbeltSupported: candidate.status?.seatbeltSupported !== false,
 			locks: candidate.status?.locks === true,
 			fuel: candidate.status?.fuel === true,
 			turnLeft: candidate.status?.turnLeft === true,

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Data/AirAlertLocation.cs" Link="AirAlertLocation.cs" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Data/Extensions/AirAlertLocationExtensions.cs" Link="AirAlertLocationExtensions.cs" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Persistence/Providers/IAirAlertProvider.cs" Link="IAirAlertProvider.cs" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Persistence/Providers/AirAlertProviderException.cs" Link="AirAlertProviderException.cs" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Persistence/Providers/Ubilling/UbillingAirAlertProvider.cs" Link="UbillingAirAlertProvider.cs" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Persistence/Providers/Ubilling/Extensions/JsonElementExtensions.cs" Link="JsonElementExtensions.cs" />
+    <Compile Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/Features/AirAlerts/Persistence/Providers/Ubilling/Klimenko/KlimenkoClient.cs" Link="KlimenkoClient.cs" />
+  </ItemGroup>
+</Project>

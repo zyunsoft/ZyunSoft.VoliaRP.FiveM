@@ -104,6 +104,7 @@
 			<div
 				class='ui-speedometer-indicator'
 				data-vehicle-indicator='{{ id }}'
+				{% if id == 'seatbelt' %}x-show='vehicle.status.seatbeltSupported'{% endif %}
 				:data-active='vehicle.status.{{ id }} ? "true" : "false"'
 				:aria-label='"{{ label }}: " + (vehicle.status.{{ id }} ? "увімкнено" : "вимкнено")'
 				title='{{ label }}'

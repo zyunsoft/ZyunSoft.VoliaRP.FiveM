@@ -1,0 +1,82 @@
+local Runtime = dofile('tests/lua/runtime.lua')
+local r = Runtime.new()
+local e = r.env
+local ped, vehicle, class, active = 1, 10, 0, true
+local exitBlocks = 0
+local exitPressed, lastWarning = false, nil
+local flyFlags = {[1]=false, [2]=true}
+e.Volia.Vehicle = {tryAction=function() return true end}
+e.Volia.Cooldowns = {tryAction=function() return true end, try=function(key)
+	if key ~= 'vehicle:seatbelt:exit-warning' then return true end
+	if lastWarning and r.now-lastWarning < 3000 then return false end
+	lastWarning=r.now; return true
+end}
+e.Volia.UI = {}
+e.Volia.UI.isScreenActive = function() return active end
+e.Volia.UI.isGameplayInputAvailable = function() return active end
+e.Volia.UI.send = function(message) r.sent[#r.sent+1] = message end
+e.Volia.UI.requestServer = function(name, data, callback)
+	assert(name == 'vehicle-seatbelt-toggle')
+	callback({ok=true,fastened=not data.fastened})
+end
+e.PlayerPedId = function() return ped end
+e.GetVehiclePedIsIn = function() return vehicle end
+e.DoesEntityExist = function(entity) return entity == vehicle or entity == 1 or entity == 2 end
+e.IsEntityDead = function() return false end
+e.GetVehicleClass = function() return class end
+e.NetworkGetNetworkIdFromEntity = function(entity) return entity*10 end
+e.GetPedConfigFlag = function(p, flag) assert(flag == 32); return flyFlags[p] end
+e.SetPedConfigFlag = function(p, flag, value) assert(flag == 32); flyFlags[p] = value end
+e.DisableControlAction = function(group, control, disabled)
+	assert(group == 0 and control == 75 and disabled)
+	exitBlocks = exitBlocks + 1
+end
+e.IsDisabledControlJustPressed = function(_, control)
+	assert(control == 75)
+	local result=exitPressed; exitPressed=false; return result
+end
+r.load('client/features/vehicle/seatbelt.lua')
+local seatbelt = e.Volia.Vehicle.Seatbelt
+r.emit('volia:ui:screen:applied', 0, { id = 'game' })
+assert(seatbelt.state(ped, vehicle) == false)
+assert(flyFlags[1] == true, 'Без паска увімкнено стандартний виліт через скло')
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+assert(seatbelt.state(ped, vehicle) == true)
+assert(flyFlags[1] == false, 'Пристебнутий пасок вимикає стандартний виліт')
+r.advance(100)
+assert(exitBlocks > 1, 'Вихід блокується в кожному кадрі, коли ремінь пристебнутий')
+exitPressed=true; r.advance(1)
+assert(#r.sent==1 and r.sent[1].payload.type=='warning', 'Спроба вийти показує тост')
+exitPressed=true; r.advance(1)
+assert(#r.sent==1, 'Повторні спроби не створюють потік тостів')
+r.advance(3000); exitPressed=true; r.advance(1)
+assert(#r.sent==2, 'Після затримки сповіщення доступне знову')
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+r.advance(2)
+assert(flyFlags[1] == true, 'Після відстібання стандартний виліт знову доступний')
+local blocksAfterUnbuckle = exitBlocks
+r.advance(100)
+assert(exitBlocks == blocksAfterUnbuckle, 'Після відстібання вихід знову доступний')
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+r.emit('volia:ui:screen:applied', 0, { id = 'game' })
+assert(seatbelt.state(ped, vehicle) == true, 'Оновлення поточного екрана не змінює ремінь')
+r.emit('volia:ui:screen:applied', 0, { id = 'character-selection' })
+r.emit('volia:ui:screen:applied', 0, { id = 'game' })
+assert(seatbelt.state(ped, vehicle) == false, 'Зміна екрана скидає стан')
+vehicle = 11; r.advance(1)
+assert(seatbelt.state(ped, vehicle) == false, 'Інший транспорт має початковий стан')
+ped = 2; assert(seatbelt.state(ped, vehicle) == false)
+assert(flyFlags[1] == false, 'Початковий прапорець попереднього персонажа відновлено')
+vehicle, class = 12, 8
+assert(seatbelt.state(ped, vehicle) == nil, 'Мотоцикл не підтримує ремінь')
+assert(flyFlags[2] == true, 'Для мотоцикла повернено початковий прапорець')
+r.emit('volia:vehicle:seatbelt:toggle', 0)
+assert(seatbelt.state(ped, vehicle) == nil)
+vehicle = 0; r.advance(1)
+vehicle, class = 11, 0; r.advance(300)
+assert(seatbelt.state(ped, vehicle) == false, 'Повторна посадка скидає стан')
+active = false; r.advance(1)
+assert(seatbelt.state(ped, vehicle) == false)
+r.emit('onClientResourceStop', 0, 'volia')
+assert(flyFlags[2] == true, 'Зупинка ресурсу відновлює початковий прапорець')
+print('Успішно: стан ременя, перемикання, типи транспорту та скидання')

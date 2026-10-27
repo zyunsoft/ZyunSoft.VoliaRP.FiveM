@@ -229,6 +229,25 @@
 							</div>
 						</header>
 
+						<section class='mb-6 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[640px]:p-4'>
+							<div class='flex flex-wrap items-center gap-4'>
+								<iconify-icon class='text-volia' icon='lucide:shield-check' width='28' height='28' aria-hidden='true'></iconify-icon>
+								<div class='min-w-0 flex-1'>
+									<h3 class='m-0 text-xl font-extrabold'>Двофакторна автентифікація</h3>
+									<p
+										class='mb-0 mt-1 text-base text-white/70'
+										x-text='!$store.twoFactor.loaded ? "Завантаження…" : $store.twoFactor.pending ? "Збереження триває…" : !$store.twoFactor.available ? "Сервіс тимчасово недоступний" : $store.twoFactor.enabled ? "Увімкнено" : "Вимкнено"'
+									></p>
+								</div>
+								<button
+									class='rounded-lg border border-volia/40 bg-volia/10 px-4 py-2 font-bold text-volia disabled:opacity-50'
+									type='button'
+									:disabled='!$store.twoFactor.loaded || !$store.twoFactor.available || $store.twoFactor.busy || $store.twoFactor.pending'
+									x-on:click='$store.twoFactor.enabled ? $store.twoFactor.disable() : $store.twoFactor.setup()'
+									x-text='$store.twoFactor.enabled ? "Вимкнути" : "Увімкнути"'
+								></button>
+							</div>
+						</section>
 						<section
 							class='mt-0 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[1200px]:mt-8 max-[640px]:mt-6 max-[640px]:p-4'
 						>

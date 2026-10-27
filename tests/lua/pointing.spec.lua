@@ -35,6 +35,9 @@ e.GetGameplayCamRelativeHeading = function() return heading end
 e.GetFollowPedCamViewMode = function() return camera end
 e.SetTaskMoveNetworkSignalFloat = function(_, name, value) signals[name] = value end
 e.SetTaskMoveNetworkSignalBool = e.SetTaskMoveNetworkSignalFloat
+e.IsPedHuman = function() return true end
+for _, name in ipairs({'IsPedClimbing','IsEntityInWater','IsPedInMeleeCombat','IsPedGettingIntoAVehicle'}) do e[name] = function() return false end end
+r.load('client/core/animations/service.lua')
 r.load('client/features/player/pointing.lua')
 local function toggle() r.emit('volia:player:pointing:toggle', 0); r.advance(1) end
 toggle()
@@ -93,6 +96,15 @@ r.advance(1)
 assert(starts == beforeConflict and taskActive, 'A task started during dictionary loading retains ownership')
 taskActive = false
 flag = true
+toggle()
+local stanceActive = true
+e.Volia.Player.Stance = {isActive=function() return stanceActive end}
+r.emit('volia:player:stance:changed', 0, 'prone')
+assert(not taskActive and flag, 'A stance transition releases pointing through its shared lifecycle event')
+local startsBeforeStance = starts
+toggle()
+assert(starts == startsBeforeStance, 'Pointing cannot start while a locomotion stance owns the ped')
+stanceActive = false
 toggle()
 r.emit('onClientResourceStop', 0, 'other')
 assert(taskActive)

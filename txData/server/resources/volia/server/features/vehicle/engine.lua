@@ -1,0 +1,101 @@
+local Vehicle = Volia.Vehicle
+local Requests = Volia.UI.Requests
+local Connection = Volia.ServiceClient.Server.PlayerConnection
+local State = Volia.Player.State
+local grants = {}
+local Engine = {}
+Vehicle.Engine = Engine
+local function engineState(entity)
+	local value = GetIsVehicleEngineRunning(entity)
+	if value == true or value == 1 then return true end
+	if value == false or value == 0 then return false end
+	return nil
+end
+
+local function characterFor(player)
+	local connection = Connection.get(player)
+	local screen = Volia.UI.Screens.get(player)
+	if not connection or not screen or screen.id ~= 'game' then return nil end
+	local id = State.getSelectedCharacterId(player)
+	for _, character in ipairs(connection.characters or {}) do
+		if character.id == id and tonumber(character.status) == 2 then return character end
+	end
+end
+
+local function resolveDriver(player, networkId)
+	if type(networkId) ~= 'number' or networkId < 1 or networkId % 1 ~= 0 then return nil end
+	local ped = GetPlayerPed(player)
+	local entity = NetworkGetEntityFromNetworkId(networkId)
+	if not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity)
+		or GetVehiclePedIsIn(ped, false) ~= entity or GetPedInVehicleSeat(entity, -1) ~= ped then return nil end
+	return Vehicle.resolve(entity)
+end
+
+-- Server-only extension point: a feature may provide an authorization policy and
+-- its own result reporting. The client-facing handler never accepts options.
+function Engine.request(player, data, metadata, options, done)
+	options = options or {}
+	if type(done) ~= 'function' then return end
+	if type(metadata) ~= 'table' or type(metadata.id) ~= 'string' or #metadata.id < 1 or #metadata.id > 96
+		or type(options) ~= 'table' or (options.authorize ~= nil and type(options.authorize) ~= 'function')
+		or (options.report ~= nil and type(options.report) ~= 'function')
+		or (options.context ~= nil and type(options.context) ~= 'table') then
+		return done({ok=false, error='Некоректні параметри двигуна.'})
+	end
+	local character = characterFor(player)
+	local vehicle = type(data) == 'table' and resolveDriver(player, data.networkId) or nil
+	if not character or not vehicle or type(data.running) ~= 'boolean' then return done({ok=false, error='Транспорт або водій недоступний.'}) end
+	local current = engineState(vehicle.entity)
+	if current == nil then return done({ok=false, error='Не вдалося перевірити стан двигуна.'}) end
+	if current == data.running then return done({ok=false, error='Стан двигуна вже змінився.'}) end
+	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds, player) then return done({ok=true, allowed=false, cooldown=true}) end
+	local context = {}
+	for key,value in pairs(options.context or {}) do context[key] = value end
+	context.running, context.currentRunning = data.running, current
+	local allowed = true
+	if options.authorize then
+		local ok, decision = pcall(options.authorize, character, vehicle, context)
+		if not ok then return done({ok=false,error='Не вдалося перевірити доступ до двигуна.'}) end
+		allowed = decision == true
+	elseif data.running then allowed = Vehicle.checkPolicy('startEngine', character, vehicle, context) end
+	if not allowed then
+		if options.report then pcall(options.report, false, character, vehicle, data.running)
+		elseif data.running then Vehicle.publishAttempt(player, 'startEngine', character, vehicle, false) end
+		return done({ok=true, allowed=false})
+	end
+	grants[player] = {token=metadata.id, characterId=character.id, connection=Connection.get(player), vehicle=vehicle.entity, networkId=data.networkId,
+		running=data.running, issued=GetGameTimer(), report=options.report}
+	done({ok=true, allowed=true, token=metadata.id})
+end
+
+Requests.register('vehicle-engine-request', function(player, data, done, metadata)
+	Engine.request(player, data, metadata, nil, done)
+end)
+
+Requests.register('vehicle-engine-confirm', function(player, data, done)
+	local grant = grants[player]
+	if type(data) ~= 'table' or not grant or data.token ~= grant.token then return done({ok=false, error='Спроба запуску застаріла.'}) end
+	grants[player] = nil
+	local started = GetGameTimer()
+	local function check()
+		local character = characterFor(player)
+		local vehicle = resolveDriver(player, grant.networkId)
+		if not character or character.id ~= grant.characterId or Connection.get(player) ~= grant.connection or not vehicle or vehicle.entity ~= grant.vehicle
+			or (GetGameTimer()-grant.issued) % 4294967296 > 10000 then
+			return done({ok=false, error='Контекст транспорту змінився.'})
+		end
+		local current = engineState(vehicle.entity)
+		if current == nil then return done({ok=false, error='Не вдалося перевірити стан двигуна.'}) end
+		if current == grant.running then
+			if grant.report then pcall(grant.report, true, character, vehicle, grant.running)
+			elseif grant.running then Vehicle.publishAttempt(player, 'startEngine', character, vehicle, true)
+			else Vehicle.publishCompleted(player, 'stopEngine', character, vehicle) end
+			return done({ok=true})
+		end
+		if (GetGameTimer()-started) % 4294967296 >= 2000 then return done({ok=false, error='Не вдалося підтвердити стан двигуна.'}) end
+		SetTimeout(100, check)
+	end
+	check()
+end)
+AddEventHandler('playerDropped', function() grants[source] = nil end)

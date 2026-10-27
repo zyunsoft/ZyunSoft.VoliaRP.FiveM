@@ -51,6 +51,8 @@ replies['server.weather.current']({ weatherType = 'RAIN' }, nil)
 assert(r.env.GlobalState[weather.StateKey] == current, 'An old startup reply must not replace an event')
 replies['server.weather.forecast'](nil, nil)
 r.advance(5000)
+assert(calls['server.weather.forecast'] == 2, 'Повторні помилки збільшують паузу')
+r.advance(5000)
 assert(calls['server.weather.current'] == 2 and calls['server.weather.forecast'] == 3)
 local forecast =
 	{ days = { { date = '2026-10-22', weatherType = 'CLEAR', minimumTemperatureCelsius = 5, maximumTemperatureCelsius = 10 } } }

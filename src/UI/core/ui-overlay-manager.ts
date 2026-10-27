@@ -15,6 +15,7 @@ export interface UiOverlayDefinition {
 	template?: string;
 	presentation: UiOverlayPresentation;
 	exclusive?: boolean;
+	allowOverExclusive?: boolean;
 	focus?: boolean;
 	hideRadar?: boolean;
 	hudVisibility: UiHudVisibility;
@@ -76,7 +77,12 @@ export class UiOverlayManager {
 		}
 
 		if (definition.screens !== undefined && (this.activeScreen === null || !definition.screens.includes(this.activeScreen))) return null;
-		if (!definition.exclusive && this.overlays.some((overlay) => this.definitions.get(overlay.definitionId)?.exclusive)) return null;
+		if (
+			!definition.exclusive &&
+			!definition.allowOverExclusive &&
+			this.overlays.some((overlay) => this.definitions.get(overlay.definitionId)?.exclusive)
+		)
+			return null;
 		const existing = this.overlays.find((overlay) => overlay.definitionId === definitionId);
 		if (existing !== undefined) return existing.instanceId;
 		if (definition.exclusive) this.overlays.length = 0;

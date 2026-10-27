@@ -91,12 +91,13 @@ export class UiHudLayout {
 		const panel = this.host.querySelector<HTMLElement>('[data-hud-region="top-center"]');
 		const panelHeight = panel?.offsetHeight || 56;
 		const available = Math.max(0, (bounds.left - w / 2 - gap) * 2);
-		const stacked = available < 180;
-		const compassWidth = stacked ? Math.min(420, w - edge * 2) : Math.min(420, available);
+		const compassWidth = Math.min(600, w - Math.max(edge * 2, 64));
+		const stacked = available < compassWidth;
 		const compassTop = stacked ? bounds.bottom + gap : bounds.top;
 		this.set('--ui-compass-width', compassWidth);
 		this.set('--ui-compass-top', compassTop);
 		const topBottom = Math.max(bounds.bottom, compassTop + panelHeight);
+		this.set('--ui-top-hud-bottom', topBottom);
 		const radar = this.hud.snapshot().radarLayout;
 		const radarTop = this.host.querySelector<HTMLElement>('[data-hud-region="radar-top"]');
 		const rail = this.host.querySelector<HTMLElement>('[data-hud-region="radar-right"]');
@@ -122,14 +123,14 @@ export class UiHudLayout {
 		// За великої мапи чат використовує вільну праву область, а не перекриває мапу.
 		if (radar && (radar.visible || restoringRadar) && bottom - y < formHeight + gap + 64) {
 			const rightStart = Math.max(occupiedTop?.right ?? 0, occupiedRail?.right ?? radar.right * w) + gap;
-			if (w - edge - rightStart >= 280) {
+			if (w - edge - rightStart >= 240) {
 				x = rightStart;
 				width = Math.min(900, w - edge - x);
 				y = topBottom + gap;
 				bottom = h - edge;
 			}
 		}
-		if (width < 280) {
+		if (width < 240) {
 			width = Math.min(900, w - edge * 2);
 			y = topBottom + gap;
 		}

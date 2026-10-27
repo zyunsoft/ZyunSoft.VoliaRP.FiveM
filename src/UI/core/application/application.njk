@@ -55,10 +55,11 @@
 	</div>
 
 	<div class='relative z-100 [grid-area:1/1] pointer-events-none' aria-live='polite'>
-		<template x-for='overlay in overlays' :key='overlay.instanceId'>
+		<template x-for='(overlay, index) in overlays' :key='overlay.instanceId'>
 			<template x-if='overlay.template'>
 				<section
 					class='absolute inset-0 grid pointer-events-auto'
+					:style='{ zIndex: index }'
 					:class="{ 'bg-slate-950/48': overlay.presentation === 'dialog' || overlay.presentation === 'sheet', 'bg-slate-950/90 backdrop-blur-[2px]': overlay.presentation === 'subpage', 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' || overlay.presentation === 'floating' }"
 					:aria-label='overlay.definitionId'
 					:data-ui-focus='overlay.definitionId'
@@ -98,19 +99,17 @@
 		<template x-if='pendingNotificationCount > 0'>
 			<div
 				class='
+					ui-notification-surface
+					ui-hud-shadow
 					flex
 					items-center
 					gap-2
-					rounded-lg
-					border
-					border-white/12
-					bg-slate-900/95
 					px-3
 					py-2
 					text-sm
 					font-bold
 					tracking-[.04em]
-					text-slate-200/85
+					text-slate-100
 					pointer-events-auto
 				'
 				aria-live='polite'
@@ -121,24 +120,21 @@
 		<template x-for='notification in notifications' :key='notification.id'>
 			<article
 				class='
+					ui-notification-surface
+					ui-hud-shadow
 					flex
 					relative
 					w-[min(520px,calc(100vw-48px))]
 					max-w-full
 					items-start
 					gap-4
-					rounded-2xl
-					border
 					border-l-4
-					border-white/12
-					bg-[#0b1524]/98
-					shadow-[0_12px_36px_rgba(0,0,0,0.3)]
 					px-5
 					py-5
 					pointer-events-auto
 				'
 				:data-notification-type='notification.type'
-				:style='`border-color: ${notificationPalette(notification.type).border}; border-left-color: ${notificationPalette(notification.type).accent}; background-image: linear-gradient(110deg, ${notificationPalette(notification.type).background}, transparent 75%)`'
+				:style='`--ui-notification-background: ${notificationPalette(notification.type).surface}; border-left-color: ${notificationPalette(notification.type).accent}`'
 				:role="notification.type === 'error' ? 'alert' : 'status'"
 			>
 				<div
@@ -155,7 +151,7 @@
 						x-show='notification.title'
 						x-text='notification.title'
 					></strong>
-					<span class='text-lg leading-relaxed text-slate-100/95 wrap-break-word' x-text='notification.message'></span>
+					<span class='text-lg font-semibold leading-snug text-white wrap-break-word' x-text='notification.message'></span>
 					<template x-if='notification.action'>
 						<button
 							class='rounded-lg border px-3 py-2 text-base font-bold transition-colors hover:brightness-125'

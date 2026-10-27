@@ -43,11 +43,15 @@ export class UiFocusManager {
 					if (opener?.isConnected) opener.focus({ preventScroll: true });
 					return;
 				}
-				const initial =
-					opener?.isConnected && this.root.contains(opener)
-						? opener
-						: (this.root.querySelector<HTMLElement>('[data-ui-autofocus]') ?? this.controls()[0]);
-				initial?.focus({ preventScroll: true });
+				// Nested Alpine components populate their controls after mounting.
+				requestAnimationFrame(() => {
+					if (revision !== this.revision || this.scope.controller.signal.aborted || !this.root) return;
+					const initial =
+						opener?.isConnected && this.root.contains(opener)
+							? opener
+							: (this.root.querySelector<HTMLElement>('[data-ui-autofocus]') ?? this.controls()[0]);
+					initial?.focus({ preventScroll: true });
+				});
 			});
 		};
 		this.scope.own(screens.subscribe(sync));

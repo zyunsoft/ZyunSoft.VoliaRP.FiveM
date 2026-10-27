@@ -13,6 +13,7 @@ public sealed class UpdateSettingUseCase(IUserRepository userRepository, TimePro
 		User user,
 		SettingName settingName,
 		JsonElement value,
+		JsonElement expectedValue = default,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(user);
@@ -27,6 +28,7 @@ public sealed class UpdateSettingUseCase(IUserRepository userRepository, TimePro
 			settingName,
 			value.GetRawText(),
 			timeProvider.GetUtcNow(),
+			expectedValue.ValueKind == JsonValueKind.Undefined ? null : expectedValue.GetRawText(),
 			cancellationToken);
 	}
 }

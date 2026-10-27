@@ -6,6 +6,7 @@ local storedLocationName = userSettings.get('airAlertLocationName')
 local selectedLocationName = type(storedLocationName) == 'string' and storedLocationName or nil
 local currentAlertType
 local stateBagHandlerId
+local subscriptionRevision = 0
 
 local function isAlertType(value)
 	return value == airAlert.AlertTypes.RED or value == airAlert.AlertTypes.YELLOW or value == airAlert.AlertTypes.NONE
@@ -35,6 +36,8 @@ local function notifySelectedAlertChanged()
 end
 
 local function listenToSelectedLocation()
+	subscriptionRevision = subscriptionRevision + 1
+	local revision = subscriptionRevision
 	stopListeningToLocation()
 	currentAlertType = nil
 	if selectedLocationName == nil or availableLocationNameSet[selectedLocationName] ~= true then
@@ -45,7 +48,7 @@ local function listenToSelectedLocation()
 	local locationName = selectedLocationName
 	local stateKey = airAlert.LocationStateKeyPrefix .. locationName
 	stateBagHandlerId = AddStateBagChangeHandler(stateKey, 'global', function(_, changedKey, value)
-		if selectedLocationName ~= locationName or changedKey ~= stateKey then
+		if subscriptionRevision ~= revision or selectedLocationName ~= locationName or changedKey ~= stateKey then
 			return
 		end
 
@@ -59,10 +62,14 @@ local function listenToSelectedLocation()
 end
 
 local function persistSelection(locationName)
-	selectedLocationName = type(locationName) == 'string'
+	local nextLocationName = type(locationName) == 'string'
 		and (availableLocationNames == nil or availableLocationNameSet[locationName] == true)
 		and locationName or nil
-	listenToSelectedLocation()
+	-- Other user settings must not reset a live subscription to an older replicated value.
+	if nextLocationName ~= selectedLocationName or stateBagHandlerId == nil then
+		selectedLocationName = nextLocationName
+		listenToSelectedLocation()
+	end
 	sendUiSettings()
 end
 

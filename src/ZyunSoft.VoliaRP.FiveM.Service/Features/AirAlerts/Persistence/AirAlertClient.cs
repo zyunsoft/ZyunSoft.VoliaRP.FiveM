@@ -71,13 +71,13 @@ internal sealed partial class AirAlertClient(
 
 	[LoggerMessage(
 		EventId = 1,
-		Level = LogLevel.Information,
+		Level = LogLevel.Debug,
 		Message = "Отримано стан повітряних тривог з {source}: локацій {count}.")]
 	private static partial void LogLocationsReceived(ILogger logger, string source, int count);
 
 	[LoggerMessage(
 		EventId = 2,
-		Level = LogLevel.Warning,
+		Level = LogLevel.Debug,
 		Message = "Джерело {source} не повернуло валідний стан повітряних тривог.")]
 	private static partial void LogProviderFailed(ILogger logger, Exception exception, string source);
 }

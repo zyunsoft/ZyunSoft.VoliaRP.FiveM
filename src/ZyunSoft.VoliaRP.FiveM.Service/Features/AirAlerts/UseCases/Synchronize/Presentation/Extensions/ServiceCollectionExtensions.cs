@@ -13,9 +13,9 @@ internal static class ServiceCollectionExtensions
 		_ = services.AddOptions<AirAlertSynchronizationOptions>()
 			.Bind(configuration.GetSection(AirAlertSynchronizationOptions.SectionName))
 			.Validate(
-				static options => options.Interval >= TimeSpan.FromSeconds(5)
+				static options => options.Interval >= TimeSpan.FromSeconds(4)
 					&& options.Interval <= TimeSpan.FromHours(1),
-				$"'{AirAlertSynchronizationOptions.SectionName}:Interval' має бути від 5 секунд до 1 години.")
+				$"'{AirAlertSynchronizationOptions.SectionName}:Interval' має бути від 4 секунд до 1 години.")
 			.ValidateOnStart();
 
 		return services.AddHostedService<AirAlertSynchronizationBackgroundService>();

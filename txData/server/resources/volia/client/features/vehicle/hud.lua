@@ -6,10 +6,10 @@ local function publish(payload)
 	local signature = 'hidden'
 	if payload.visible then
 		local status = payload.status
-		signature = ('%d:%s:%s:%s:%s:%s:%s:%s:%.1f:%.1f:%s:%s'):format(
+		signature = ('%d:%s:%s:%s:%s:%s:%s:%s:%.1f:%.1f:%s:%s:%s'):format(
 			payload.speed, payload.gear, tostring(status.engine), tostring(status.seatbelt), tostring(status.locks), tostring(status.fuel),
 			tostring(status.turnLeft), tostring(status.turnRight),
-			payload.fuel.current, payload.fuel.capacity, tostring(payload.previousGear), tostring(payload.nextGear)
+			payload.fuel.current, payload.fuel.capacity, tostring(payload.previousGear), tostring(payload.nextGear), tostring(status.seatbeltSupported)
 		)
 	end
 	if force or signature ~= lastSignature then

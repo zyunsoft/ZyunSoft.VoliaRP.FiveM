@@ -8,4 +8,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 public sealed class SettingValueRequest
 {
 	public required JsonElement Value { get; init; }
+
+	/// <summary>Попереднє значення для умовного, повторюваного запису.</summary>
+	public JsonElement ExpectedValue { get; init; }
 }

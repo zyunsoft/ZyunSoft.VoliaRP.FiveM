@@ -22,6 +22,7 @@ local function fixture()
 		assert(message.type ~= 'ui:screen' or message.visible == (closed > 0), 'NUI must stay hidden until the loadscreen closes')
 	end
 	SetFrontendActive = function() end
+	IsPauseMenuActive = function() return false end
 	SetNuiFocus = function() end
 	DisplayRadar = function() end
 	ShutdownLoadingScreen = function()

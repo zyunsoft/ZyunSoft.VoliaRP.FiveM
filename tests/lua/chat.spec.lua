@@ -19,6 +19,8 @@ e.LoadResourceFile=function(_,path) return path=='shared/player/chat-message-typ
 e.json={decode=function(source) if source=='chat-contract' then return chatContract end return {} end,encode=encode}
 r.load('shared/player/chat-contract.lua')
 r.load('shared/player/settings.lua')
+r.load('shared/core/cooldowns.lua')
+r.load('server/core/cooldowns.lua')
 
 local positions={
 	[1]={x=0,y=0,z=0},[2]={x=10,y=0,z=0},[3]={x=100,y=0,z=0},[4]={x=1,y=0,z=0},
@@ -62,6 +64,26 @@ local contextId='context'
 request(contextId,'chat-context')
 local context=resultFor(contextId)
 assert(context and context.ok and context.characterId=='char1' and context.serverSessionId,'Контекст чату містить лише ідентифікатор персонажа-отримувача та ідентифікатор сесії сервера')
+local chat=e.Volia.Player.Chat
+local beforeTrusted=#r.sent
+assert(chat.publishAction(1, 'try', 'спробував завести двигун', 'failure'))
+local trusted, trustedEnvelope
+for i=beforeTrusted+1,#r.sent do
+	local entry=r.sent[i]
+	if entry.event==chatContract.messageEvent and entry.player==1 then trustedEnvelope=entry.args[1]; trusted=trustedEnvelope.message end
+end
+assert(trusted and trusted.type=='try' and trusted.metadata.result=='failure', 'Довірений TRY зберігає серверний результат політики')
+assert(trustedEnvelope.requestId == nil, 'Серверна дія не підтверджує сторонній запит чату')
+assert(trusted.canRollback == false, 'Серверне повідомлення не можна відкочувати')
+assert(not chat.publishAction(1, 'try', 'тест', 'other'))
+local beforeMe=#r.sent
+assert(chat.publishAction(1, 'me', 'перевірив двигун'))
+local trustedMe
+for i=beforeMe+1,#r.sent do
+	local entry=r.sent[i]
+	if entry.event==chatContract.messageEvent and entry.player==1 then trustedMe=entry.args[1].message end
+end
+assert(trustedMe and trustedMe.canRollback == false, 'Серверне ME не можна відкочувати')
 local sharedChatContract=e.Volia.Player.Chat
 assert(sharedChatContract.hasOnlyModelFields({type='ic',text='x',characterId='char1',serverSessionId=context.serverSessionId},'request'))
 assert(sharedChatContract.hasRequiredModelFields({type='ic',text='x',characterId='char1',serverSessionId=context.serverSessionId},'request'))
@@ -111,6 +133,9 @@ local function rollback(id,messageId,player,extra)
 	request(id,chatContract.rollback.operation,data,player)
 	return resultFor(id)
 end
+local rejectedSystemRollback=rollback('rollback-system-action',trusted.messageId,1)
+assert(rejectedSystemRollback and not rejectedSystemRollback.ok, 'Сервер відхиляє відкат серверної дії')
+assert(not rollback('rollback-system-me',trustedMe.messageId,1).ok, 'Сервер відхиляє відкат серверного ME')
 local broadcastsBeforeUnauthorized=rollbackEventCount()
 local stolen=rollback('rollback-stolen',firstMessageId,2)
 assert(stolen and stolen.ok==false and stolen.error:find('власне'), 'Сервер відхиляє спробу іншого персонажа відкотити повідомлення')

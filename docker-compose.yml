@@ -113,6 +113,9 @@ services:
       DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: "true"
       DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
+      Logging__LogLevel__Microsoft.AspNetCore.Routing.EndpointMiddleware: Warning
+      Logging__LogLevel__Microsoft.AspNetCore.Mvc.Infrastructure: Warning
+      Logging__LogLevel__System.Net.Http.HttpClient: Warning
 
     volumes:
       - ${HOST_WORKSPACE_FOLDER:-.}:/workspace

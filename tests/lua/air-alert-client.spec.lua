@@ -108,6 +108,10 @@ local oldHandler = stateBagHandlers[oldHandlerId].callback
 
 oldHandler('global', locationStateKey, 'red')
 assert(airAlert.getSelectedAlertType() == 'red')
+-- State bag callbacks may run before GlobalState exposes the new value.
+runtime.emit('volia:user-settings:snapshot', 0, { airAlertLocationName = 'Львів', chatAutoCloseAfterSend = false })
+assert(airAlert.getSelectedAlertType() == 'red', 'Інше налаштування не скидає щойно отриману тривогу')
+assert(nextStateBagHandlerId == oldHandlerId, 'Незмінна локація зберігає активну підписку')
 
 runtime.emit(updatedEvent, 1, { locations = { 'Київ' } })
 assert(airAlert.getSelectedLocationName() == nil and airAlert.getSelectedAlertType() == nil)
@@ -116,6 +120,8 @@ env.GlobalState[locationStateKey] = 'red'
 runtime.emit(updatedEvent, 1, { locations = { 'Київ', 'Львів' } })
 assert(airAlert.getSelectedLocationName() == 'Львів' and airAlert.getSelectedAlertType() == 'red',
 	'Повернення локації автоматично відновлює вибір і поточну тривогу')
+oldHandler('global', locationStateKey, 'none')
+assert(airAlert.getSelectedAlertType() == 'red', 'Застаріла підписка тієї самої локації не змінює поточний стан')
 local requestsBeforeReselect = #requests
 nuiCallbacks['air-alert-location-select']({ locationName = 'Львів' }, function(response) selectionResponse = response end)
 assert(selectionResponse.ok and selectionResponse.selectedLocationName == 'Львів' and #requests == requestsBeforeReselect)

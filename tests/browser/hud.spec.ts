@@ -658,19 +658,25 @@ test('компас: центр, шапка, напрямки, підкладка
 		{ width: 3840, height: 2160 },
 	]) {
 		await page.setViewportSize(viewport);
-		await expect(compass).toBeVisible();
-		await expect
-			.poll(async () => {
-				const box = await compass.boundingBox();
-				if (Math.abs(box!.x + box!.width / 2 - viewport.width / 2) > 1) return false;
-				const header = await page.locator('.ui-persistent-info-panel').boundingBox();
-				const overlap = box!.x < header!.x + header!.width && box!.x + box!.width > header!.x;
-				return overlap ? box!.y >= header!.y + header!.height + (await hudGap(page)) - 1 : Math.abs(box!.y - header!.y) < 1;
-			})
-			.toBe(true);
-		const chat = await page.getByRole('region', { name: 'Чат', exact: true }).boundingBox();
-		expect(chat!.y).toBeGreaterThanOrEqual(0);
+		for (const airAlert of [null, { status: 'RED', title: 'РАКЕТНА', subtitle: 'НЕБЕЗПЕКА', icon: 'lucide:rocket' }]) {
+			await send(page, 'ui:hud', { visible: true, time: '01:33', date: 'Пн 26.10.2026', playerId: 1, onlineCount: 2, airAlert });
+			await expect(compass).toBeVisible();
+			await expect
+				.poll(async () => {
+					const box = await compass.boundingBox();
+					if (Math.abs(box!.x + box!.width / 2 - viewport.width / 2) > 1) return false;
+					if (box!.x < 0 || box!.x + box!.width > viewport.width + 1) return false;
+					if (Math.abs(box!.width - 600) > 1) return false;
+					const header = await page.locator('.ui-persistent-header').boundingBox();
+					const overlap = box!.x < header!.x + header!.width && box!.x + box!.width > header!.x;
+					return overlap ? box!.y >= header!.y + header!.height + (await hudGap(page)) - 1 : Math.abs(box!.y - header!.y) < 1;
+				})
+				.toBe(true);
+			const chat = await page.getByRole('region', { name: 'Чат', exact: true }).boundingBox();
+			expect(chat!.y).toBeGreaterThanOrEqual(0);
+		}
 	}
+	await send(page, 'ui:hud', { visible: true, time: '01:33', date: 'Пн 26.10.2026', playerId: 1, onlineCount: 2, airAlert: null });
 	const nodes = await compass.locator('.ui-compass-tick').count();
 	for (const [degrees, label] of [
 		[0, 'Пн'],

@@ -52,7 +52,9 @@
 		"ui:operation-result",
 		"ui:compass",
 		"ui:vehicle-hud",
-		"ui:reticle"
+		"ui:reticle",
+		"ui:context-menu",
+		"ui:overlay-close"
 	],
 	"callbacks": [
 		"ui-ready",
@@ -66,6 +68,12 @@
 		"preview-camera-orbit",
 		"preview-camera-zoom",
 		"preview-camera-reset",
+		"two-factor-status",
+		"two-factor-enroll",
+		"two-factor-confirm",
+		"two-factor-verify",
+		"two-factor-disable",
+		"two-factor-cancel",
 		"character-selection-preview",
 		"character-selection-play",
 		"character-selection-create",
@@ -90,11 +98,37 @@
 	],
 	"keyBindings": [
 		{
+			"command": "volia_seatbelt",
+			"label": "Ремінь безпеки",
+			"key": "B",
+			"screen": "game",
+			"event": "volia:vehicle:seatbelt:toggle"
+		},
+		{
+			"command": "volia_stance",
+			"label": "Утримувати — лягти",
+			"key": "LMENU",
+			"screen": "game",
+			"event": "volia:player:stance:pressed",
+			"releaseEvent": "volia:player:stance:released",
+			"blockedControl": 19
+		},
+		{
+			"label": "Утримувати Stealth Mode — присісти",
+			"key": "LCONTROL",
+			"control": 36,
+			"screen": "game",
+			"trigger": "pressed",
+			"onFoot": true,
+			"event": "volia:player:stance:crouch:pressed",
+			"releaseEvent": "volia:player:stance:crouch:released"
+		},
+		{
 			"command": "volia_pointing",
-			"label": "Показувати пальцем (перемикання)",
+			"label": "Встати / жест вказування",
 			"key": "TAB",
 			"screen": "game",
-			"event": "volia:player:pointing:toggle"
+			"event": "volia:player:stance:stand-or-point"
 		},
 		{
 			"command": "volia_chat",
@@ -116,6 +150,14 @@
 			"control": 20,
 			"screen": "game",
 			"event": "volia:map:cycle-display-mode"
+		},
+		{
+			"label": "Персональне меню персонажа",
+			"key": "M",
+			"control": 244,
+			"screen": "game",
+			"event": "volia:context-menu:personal:toggle",
+			"trigger": "pressed"
 		}
 	],
 	"transport": {
@@ -132,6 +174,17 @@
 		"resultEvent": "volia:ui:result"
 	},
 	"operations": {
+		"vehicle-enter-request": { "target": "server", "internal": true, "group": "vehicle-enter" },
+		"vehicle-seatbelt-toggle": { "target": "server", "internal": true, "group": "vehicle-seatbelt" },
+		"vehicle-locks-toggle": { "target": "server", "internal": true, "group": "vehicle-locks" },
+		"vehicle-engine-request": { "target": "server", "internal": true, "group": "vehicle-engine" },
+		"vehicle-engine-confirm": { "target": "server", "internal": true, "group": "vehicle-engine-confirm" },
+		"two-factor-status": {},
+		"two-factor-enroll": { "group": "two-factor" },
+		"two-factor-confirm": { "group": "two-factor" },
+		"two-factor-verify": { "group": "two-factor" },
+		"two-factor-disable": { "group": "two-factor" },
+		"two-factor-cancel": { "group": "two-factor" },
 		"character-selection-preview": {
 			"group": "character"
 		},

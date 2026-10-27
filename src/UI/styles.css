@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './screens/context-menu/context-menu.css';
 @import './screens/hud/chat/chat.css';
 @source './screens/hud/map-status/map-status.njk';
 
@@ -83,6 +84,17 @@ button:not(:disabled) {
 
 .ui-hud-shadow iconify-icon {
 	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 40%));
+}
+
+.ui-notification-surface {
+	background-color: var(--ui-notification-background, rgb(var(--ui-surface-rgb) / 88%));
+	border-radius: var(--ui-radius);
+	box-shadow: none;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+}
+
+.ui-notification-surface iconify-icon {
+	filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
 }
 
 .ui-hud-glass-panel {
@@ -346,7 +358,7 @@ body {
 .ui-hud-region[data-hud-region='top-center'] {
 	top: var(--ui-compass-top, var(--ui-hud-edge-inset));
 	left: 50%;
-	width: var(--ui-compass-width, 420px);
+	width: var(--ui-compass-width, 600px);
 	max-width: calc(100vw - 64px);
 	transform: translateX(-50%);
 }

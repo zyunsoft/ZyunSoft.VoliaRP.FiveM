@@ -4,6 +4,7 @@ local e = r.env
 local focus, cursor, radar, invincible, frozen, camera = false, false, true, false, false, nil
 local environment, cleanups, scopes = {}, 0, {}
 local failFrame, failActivation = false, false
+local paused, frontendReady, pauseState = false, false, 0
 local noop = function() end
 e.PlayerId = function()
 	return 0
@@ -34,13 +35,13 @@ e.SetFrontendActive = noop
 e.DisableFrontendThisFrame = noop
 e.DisableAllControlActions = noop
 e.IsPauseMenuActive = function()
-	return false
+	return paused
 end
 e.GetPauseMenuState = function()
-	return 0
+	return pauseState
 end
 e.IsFrontendReadyForControl = function()
-	return false
+	return frontendReady
 end
 e.ShutdownLoadingScreen = noop
 e.ShutdownLoadingScreenNui = noop
@@ -131,6 +132,27 @@ assert(#scopes == 1 and cleanups == 0, 'State updates must retain activation and
 open('game')
 assert(not focus and not cursor and radar and not invincible and not frozen and not camera)
 assert(not environment['character-creation'] and cleanups == 1)
+local function lastPauseMessage()
+	for index = #r.sent, 1, -1 do
+		if r.sent[index].type == 'ui:pause-state' then return r.sent[index] end
+	end
+end
+frontendReady, pauseState = true, 5
+r.advance(100)
+assert(not lastPauseMessage().active and UI.isGameplayInputAvailable(), 'Frontend startup alone must not hide the HUD or disable gameplay')
+pauseState = 15
+r.advance(50)
+assert(not lastPauseMessage().active, 'Frontend readiness alone must not be treated as an open pause menu')
+paused = 1
+r.advance(50)
+assert(lastPauseMessage().active and not UI.isGameplayInputAvailable(), 'An actual pause hides the UI and blocks gameplay, including numeric native BOOL')
+local pauseMessage = lastPauseMessage()
+r.advance(100)
+assert(lastPauseMessage() == pauseMessage, 'An unchanged pause state must not resend NUI messages')
+paused, pauseState = false, 30
+r.advance(50)
+assert(not lastPauseMessage().active and UI.isGameplayInputAvailable(), 'Closing the pause restores HUD visibility while the frontend is still shutting down')
+frontendReady, pauseState = false, 0
 r.emit('volia:ui:screen:changed', 0, { id = 'character-creation', data = {} }, revision - 1)
 assert(not camera and not focus and not cursor, 'A delayed old server transition must not reopen a closed page or leave the cursor visible')
 assert(not first:isCurrent() and not first:present({ camera = {} }), 'Late work cannot reacquire the camera')

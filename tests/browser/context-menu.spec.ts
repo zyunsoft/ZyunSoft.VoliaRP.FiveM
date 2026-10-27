@@ -1,0 +1,303 @@
+import { test, expect, type Page } from '@playwright/test';
+
+async function fixture(page: Page) {
+	const settings: Record<string, unknown> = { hudPanelBackgroundEnabled: true, chatAutoCloseAfterSend: false, contextMenuFavorites: [] };
+	let fail = false;
+	const errors: string[] = [];
+	const interactions: { focus: boolean; overlayId: string | null }[] = [];
+	page.on('pageerror', (error) => {
+		errors.push(error.message);
+		console.error('Browser error:', error.message);
+	});
+	await page.addInitScript(() => {
+		Object.assign(window, { GetParentResourceName: () => 'volia-context' });
+	});
+	await page.route('https://volia-context/**', async (route) => {
+		const endpoint = route.request().url().split('/').at(-1);
+		const payload = route.request().postDataJSON();
+		if (endpoint === 'ui-interaction-state') interactions.push(payload);
+		if (endpoint === 'player-setting-update') {
+			if (fail) {
+				fail = false;
+				await route.fulfill({ json: { ok: false, error: 'Тестова помилка збереження' } });
+				return;
+			}
+			settings[payload.settingName] = payload.value;
+			await route.fulfill({ json: { ok: true, settings } });
+			return;
+		}
+		await route.fulfill({ json: { ok: true } });
+	});
+	async function boot() {
+		await page.goto('/');
+		await page.addStyleTag({ content: 'body { background: linear-gradient(135deg, #293e49, #18252d 65%, #3d4840); }' });
+		await page.waitForSelector('#hud-layer', { state: 'attached' });
+		await page.evaluate((settings) => {
+			for (const message of [
+				{ type: 'ui:screen', payload: { id: 'game', data: {} }, visible: true, revision: 1 },
+				{ type: 'ui:hud', payload: { visible: true, time: '12:00', playerId: 1, onlineCount: 1 } },
+				{ type: 'ui:user-settings', payload: settings },
+			])
+				window.postMessage(message, '*');
+		}, settings);
+	}
+	await boot();
+	return {
+		settings,
+		boot,
+		errors,
+		interactions,
+		failSave: () => {
+			fail = true;
+		},
+	};
+}
+async function open(page: Page, toggleKey = 'M') {
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await page.evaluate(
+		(toggleKey) => window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'personal', allowed: true, toggleKey } }, '*'),
+		toggleKey,
+	);
+	await expect(page.getByRole('dialog', { name: 'Контекстне меню' })).toBeVisible();
+	await expect(page.locator('[data-context-selected="true"]')).toBeFocused();
+}
+const action = (page: Page, label: string) => page.locator('.ui-context-menu').getByRole('menuitem', { name: label, exact: true });
+
+test('mouse, keyboard, nested favorites, original action and reconnect use the same registry and settings', async ({ page }) => {
+	const f = await fixture(page);
+	await open(page);
+	await expect(action(page, 'Документи')).toBeFocused();
+	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Документи');
+	await expect(page.locator('.ui-radial-description')).toHaveCount(0);
+	await expect(page.locator('.ui-radial-pagination')).toBeVisible();
+	await expect(page.locator('.ui-context-page-dot[data-active="true"]')).toHaveCount(1);
+	await page.keyboard.press('2');
+	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
+	await expect(action(page, 'Дії')).toBeFocused();
+	await page.keyboard.press('E');
+	await page.keyboard.press('1');
+	await page.keyboard.press('E');
+	await expect(page.getByRole('menuitem')).toHaveCount(10);
+	await expect(page.locator('.ui-context-page')).toHaveText(/1\s*\/\s*2/);
+	await expect(page.locator('.ui-radial-category')).toHaveText('Анімації');
+	await expect(page.locator('.ui-radial-heading .ui-radial-main-icon')).toBeVisible();
+	await expect(page.locator('.ui-radial-hub')).not.toContainText('Рівень 3');
+	for (let index = 0; index < 9; index++) await page.keyboard.press('D');
+	await expect(page.locator('[data-context-selected="true"] .ui-radial-slot-label')).toHaveText('Схрестити руки');
+	await page.keyboard.press('W');
+	await expect(page.locator('.ui-context-page')).toHaveText(/2\s*\/\s*2/);
+	await expect(page.getByRole('menuitem')).toHaveCount(2);
+	await expect(page.getByRole('menuitem').first()).toHaveAccessibleName('Роздивлятися');
+	await page.keyboard.press('Q');
+	await expect(page.getByRole('menuitem')).toHaveCount(10);
+	for (let index = 0; index < 4; index++) await page.keyboard.press('D');
+	await expect(page.locator('[data-context-selected="true"] .ui-radial-slot-label')).toHaveText('Заперечити');
+	await page.keyboard.press('D');
+	await expect(page.locator('[data-context-selected="true"] .ui-radial-slot-label')).toHaveText('Потиснути плечима');
+	await page.keyboard.press('Escape');
+	await open(page);
+	await action(page, 'Документи').click();
+	await page.keyboard.press('E');
+	await expect(page.locator('.ui-radial-category')).toHaveText('Посвідчення особи');
+	await page.keyboard.press('D');
+	await expect(page.locator('[data-context-selected="true"] .ui-radial-slot-label')).toHaveText('Показати');
+	await page.keyboard.press('F');
+	await expect(page.getByRole('button', { name: 'Видалити з обраного: Показати', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('S');
+	await page.keyboard.press('S');
+	await expect(action(page, 'Показати посвідчення')).toBeVisible();
+	await action(page, 'Показати посвідчення').click();
+	await expect(page.getByText('Функція поки недоступна', { exact: true })).toBeVisible();
+	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
+	expect(f.settings.contextMenuFavorites).toEqual(['documents.identity.show']);
+	await page.keyboard.press('M');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await open(page);
+	await expect(action(page, 'Показати посвідчення')).toBeVisible();
+	await f.boot();
+	await open(page);
+	await expect(action(page, 'Показати посвідчення')).toBeVisible();
+	await page.getByRole('button', { name: 'Видалити з обраного: Показати посвідчення', exact: true }).click();
+	await expect(action(page, 'Показати посвідчення')).toHaveCount(0);
+	expect(f.errors).toEqual([]);
+});
+
+test('failed settings save rolls back; star clicks do not execute the action', async ({ page }) => {
+	const f = await fixture(page);
+	await open(page);
+	await action(page, 'Документи').click();
+	await action(page, 'Посвідчення особи').click();
+	f.failSave();
+	await action(page, 'Показати').hover();
+	await page.getByRole('button', { name: 'Додати в обране: Показати', exact: true }).click();
+	await expect(page.getByText('Тестова помилка збереження', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Додати в обране: Показати', exact: true })).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByText('Функція поки недоступна', { exact: true })).toHaveCount(0);
+	await page.keyboard.press('S');
+	await page.keyboard.press('S');
+	expect(f.settings.contextMenuFavorites).toEqual([]);
+	expect(f.errors).toEqual([]);
+});
+
+test('mouse wheel rotates the selection; centre controls paginate without scrolling', async ({ page }) => {
+	const f = await fixture(page);
+	await open(page);
+	await action(page, 'Дії').click();
+	await action(page, 'Анімації').click();
+	const wheel = page.locator('.ui-radial-wheel');
+	const bounds = await wheel.boundingBox();
+	await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+	await page.mouse.wheel(0, 120);
+	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Помахати рукою');
+	await expect(page.locator('.ui-context-page')).toHaveText(/1\s*\/\s*2/);
+	await page.mouse.wheel(0, -120);
+	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Привітатися');
+	await page.getByRole('button', { name: 'Наступна сторінка', exact: true }).click();
+	await expect(page.getByRole('menuitem')).toHaveCount(2);
+	await expect(page.locator('.ui-context-page')).toHaveText(/2\s*\/\s*2/);
+	await page.getByRole('button', { name: 'Попередня сторінка', exact: true }).click();
+	await expect(page.getByRole('menuitem')).toHaveCount(10);
+	await expect(wheel).toHaveJSProperty('scrollTop', 0);
+	await page.mouse.click(20, 300, { button: 'right' });
+	await expect(page.locator('.ui-radial-category')).toHaveText('Дії');
+	await page.dispatchEvent('body', 'contextmenu', { button: 2, bubbles: true, cancelable: true });
+	await expect(page.locator('.ui-radial-category')).toHaveText('Дії');
+	await page.dispatchEvent('body', 'mousedown', { button: 2, bubbles: true, cancelable: true });
+	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
+	await page.dispatchEvent('body', 'mousedown', { button: 2, bubbles: true, cancelable: true });
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await expect.poll(() => f.interactions.at(-1)?.focus).toBe(false);
+	expect(f.errors).toEqual([]);
+});
+
+test('unavailable and hidden entries, focus release, rebound toggle and screen transitions', async ({ page }) => {
+	const f = await fixture(page);
+	await open(page, 'K');
+	await page.evaluate(() => {
+		window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'other-context', allowed: false } }, '*');
+		window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'missing-menu', allowed: true } }, '*');
+	});
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await action(page, 'Документи').click();
+	await expect(action(page, 'Ліцензії')).toBeDisabled();
+	await expect(action(page, 'Прихована тестова дія')).toHaveCount(0);
+	await page.keyboard.press('D');
+	await page.keyboard.press('D');
+	await expect(page.locator('[data-context-selected="true"]')).toContainText('Посвідчення особи');
+	await page.keyboard.press('K');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await open(page);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await open(page, 'F');
+	await expect(page.locator('.ui-context-footer')).toContainText('G');
+	await page.keyboard.press('F');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await open(page);
+	await page.evaluate(() => window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'chat-composer' } }, '*'));
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await expect(page.locator('.chat-composer')).toHaveCount(0);
+	await page.evaluate(() => window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*'));
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await open(page);
+	await page.evaluate(() => window.postMessage({ type: 'ui:overlay-close', payload: { id: 'context-menu' } }, '*'));
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await open(page);
+	await page.evaluate(() =>
+		window.postMessage({ type: 'ui:screen', payload: { id: 'character-selection', data: {} }, visible: true, revision: 2 }, '*'),
+	);
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	expect(f.errors).toEqual([]);
+});
+
+test('remapped activation, disabled inspection and reduced-motion close preserve central focus ownership', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	const f = await fixture(page);
+	await open(page, 'E');
+	await expect(page.locator('.ui-radial-confirm')).toContainText('↵');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.ui-radial-category')).toHaveText('Документи');
+	await action(page, 'Ліцензії').hover();
+	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Ліцензії');
+	await expect(page.locator('.ui-radial-confirm')).toBeDisabled();
+	await page.keyboard.press('Enter');
+	await expect(page.getByText('Функція поки недоступна', { exact: true })).toHaveCount(0);
+	await expect.poll(() => f.interactions.at(-1)?.focus).toBe(true);
+	await page.keyboard.press('E');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await expect.poll(() => f.interactions.at(-1)?.focus).toBe(false);
+	await open(page);
+	await page.keyboard.press('0');
+	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
+	await page.keyboard.press('1');
+	await page.keyboard.press('E');
+	await page.keyboard.press('1');
+	await page.keyboard.press('E');
+	const star = page.getByRole('button', { name: 'Додати в обране: Переглянути', exact: true });
+	await star.focus();
+	await page.keyboard.press('Enter');
+	await expect.poll(() => f.settings.contextMenuFavorites).toEqual(['documents.identity.view']);
+	await expect(page.getByText('Функція поки недоступна', { exact: true })).toHaveCount(0);
+	for (let index = 0; index < 12; index++) await page.keyboard.press('Tab');
+	await expect.poll(() => page.evaluate(() => document.querySelector('.ui-context-menu')?.contains(document.activeElement))).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	await expect.poll(() => f.interactions.at(-1)?.overlayId).toBe(null);
+	expect(f.errors).toEqual([]);
+});
+
+test('radial slots, hub and controls fit every viewport while keyboard navigation changes pages', async ({ page }, testInfo) => {
+	const f = await fixture(page);
+	for (const [width, height] of [
+		[800, 600],
+		[1280, 720],
+		[1920, 1080],
+		[2560, 1440],
+		[3440, 1440],
+		[3840, 2160],
+	]) {
+		await page.setViewportSize({ width, height });
+		await open(page);
+		await page.waitForFunction(() => !document.querySelector('[data-radial-shell]')?.getAnimations().length);
+		if (width === 1920) await page.locator('.ui-context-menu').screenshot({ path: testInfo.outputPath('radial-root-preview.png') });
+		await action(page, 'Дії').click();
+		await action(page, 'Анімації').click();
+		await page.waitForFunction(() => !document.querySelector('[data-radial-level]')?.getAnimations().length);
+		const typeSizes = await page.evaluate(() => ({
+			slot: parseFloat(getComputedStyle(document.querySelector('.ui-radial-slot-label')!).fontSize),
+			title: parseFloat(getComputedStyle(document.querySelector('.ui-radial-hub h2')!).fontSize),
+		}));
+		expect(typeSizes.slot).toBeGreaterThanOrEqual(14);
+		expect(typeSizes.title).toBeGreaterThanOrEqual(22);
+		const shapes = await page.locator('.ui-radial-slot').evaluateAll((slots) =>
+			slots.map((slot) => {
+				const bounds = slot.getBoundingClientRect(),
+					shape = slot.querySelector('path')!.getBoundingClientRect();
+				return { slotWidth: bounds.width, slotHeight: bounds.height, shapeWidth: shape.width, shapeHeight: shape.height };
+			}),
+		);
+		const roundingTolerance = (await page.locator('.ui-radial-wheel').evaluate((wheel) => wheel.getBoundingClientRect().width)) * 0.02;
+		for (const shape of shapes) {
+			expect(Math.abs(shape.shapeWidth - shape.slotWidth)).toBeLessThan(roundingTolerance);
+			expect(Math.abs(shape.shapeHeight - shape.slotHeight)).toBeLessThan(roundingTolerance);
+		}
+		await page.screenshot({ path: testInfo.outputPath(`radial-ten-slots-${width}x${height}.png`) });
+		if (width === 1920) await page.locator('.ui-context-menu').screenshot({ path: testInfo.outputPath('radial-ten-preview.png') });
+		for (let index = 0; index < 11; index++) await page.keyboard.press('D');
+		const bounds = await page.locator('.ui-context-menu').boundingBox();
+		expect(bounds).not.toBeNull();
+		expect(bounds!.x).toBeGreaterThanOrEqual(0);
+		expect(bounds!.y).toBeGreaterThanOrEqual(0);
+		expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+		expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height + 1);
+		const header = await page.locator('.ui-persistent-header').boundingBox();
+		expect(bounds!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+		await expect(page.locator('[data-context-selected="true"]')).toContainText('Відпочивати');
+		await expect(page.getByRole('menuitem')).toHaveCount(2);
+		await expect(page.locator('.ui-context-page')).toHaveText(/2\s*\/\s*2/);
+		await page.screenshot({ path: testInfo.outputPath(`context-menu-${width}x${height}.png`) });
+		await page.keyboard.press('Escape');
+	}
+	expect(f.errors).toEqual([]);
+});

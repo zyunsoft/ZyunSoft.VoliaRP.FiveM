@@ -25,6 +25,14 @@ local pauseMenuActive
 local recoveryFocus = false
 local uiHasFocus = false
 local uiHidesRadar = false
+local activeOverlayId
+local overlayGuards = {}
+local closingOverlayId
+function Volia.UI.registerOverlayGuard(id, guard)
+	assert(type(id) == 'string' and type(guard) == 'function' and overlayGuards[id] == nil, 'Invalid overlay guard')
+	overlayGuards[id] = guard
+	return function() if overlayGuards[id] == guard then overlayGuards[id] = nil end end
+end
 local gameplayHudVisible = false
 function Volia.UI.isGameplayHudVisible() return gameplayHudVisible end
 local function setGameplayHudVisible(value)
@@ -70,15 +78,18 @@ local function isGameFrontendActive()
 end
 
 local function syncPauseMenuState(force)
-	local isFrontendActive = false
+	local isPaused = false
 	if currentScreenDefinition == nil or currentScreenDefinition.suppressNativeFrontend ~= true then
-		isFrontendActive = isGameFrontendActive()
+		-- Frontend readiness and transition states do not mean the pause menu is open.
+		-- Match the native pause signal used by the radar's visibility policy.
+		local active = IsPauseMenuActive()
+		isPaused = active == true or active == 1
 	end
-	if force ~= true and isFrontendActive == pauseMenuActive then
+	if force ~= true and isPaused == pauseMenuActive then
 		return
 	end
 
-	pauseMenuActive = isFrontendActive
+	pauseMenuActive = isPaused
 	Volia.UI.send({ type = 'ui:pause-state', active = pauseMenuActive })
 end
 
@@ -176,6 +187,8 @@ local function failCurrentScreen(failure)
 	closeCurrentScreen()
 	currentScreenDefinition = nil
 	uiHasFocus, uiHidesRadar = false, false
+	activeOverlayId, closingOverlayId = nil, nil
+	TriggerEvent('volia:ui:interaction-state', {})
 	setGameplayHudVisible(false)
 	recoveryFocus = true
 	syncNuiFocus()
@@ -360,6 +373,8 @@ Volia.UI.callback('ui-ready', function(data, callback)
 	end
 	uiSession = data.sessionId
 	uiHasFocus, uiHidesRadar = false, false
+	activeOverlayId, closingOverlayId = nil, nil
+	TriggerEvent('volia:ui:interaction-state', {})
 	setGameplayHudVisible(false)
 	syncNuiFocus()
 	syncRadar()
@@ -376,6 +391,9 @@ Volia.UI.callback('ui-interaction-state', function(data, callback)
 	uiHasFocus = type(data) == 'table' and data.focus == true
 	uiHidesRadar = type(data) == 'table' and data.hideRadar == true
 	setGameplayHudVisible(data.gameplayHudVisible == true)
+	activeOverlayId = type(data.overlayId) == 'string' and data.overlayId or nil
+	if activeOverlayId ~= closingOverlayId then closingOverlayId = nil end
+	TriggerEvent('volia:ui:interaction-state', data)
 	syncNuiFocus()
 	syncRadar()
 	callback({ ok = true })
@@ -495,13 +513,22 @@ CreateThread(function()
 		end
 
 		syncPauseMenuState()
+		local guard = activeOverlayId and overlayGuards[activeOverlayId]
+		if guard and closingOverlayId ~= activeOverlayId then
+			local ok, allowed = pcall(guard)
+			if not ok or not allowed or pauseMenuActive then
+				closingOverlayId = activeOverlayId
+				Volia.UI.send({ type = 'ui:overlay-close', payload = { id = activeOverlayId } })
+			end
+		end
+		local blockControls = uiHasFocus or recoveryFocus or (definition and definition.disableControls == true)
 
 		if
 			not pauseMenuActive
 			and definition ~= nil
-			and (definition.disableControls == true or definition.onFrame ~= nil or (currentScope ~= nil and currentScope:needsFrame()))
+			and (blockControls or definition.onFrame ~= nil or (currentScope ~= nil and currentScope:needsFrame()))
 		then
-			if definition.disableControls == true then
+			if blockControls then
 				DisableAllControlActions(0)
 				DisableAllControlActions(1)
 				DisableAllControlActions(2)

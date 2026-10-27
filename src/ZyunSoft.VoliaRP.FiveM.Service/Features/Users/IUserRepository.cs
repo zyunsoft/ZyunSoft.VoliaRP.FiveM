@@ -58,6 +58,7 @@ public interface IUserRepository
 		SettingName settingName,
 		string valueJson,
 		DateTimeOffset now,
+		string? expectedValueJson = null,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>Зберігає змінене дерево інвентаря користувача та запис операції.</summary>

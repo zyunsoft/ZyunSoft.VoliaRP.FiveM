@@ -4,6 +4,7 @@ local synchronizationIntervalMilliseconds = 60000
 local retryDelayMilliseconds = 5000
 local requestInProgress = false
 local lastFailure = nil
+local retryDelay = retryDelayMilliseconds
 
 local function isValidTime(response)
 	return type(response) == 'table'
@@ -60,11 +61,13 @@ synchronize = function()
 				Volia.Logger.error(('Не вдалося синхронізувати ігровий час: %s'):format(message))
 			end
 
-			scheduleNext(retryDelayMilliseconds)
+			scheduleNext(retryDelay)
+			retryDelay = math.min(retryDelay * 2, 30000)
 			return
 		end
 
 		lastFailure = nil
+		retryDelay = retryDelayMilliseconds
 		GlobalState[stateKey] = {
 			unixTimeMilliseconds = response.unixTimeMilliseconds,
 			utcOffsetMinutes = response.utcOffsetMinutes,

@@ -483,7 +483,6 @@ local contract = Chat.Contract
 local config = contract.limits
 local State = Volia.Player.State
 local Connection = Volia.ServiceClient.Server.PlayerConnection
-local rates = {}
 local sequence = 0
 local epoch = ('chat-%x-%x-%x'):format(os.time(), GetGameTimer(), math.random(1, 2147483646))
 local resolver = Volia.Player.ChatAcquaintanceResolver
@@ -520,13 +519,13 @@ local function pruneRollbackStates(now)
 	end
 end
 
-local function retainRollbackState(messageId, characterId, definition, createdAt)
+local function retainRollbackState(messageId, characterId, definition, createdAt, allowRollback)
 	local now = GetGameTimer()
 	pruneRollbackStates(now)
 	rollbackStates[messageId] = {
 		authorCharacterId = characterId,
 		type = definition.id,
-		allowRollback = definition.allowRollback,
+		allowRollback = allowRollback,
 		deliveryPolicy = definition.rollbackDelivery,
 		recipients = definition.rollbackDelivery == 'recipients' and {} or nil,
 		createdAt = createdAt,
@@ -643,7 +642,7 @@ Volia.UI.Requests.register('chat-rollback', function(player, data, done, metadat
 	})
 end)
 
-Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
+local function sendMessage(player, data, done, metadata, trustedOutcome)
 	local finish = done
 	done = function(response)
 		local valid = Chat.hasOnlyModelFields(response, 'acknowledgement')
@@ -719,19 +718,13 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 	end
 	local ped=GetPlayerPed(player)
 	if not ped or ped==0 or not DoesEntityExist(ped) then return done({ok=false,error='Персонаж ще не готовий до чату.'}) end
-	local now=GetGameTimer()
-	local rate=rates[player] or {tokens=contract.rateLimit.burst,at=now}
-	rate.tokens=math.min(contract.rateLimit.burst,rate.tokens+math.max(0,now-rate.at)*contract.rateLimit.messagesPerSecond/1000)
-	rate.at=now
-	rates[player]=rate
-	if rate.tokens<1 then
+	if trustedOutcome == nil and not Volia.Cooldowns.take('chat:send', contract.rateLimit.burst, contract.rateLimit.messagesPerSecond, player) then
 		return done({
 			ok=false,
 			error='Повідомлення надходять надто часто. Зачекайте трохи.',
 			errorCode=contract.errorCodes.rateLimited,
 		})
 	end
-	rate.tokens=rate.tokens-1
 	sequence=sequence+1
 	local canonical={
 		messageId=epoch..':'..sequence,
@@ -751,7 +744,7 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 		return done({ok=false,error='Некоректна серверна модель повідомлення.'})
 	end
 	if definition.serverProcessing == 'try-outcome' then
-		canonical.metadata.result=math.random(100)<=((contract.try and contract.try.successChance) or 50) and 'success' or 'failure'
+		canonical.metadata.result=trustedOutcome or (math.random(100)<=((contract.try and contract.try.successChance) or 50) and 'success' or 'failure')
 	end
 	if not Chat.hasValidMetadata(definition.id, canonical.metadata) or not validIdentifier(canonical.messageId, 96, true)
 		or canonical.sequence < 1 or type(canonical.serverTime) ~= 'string'
@@ -759,7 +752,8 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 		return done({ok=false,error='Некоректна серверна модель повідомлення.'})
 	end
 	local rollbackCreatedAt = GetGameTimer()
-	local rollbackState = retainRollbackState(canonical.messageId, canonical.authorCharacterId, definition, rollbackCreatedAt)
+	local allowRollback = trustedOutcome == nil and definition.allowRollback
+	local rollbackState = retainRollbackState(canonical.messageId, canonical.authorCharacterId, definition, rollbackCreatedAt, allowRollback)
 	local origin=GetEntityCoords(ped)
 	local bucket=GetPlayerRoutingBucket(player)
 	local authorMessage
@@ -791,7 +785,7 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 					text=canonical.text,
 					author={playerId=canonical.authorPlayerId,displayName=displayName},
 					metadata=canonical.metadata,
-					canRollback=definition.allowRollback and recipientCharacterId == canonical.authorCharacterId,
+					canRollback=allowRollback and recipientCharacterId == canonical.authorCharacterId,
 					rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
 					rollbackStatus='active',
 				}
@@ -802,7 +796,7 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 				}
 				if tostring(recipientCharacter.id) == canonical.authorCharacterId then
 					authorMessage=personalized
-					envelope.requestId=metadata.id
+					if trustedOutcome == nil then envelope.requestId=metadata.id end
 				end
 				if not Chat.hasOnlyModelFields(personalized.author, 'recipientAuthorSignature')
 					or not Chat.hasRequiredModelFields(personalized.author, 'recipientAuthorSignature')
@@ -820,7 +814,7 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 		local displayName=canonical.authorFirstName..' '..canonical.authorLastName
 		authorMessage={messageId=canonical.messageId,sequence=canonical.sequence,serverTime=canonical.serverTime,type=canonical.type,
 			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata,
-			canRollback=definition.allowRollback,
+			canRollback=allowRollback,
 			rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
 			rollbackStatus='active'}
 	end
@@ -831,5 +825,23 @@ Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
 		return done({ok=false,error='Некоректна відповідь чату.'})
 	end
 	done({ok=true,requestId=metadata.id,characterId=tostring(character.id),serverSessionId=serverSessionId,message=authorMessage})
+end
+Volia.UI.Requests.register('chat-send', function(player, data, done, metadata)
+	sendMessage(player, data, done, metadata)
 end)
-AddEventHandler('playerDropped',function() rates[source]=nil end)
+
+-- Internal server-only entry point: callers cannot choose the result through NUI.
+-- The normal delivery path still owns identity, formatting, history and routing.
+function Chat.publishAction(player, kind, text, outcome)
+	if kind ~= 'me' and kind ~= 'try' then return false end
+	if kind == 'try' and outcome ~= 'success' and outcome ~= 'failure' then return false end
+	if kind == 'me' and outcome ~= nil then return false end
+	local character = playing(player)
+	if not character then return false end
+	local acknowledged = false
+	local requestId = ('internal:%x:%x'):format(GetGameTimer(), sequence + 1)
+	sendMessage(player, { type=kind, text=text, characterId=tostring(character.id), serverSessionId=serverSessionId }, function(response)
+		acknowledged = response.ok == true
+	end, {id=requestId}, kind == 'try' and outcome or 'internal')
+	return acknowledged
+end

@@ -28,6 +28,7 @@ public sealed class UpdateSettingController(
 			user,
 			settingName,
 			request.Value,
+			request.ExpectedValue,
 			cancellationToken);
 
 		return settings is null ? NotFound() : Ok(settings);

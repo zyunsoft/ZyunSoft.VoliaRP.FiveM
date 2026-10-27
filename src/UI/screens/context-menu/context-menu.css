@@ -1,0 +1,368 @@
+.ui-context-menu {
+	--ui-context-top: calc(var(--ui-top-hud-bottom, 80px) + 12px);
+	--ui-radial-size: min(clamp(480px, 50vmin, 760px), calc(100vw - 32px), calc(100vh - var(--ui-context-top) - 80px));
+	position: absolute;
+	left: 58%;
+	top: var(--ui-context-top);
+	bottom: 16px;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--ui-radial-size);
+	container-type: inline-size;
+	color: #e2e8f0;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+	pointer-events: auto;
+	font-size: 14px;
+	line-height: 1.3;
+}
+.ui-radial-shell {
+	position: relative;
+	width: 100%;
+}
+.ui-radial-wheel {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 1;
+}
+.ui-radial-level {
+	position: absolute;
+	inset: 0;
+}
+.ui-radial-slot {
+	position: absolute;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: #d6e0e8;
+	cursor: pointer;
+	isolation: isolate;
+}
+.ui-radial-segment {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+.ui-radial-segment path {
+	fill: var(--ui-hud-glass-background);
+	transition: fill 130ms ease;
+}
+.ui-radial-slot-content {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	width: 19cqw;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.8cqw;
+	pointer-events: none;
+}
+.ui-radial-slot-symbol {
+	position: relative;
+	display: flex;
+}
+.ui-radial-slot-symbol > iconify-icon:first-child {
+	font-size: clamp(28px, 6.5cqw, 47px);
+}
+.ui-radial-favorite-mark {
+	position: absolute;
+	right: -1.9cqw;
+	top: -0.5cqw;
+	font-size: clamp(10px, 2.7cqw, 18px);
+	color: var(--color-volia);
+}
+.ui-radial-slot-label {
+	font-size: clamp(14px, 2.8cqw, 21px);
+	font-weight: 650;
+	line-height: 1.2;
+	text-align: center;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	width: 100%;
+	white-space: normal;
+	overflow-wrap: normal;
+	overflow: hidden;
+}
+.ui-radial-slot-meta {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 2.6cqw;
+	opacity: 0.9;
+}
+.ui-radial-slot-meta kbd {
+	font: inherit;
+	font-size: clamp(12px, 2.3cqw, 17px);
+}
+.ui-radial-slot-meta iconify-icon {
+	font-size: clamp(11px, 2.5cqw, 18px);
+}
+.ui-radial-slot[data-context-selected='true'] {
+	color: var(--color-volia);
+}
+.ui-radial-slot[data-context-selected='true'] .ui-radial-segment path {
+	fill: color-mix(in srgb, var(--ui-hud-glass-background) 72%, rgb(94 233 181 / 45%));
+}
+.ui-radial-slot[data-context-selected='true'] .ui-radial-slot-symbol {
+	filter: drop-shadow(0 0 8px rgb(94 233 181 / 20%));
+}
+.ui-radial-slot[aria-disabled='true'] {
+	color: #778692;
+	cursor: default;
+}
+.ui-radial-slot[aria-disabled='true'] .ui-radial-segment path {
+	fill: var(--ui-hud-glass-background);
+}
+.ui-radial-slot[aria-disabled='true'][data-context-selected='true'] .ui-radial-segment path {
+	fill: color-mix(in srgb, var(--ui-hud-glass-background) 80%, rgb(180 194 210 / 25%));
+}
+.ui-radial-hub {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: 53%;
+	height: 53%;
+	box-sizing: border-box;
+	border-radius: 50%;
+	background: var(--ui-hud-glass-background);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5cqw;
+	padding: 2cqw;
+	text-align: center;
+}
+.ui-radial-category {
+	margin: 0;
+	max-width: 100%;
+	color: #c1ccd5;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: clamp(16px, 3.2cqw, 24px);
+	font-weight: 650;
+}
+.ui-radial-heading {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1.2cqw;
+	width: 100%;
+	max-width: 100%;
+}
+.ui-radial-heading h2 {
+	min-width: 0;
+}
+.ui-radial-main-icon {
+	display: block;
+	font-size: clamp(28px, 6cqw, 42px);
+	line-height: 1;
+	color: var(--color-volia);
+	flex-shrink: 0;
+}
+.ui-radial-hub h2 {
+	margin: 0;
+	font-size: clamp(22px, 4.2cqw, 32px);
+	font-weight: 700;
+	line-height: 1.2;
+}
+.ui-radial-hub h2 {
+	width: 100%;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+.ui-radial-unavailable {
+	color: #b8a38c;
+	font-size: clamp(12px, 2.3cqw, 17px);
+}
+.ui-radial-controls {
+	display: flex;
+	justify-content: center;
+	gap: 0.7cqw;
+	margin-top: 0.5cqw;
+}
+.ui-radial-controls button,
+.ui-radial-pagination button,
+.ui-context-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	border: 0;
+	border-radius: 16px;
+	background: rgb(255 255 255 / 5%);
+	color: #c5d0d9;
+	padding: 1cqw;
+	font-size: clamp(12px, 2.5cqw, 18px);
+	transition:
+		background-color 100ms ease,
+		color 100ms ease;
+}
+.ui-radial-controls button:hover,
+.ui-radial-pagination button:hover,
+.ui-context-close:hover {
+	background: rgb(255 255 255 / 11%);
+	color: white;
+}
+.ui-radial-controls .ui-radial-confirm {
+	background: rgb(94 233 181 / 15%);
+	color: var(--color-volia);
+	font-weight: 650;
+}
+.ui-radial-controls iconify-icon {
+	font-size: clamp(13px, 3cqw, 21px);
+}
+.ui-radial-controls kbd {
+	font: inherit;
+	font-weight: 700;
+}
+.ui-radial-controls button:disabled,
+.ui-radial-pagination button:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+.ui-context-star[aria-pressed='true'] {
+	color: var(--color-volia);
+}
+.ui-radial-pagination {
+	display: flex;
+	align-items: center;
+	gap: 1.6cqw;
+	font-size: clamp(12px, 2.5cqw, 18px);
+	font-variant-numeric: tabular-nums;
+}
+.ui-radial-pagination button {
+	padding: 0.3cqw;
+	background: transparent;
+}
+.ui-radial-pagination iconify-icon {
+	font-size: clamp(16px, 3.4cqw, 24px);
+}
+.ui-context-page {
+	display: flex;
+	gap: 0.6cqw;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	max-width: 18cqw;
+}
+.ui-context-page-dot {
+	width: 7px;
+	height: 7px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: #fff;
+}
+.ui-context-page-dot[data-active='true'] {
+	background: var(--color-volia);
+}
+.ui-context-close {
+	position: absolute;
+	right: 0;
+	top: 0;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--ui-hud-glass-background);
+	z-index: 2;
+}
+.ui-context-footer {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 5px 14px;
+	padding-top: 12px;
+	color: #d6e0e8;
+	font-size: clamp(12px, 2.2cqw, 16px);
+}
+.ui-context-footer span {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.ui-context-footer kbd {
+	font: inherit;
+	font-weight: 700;
+	color: #f8fafc;
+	padding: 2px 5px;
+	border-radius: 7px;
+	background: rgb(255 255 255 / 12%);
+}
+@media (max-width: 900px) {
+	.ui-context-menu {
+		left: 55%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.ui-context-menu *,
+	.ui-context-menu path {
+		transition: none;
+	}
+}
+
+.ui-radial-level:is(
+		[data-slot-count='1'],
+		[data-slot-count='2'],
+		[data-slot-count='3'],
+		[data-slot-count='4'],
+		[data-slot-count='5'],
+		[data-slot-count='6']
+	)
+	.ui-radial-slot-symbol
+	> iconify-icon:first-child {
+	font-size: clamp(34px, 8cqw, 56px);
+}
+
+.ui-radial-pagination kbd {
+	font: inherit;
+	font-size: 1em;
+}
+
+.ui-radial-level:is(
+		[data-slot-count='1'],
+		[data-slot-count='2'],
+		[data-slot-count='3'],
+		[data-slot-count='4'],
+		[data-slot-count='5'],
+		[data-slot-count='6']
+	)
+	.ui-radial-slot-content {
+	width: min(21cqw, calc(100% - 16px));
+}
+.ui-radial-level:is(
+		[data-slot-count='1'],
+		[data-slot-count='2'],
+		[data-slot-count='3'],
+		[data-slot-count='4'],
+		[data-slot-count='5'],
+		[data-slot-count='6']
+	)
+	.ui-radial-slot-label {
+	-webkit-line-clamp: 3;
+}
+
+.ui-radial-level:is([data-slot-count='1'], [data-slot-count='2'], [data-slot-count='3'], [data-slot-count='4']) .ui-radial-slot-content {
+	width: min(28cqw, calc(100% - 16px));
+}
+
+@container (max-width: 420px) {
+	.ui-radial-level[data-slot-count] .ui-radial-slot-symbol > iconify-icon:first-child {
+		font-size: 24px;
+	}
+	.ui-radial-level:is([data-slot-count='7'], [data-slot-count='8'], [data-slot-count='9'], [data-slot-count='10']) .ui-radial-slot-label {
+		display: block;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}

@@ -138,6 +138,23 @@ test(
 	end
 )
 
+test('Налаштування: приватні та невідомі поля не повертаються клієнту', function()
+	local runtime = createRuntime()
+	local settings = runtime.connections[42].settings
+	settings.twoFactor = { ciphertext = 'private-value' }
+	settings.hudPanelBackgroundEnabled = true
+	runtime.emit(runtime.env.Volia.ServiceClient.Server.PlayerConnection.UpdatedEvent, 0, 42, runtime.connections[42])
+	local sent
+	for _, message in ipairs(runtime.sent) do
+		if message.event == runtime.env.Volia.Player.Settings.SnapshotEvent then sent = message.args[1] end
+	end
+	assert(sent and sent.twoFactor == nil and sent.hudPanelBackgroundEnabled == true)
+	runtime.update({settingName='hudPanelBackgroundEnabled', value=true})
+	assert(runtime.result.ok and runtime.result.settings.twoFactor == nil)
+	runtime.update({settingName='twoFactor', value={ciphertext='replacement'}})
+	assert(not runtime.result.ok and settings.twoFactor.ciphertext == 'private-value')
+end)
+
 test(
 	'Налаштування: сервер перевіряє та зберігає параметр користувача, після чого оновлює сесію',
 	function()
@@ -211,6 +228,27 @@ test('Налаштування: булеві параметри HUD і чату 
 	runtime.update({ settingName = 'chatAutoCloseAfterSend', value = 'true' })
 	assert(#requests == 2)
 	assert(runtime.result.ok == false)
+end)
+
+test('Налаштування: обрані дії зберігаються існуючим API користувача, без дублікатів', function()
+	local runtime, _, _, requests = createRuntime()
+	runtime.update({ settingName = 'contextMenuFavorites', value = { 'documents.identity.show', 'documents.identity.show', 'actions.sit' } })
+	assert(#requests == 1)
+	assert(requests[1].request.path == '/api/fivem/users/user-default/settings/contextMenuFavorites')
+	local ids = requests[1].request.body.value
+	assert(#ids == 2 and ids[1] == 'documents.identity.show' and ids[2] == 'actions.sit')
+	requests[1].callback({ contextMenuFavorites = ids }, nil)
+	assert(runtime.result.ok and runtime.connections[42].settings.contextMenuFavorites[1] == 'documents.identity.show')
+	runtime.emit(runtime.env.Volia.Player.Settings.RequestEvent, 42)
+	assert(runtime.sent[#runtime.sent].args[1].contextMenuFavorites[2] == 'actions.sit', 'A fresh client receives saved favorite IDs through the shared snapshot')
+	runtime.update({ settingName = 'contextMenuFavorites', value = { '../invalid' } })
+	assert(#requests == 1 and not runtime.result.ok)
+	runtime.update({ settingName = 'contextMenuFavorites', value = { unexpected = 'object' } })
+	assert(#requests == 1 and not runtime.result.ok)
+	runtime.update({ settingName = 'contextMenuFavorites', value = {} })
+	assert(#requests == 2 and next(requests[2].request.body.value) == nil)
+	requests[2].callback(nil, { message = 'Failure' })
+	assert(not runtime.result.ok and #runtime.connections[42].settings.contextMenuFavorites == 2, 'A failed save retains the previously confirmed snapshot')
 end)
 
 test('Налаштування: null очищає вибір і зберігається як JSON null', function()
@@ -302,5 +340,23 @@ test(
 		assert(runtime.env.GlobalState['volia:worldAirAlert'] == nil)
 	end
 )
+
+test('Приватний TOTP зберігається лише після підтвердження сервісу і синхронізується між сесіями', function()
+	local runtime, _, _, requests = createRuntime()
+	local first = runtime.connections[42]
+	runtime.players[43] = 'Second'
+	runtime.connections[43] = { userId = first.userId, settings = {} }
+	local secret = { id = 'id', secret = { ciphertext = 'encrypted' } }
+	local saved
+	runtime.env.Volia.Player.Settings.saveTwoFactor(42, first, secret, function(value) saved = value end)
+	assert(saved == nil and first.settings.twoFactor == nil)
+	assert(requests[1].request.awaitOutcome and requests[1].request.body.value == secret)
+	requests[1].callback({twoFactor=secret}, nil)
+	assert(saved == true and first.settings.twoFactor == secret and runtime.connections[43].settings.twoFactor == secret)
+	for _, event in ipairs(runtime.sent) do assert(event.args[1].twoFactor == nil) end
+	runtime.env.Volia.Player.Settings.saveTwoFactor(42, first, nil, function(value) saved = value end)
+	requests[2].callback(nil, {code='failure'})
+	assert(saved == false and first.settings.twoFactor == secret)
+end)
 
 print(('Успішно: %s перевірок'):format(count))

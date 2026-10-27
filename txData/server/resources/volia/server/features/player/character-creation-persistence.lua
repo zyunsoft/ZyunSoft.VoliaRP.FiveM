@@ -60,6 +60,10 @@ local function canRetry(error)
 end
 
 local drain
+local function nextRetry(entry)
+	entry.retryDelay = math.min(entry.retryDelay and entry.retryDelay * 2 or 2000, 60000)
+	return entry.retryDelay
+end
 local function enqueue(entry, action, body, callback)
 	entry.jobs[#entry.jobs + 1] = { action = action, body = body, callback = callback }
 	drain(entry)
@@ -100,7 +104,7 @@ drain = function(entry)
 			-- An uncertain HTTP outcome is not a failed creation. Retry the same
 			-- command; the service reloads under a row lock before granting items.
 			entry.busy = true
-			SetTimeout(2000, function()
+			SetTimeout(nextRetry(entry), function()
 				entry.busy = false
 				table.insert(entry.jobs, 1, job)
 				drain(entry)
@@ -109,6 +113,7 @@ drain = function(entry)
 		end
 
 		if error == nil then
+			entry.retryDelay, entry.lastFailure = nil, nil
 			-- Видалені необов’язкові шари відсутні в JSON; їхні кешовані значення також потрібно очистити.
 			for _, field in ipairs(VisualState.getCharacterAppearanceFields()) do
 				entry.character[field] = response[field]
@@ -117,9 +122,11 @@ drain = function(entry)
 				entry.character[field] = value
 			end
 		else
-			Volia.Logger.error(
-				('Не вдалося зберегти персонажа %s: %s'):format(entry.character.id, tostring(error.message))
-			)
+			local failure = tostring(error.message)
+			if entry.lastFailure ~= failure then
+				Volia.Logger.error(('Не вдалося зберегти персонажа %s: %s'):format(entry.character.id, failure))
+				entry.lastFailure = failure
+			end
 			local retryable = job.action == 'complete' or canRetry(error)
 			if not retryable then
 				entry.retry = false
@@ -132,7 +139,7 @@ drain = function(entry)
 					entry.retry = true
 					entry.retryGeneration = (entry.retryGeneration or 0) + 1
 					local retryGeneration = entry.retryGeneration
-					SetTimeout(2000, function()
+					SetTimeout(nextRetry(entry), function()
 						if entry.retryGeneration ~= retryGeneration then
 							return
 						end

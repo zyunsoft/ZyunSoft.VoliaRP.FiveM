@@ -98,6 +98,7 @@ local function run()
 
 	CreateThread(function()
 		local config = ServiceClient.Core.Config
+		local retryDelay = config.eventsPollRetryDelayMilliseconds
 		Wait(config.eventsStartupDelayMilliseconds)
 
 		while running do
@@ -113,8 +114,10 @@ local function run()
 
 			if error ~= nil then
 				logPollFailure(error)
-				Wait(config.eventsPollRetryDelayMilliseconds)
+				Wait(retryDelay)
+				retryDelay = math.max(config.eventsPollRetryDelayMilliseconds, math.min(retryDelay * 2, 30000))
 			else
+				retryDelay = config.eventsPollRetryDelayMilliseconds
 				if not hasBeenReady then
 					Volia.Logger.info('Сервісні події доступні')
 				elseif lastPollFailureKey ~= nil then

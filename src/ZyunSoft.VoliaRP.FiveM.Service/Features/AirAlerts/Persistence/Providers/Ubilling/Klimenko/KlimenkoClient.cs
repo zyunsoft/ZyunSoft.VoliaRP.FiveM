@@ -56,10 +56,19 @@ internal sealed class KlimenkoClient(HttpClient httpClient) : UbillingAirAlertPr
 					throw new AirAlertProviderException($"Klymenko повернув некоректний район області '{regionName}'.");
 				}
 
+				var districtAlertType = district.Value.GetAlertTypeOrNone("alert_level");
 				locations.MergeByName(new AirAlertLocation
 				{
 					Name = $"{regionName} / {districtName}",
-					AlertType = district.Value.GetAlertTypeOrNone("alert_level"),
+					AlertType = districtAlertType,
+				});
+
+				// A region selection includes alerts in its districts, even when
+				// the provider has not declared a region-wide alert.
+				locations.MergeByName(new AirAlertLocation
+				{
+					Name = regionName,
+					AlertType = districtAlertType,
 				});
 			}
 		}

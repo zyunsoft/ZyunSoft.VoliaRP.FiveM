@@ -288,6 +288,7 @@ env.Volia.UI = {
 }
 assert(loadfile(root .. 'server/features/player/connection.lua', 't', env))()
 dofile('tools/tests/ui-contracts.lua')(env)
+env.Volia.Player.TwoFactor = { isAllowed = function() return true end }
 assert(loadfile(root .. 'server/features/player/character-selection.lua', 't', env))()
 local function findUpvalue(fn, wanted)
 	local index = 1
@@ -305,6 +306,9 @@ end
 local playerConnection = env.Volia.ServiceClient.Server.PlayerConnection
 local privateConnections = findUpvalue(playerConnection.get, 'connections')
 privateConnections['2'] = { characters = { { id = 'resumed', gender = 1, status = 2 } } }
+env.Volia.Player.TwoFactor.isAllowed = function() return false end
+assert(not env.Volia.Player.CharacterSelection.resume(2, 'resumed', 'photo-studio'), 'Unverified sessions must not resume gameplay')
+env.Volia.Player.TwoFactor.isAllowed = function() return true end
 assert(env.Volia.Player.CharacterSelection.resume(2, 'resumed', 'photo-studio'))
 assert(
 	resumeState.restoredCharacter == 'resumed'

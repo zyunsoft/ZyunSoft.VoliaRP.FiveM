@@ -1,7 +1,7 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Presentation.BackgroundServices;
 
 /// <summary>
-/// Надає спільний цикл негайного та періодичного виконання фонового завдання.
+/// Надає послідовний цикл фонового завдання з інтервалом перед першим запуском.
 /// </summary>
 internal abstract class PeriodicBackgroundService(TimeSpan interval) : BackgroundService
 {
@@ -9,19 +9,18 @@ internal abstract class PeriodicBackgroundService(TimeSpan interval) : Backgroun
 	/// Виконує одне повторення фонового завдання.
 	/// </summary>
 	protected abstract Task ExecuteIterationAsync(CancellationToken cancellationToken);
+	protected virtual TimeSpan NextInterval => interval;
 
 	/// <summary>
-	/// Одразу виконує завдання, а потім повторює його через заданий інтервал.
+	/// Очікує інтервал перед кожною ітерацією, зокрема після запуску сервісу.
 	/// </summary>
 	protected async Task RunPeriodicallyAsync(CancellationToken stoppingToken)
 	{
-		await ExecuteIterationAsync(stoppingToken);
-
-		using PeriodicTimer timer = new(interval);
 		try
 		{
-			while (await timer.WaitForNextTickAsync(stoppingToken))
+			while (!stoppingToken.IsCancellationRequested)
 			{
+				await Task.Delay(NextInterval, stoppingToken);
 				await ExecuteIterationAsync(stoppingToken);
 			}
 		}

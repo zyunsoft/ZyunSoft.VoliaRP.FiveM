@@ -1,0 +1,149 @@
+<aside
+	class='ui-context-menu'
+	x-data='contextMenuPanel'
+	x-init='$nextTick(() => mount($el))'
+	x-on:pointermove='point($event)'
+	x-on:wheel='wheel($event)'
+	role='dialog'
+	aria-modal='true'
+	aria-label='Контекстне меню'
+>
+	<div class='ui-radial-shell' data-radial-shell>
+		<button class='ui-context-close' type='button' data-ui-focus-outline='none' x-on:click='close()' aria-label='Закрити меню'>
+			<iconify-icon icon='lucide:x' width='20' height='20' aria-hidden='true'></iconify-icon>
+		</button>
+		<div class='ui-radial-wheel'>
+			<div class='ui-radial-level' data-radial-level :data-slot-count='session.visibleRows.length' role='menu' :aria-label='session.title'>
+				<template x-for='(row, index) in session.visibleRows' :key='row.key'>
+					<button
+						class='ui-context-action ui-radial-slot'
+						type='button'
+						role='menuitem'
+						data-ui-focus-outline='none'
+						:data-context-key='row.key'
+						:data-context-selected='session.level?.selectedKey === row.key ? "true" : "false"'
+						:data-ui-autofocus='session.level?.selectedKey === row.key ? "" : null'
+						:aria-disabled='!row.enabled || session.busy'
+						:aria-label='row.label'
+						:title='row.label'
+						:style='layout[index].style + "clip-path:" + layout[index].clip'
+						x-on:focus='session.select(row.key)'
+						x-on:click='activate(row.key)'
+					>
+						<svg class='ui-radial-segment' viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>
+							<path :d='layout[index].path' :transform='layout[index].transform'></path>
+						</svg>
+						<span class='ui-radial-slot-content' :style='layout[index].contentStyle'>
+							<span class='ui-radial-slot-symbol'>
+								<iconify-icon :icon='row.icon' aria-hidden='true'></iconify-icon>
+								<iconify-icon class='ui-radial-favorite-mark' x-show='row.favorite' icon='mdi:star' aria-hidden='true'></iconify-icon>
+							</span>
+							<span class='ui-radial-slot-label' x-text='row.label'></span>
+							<span class='ui-radial-slot-meta' aria-hidden='true'>
+								<kbd x-text='index === 9 ? 0 : index + 1'></kbd>
+								<iconify-icon x-show='row.kind === "category"' icon='lucide:chevron-right'></iconify-icon>
+								<iconify-icon x-show='!row.enabled' icon='lucide:lock-keyhole'></iconify-icon>
+							</span>
+						</span>
+					</button>
+				</template>
+			</div>
+			<section class='ui-radial-hub' aria-label='Поточний вибір'>
+				<p class='ui-radial-category' :title='session.title' x-text='session.title'></p>
+				<div class='ui-radial-heading'>
+					<iconify-icon
+						class='ui-radial-main-icon'
+						:icon='session.selected?.icon ?? "lucide:circle-dashed"'
+						aria-hidden='true'
+					></iconify-icon>
+					<h2 x-text='session.selected?.label ?? "Немає доступних дій"'></h2>
+				</div>
+				<span class='ui-radial-unavailable' x-show='session.selected && !session.selected.enabled'>Недоступно</span>
+				<div class='ui-radial-controls'>
+					<button type='button' data-ui-focus-outline='none' x-on:click='back()' :aria-label='session.depth > 1 ? "Назад" : "Закрити меню"'>
+						<kbd x-text='keyLabel(keys.back)'></kbd>
+						<iconify-icon icon='lucide:arrow-left' aria-hidden='true'></iconify-icon>
+					</button>
+					<button
+						class='ui-radial-confirm'
+						type='button'
+						data-ui-focus-outline='none'
+						x-on:click='activate()'
+						:disabled='!session.selected?.enabled || session.busy'
+					>
+						<kbd x-text='keyLabel(keys.activate)'></kbd>
+						<span x-text='session.busy ? "Зачекайте" : session.selected?.kind === "category" ? "Відкрити" : "Виконати"'></span>
+					</button>
+					<button
+						class='ui-context-star'
+						type='button'
+						data-ui-focus-outline='none'
+						x-show='session.selected?.favoritable'
+						:disabled='!session.settings.loaded || session.settings.isUpdating("contextMenuFavorites")'
+						:aria-label='(session.selected?.favorite ? "Видалити з обраного: " : "Додати в обране: ") + session.selected?.label'
+						:aria-pressed='session.selected?.favorite'
+						:title='keys.favorite + " — обране"'
+						x-on:click='session.toggleFavorite()'
+					>
+						<iconify-icon :icon='session.selected?.favorite ? "mdi:star" : "mdi:star-outline"' aria-hidden='true'></iconify-icon>
+					</button>
+				</div>
+				<nav class='ui-radial-pagination' aria-label='Сторінки меню'>
+					<button
+						type='button'
+						data-ui-focus-outline='none'
+						x-on:click='page(-1)'
+						:disabled='session.pageNumber <= 1'
+						aria-label='Попередня сторінка'
+					>
+						<kbd x-text='keyLabel(keys.previousPage)'></kbd>
+						<iconify-icon icon='lucide:chevron-left' aria-hidden='true'></iconify-icon>
+					</button>
+					<span class='ui-context-page' aria-label='Сторінка'>
+						<template x-for='pageNumber in session.pageCount' :key='pageNumber'>
+							<span
+								class='ui-context-page-dot'
+								:data-active='pageNumber === session.pageNumber ? "true" : "false"'
+								aria-hidden='true'
+							></span>
+						</template>
+						<span class='sr-only'><span x-text='session.pageNumber'></span> / <span x-text='session.pageCount'></span></span>
+					</span>
+					<button
+						type='button'
+						data-ui-focus-outline='none'
+						x-on:click='page(1)'
+						:disabled='session.pageNumber >= session.pageCount'
+						aria-label='Наступна сторінка'
+					>
+						<iconify-icon icon='lucide:chevron-right' aria-hidden='true'></iconify-icon>
+						<kbd x-text='keyLabel(keys.nextPage)'></kbd>
+					</button>
+				</nav>
+			</section>
+		</div>
+		<footer class='ui-context-footer'>
+			<span>
+				<kbd x-text='keyLabel(keys.previousSlot)'></kbd>
+				<kbd x-text='keyLabel(keys.nextSlot)'></kbd>
+				/ колесо — вибір
+			</span>
+			<span>
+				<kbd x-text='keyLabel(keys.activate)'></kbd>
+				Дія
+				<kbd x-text='keyLabel(keys.back)'></kbd>
+				/ ПКМ Назад
+			</span>
+			<span x-show='session.favoritesEnabled'>
+				<kbd x-text='keys.favorite'></kbd>
+				Обране
+			</span>
+			<span>
+				<kbd x-text='toggleKey'></kbd>
+				/
+				<kbd>Esc</kbd>
+				Закрити
+			</span>
+		</footer>
+	</div>
+</aside>

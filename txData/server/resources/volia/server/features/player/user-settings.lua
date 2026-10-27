@@ -14,11 +14,35 @@ end
 
 userSettings.register('hudPanelBackgroundEnabled', validateBoolean)
 userSettings.register('chatAutoCloseAfterSend', validateBoolean)
+userSettings.register('contextMenuFavorites', function(value)
+	if type(value) ~= 'table' or #value > 128 then return nil, false end
+	local ids, seen = setmetatable({}, { __jsontype = 'array' }), {}
+	for key, id in pairs(value) do
+		if type(key) ~= 'number' or key % 1 ~= 0 or key < 1 or key > #value
+			or type(id) ~= 'string' or #id < 1 or #id > 96 or not id:match('^[%w_.:%-]+$') then return nil, false end
+	end
+	for _, id in ipairs(value) do
+		if not seen[id] then ids[#ids + 1] = id; seen[id] = true end
+	end
+	return ids, true
+end)
+
+
+-- Only explicitly client-editable settings may cross the client boundary. Sensitive
+-- account settings remain server-side even when returned by the persistence service.
+function userSettings.clientSnapshot(settings)
+	local snapshot = type(json.object) == 'function' and json.object() or {}
+	if type(settings) ~= 'table' then return snapshot end
+	for name in pairs(validators) do
+		if settings[name] ~= nil then snapshot[name] = settings[name] end
+	end
+	return snapshot
+end
 
 local function publish(playerSource)
 	local connection = PlayerConnection.get(playerSource)
 	if connection ~= nil then
-		TriggerClientEvent(userSettings.SnapshotEvent, playerSource, connection.settings)
+		TriggerClientEvent(userSettings.SnapshotEvent, playerSource, userSettings.clientSnapshot(connection.settings))
 	end
 end
 AddEventHandler(PlayerConnection.UpdatedEvent, publish)
@@ -29,7 +53,7 @@ end)
 local function update(playerSource, request, done)
 	local settingName = request.settingName
 	local function finish(ok, settings, errorMessage)
-		done({ ok = ok, settings = settings, error = errorMessage })
+		done({ ok = ok, settings = settings and userSettings.clientSnapshot(settings) or nil, error = errorMessage })
 	end
 	local requestedValue = request.value
 	if request.valueIsNull == true then
@@ -111,6 +135,36 @@ local function update(playerSource, request, done)
 		publish(playerSource)
 		finish(true, connection.settings)
 	end)
+end
+
+-- Private security state uses the existing settings persistence but is never
+-- registered as a client-writable/public setting.
+function userSettings.writeTwoFactor(playerSource, userId, value, expected, callback)
+	ServiceClient.Core.Client.execute({
+		scope = 'user', source = playerSource, userId = userId,
+		operation = 'server.users.settings.update', awaitOutcome = true,
+		path = '/api/fivem/users/' .. userId .. '/settings/twoFactor', method = 'PUT',
+		body = { value = value == nil and json.null or value, expectedValue = expected == nil and json.null or expected },
+	}, function(settings, error)
+		local actual = type(settings) == 'table' and settings.twoFactor or nil
+		if error ~= nil or type(settings) ~= 'table' or not userSettings.valuesEqual(actual, value) then return callback(false) end
+		-- Other active sessions for this account must not keep a stale security state.
+		for _, source in ipairs(GetPlayers()) do
+			local active = PlayerConnection.get(source)
+			if active and active.userId == userId and type(active.settings) == 'table' then
+				active.settings.twoFactor = actual
+				publish(source)
+			end
+		end
+		callback(true)
+	end)
+end
+
+function userSettings.saveTwoFactor(playerSource, connection, value, callback)
+	if PlayerConnection.get(playerSource) ~= connection or type(connection.userId) ~= 'string' then
+		return callback(false)
+	end
+	userSettings.writeTwoFactor(playerSource, connection.userId, value, connection.settings.twoFactor, callback)
 end
 
 Volia.UI.Requests.register('user-setting-update', update)

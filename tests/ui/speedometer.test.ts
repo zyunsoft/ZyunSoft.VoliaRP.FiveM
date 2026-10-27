@@ -11,7 +11,7 @@ test('спідометр: видимість, нормалізація швид�
 		assert.equal(state.gear, gear);
 		assert.equal(state.previousGear, null);
 		assert.equal(state.nextGear, null);
-		assert.deepEqual(state.status, { engine: true, seatbelt: false, locks: false, fuel: true, turnLeft: false, turnRight: false });
+		assert.deepEqual(state.status, { engine: true, seatbelt: false, seatbeltSupported: true, locks: false, fuel: true, turnLeft: false, turnRight: false });
 	}
 	assert.equal(vehicleHudState({ visible: true, speed: -1, gear: 'unexpected' }).speed, 0);
 	assert.equal(vehicleHudState({ visible: true, speed: 5, gear: '21' }).gear, '—');
@@ -22,6 +22,7 @@ test('спідометр: видимість, нормалізація швид�
 	const indicators = vehicleHudState({ visible: true, speed: 5, gear: '3', status: { turnLeft: true, turnRight: true } });
 	assert.equal(indicators.status.turnLeft, true);
 	assert.equal(indicators.status.turnRight, true);
+	assert.equal(vehicleHudState({ visible: true, speed: 5, status: { seatbeltSupported: false } }).status.seatbeltSupported, false);
 });
 
 test('спідометр: визначає напрямок анімації перемикання передач', () => {

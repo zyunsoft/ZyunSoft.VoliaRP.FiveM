@@ -1,3 +1,5 @@
+import { ContextMenuRegistry } from '../context-menu/registry';
+import { createPlayerSettingsStore, type PlayerSettingsStore } from '../ui-player-settings';
 import Alpine from 'alpinejs';
 
 import { NuiBridge, type UiPageContext } from '../nui-bridge';
@@ -15,19 +17,33 @@ import { uiContracts, type NuiResponse } from '../ui-contracts';
 import confirmationTemplate from './confirmation.njk?template';
 
 interface NotificationPalette {
+	surface: string;
 	accent: string;
 	background: string;
 	border: string;
 }
 
 const notificationPalettes: Record<string, NotificationPalette> = {
-	info: { accent: '#7dd3fc', background: 'rgba(56, 189, 248, 0.15)', border: 'rgba(125, 211, 252, 0.5)' },
-	success: { accent: '#6ee7b7', background: 'rgba(52, 211, 153, 0.16)', border: 'rgba(110, 231, 183, 0.5)' },
-	warning: { accent: '#fbbf24', background: 'rgba(251, 191, 36, 0.16)', border: 'rgba(251, 191, 36, 0.55)' },
-	error: { accent: '#fb7185', background: 'rgba(251, 113, 133, 0.17)', border: 'rgba(251, 113, 133, 0.6)' },
+	info: { surface: 'rgb(12 31 47 / 88%)', accent: '#7dd3fc', background: 'rgba(56, 189, 248, 0.15)', border: 'rgba(125, 211, 252, 0.5)' },
+	success: {
+		surface: 'rgb(10 39 30 / 88%)',
+		accent: '#6ee7b7',
+		background: 'rgba(52, 211, 153, 0.16)',
+		border: 'rgba(110, 231, 183, 0.5)',
+	},
+	warning: {
+		surface: 'rgb(48 34 10 / 90%)',
+		accent: '#fbbf24',
+		background: 'rgba(251, 191, 36, 0.16)',
+		border: 'rgba(251, 191, 36, 0.55)',
+	},
+	error: { surface: 'rgb(49 15 25 / 92%)', accent: '#fb7185', background: 'rgba(251, 113, 133, 0.17)', border: 'rgba(251, 113, 133, 0.6)' },
 };
 
 export class UiApplication {
+	readonly contextMenus = new ContextMenuRegistry();
+	readonly settings: PlayerSettingsStore;
+	private readonly unsubscribeSettings: () => void;
 	readonly screens = new UiScreenManager();
 
 	readonly hud = new UiHudManager();
@@ -72,10 +88,24 @@ export class UiApplication {
 		}
 	}
 
+	private async post<T extends object = NuiResponse>(
+		endpoint: string,
+		payload?: unknown,
+		signal?: AbortSignal,
+		page?: UiPageContext,
+		onOperationId?: (id: string) => void,
+	): Promise<T & NuiResponse> {
+		const response = await this.bridge.post<T>(endpoint, payload, signal, page, onOperationId);
+		this.notifyResult(endpoint, response);
+		return response;
+	}
+
 	constructor(
 		modules: readonly UiModule[] = [],
 		readonly bridge: NuiBridge = new NuiBridge(),
 	) {
+		this.settings = Alpine.reactive(createPlayerSettingsStore({ post: (...args) => this.post(...args) }, this.notifications));
+		this.unsubscribeSettings = bridge.on('ui:user-settings', (message) => this.settings.applySnapshot(message.payload));
 		this.unsubscribeScreen = this.screens.subscribe((screen) => this.overlays.setScreen(screen?.id ?? null));
 		const reportError = (message: string): void => {
 			this.notifications.error(message, { title: 'Інтерфейс' });
@@ -109,6 +139,20 @@ export class UiApplication {
 		try {
 			const context: UiModuleContext = {
 				scope,
+				settings: this.settings,
+				contextMenus: {
+					registerPolicy: (id, policy) => own(this.contextMenus.registerPolicy(id, policy)),
+					available: (context) => this.contextMenus.available(context),
+					invalidate: () => this.contextMenus.invalidate(),
+					registerMenu: (definition) => own(this.contextMenus.registerMenu(definition)),
+					register: (definition) => own(this.contextMenus.register(definition)),
+					subscribe: (listener) => own(this.contextMenus.subscribe(listener)),
+					menu: (id) => this.contextMenus.menu(id),
+					state: (id, context) => this.contextMenus.state(id, context),
+					rows: (context, parentId, favorites) => this.contextMenus.rows(context, parentId, favorites),
+					canFavorite: (id, context) => this.contextMenus.canFavorite(id, context),
+					execute: (id, context) => this.contextMenus.execute(id, context),
+				},
 				hudComponents: { register: (definition) => own(this.hudComponents.register(definition)) },
 				screens: {
 					register: (definition) => {
@@ -158,14 +202,13 @@ export class UiApplication {
 							else source.addEventListener('abort', abort, { once: true });
 						}
 						try {
-							const response = await this.bridge.post<T>(
+							const response = await this.post<T>(
 								endpoint,
 								payload,
 								controller.signal,
 								page ?? (screens.current && pageIds.has(screens.current.id) ? this.bridge.pageContext : undefined),
 								onOperationId,
 							);
-							this.notifyResult(endpoint, response);
 							return response;
 						} finally {
 							for (const source of signals) source.removeEventListener('abort', abort);
@@ -223,11 +266,16 @@ export class UiApplication {
 		entry.scope.destroy();
 	}
 
-	get interactionState(): { focus: boolean; hideRadar: boolean } {
+	get interactionState(): { focus: boolean; hideRadar: boolean; overlayId: string | null; contextMenuId: string | null } {
 		const overlays = this.overlays.runtimeState;
 		return {
 			focus: overlays.focus,
 			hideRadar: overlays.hideRadar,
+			overlayId: this.overlays.current?.definitionId ?? null,
+			contextMenuId:
+				this.overlays.current?.definitionId === 'context-menu'
+					? ((this.overlays.current.data as { menuId?: string })?.menuId ?? null)
+					: null,
 		};
 	}
 
@@ -236,6 +284,7 @@ export class UiApplication {
 		this.disposed = true;
 		for (const id of [...this.modules.keys()].reverse()) this.unregisterModule(id);
 		this.unsubscribeScreen();
+		this.unsubscribeSettings();
 		this.unsubscribeEscape();
 		this.unsubscribeScreenErrors();
 		this.unsubscribeNuiErrors();
@@ -407,6 +456,7 @@ class UiHudRegionController {
 }
 
 export function registerUiApplication(application: UiApplication): void {
+	Alpine.store('playerSettings', application.settings);
 	Alpine.data('uiApplication', () => application.createController());
 	Alpine.data('uiHudRegion', (region: string) => new UiHudRegionController(application.hudComponents, region));
 }

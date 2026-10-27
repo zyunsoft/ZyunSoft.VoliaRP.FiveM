@@ -12,6 +12,11 @@ internal sealed partial class AirAlertSynchronizationBackgroundService(
 	ILogger<AirAlertSynchronizationBackgroundService> logger)
 	: PeriodicBackgroundService(options.Value.Interval)
 {
+	private int failures;
+	protected override TimeSpan NextInterval => failures == 0 ? options.Value.Interval
+		: TimeSpan.FromSeconds(Math.Max(options.Value.Interval.TotalSeconds,
+			Math.Min(30, options.Value.Interval.TotalSeconds * Math.Pow(2, Math.Min(failures, 10)))));
+
 	protected override Task ExecuteAsync(CancellationToken stoppingToken)
 	{
 		return RunPeriodicallyAsync(stoppingToken);
@@ -25,6 +30,8 @@ internal sealed partial class AirAlertSynchronizationBackgroundService(
 			AirAlertSynchronizeUseCase useCase = scope.ServiceProvider
 				.GetRequiredService<AirAlertSynchronizeUseCase>();
 			IReadOnlyList<AirAlertLocation>? alerts = await useCase.ExecuteAsync(cancellationToken);
+			if (failures > 0) LogSynchronizationRestored(logger);
+			failures = 0;
 			if (alerts is not null)
 			{
 				LogAlertsPublished(logger, alerts.Count);
@@ -36,7 +43,8 @@ internal sealed partial class AirAlertSynchronizationBackgroundService(
 		}
 		catch (Exception exception)
 		{
-			LogSynchronizationFailed(logger, exception);
+			if (failures == 0) LogSynchronizationFailed(logger, exception);
+			failures = Math.Min(failures + 1, 10);
 		}
 	}
 
@@ -51,4 +59,7 @@ internal sealed partial class AirAlertSynchronizationBackgroundService(
 		Level = LogLevel.Error,
 		Message = "Не вдалося синхронізувати повітряні тривоги. Попередній кеш збережено.")]
 	private static partial void LogSynchronizationFailed(ILogger logger, Exception exception);
+
+	[LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Синхронізацію повітряних тривог відновлено.")]
+	private static partial void LogSynchronizationRestored(ILogger logger);
 }

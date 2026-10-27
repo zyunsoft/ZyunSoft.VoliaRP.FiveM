@@ -17,7 +17,7 @@ local connection = {characters={{id='one'}}}
 local env = setmetatable({
   Volia = {
     Player = {State={getSelectedCharacterId=function(id) return players[id] and players[id].id end}},
-    Logger = {error=function(message) errors[#errors+1]=message end,warn=function(message) errors[#errors+1]=message end},
+    Logger = {error=function(message) errors[#errors+1]=message end,warn=function(message) errors[#errors+1]=message end,info=function() end},
     ServiceClient = {Core={Client={execute=function(operation, callback)
       requests[#requests+1]={operation=operation,callback=callback}
     end}}, Server={PlayerConnection={get=function() return connection end}}},
@@ -57,8 +57,8 @@ local function ack(index)
 end
 handlers['volia:player:character:playing'](1,'one')
 handlers['volia:player:character:playing'](2,'two')
-tick(1); tick(29)
-assert(#requests==0, 'Periodic saves must wait thirty seconds')
+tick(2); tick(59)
+assert(#requests==0, 'Periodic saves must wait sixty seconds')
 tick(1)
 assert(#requests==1 and #requests[1].operation.body.positions==1, 'Only shared-dimension playing characters belong in the batch')
 assert(requests[1].operation.scope=='server' and requests[1].operation.body.positions[1].z==-5, 'Negative Z must be preserved for tunnels and water')
@@ -67,17 +67,26 @@ assert(firstTimestamp >= 5029000, 'Position timestamps must continue advancing w
 players[1].x=25
 drop(1)
 assert(#requests==1,'Disconnect must not create a parallel request')
+local reconnected={characters={{id='one',positionX=10}}}
+env.Volia.Player.CharacterPositionPersistence.restoreConnection(reconnected)
+assert(reconnected.characters[1].positionX==25, 'Reconnect uses the newest queued position while a save is in flight')
 ack(1)
 assert(#requests==2 and requests[2].operation.body.positions[1].x==25,'Disconnect must save the latest sampled position after an in-flight batch')
 requests[2].callback(nil,{message='network unavailable'})
+reconnected.characters[1].positionX=10
+env.Volia.Player.CharacterPositionPersistence.restoreConnection(reconnected)
+assert(reconnected.characters[1].positionX==25, 'Reconnect retains the queued position after a failed save')
 players[1].x=30
 handlers['volia:player:character:playing'](1,'one')
-tick(30)
+tick(4)
+assert(#requests==2, 'Failed position writes must wait before retrying')
+tick(1)
 assert(#requests==3 and requests[3].operation.body.positions[1].x==30, 'New samples must supersede failed writes')
 ack(3)
 assert(connection.characters[1].positionX==30, 'Successful saves must update the server character cache')
+tick(53)
 players[1].bucket=9
-tick(30)
+tick(60)
 assert(#requests==3, 'Private dimensions must not contribute samples')
 players[1].missing=true
 drop(1); drop(2)
@@ -93,7 +102,7 @@ players[2]={id='two',bucket=0,x=90,y=60,z=70,heading=0}
 connection.characters[2]={id='two',positionX=55}
 handlers['volia:player:character:playing'](1,'one')
 handlers['volia:player:character:playing'](2,'two')
-tick(30)
+tick(60)
 assert(#requests==5 and #requests[5].operation.body.positions==2)
 requests[5].callback({updated=1,updatedCharacterIds={'one'}},nil)
 assert(connection.characters[1].positionX==80, 'Confirmed records must update their local cache')
@@ -106,7 +115,7 @@ assert(latestTimestamp>firstTimestamp, 'Observation timestamps must advance acro
 assert(#errors==1, 'Only the injected network failure should be logged')
 players[1].x=81
 players[2].x=91
-tick(30)
+tick(60)
 assert(#requests==6)
 requests[6].callback({updated=0,updatedCharacterIds={}},nil)
 assert(connection.characters[1].positionX==80 and connection.characters[2].positionX==55,
@@ -115,7 +124,7 @@ for id=3,4099 do
   players[id]={id='extra'..id,bucket=0,x=id,y=0,z=0,heading=0}
   handlers['volia:player:character:playing'](id,players[id].id)
 end
-tick(30)
+tick(60)
 assert(#requests==7 and #requests[7].operation.body.positions==4096, 'A large outage backlog must be split within the API limit')
 ack(7)
 assert(#requests==8 and #requests[8].operation.body.positions==3, 'The remaining backlog must be drained serially')
@@ -151,8 +160,23 @@ assert(final.extra3.x==777, 'Shutdown retains the final active position')
 threads={}
 assert(loadfile('txData/server/resources/volia/server/features/player/character-position-persistence.lua','t',env))()
 tick(1)
+assert(#requests==beforeStop, 'Restart waits for resource initialization before replay')
+tick(1)
 assert(#requests==beforeStop+1, 'Restart replays the durable queue')
+local staleConnection = {characters={{id='two',positionX=1},{id='extra3',positionX=2},{id='unrelated',positionX=3}}}
+env.Volia.Player.CharacterPositionPersistence.restoreConnection(staleConnection)
+assert(staleConnection.characters[1].positionX==444 and staleConnection.characters[2].positionX==777,
+  'Character selection restores the final position before the asynchronous replay completes')
+assert(staleConnection.characters[3].positionX==3, 'Recovery does not affect unrelated characters')
 ack(#requests)
 while stored[journalKey] do ack(#requests) end
 assert(stored[journalKey]==nil, 'Confirmed durable positions leave the journal')
-print('PASS: shared-only batches, thirty-second interval, serial disconnect writes, retry supersession, source reuse, cached disconnect sample, partial acknowledgements, monotonic timestamps, backlog chunking')
+staleConnection.characters[1].positionX=1
+env.Volia.Player.CharacterPositionPersistence.restoreConnection(staleConnection)
+assert(staleConnection.characters[1].positionX==444,
+  'A stale connection response arriving after the replay acknowledgement still restores the saved position')
+handlers['volia:player:character:playing'](2,'two')
+staleConnection.characters[1].positionX=555
+env.Volia.Player.CharacterPositionPersistence.restoreConnection(staleConnection)
+assert(staleConnection.characters[1].positionX==555, 'Resuming gameplay releases the startup position override')
+print('PASS: shared-only batches, sixty-second interval, serial disconnect writes, retry supersession, source reuse, cached disconnect sample, partial acknowledgements, monotonic timestamps, backlog chunking')

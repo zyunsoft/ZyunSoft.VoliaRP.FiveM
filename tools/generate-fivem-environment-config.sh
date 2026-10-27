@@ -22,6 +22,7 @@ umask 077
 : > "${environment_config}"
 chmod 600 "${environment_config}"
 
+write_convar TwoFactor__EncryptionKey
 write_convar Service__BaseAddress
 write_convar Service__AccessToken
 write_convar Service__RequestTimeoutMilliseconds

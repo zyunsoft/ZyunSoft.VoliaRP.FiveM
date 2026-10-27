@@ -7,6 +7,7 @@ Service.Core.Synchronization = Synchronization
 function Synchronization.register(options)
 	local receivedEvent, pending, stopped = false, false, false
 	local lastFailure
+	local retryDelay = 5000
 	local request
 	local function apply(value)
 		local success, applied, message = pcall(options.apply, value)
@@ -51,9 +52,11 @@ function Synchronization.register(options)
 				end
 				if error ~= nil or not applied then
 					fail(error ~= nil and tostring(error.message) or tostring(message or 'Некоректна відповідь сервісу.'))
-					SetTimeout(5000, request)
+					SetTimeout(retryDelay, request)
+					retryDelay = math.min(retryDelay * 2, 30000)
 				else
 					lastFailure = nil
+					retryDelay = 5000
 				end
 			end
 		)

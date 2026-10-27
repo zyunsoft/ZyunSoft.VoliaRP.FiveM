@@ -22,6 +22,7 @@ AddEventHandler('playerJoining', function(oldPlayerSource)
 			'Не вдалося завантажити персонажа. Спробуйте підключитися повторно.'
 		)
 	end
+	Volia.Player.CharacterPositionPersistence.restoreConnection(connection)
 	if not Selection.open(playerSource) then
 		return DropPlayer(
 			playerSource,
@@ -46,7 +47,11 @@ AddEventHandler('onResourceStart', function(resourceName)
 				)
 			else
 				PlayerConnection.refresh(normalizedPlayerSource, function(success)
-					local connection = success and Selection.refresh(normalizedPlayerSource) and PlayerConnection.get(normalizedPlayerSource) or nil
+					local connection = success and PlayerConnection.get(normalizedPlayerSource) or nil
+					if connection ~= nil then
+						Volia.Player.CharacterPositionPersistence.restoreConnection(connection)
+						if not Selection.refresh(normalizedPlayerSource) then connection = nil end
+					end
 					if connection == nil then
 						Volia.Logger.error(
 							('Не вдалося повернути гравця %s до вибору персонажа після перезапуску ресурсу.'):format(

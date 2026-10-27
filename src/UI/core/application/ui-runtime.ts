@@ -43,6 +43,12 @@ export class UiRuntime {
 				this.syncVisibility();
 			}),
 		);
+		this.scope.own(
+			bridge.on('ui:overlay-close', (message) => {
+				const payload = message.payload as { id?: unknown } | null;
+				if (typeof payload?.id === 'string') application.overlays.closeByDefinition(payload.id);
+			}),
+		);
 		this.scope.own(bridge.on('ui:hud', (message) => application.hud.update(message.payload)));
 		this.scope.own(application.hud.subscribe(() => this.syncInteraction()));
 		this.scope.own(

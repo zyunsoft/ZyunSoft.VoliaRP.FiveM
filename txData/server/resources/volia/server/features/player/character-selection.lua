@@ -413,6 +413,7 @@ end
 ---@param expectedScreenId string|nil
 ---@return boolean
 function Selection.resume(playerSource, characterId, expectedScreenId)
+	if not Volia.Player.TwoFactor.isAllowed(playerSource) then return false end
 	local screen = Volia.UI.Screens.get(playerSource)
 	local isExpectedScreen = expectedScreenId == nil and (screen == nil or (type(screen) == 'table' and screen.id == 'game'))
 		or (type(expectedScreenId) == 'string' and expectedScreenId ~= '' and type(screen) == 'table' and screen.id == expectedScreenId)
@@ -625,6 +626,9 @@ Volia.UI.Requests.register('character-selection-play', function(playerSource, da
 	local characterId = data.characterId
 	local connection = PlayerConnection.get(playerSource)
 	local selection = selectionSessions[tostring(playerSource)]
+	if not Volia.Player.TwoFactor.isAllowed(playerSource) then
+		return done({ok=false, error='Потрібне підтвердження двофакторної автентифікації.'})
+	end
 	local function rejectPlay(reason, refreshSelection)
 		done({ ok = false, error = reason })
 		if connection == nil or selection == nil then

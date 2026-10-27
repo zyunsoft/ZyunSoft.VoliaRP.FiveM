@@ -45,6 +45,11 @@ test('all overlay entry points enforce screen, exclusivity and duplicate policie
 	overlays.open('menu');
 	assert.equal(overlays.snapshot().length, 1);
 	assert.equal(overlays.open('chat'), null);
+	overlays.register({ id: 'security', presentation: 'dialog', allowOverExclusive: true, hudVisibility: 'all' });
+	assert.ok(overlays.open('security'));
+	assert.equal(overlays.current?.definitionId, 'security');
+	assert.equal(overlays.handleEscape(), true);
+	assert.equal(overlays.current?.definitionId, 'menu');
 	assert.deepEqual(overlays.runtimeState, { focus: true, hideRadar: true, hudVisibility: 'persistent-only' });
 	remove();
 	assert.deepEqual(overlays.runtimeState, { focus: false, hideRadar: false, hudVisibility: 'all' });

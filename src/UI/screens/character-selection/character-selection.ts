@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 
 import template from './character-selection.njk?template';
 import type { UiModule, UiModuleContext } from '../../core/ui-module';
+import { getTwoFactor } from '../../features/two-factor/two-factor';
 
 export interface CharacterSelectionCharacter {
 	itemInstanceId: string | number;
@@ -176,7 +177,21 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 			return;
 		}
 
-		this.requestAction('character-selection-play', { characterId: getCharacterId(this.selectedCharacter) });
+		const characterId = getCharacterId(this.selectedCharacter);
+		void getTwoFactor()
+			.authorize()
+			.then((allowed) => {
+				if (
+					!allowed ||
+					this.requests.signal.aborted ||
+					this.context.screens.current?.id !== 'character-selection' ||
+					this.selectedCharacter === null ||
+					getCharacterId(this.selectedCharacter) !== characterId ||
+					!this.canPlay(this.selectedCharacter)
+				)
+					return;
+				this.requestAction('character-selection-play', { characterId });
+			});
 	}
 
 	edit(): void {
@@ -269,7 +284,9 @@ export const characterSelectionModule: UiModule = {
 			if (state !== undefined) instance.applyState(state as CharacterSelectionPayload);
 			return instance;
 		};
-		context.keyboard.subscribe('Enter', () => controller?.execute(), { when: () => context.screens.current?.id === 'character-selection' });
+		context.keyboard.subscribe('Enter', () => controller?.execute(), {
+			when: () => context.screens.current?.id === 'character-selection' && context.overlays.current === null,
+		});
 		context.keyboard.subscribe(
 			'Escape',
 			() => {

@@ -176,6 +176,7 @@ test(
 		local r = Runtime.new()
 		service(r)
 		local calls, drops = {}, 0
+		r.env.Volia.Player.CharacterPositionPersistence = {restoreConnection=function() calls[#calls + 1] = 'positions' end}
 		r.env.DropPlayer = function()
 			drops = drops + 1
 		end
@@ -196,7 +197,7 @@ test(
 		}
 		r.load('server/features/player/session.lua')
 		r.emit('playerJoining', 7, '100')
-		assert(calls[1] == 'bind' and calls[2] == 'selection' and drops == 0)
+		assert(calls[1] == 'bind' and calls[2] == 'positions' and calls[3] == 'selection' and drops == 0)
 		r.emit('playerJoining', 8, '200')
 		assert(drops == 1)
 	end
@@ -209,6 +210,11 @@ test(
 		service(r)
 		r.players[7] = 'test'
 		local steps = {}
+		r.env.Volia.Player.CharacterPositionPersistence = {
+			restoreConnection = function()
+				steps[#steps + 1] = 'positions'
+			end,
+		}
 		r.env.Volia.ServiceClient.Server.PlayerConnection = {
 			get = function()
 				return {}
@@ -230,7 +236,7 @@ test(
 		}
 		r.load('server/features/player/session.lua')
 		r.emit('onResourceStart', 0, 'volia')
-		assert(table.concat(steps, ',') == 'reset,refresh,selection')
+		assert(table.concat(steps, ',') == 'reset,refresh,positions,selection')
 	end
 )
 
@@ -332,6 +338,10 @@ test(
 				toggles[#toggles + 1] = id
 			end,
 		}
+		r.env.PlayerPedId = function() return 1 end
+		local vehicle = false
+		r.env.IsPedInAnyVehicle = function() return vehicle and 1 or 0 end
+		r.env.IsPedGettingIntoAVehicle = function() return 0 end
 		r.env.TriggerEvent = function(event)
 			events[#events + 1] = event
 		end
@@ -340,6 +350,9 @@ test(
 		end
 		r.env.IsDisabledControlJustReleased = function(group, control)
 			return group == 0 and (control == 20 or control == 199) and interactionPressed
+		end
+		r.env.IsDisabledControlJustPressed = function(group, control)
+			return group == 0 and control == 244 and interactionPressed
 		end
 		r.env.CreateThread = function(callback)
 			controlLoop = callback
@@ -355,10 +368,47 @@ test(
 		gameplayInputAvailable = true
 		interactionPressed = true
 		r.call(controlLoop)
-		assert(#blocked == 2 and blocked[1].control == 199 and blocked[1].disabled)
-		assert(blocked[2].control == 20 and blocked[2].disabled)
+		assert(#blocked == 5 and blocked[1].control == 19 and blocked[1].disabled)
+		assert(blocked[2].control == 36 and blocked[2].disabled)
+		assert(blocked[3].control == 199 and blocked[3].disabled)
+		assert(blocked[4].control == 20 and blocked[4].disabled)
 		assert(toggles[2] == 'game-menu')
 		assert(events[1] == 'volia:map:cycle-display-mode')
+		assert(blocked[5].control == 244 and blocked[5].disabled)
+		assert(events[2] == 'volia:context-menu:personal:toggle')
+		interactionPressed = false
+		r.env.IsDisabledControlJustReleased = function(_, control) return control == 244 end
+		r.advance(1)
+		assert(#events == 2, 'Releasing the UI close key must not reopen the menu through the native binding')
+		r.env.IsDisabledControlJustPressed = function(_, control) return control == 36 end
+		r.env.IsDisabledControlJustReleased = function() return false end
+		r.advance(1)
+		assert(events[#events]=='volia:player:stance:crouch:pressed', 'Native stealth press reaches the held binding')
+		gameplayInputAvailable = false
+		r.env.IsDisabledControlJustPressed = function() return false end
+		r.env.IsDisabledControlJustReleased = function(_, control) return control == 36 end
+		r.advance(1)
+		assert(events[#events]=='volia:player:stance:crouch:released', 'Native release reaches the owner even after focus loss')
+		gameplayInputAvailable = true
+		r.env.IsDisabledControlJustPressed = function(_, control) return control == 36 end
+		r.env.IsDisabledControlJustReleased = function() return false end
+		r.advance(1)
+		vehicle = true
+		local beforeVehicle = #blocked
+		r.advance(1)
+		for i=beforeVehicle+1,#blocked do assert(blocked[i].control ~= 36, 'Stealth binding does not block vehicle controls') end
+		assert(events[#events]=='volia:player:stance:crouch:released', 'Entering a vehicle releases the held native binding')
+		r.env.IsDisabledControlJustPressed = function() return false end
+		vehicle = false
+		assert(mappings['+volia_stance'] == 'LMENU' and commands.volia_stance == nil)
+		commands['+volia_stance']()
+		assert(events[#events] == 'volia:player:stance:pressed')
+		active, gameplayInputAvailable = false, true
+		local eventCount = #events
+		commands['+volia_stance']()
+		assert(#events == eventCount, 'A press is scoped to the screen and gameplay input')
+		commands['-volia_stance']()
+		assert(events[#events] == 'volia:player:stance:released', 'A held binding releases even after focus is lost')
 	end
 )
 print(('Успішно: %s перевірок'):format(count))
