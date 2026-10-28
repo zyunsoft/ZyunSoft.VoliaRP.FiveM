@@ -12,13 +12,15 @@ function Vehicle.resolve(entity)
 	local model = GetEntityModel(entity)
 	local record = provider.find({ entity = entity, model = model })
 	if record ~= nil and type(record) ~= 'table' then return nil end
-	local class = type(GetVehicleClass) == 'function' and GetVehicleClass(entity) or nil
+	local class = record and record.class or (type(GetVehicleClass) == 'function' and GetVehicleClass(entity) or nil)
+	local vehicleType = type(GetVehicleType) == 'function' and GetVehicleType(entity) or nil
 	local plate = type(GetVehicleNumberPlateText) == 'function' and GetVehicleNumberPlateText(entity) or nil
 	return {
 		entity = entity,
 		id = record and record.id or nil,
 		model = model,
 		class = class,
+		type = vehicleType,
 		name = record and record.name or nil,
 		plate = plate,
 		owner = record and record.owner or nil,

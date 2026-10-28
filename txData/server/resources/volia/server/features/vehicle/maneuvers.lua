@@ -110,7 +110,6 @@ local function validate(player, networkId, action, original)
 	if action=='push' and (vehicleType~='automobile' or value<0.75) then return nil end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return nil end
-	if vehicle.class==nil then vehicle.class=({automobile=0,boat=14,heli=15,plane=16,bike=17,submarine=17})[vehicleType] end
 	if Vehicle.maneuverPolicy then
 		local accepted, allowed = pcall(Vehicle.maneuverPolicy, action, character, vehicle)
 		if not accepted or allowed ~= true then return nil end
@@ -223,8 +222,6 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 		if session.placed and elapsed(GetGameTimer(),started)>=300 and value and value>=Vehicle.flipUprightThreshold
 			and (not before or before>=Vehicle.flipUprightThreshold or value>before+0.0001) then
 			local vehicle=Vehicle.resolve(session.entity)
-			local okType,vehicleType=pcall(GetVehicleType,session.entity)
-			if vehicle and vehicle.class==nil and okType then vehicle.class=({automobile=0,boat=14,heli=15,plane=16,bike=17,submarine=17})[vehicleType] end
 
 			close(session)
 			if vehicle then

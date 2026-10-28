@@ -61,3 +61,42 @@ print('Успішно: vehicle provider, policy та утримування')
 
 assert(Vehicle.publishAttempt(1,'push',{gender=1},{class=0},false,nil,'operation:2'))
 assert(message.kind=='try' and message.options.source=='vehicle:push:attempt' and message.options.id=='operation:2')
+
+
+-- Reproduce FXServer without the client-only detailed class native.
+kind=2
+e.GetVehicleClass=nil
+local networkType='boat'
+e.GetVehicleType=function() return networkType end
+Vehicle.setProvider({find=function() return nil end})
+for _,sample in ipairs({
+ {kind='boat',text='сісти у човен на пасажирське місце №1.'},
+ {kind='plane',text='сісти у літак на пасажирське місце №1.'},
+ {kind='heli',text='сісти у гелікоптер на пасажирське місце №1.'},
+ {kind='bike',text='сісти на двоколісний транспорт на пасажирське місце №1.'},
+ {kind='train',text='сісти у поїзд на пасажирське місце №1.'},
+ {kind='unknown',text='сісти у транспорт на пасажирське місце №1.'},
+}) do
+ networkType=sample.kind
+ local vehicle=Vehicle.resolve(9)
+ assert(vehicle.class==nil and vehicle.type==networkType)
+ assert(Vehicle.publishAttempt(1,'enter',{gender=1},vehicle,true,nil,'entry:'..networkType,{seat=0}))
+ assert(message.text==sample.text, sample.kind..': '..message.text)
+end
+networkType='boat'
+assert(Vehicle.publishCompleted(1,'stopEngine',{gender=1},Vehicle.resolve(9)))
+assert(message.text=='заглушив двигун човна.', 'Other vehicle actions share the same fallback')
+networkType='plane'
+Vehicle.publishAttempt(1,'enter',{gender=1},Vehicle.resolve(9),false,nil,nil,{seat=-1})
+assert(message.text=='сісти у літак на місце пілота.')
+networkType='automobile'
+Vehicle.publishAttempt(1,'enter',{gender=1},Vehicle.resolve(9),true,nil,nil,{seat=3})
+assert(message.text=='сісти в автомобіль на пасажирське місце №4.')
+Vehicle.publishAttempt(1,'enter',{gender=1},Vehicle.resolve(9),true,nil,nil,{seat=-1})
+assert(message.text=='сісти в автомобіль за кермо.')
+networkType='bike'
+Vehicle.setProvider({find=function() return {class=13} end})
+assert(Vehicle.resolve(9).class==13)
+Vehicle.publishAttempt(1,'enter',{gender=1},Vehicle.resolve(9),true,nil,nil,{seat=-1})
+assert(message.text=='сісти на велосипед за кермо.', 'A known detailed class takes precedence over the network type')
+print('PASS: server-only type resolution, neutral unknown type, driver/pilot and numbered passenger seats')

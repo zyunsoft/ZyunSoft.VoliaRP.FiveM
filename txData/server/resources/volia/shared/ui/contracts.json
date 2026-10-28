@@ -104,14 +104,6 @@
 	],
 	"keyBindings": [
 		{
-			"command": "volia_seatbelt",
-			"label": "Ремінь безпеки",
-			"key": "TAB",
-			"screen": "game",
-			"event": "volia:vehicle:seatbelt:toggle",
-			"inVehicle": true
-		},
-		{
 			"command": "volia_stance",
 			"label": "Утримувати — лягти",
 			"key": "LMENU",
@@ -121,7 +113,7 @@
 			"blockedControl": 19
 		},
 		{
-			"label": "Утримувати Stealth Mode — присісти",
+			"label": "Утримувати Stealth Mode — присiсти",
 			"key": "LCONTROL",
 			"control": 36,
 			"screen": "game",
@@ -132,21 +124,23 @@
 		},
 		{
 			"command": "volia_pointing",
-			"label": "Встати / жест вказування",
+			"label": "Жест / пасок безпеки",
 			"key": "TAB",
 			"screen": "game",
-			"event": "volia:player:stance:stand-or-point",
-			"onFoot": true
+			"actions": [
+				{ "event": "volia:player:stance:point", "onFoot": true },
+				{ "event": "volia:vehicle:seatbelt:toggle", "inVehicle": true }
+			]
 		},
 		{
 			"command": "volia_chat",
 			"label": "Вiдкрити чат",
-			"key": "Y",
+			"key": "T",
 			"overlay": "chat-composer",
 			"screen": "game"
 		},
 		{
-			"label": "Відкрити OOC меню",
+			"label": "Вiдкрити OOC меню",
 			"key": "P",
 			"control": 199,
 			"overlay": "game-menu",
@@ -168,7 +162,7 @@
 			"trigger": "pressed"
 		},
 		{
-			"label": "Контекстне меню цілі",
+			"label": "Контекстне меню цiлi",
 			"key": "E",
 			"control": 51,
 			"screen": "game",

@@ -2516,7 +2516,7 @@ test('окремий попередній перегляд використов�
 	await expect(input).toBeFocused();
 	await input.press('Escape');
 	await expect(input).toHaveCount(0);
-	await page.keyboard.press('y');
+	await page.keyboard.press('t');
 	await expect(input).toBeFocused();
 	await input.fill('Локальне демо');
 	await input.press('Enter');

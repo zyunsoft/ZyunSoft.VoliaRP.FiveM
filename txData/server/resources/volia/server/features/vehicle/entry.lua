@@ -42,7 +42,7 @@ Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done,
 	local allowed = Vehicle.checkPolicy('enter', character, vehicle, {seat=data.seat,locked=status >= 2})
 	if allowed and Vehicle.ManeuversServer then Vehicle.ManeuversServer.onEntryAllowed(entity,data.seat) end
 	if not allowed then
-		Vehicle.publishAttempt(player, 'enter', character, vehicle, false)
+		Vehicle.publishAttempt(player, 'enter', character, vehicle, false, nil, metadata.id, {seat=data.seat})
 		return done({ok=true, allowed=false})
 	end
 	local grant = {token=metadata.id, connection=connection, characterId=character.id,
@@ -86,7 +86,7 @@ Volia.UI.Requests.register('vehicle-enter-confirm', function(player,data,done)
 			if item.id==grant.characterId and tonumber(item.status)==2 then character=item;break end
 		end
 		if not vehicle or not character then return finish({ok=false,error='Посадка недоступна.'}) end
-		Vehicle.publishAttempt(player,'enter',character,vehicle,seated)
+		Vehicle.publishAttempt(player,'enter',character,vehicle,seated,nil,grant.token,{seat=grant.seat})
 		finish({ok=true,seated=seated})
 	end
 	check()

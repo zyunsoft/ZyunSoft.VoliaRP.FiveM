@@ -47,7 +47,24 @@ assert.deepEqual(
 for (const binding of contracts.keyBindings) {
 	assert(Object.hasOwn(contracts.screens, binding.screen));
 	assert.equal(typeof binding.key, 'string');
-	assert(binding.overlay !== undefined || typeof binding.event === 'string', `Missing action for ${binding.command}`);
+	assert(
+		binding.overlay !== undefined || typeof binding.event === 'string' || Array.isArray(binding.actions),
+		`Missing action for ${binding.command}`,
+	);
+	if (binding.actions !== undefined) {
+		assert.equal(binding.overlay, undefined);
+		assert.equal(binding.event, undefined);
+		assert(binding.actions.length > 0);
+		const contexts = new Set();
+		for (const action of binding.actions) {
+			assert.equal(typeof action.event, 'string');
+			assert((action.onFoot === true) !== (action.inVehicle === true));
+			const context = action.onFoot ? 'onFoot' : 'inVehicle';
+			assert(!contexts.has(context));
+			contexts.add(context);
+		}
+	}
+	assert(!/[іІ]/u.test(binding.label), 'GTA binding labels use Latin i/I for font compatibility');
 	if (binding.control !== undefined) assert(Number.isInteger(binding.control));
 	if (binding.trigger !== undefined) assert(['pressed', 'released'].includes(binding.trigger));
 	for (const condition of ['onFoot', 'inVehicle']) {

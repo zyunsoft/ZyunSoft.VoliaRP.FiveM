@@ -75,6 +75,14 @@ local function disable(controls)
 	for _, control in ipairs(controls) do DisableControlAction(0, control, true) end
 end
 local commonControls = {22, 36, 44}
+local function readStandInput()
+	if Volia.UI.isGameplayInputAvailable() and not Volia.UI.isGameplayControlConsumed(22)
+		and yes(IsDisabledControlJustPressed(0, 22)) then
+		-- Consume the same press through release so rising cannot turn into a jump.
+		Volia.UI.consumeGameplayControl(22)
+		TriggerEvent('volia:player:stance:stand')
+	end
+end
 -- Vehicle entry (23) remains available and cancels the pose through the common policy.
 local proneControls = {21, 24, 25, 30, 31, 32, 33, 34, 35, 37, 140, 141, 142}
 local function updateProne(current)
@@ -157,6 +165,8 @@ function Stance.set(mode)
 			-- Retain the current pose while the target assets stream in.
 			if current.appliedMode then
 				disable(commonControls)
+				readStandInput()
+				if session ~= current or current.revision ~= revision then return false end
 				if current.appliedMode == 'prone' then
 					current.scope:blockAmbient()
 					disable(proneControls)
@@ -228,6 +238,8 @@ function Stance.set(mode)
 		while session == current and current.revision == revision do
 			if not available(ped) then Stance.reset(); return end
 			disable(commonControls)
+			readStandInput()
+			if session ~= current or current.revision ~= revision then return end
 			if mode == 'prone' then
 				current.scope:blockAmbient()
 				updateProne(current)
@@ -269,13 +281,16 @@ AddEventHandler('volia:player:stance:crouch:released', function()
 	-- Restore its normal toggle only for a short, uninterrupted press while standing.
 	SetPedStealthMovement(gesture.ped, not yes(GetPedStealthMovement(gesture.ped)), 'DEFAULT_ACTION')
 end)
-AddEventHandler('volia:player:stance:stand-or-point', function()
-	if session then
-		gestures = {}
-		Stance.set('standing')
-	elseif next(gestures) then Stance.reset()
-	elseif available(PlayerPedId(), true) then TriggerEvent('volia:player:pointing:toggle') end
+AddEventHandler('volia:player:stance:stand', function()
+	gestures = {}
+	Stance.set('standing')
 end)
+AddEventHandler('volia:player:stance:point', function()
+	if not session and not next(gestures) and available(PlayerPedId(), true) then
+		TriggerEvent('volia:player:pointing:toggle')
+	end
+end)
+
 local function contextChanged()
 	if session and not available(session.ped) then Stance.reset() end
 	if not Volia.UI.isGameplayInputAvailable() then gestures = {} end

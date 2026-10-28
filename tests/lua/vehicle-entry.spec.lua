@@ -12,7 +12,7 @@ e.Volia.UI = {Requests={register=function(name,fn) handlers[name]=fn end},Screen
 e.Volia.Player={State={getSelectedCharacterId=function() return 'c1' end}}
 e.Volia.ServiceClient={Server={PlayerConnection={get=function() return connection end}}}
 e.Volia.Vehicle={resolve=function(id) return {entity=id} end,checkPolicy=function(_,_,_,context) return allowed and not context.locked end,consumeAction=function() return true end,
-	publishAttempt=function(_,_,character,_,outcome) notices[#notices+1]={gender=character.gender,outcome=outcome} end}
+	publishAttempt=function(_,_,character,_,outcome,_,id,context) notices[#notices+1]={gender=character.gender,outcome=outcome,id=id,seat=context and context.seat} end}
 e.Volia.Cooldowns={try=function() return true end}
 e.GetPlayerPed=function() return 4 end
 e.NetworkGetEntityFromNetworkId=function(id) return id==10 and 20 or 0 end
@@ -55,3 +55,11 @@ handlers['vehicle-enter-confirm'](1,{token=grant.token,seated=true},function(val
 assert(delayed==nil, 'Client success alone is insufficient')
 model=8;occupied=20;seatOccupant=4;r.advance(100)
 assert(not delayed.ok and #notices==3, 'Reused entities cannot confirm an earlier entry')
+
+assert(notices[1].seat==-1 and notices[2].seat==-1, 'Both denied and confirmed entry retain the selected seat')
+occupied=0;seatOccupant=0;data.seat=2
+local passenger=request(data)
+occupied=20;seatOccupant=4
+local passengerResult
+handlers['vehicle-enter-confirm'](1,{token=passenger.token,seated=true},function(value) passengerResult=value end)
+assert(passengerResult.ok and notices[#notices].seat==2 and notices[#notices].outcome, 'Passenger entry passes the original seat to the shared RP publisher')

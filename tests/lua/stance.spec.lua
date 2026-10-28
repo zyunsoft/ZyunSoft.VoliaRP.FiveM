@@ -7,6 +7,9 @@ local function fixture()
 	e.Volia.Player.Sprint = {canSprint=function() return s.sprintAllowed ~= false end}
 	e.Volia.UI = {isGameplayInputAvailable=function() return s.gameplay end, isScreenActive=function(screen) return screen=='game' and s.screenGame~=false end}
 	e.PlayerPedId = function() return s.ped end
+	e.IsDisabledControlJustPressed=function(_,control) return control==22 and s.jumpPressed or false end
+	e.Volia.UI.isGameplayControlConsumed=function(control) return control==22 and s.jumpConsumed or false end
+	e.Volia.UI.consumeGameplayControl=function(control) assert(control==22);s.jumpConsumed=true end
 	e.PlayerId = function() return 0 end
 	e.IsPedMale = function() return s.male~=false end
 	e.SetFacialIdleAnimOverride = function(_, name, dictionary) s.facial={name=name,dictionary=dictionary} end
@@ -72,7 +75,8 @@ local function fixture()
 	s.press=function() r.emit('volia:player:stance:pressed',0) end
 	s.release=function() r.emit('volia:player:stance:released',0) end
 	r.env.AddEventHandler('volia:player:pointing:toggle', function() s.points=s.points+1 end)
-	s.stand=function() r.emit('volia:player:stance:stand-or-point',0) end
+	s.stand=function() r.emit('volia:player:stance:stand',0) end
+	s.point=function() r.emit('volia:player:stance:point',0) end
 	s.crouchPress=function() r.emit('volia:player:stance:crouch:pressed',0) end
 	s.crouchRelease=function() r.emit('volia:player:stance:crouch:released',0) end
 	s.tap=function() s.crouchPress(); r.advance(600); s.crouchRelease(); r.advance(1) end
@@ -149,9 +153,9 @@ do
 end
 do
 	local r,e,s=fixture()
-	s.stand(); assert(s.points==1, 'Standing preserves the existing pointing action')
+	s.point(); assert(s.points==1, 'Tab preserves the existing pointing action')
 	s.press(); r.advance(200); s.stand(); r.advance(500); s.release()
-	assert(s.stance.get()=='standing' and s.points==1, 'Tab cancels a pending hold without pointing')
+	assert(s.stance.get()=='standing' and s.points==1, 'Stand request cancels a pending hold without pointing')
 	s.falling=true; s.tap(); assert(not s.stance.isActive())
 	s.falling=false; s.jumping=true; s.tap(); assert(not s.stance.isActive())
 	s.jumping=false
@@ -408,10 +412,10 @@ do
  local r,e,s=fixture(); s.stance.set('prone'); r.advance(110)
  s.crouchPress(); r.advance(600); s.crouchRelease(); r.advance(1)
  assert(s.animations[#s.animations].name=='front')
- s.stand(); assert(s.stance.get()=='standing', 'Tab records the new target during rise to crouch')
+ s.stand(); assert(s.stance.get()=='standing', 'Stand input records the new target during rise to crouch')
  r.advance(110)
  assert(s.animations[#s.animations].name=='getup_l_0', 'Standing starts after the knees transition')
- r.advance(110); assert(not s.stance.isActive(), 'Queued Tab reaches standing without a second press')
+ r.advance(110); assert(not s.stance.isActive(), 'Queued stand input reaches standing without a second press')
 end
 do
  local r,e,s=fixture(); s.duration=5.0; s.stance.set('prone'); r.advance(3000)
@@ -448,3 +452,20 @@ do
  assert(not s.stance.isActive() and #s.animations==before, 'Cancelled commands cannot start later')
 end
 io.write('PASS: native stealth hold, Alt hold, crouched walking, prone idle/crawl/turning, contextual stand key, sprint acceleration, cancellation, asset ownership, lifecycle and timer wrap\n')
+
+for _,mode in ipairs({'crouched','prone'}) do
+ local r,e,s=fixture()
+ assert(s.stance.set(mode));r.advance(110)
+ s.point(); assert(s.points==0 and s.stance.get()==mode, 'Tab does not raise or replace the active pose')
+ s.jumpPressed=true;r.advance(1)
+ assert(s.jumpConsumed and s.stance.get()=='standing', 'Native Jump starts rising and consumes the press')
+ r.advance(250)
+ assert(not s.stance.isActive() and s.points==0, 'Rising finishes without starting pointing')
+end
+do
+ local r,e,s=fixture()
+ s.jumpPressed=true;r.advance(2)
+ assert(not s.jumpConsumed and not s.disabled[22], 'Normal standing jump is not intercepted')
+ s.jumpPressed=false;s.stance.set('crouched');r.advance(2);s.gameplay=false;s.jumpPressed=true;r.advance(2)
+ assert(not s.jumpConsumed, 'Focused UI cannot trigger rising through Jump')
+end

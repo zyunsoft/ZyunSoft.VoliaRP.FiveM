@@ -363,8 +363,13 @@ test(
 		assert(#toggles == 0)
 		active = true
 		commands.volia_chat()
-		assert(mappings.volia_chat == 'Y' and mappings.volia_game_menu == nil)
-		assert(mappings.volia_seatbelt == 'TAB', 'Seatbelt default is Tab; pointing remains an independent on-foot action')
+		assert(mappings.volia_chat == 'T' and mappings.volia_game_menu == nil)
+		assert(mappings.volia_pointing == 'TAB' and mappings.volia_seatbelt == nil and commands.volia_seatbelt == nil, 'One Tab binding serves both on-foot and vehicle actions')
+		gameplayInputAvailable = true
+		local beforeTab = #events
+		commands.volia_pointing()
+		assert(#events == beforeTab+1 and events[#events]=='volia:player:stance:point')
+		events[#events]=nil
 		assert(toggles[1] == 'chat-composer')
 		assert(commands.volia_map_mode == nil and mappings.volia_map_mode == nil)
 		gameplayInputAvailable = true
@@ -399,8 +404,7 @@ test(
 		vehicle = true
 		local beforeTab=#events
 		commands.volia_pointing()
-		assert(#events==beforeTab, 'Tab in a vehicle does not invoke pointing')
-		commands.volia_seatbelt()
+		assert(#events==beforeTab+1, 'Tab in a vehicle dispatches exactly one contextual action')
 		assert(events[#events]=='volia:vehicle:seatbelt:toggle')
 		local beforeVehicle = #blocked
 		r.advance(1)
