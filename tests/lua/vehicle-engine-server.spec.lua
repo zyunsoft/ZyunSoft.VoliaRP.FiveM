@@ -3,6 +3,8 @@ local r = Runtime.new()
 local e = r.env
 local handlers, attempts, completed = {}, {}, {}
 local engine, driver, bucket, allowed = false, 4, 0, true
+local model=100
+e.GetEntityModel=function() return model end
 e.Volia.UI = { Requests = {register = function(name, fn) handlers[name] = fn end}, Screens = {get=function() return {id='game'} end} }
 e.Volia.Player = { State = {getSelectedCharacterId=function() return 'c1' end} }
 local connection = {characters={{id='c1',status=2,gender=1}}}
@@ -41,6 +43,8 @@ assert(authorization.ok and authorization.allowed and authorization.token=='requ
 assert(not request('vehicle-engine-confirm',{token='wrong'})().ok)
 local confirmation=request('vehicle-engine-confirm',{token='request:2'})
 assert(confirmation()==nil, 'Немає успіху до підтвердження стану сервером')
+assert(not request('vehicle-engine-request',{networkId=10,running=true},'overlap')().ok, 'Pending confirmation excludes a competing grant')
+assert(not request('vehicle-engine-confirm',{token='request:2'})().ok, 'Concurrent confirmation does not duplicate polling')
 engine=true; r.advance(100)
 assert(confirmation().ok and attempts[2] == true)
 assert(not request('vehicle-engine-confirm',{token='request:2'})().ok, 'Повторне підтвердження відхилено')
@@ -99,3 +103,13 @@ local failedStart=request('vehicle-engine-confirm',{token='request:failed-start'
 r.advance(5100)
 assert(not failedStart().ok and #attempts==3, 'Непідтверджений запуск не оголошується успішним')
 print('Успішно: серверні перевірки водія, політики та підтвердження двигуна')
+
+engine=false
+assert(request('vehicle-engine-request',{networkId=10,running=true},'reused:model')().allowed)
+local replaced=request('vehicle-engine-confirm',{token='reused:model'})
+model=101; engine=true; r.advance(100)
+assert(not replaced().ok and #attempts==3, 'Reused handles with another model cannot confirm an old action')
+
+engine=false
+e.GetEntityHealth=function() return 0 end
+assert(not request('vehicle-engine-request',{networkId=10,running=true},'dead:driver')().ok, 'A dead driver cannot authorize an engine action')

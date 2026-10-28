@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import chatContract from '../../txData/server/resources/volia/shared/player/chat-message-types.json';
 import type { UiModuleContext } from '../../src/UI/core/ui-module';
 import { test, expect, type Page } from '@playwright/test';
 const send = (page: Page, type: string, payload?: unknown, extra: object = {}) =>
@@ -844,7 +846,18 @@ const manuallyScroll = (page: Page, key: 'Home' | 'PageUp' | 'End') =>
 		history.scrollTop =
 			scrollKey === 'Home' ? 0 : scrollKey === 'End' ? history.scrollHeight : Math.max(0, history.scrollTop - history.clientHeight);
 		history.dispatchEvent(new Event('scroll', { bubbles: true }));
-		return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		// Wait for the virtual window, row measurements and anchor restoration to settle.
+		return new Promise<void>((resolve) => {
+			let stable = 0;
+			let previous = Number.NaN;
+			const check = () => {
+				stable = Math.abs(history.scrollTop - previous) < 0.5 ? stable + 1 : 0;
+				previous = history.scrollTop;
+				if (stable >= 4) resolve();
+				else requestAnimationFrame(check);
+			};
+			requestAnimationFrame(check);
+		});
 	}, key);
 
 test('стрілки діапазону зовнішнього вигляду залишаються за межами доріжки повзунка', async ({ page }) => {
@@ -2020,15 +2033,25 @@ test('чат прокручується вниз лише за вибором г
 
 	await manuallyScroll(page, 'PageUp');
 	await expect(latest).toBeVisible();
-	const beforeClose = await history.evaluate((element) => element.scrollTop);
+	// Virtual row measurements can change scrollTop while preserving the same visible content.
+	const beforeClose = await history.evaluate((element) => {
+		const top = element.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(element).paddingTop);
+		const row = [...element.querySelectorAll<HTMLElement>('[data-chat-ui-key]')].find((row) => row.getBoundingClientRect().bottom > top)!;
+		return { key: row.dataset.chatUiKey!, top: row.getBoundingClientRect().top };
+	});
+	const closedAnchor = history.locator(`[data-chat-ui-key="${beforeClose.key}"]`);
 	await input.press('Escape');
 	await expect(input).toHaveCount(0);
 	await expect(latest).toBeHidden();
 	await sendChat(page, { ...liveMessages[0]!, messageId: 'remote:closed', sequence: 1005, text: 'Поки чат закритий' });
-	await expect.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeClose)).toBeLessThan(5);
+	await expect
+		.poll(() => closedAnchor.evaluate((element, top) => Math.abs(element.getBoundingClientRect().top - top), beforeClose.top))
+		.toBeLessThan(5);
 	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
 	await expect(input).toBeFocused();
-	await expect.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeClose)).toBeLessThan(5);
+	await expect
+		.poll(() => closedAnchor.evaluate((element, top) => Math.abs(element.getBoundingClientRect().top - top), beforeClose.top))
+		.toBeLessThan(5);
 	await expect(latest).toBeVisible();
 
 	await latest.click();
@@ -2039,85 +2062,107 @@ test('чат прокручується вниз лише за вибором г
 		.toBeLessThanOrEqual(1);
 });
 
-test('чат віртуалізує історію з 5000 повідомлень, ізолює персонажів і зберігає ручну позицію прокручування', async ({ page }) => {
-	await game(page);
-	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
-	const history = page.locator('[data-chat-history]');
-	await page.evaluate(() => {
-		const messages = Array.from({ length: 5000 }, (_, index) => ({
-			messageId: `bulk:${index + 1}`,
-			sequence: index + 1,
-			serverTime: '12:34:56',
-			type: 'ic',
-			text: index % 17 === 0 ? `Довге повідомлення ${index}. `.repeat(12) : `Історія ${index}`,
-			author: { playerId: index % 40, displayName: `Гравець ${index % 40}` },
-			metadata: {},
-			canRollback: false,
-			rollbackRemainingMs: 0,
-			rollbackStatus: 'active',
-		}));
-		window.postMessage(
-			{
-				type: 'chat:message',
-				payload: { recipientCharacterId: 'character-1', serverSessionId: 'test-session', history: true, messages },
-			},
-			'*',
+for (const historyLimit of [5000, 10000])
+	test(`чат віртуалізує ${historyLimit} повідомлень, ізолює персонажів і зберігає позицію`, async ({ page }, testInfo) => {
+		if (historyLimit !== chatContract.limits.maximumHistory) {
+			await page.route('**/chat-message-types.json*', (route) =>
+				route.fulfill({
+					contentType: 'application/javascript',
+					body: `const contract = ${JSON.stringify({ ...chatContract, limits: { ...chatContract.limits, maximumHistory: historyLimit } })}; export default contract;`,
+				}),
+			);
+		}
+		const started = performance.now();
+		await game(page);
+		await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+		const history = page.locator('[data-chat-history]');
+		await page.evaluate((historyLimit) => {
+			const messages = Array.from({ length: historyLimit }, (_, index) => ({
+				messageId: `bulk:${index + 1}`,
+				sequence: index + 1,
+				serverTime: '12:34:56',
+				type: 'ic',
+				text: index % 17 === 0 ? `Довге повідомлення ${index}. `.repeat(12) : `Історія ${index}`,
+				author: { playerId: index % 40, displayName: `Гравець ${index % 40}` },
+				metadata: {},
+				canRollback: false,
+				rollbackRemainingMs: 0,
+				rollbackStatus: 'active',
+			}));
+			window.postMessage(
+				{
+					type: 'chat:message',
+					payload: { recipientCharacterId: 'character-1', serverSessionId: 'test-session', history: true, messages },
+				},
+				'*',
+			);
+		}, historyLimit);
+		await expect(history).toHaveAttribute('data-chat-history-count', String(historyLimit));
+		await expect.poll(() => history.locator('.chat-message').count()).toBeLessThan(80);
+		await expect(history).toBeVisible();
+		const metricsPath = testInfo.outputPath('chat-performance.json');
+		await writeFile(
+			metricsPath,
+			JSON.stringify(
+				{ historyLimit, renderedRows: await history.locator('.chat-message').count(), startupAndDeliveryMs: performance.now() - started },
+				null,
+				2,
+			),
 		);
-	});
-	await expect(history).toHaveAttribute('data-chat-history-count', '5000');
-	await expect.poll(() => history.locator('.chat-message').count()).toBeLessThan(80);
-	await expect(history).toBeVisible();
-	await manuallyScroll(page, 'Home');
-	await expect(page.locator('.chat-scroll-latest')).toBeVisible();
-	const beforeIncoming = await history.evaluate((element) => element.scrollTop);
-	await sendChat(page, {
-		messageId: 'bulk:5001',
-		sequence: 5001,
-		serverTime: '12:35:00',
-		type: 'ic',
-		text: 'Нове, поки користувач переглядає історію',
-		author: { playerId: 11, displayName: 'Гравець 11' },
-		metadata: {},
-	});
-	await expect(history).toHaveAttribute('data-new-message-count', '1');
-	await expect.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeIncoming)).toBeLessThan(1);
-	await expect.poll(() => history.locator('.chat-message').count()).toBeLessThan(80);
-	await page.locator('.chat-scroll-latest').click();
-	await expect(page.locator('.chat-scroll-latest')).toBeHidden();
-	await expect
-		.poll(() => history.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
-		.toBeLessThanOrEqual(1);
-
-	await send(page, 'chat:context', { characterId: 'character-2', serverSessionId: 'test-session' });
-	await expect(history).toHaveAttribute('data-chat-history-count', '0');
-	await sendChat(page, {
-		messageId: 'stale:5002',
-		sequence: 5002,
-		serverTime: '12:35:01',
-		type: 'ic',
-		text: 'Застаріле повідомлення попереднього персонажа',
-		author: { playerId: 1, displayName: 'Старий персонаж' },
-		metadata: {},
-	});
-	await expect(history).not.toContainText('Застаріле повідомлення попереднього персонажа');
-	await send(page, 'chat:message', {
-		recipientCharacterId: 'character-2',
-		serverSessionId: 'test-session',
-		message: {
-			messageId: 'new-character:1',
-			sequence: 1,
-			serverTime: '12:35:02',
+		await testInfo.attach('chat-performance.json', { contentType: 'application/json', path: metricsPath });
+		await manuallyScroll(page, 'Home');
+		await expect(page.locator('.chat-scroll-latest')).toBeVisible();
+		const beforeIncoming = await history.evaluate((element) => element.scrollTop);
+		await sendChat(page, {
+			messageId: `bulk:${historyLimit + 1}`,
+			sequence: historyLimit + 1,
+			serverTime: '12:35:00',
 			type: 'ic',
-			text: 'Історія нового персонажа',
-			author: { playerId: 1, displayName: 'Новий персонаж' },
+			text: 'Нове, поки користувач переглядає історію',
+			author: { playerId: 11, displayName: 'Гравець 11' },
 			metadata: {},
-			canRollback: false,
-			rollbackRemainingMs: 0,
-			rollbackStatus: 'active',
-		},
+		});
+		await expect(history).toHaveAttribute('data-new-message-count', '1');
+		await expect
+			.poll(() => history.evaluate((element, expected) => Math.abs(element.scrollTop - expected), beforeIncoming))
+			.toBeLessThan(1);
+		await expect.poll(() => history.locator('.chat-message').count()).toBeLessThan(80);
+		await page.locator('.chat-scroll-latest').click();
+		await expect(page.locator('.chat-scroll-latest')).toBeHidden();
+		await expect
+			.poll(() => history.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight))
+			.toBeLessThanOrEqual(1);
+
+		await send(page, 'chat:context', { characterId: 'character-2', serverSessionId: 'test-session' });
+		await expect(history).toHaveAttribute('data-chat-history-count', '0');
+		await sendChat(page, {
+			messageId: 'stale:5002',
+			sequence: 5002,
+			serverTime: '12:35:01',
+			type: 'ic',
+			text: 'Застаріле повідомлення попереднього персонажа',
+			author: { playerId: 1, displayName: 'Старий персонаж' },
+			metadata: {},
+		});
+		await expect(history).not.toContainText('Застаріле повідомлення попереднього персонажа');
+		await send(page, 'chat:message', {
+			recipientCharacterId: 'character-2',
+			serverSessionId: 'test-session',
+			message: {
+				messageId: 'new-character:1',
+				sequence: 1,
+				serverTime: '12:35:02',
+				type: 'ic',
+				text: 'Історія нового персонажа',
+				author: { playerId: 1, displayName: 'Новий персонаж' },
+				metadata: {},
+				canRollback: false,
+				rollbackRemainingMs: 0,
+				rollbackStatus: 'active',
+			},
+		});
+		await expect(history).toContainText('Історія нового персонажа');
 	});
-	await expect(history).toContainText('Історія нового персонажа');
-});
 
 test('OOC зберігає компонування чату, поки HUD прихований', async ({ page }) => {
 	await game(page);
@@ -3050,7 +3095,7 @@ test('спідометр: посадка, вихід, дані, індикато
 	await expect(panel.locator('[data-vehicle-indicator]')).toHaveCount(4);
 	for (const key of ['engine', 'seatbelt', 'locks', 'fuel'])
 		await expect(panel.locator(`[data-vehicle-indicator="${key}"]`)).toHaveAttribute('data-active', 'true');
-	await expect(panel.locator('kbd')).toHaveText(['E', 'B', 'L']);
+	await expect(panel.locator('kbd')).toHaveText(['E', 'Tab', 'L']);
 	for (const [speed, offset] of [
 		[0, 100],
 		[120, 50],
@@ -3104,4 +3149,20 @@ test('спідометр: посадка, вихід, дані, індикато
 	await expect(panel).toBeVisible();
 	await expect(page.locator('.ui-speedometer')).toHaveCount(1);
 	await page.screenshot({ path: testInfo.outputPath('speedometer-fullhd.png') });
+	for (const [width, height] of [
+		[800, 600],
+		[1280, 720],
+		[2560, 1440],
+		[3440, 1440],
+	]) {
+		await page.setViewportSize({ width: width!, height: height! });
+		for (const key of await panel.locator('kbd').all()) {
+			const fits = await key.evaluate((element) => {
+				const text = document.createRange();
+				text.selectNodeContents(element);
+				return text.getBoundingClientRect().width <= element.clientWidth;
+			});
+			expect(fits).toBe(true);
+		}
+	}
 });

@@ -84,9 +84,7 @@ const action = (page: Page, label: string) => page.locator('.ui-context-menu').g
 
 test('a completed Context Action tap opens each target menu and keeps it open without holding', async ({ page }) => {
 	const f = await fixture(page);
-	for (const [menuId, context, label] of [
-		['target-player', { kind: 'player', playerServerId: 42 }, 'Познайомитися'],
-	] as const) {
+	for (const [menuId, context, label] of [['target-player', { kind: 'player', playerServerId: 42 }, 'Познайомитися']] as const) {
 		await page.keyboard.press('E');
 		await page.evaluate(
 			({ menuId, context }) =>
@@ -111,7 +109,9 @@ test('a completed Context Action tap opens each target menu and keeps it open wi
 test('target actions are denied when the target moves away or the menu closes during validation', async ({ page }) => {
 	const f = await fixture(page);
 	const openTarget = async () => {
-		await page.evaluate(() => window.postMessage({type: 'ui:vehicle-maneuver-options', payload: {networkId:100,flip:true,push:false}}, '*'));
+		await page.evaluate(() =>
+			window.postMessage({ type: 'ui:vehicle-maneuver-options', payload: { networkId: 100, flip: true, push: false } }, '*'),
+		);
 		await page.evaluate(() =>
 			window.postMessage(
 				{
@@ -457,17 +457,33 @@ test('vehicle maneuver actions follow live vehicle conditions and execute throug
 		selected = route.request().postDataJSON().action;
 		await route.fulfill({ json: { ok: true } });
 	});
-	await page.evaluate(() => window.postMessage({ type: 'ui:context-menu', payload: {
-		menuId: 'target-vehicle', allowed: true, toggleKey: 'E', activateKey: 'E', validateBeforeAction: true,
-		context: {kind: 'vehicle', networkId: 100},
-	} }, '*'));
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:context-menu',
+				payload: {
+					menuId: 'target-vehicle',
+					allowed: true,
+					toggleKey: 'E',
+					activateKey: 'E',
+					validateBeforeAction: true,
+					context: { kind: 'vehicle', networkId: 100 },
+				},
+			},
+			'*',
+		),
+	);
 	await expect(page.getByRole('dialog', { name: 'Контекстне меню' })).toBeVisible();
 	await expect(action(page, 'Оглянути транспорт')).toHaveCount(0);
 	await expect(action(page, 'Перевернути')).toHaveCount(0);
-	await page.evaluate(() => window.postMessage({type: 'ui:vehicle-maneuver-options', payload: {networkId:100,flip:true,push:false}}, '*'));
+	await page.evaluate(() =>
+		window.postMessage({ type: 'ui:vehicle-maneuver-options', payload: { networkId: 100, flip: true, push: false } }, '*'),
+	);
 	await expect(action(page, 'Перевернути')).toBeVisible();
 	await expect(action(page, 'Штовхати')).toHaveCount(0);
-	await page.evaluate(() => window.postMessage({type: 'ui:vehicle-maneuver-options', payload: {networkId:100,flip:false,push:true}}, '*'));
+	await page.evaluate(() =>
+		window.postMessage({ type: 'ui:vehicle-maneuver-options', payload: { networkId: 100, flip: false, push: true } }, '*'),
+	);
 	await expect(action(page, 'Перевернути')).toHaveCount(0);
 	await expect(action(page, 'Штовхати')).toBeVisible();
 	await action(page, 'Штовхати').click();

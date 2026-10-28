@@ -2,6 +2,7 @@ local Vehicle = Volia.Vehicle
 local Seatbelt = {}
 Vehicle.Seatbelt = Seatbelt
 local currentPed, currentVehicle, fastened = nil, nil, nil
+local currentNetworkId, currentModel
 local flyBaseline, flyApplied
 local generation, pending, pendingTimer = 0, false, nil
 local screenId
@@ -23,6 +24,7 @@ function Seatbelt.reset()
 	if pendingTimer then ClearTimeout(pendingTimer); pendingTimer = nil end
 	restoreFlyFlag()
 	currentPed, currentVehicle, fastened = nil, nil, nil
+	currentNetworkId, currentModel = nil, nil
 end
 
 function Seatbelt.state(ped, vehicle)
@@ -35,9 +37,11 @@ function Seatbelt.state(ped, vehicle)
 		return nil
 	end
 	if occupied ~= vehicle then return nil end
-	if currentPed ~= ped or currentVehicle ~= vehicle then
+	local networkId, model = NetworkGetNetworkIdFromEntity(vehicle), GetEntityModel(vehicle)
+	if currentPed ~= ped or currentVehicle ~= vehicle or currentNetworkId ~= networkId or currentModel ~= model then
 		Seatbelt.reset()
 		currentPed, currentVehicle = ped, vehicle
+		currentNetworkId, currentModel = networkId, model
 		if unsupported[GetVehicleClass(vehicle)] then fastened = nil else fastened = false end
 		if fastened ~= nil then flyBaseline = yes(GetPedConfigFlag(ped, flyThroughWindscreen, true)) end
 	end
@@ -59,6 +63,7 @@ AddEventHandler('volia:vehicle:seatbelt:toggle', function()
 	local value = Seatbelt.state(ped, vehicle)
 	if value == nil or not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds) then return end
 	local networkId = NetworkGetNetworkIdFromEntity(vehicle)
+	local model = GetEntityModel(vehicle)
 	if not networkId or networkId == 0 then
 		return Volia.UI.send({type='ui:notification',payload={type='error',title='Пасок безпеки',message='Транспорт недоступний для синхронізації.'}})
 	end
@@ -76,7 +81,7 @@ AddEventHandler('volia:vehicle:seatbelt:toggle', function()
 		if pendingTimer then ClearTimeout(pendingTimer); pendingTimer=nil end
 		pending = false
 		if PlayerPedId() ~= ped or GetVehiclePedIsIn(ped, false) ~= vehicle or not DoesEntityExist(vehicle)
-			or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId then return end
+			or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId or GetEntityModel(vehicle) ~= model then return end
 		if type(result) ~= 'table' or not result.ok or type(result.fastened) ~= 'boolean' then
 			return Volia.UI.send({type='ui:notification',payload={type='error',title='Пасок безпеки',
 				message=type(result)=='table' and type(result.error)=='string' and result.error or 'Не вдалося змінити стан паска.'}})

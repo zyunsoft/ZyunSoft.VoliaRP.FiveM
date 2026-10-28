@@ -1,7 +1,7 @@
 local Vehicle, Menus = Volia.Vehicle, Volia.ContextMenus
 local Maneuvers = {}
 Vehicle.Maneuvers = Maneuvers
-local active, stopped, lastOptions = nil, false, ''
+local active, releasing, stopped, lastOptions = nil, nil, false, ''
 local dictionary, animation = 'missfinale_c2ig_11', 'pushcar_offcliff_m'
 local function yes(value) return value == true or value == 1 end
 local function elapsed(now, before) return (now-before) % 4294967296 end
@@ -122,7 +122,7 @@ local function notify(message)
 end
 local function available(vehicle, action, ped, ignoreActive)
 	ped = ped or PlayerPedId()
-	if stopped or (active and not ignoreActive) or not vehicle or vehicle==0 or not yes(DoesEntityExist(vehicle))
+	if stopped or releasing or (active and not ignoreActive) or not vehicle or vehicle==0 or not yes(DoesEntityExist(vehicle))
 		or not yes(IsEntityAVehicle(vehicle)) or not Volia.Animations.isAvailable(ped)
 		or (Volia.Player.Stance and Volia.Player.Stance.isActive())
 		or GetEntitySpeed(vehicle)>1.5 or (action=='push' and GetPedInVehicleSeat(vehicle,-1)~=0)
@@ -172,58 +172,80 @@ end
 local function sendEnd(session)
 	if session.serverId then Volia.UI.requestServer('vehicle-maneuver-end',{sessionId=session.serverId},function() end) end
 end
+-- Releasing a collision-free attached ped requires both body clearance and a
+-- clear path back to the car: a point beyond a thin wall is not a safe exit.
 local function settlePed(session)
 	local ped=session.ped
-	if stopped or not session.attached or PlayerPedId()~=ped or not Volia.Animations.isAvailable(ped) then return end
+	if not session.attached or PlayerPedId()~=ped or not Volia.Animations.isAvailable(ped) then return end
 	local origin=GetEntityCoords(ped)
-	local probe=StartShapeTestLosProbe(origin.x,origin.y,origin.z+0.5,origin.x,origin.y,origin.z-2.0,17,ped,7)
-	CreateThread(function()
-		local started=GetGameTimer()
-		while not stopped and not active and PlayerPedId()==ped and Volia.Animations.isAvailable(ped)
-			and elapsed(GetGameTimer(),started)<200 do
-			local status,hit,position=GetShapeTestResult(probe)
-			if status==0 then return end
-			if status==2 then
-				local now=GetEntityCoords(ped)
-				if yes(hit) and position and (now.x-origin.x)^2+(now.y-origin.y)^2+(now.z-origin.z)^2<0.04 then
-					local target=position.z+1.0
-					if math.abs(target-now.z)>0.1 and math.abs(target-now.z)<1.5 then
-						SetEntityCoordsNoOffset(ped,now.x,now.y,target,true,true,false)
-					end
+	local candidates={origin}
+	local reference
+	if yes(DoesEntityExist(session.vehicle)) and GetEntityModel(session.vehicle)==session.model
+		and NetworkGetNetworkIdFromEntity(session.vehicle)==session.networkId then
+		local minimum,maximum=GetModelDimensions(session.model)
+		reference=GetOffsetFromEntityInWorldCoords(session.vehicle,0.0,minimum.y+0.3,minimum.z+1.0)
+		for _,offset in ipairs({{0,minimum.y-0.45},{minimum.x-0.5,minimum.y+0.6},
+			{maximum.x+0.5,minimum.y+0.6},{minimum.x-0.5,0},{maximum.x+0.5,0}}) do
+			candidates[#candidates+1]=GetOffsetFromEntityInWorldCoords(session.vehicle,offset[1],offset[2],minimum.z+1.0)
+		end
+	end
+	local function distance(point) return (point.x-origin.x)^2+(point.y-origin.y)^2+(point.z-origin.z)^2 end
+	table.sort(candidates,function(a,b) return distance(a)<distance(b) end)
+	local started=GetGameTimer()
+	local shuttingDown=stopped or (type(GetResourceState)=='function' and GetResourceState(GetCurrentResourceName())=='stopping')
+	local function current()
+		return PlayerPedId()==ped and yes(DoesEntityExist(ped)) and Volia.Animations.isAvailable(ped)
+			and Volia.UI.isScreenActive('game')
+	end
+	local function probe(handle)
+		local waiting=GetGameTimer()
+		repeat
+			if not current() then return end
+			local status,hit,point,normal=GetShapeTestResult(handle)
+			if status==2 then return yes(hit),point,normal end
+			if status==0 or shuttingDown then return end
+			Volia.UI.blockGameplayControlsWithCamera()
+			Wait(0)
+		until elapsed(GetGameTimer(),waiting)>=80 or elapsed(GetGameTimer(),started)>=600
+	end
+	for _,candidate in ipairs(candidates) do
+		if not current() or elapsed(GetGameTimer(),started)>=600 then return end
+		local hit,ground,normal=probe(StartShapeTestLosProbe(candidate.x,candidate.y,candidate.z+0.5,
+			candidate.x,candidate.y,candidate.z-2.0,17,ped,7))
+		if hit and ground and (not normal or normal.z>=0.5) then
+			local body=StartShapeTestCapsule(candidate.x,candidate.y,ground.z+0.4,
+				candidate.x,candidate.y,ground.z+1.45,0.3,19,ped,7)
+			local path=reference and StartShapeTestLosProbe(reference.x,reference.y,reference.z,
+				candidate.x,candidate.y,ground.z+1.0,17,ped,7) or nil
+			local blocked=probe(body)
+			local pathBlocked=false
+			if path then pathBlocked=probe(path) end
+			if blocked==false and pathBlocked==false and current() then
+				local targetZ=ground.z+1.0
+				if (candidate.x-origin.x)^2+(candidate.y-origin.y)^2+(targetZ-origin.z)^2>0.01 then
+					session.releasePosition={x=candidate.x,y=candidate.y,z=targetZ}
 				end
 				return
 			end
-			Wait(0)
 		end
-	end)
+	end
 end
 local function finish(session, message)
 	if active~=session then return end
 	active=nil
+	releasing=session
 	-- Each owned state must be released even when another cleanup native fails.
 	local function cleanup(callback)
 		local ok,err=xpcall(callback,debug.traceback)
 		if not ok then Volia.Logger.error(('Vehicle cleanup failed: %s'):format(tostring(err))) end
 	end
-	cleanup(function() if session.releaseInput then session.releaseInput();session.releaseInput=nil end end)
 	cleanup(function()
 		if session.approaching and yes(DoesEntityExist(session.ped)) then
 			ClearPedTasks(session.ped)
 			session.approaching = false
 		end
 	end)
-	cleanup(function() sendEnd(session) end)
 	cleanup(function() if session.gameId then Volia.Minigames.cancel(session.gameId) end end)
-	cleanup(function()
-		if session.attached and yes(DoesEntityExist(session.ped)) and yes(IsEntityAttachedToEntity(session.ped,session.vehicle)) then
-			DetachEntity(session.ped,true,true)
-		end
-	end)
-	cleanup(function()
-		if session.attached and yes(DoesEntityExist(session.ped)) then
-			SetEntityCollision(session.ped, session.collisionDisabledBefore ~= true, true)
-		end
-	end)
 	cleanup(function()
 		if session.attached and yes(DoesEntityExist(session.vehicle))
 			and NetworkGetNetworkIdFromEntity(session.vehicle)==session.networkId and GetEntityModel(session.vehicle)==session.model
@@ -235,6 +257,26 @@ local function finish(session, message)
 	end)
 	cleanup(function() if session.scope then session.scope:release() end end)
 	cleanup(function() settlePed(session) end)
+	cleanup(function()
+		if session.attached and yes(DoesEntityExist(session.ped)) and yes(IsEntityAttachedToEntity(session.ped,session.vehicle)) then
+			DetachEntity(session.ped,true,true)
+		end
+	end)
+	cleanup(function()
+		local position=session.releasePosition
+		if position and PlayerPedId()==session.ped and Volia.Animations.isAvailable(session.ped) then
+			SetEntityCoordsNoOffset(session.ped,position.x,position.y,position.z,true,true,true)
+			SetEntityVelocity(session.ped,0.0,0.0,0.0)
+		end
+	end)
+	cleanup(function()
+		if session.attached and yes(DoesEntityExist(session.ped)) then
+			SetEntityCollision(session.ped, session.collisionDisabledBefore ~= true, true)
+		end
+	end)
+	cleanup(function() sendEnd(session) end)
+	cleanup(function() if session.releaseInput then session.releaseInput();session.releaseInput=nil end end)
+	if releasing==session then releasing=nil end
 	if message then notify(message) end
 end
 RegisterNetEvent('volia:vehicle:maneuver:cancel',function(sessionId)
@@ -538,4 +580,20 @@ CreateThread(function()
 	end
 end)
 AddEventHandler('volia:player:character:loading',function() if active then finish(active) end end)
-AddEventHandler('onClientResourceStop',function(resource) if resource==GetCurrentResourceName() then stopped=true;if active then finish(active) end end end)
+AddEventHandler('onClientResourceStop',function(resource)
+ if resource~=GetCurrentResourceName() then return end
+ stopped=true
+ if active then finish(active) end
+ -- A shutdown may interrupt the pending collision probes. Restore owned state
+ -- synchronously before the runtime removes their coroutine.
+ if releasing then
+  local session=releasing
+  if session.attached and yes(DoesEntityExist(session.ped)) then
+   pcall(DetachEntity,session.ped,true,true)
+   pcall(SetEntityCollision,session.ped,session.collisionDisabledBefore~=true,true)
+  end
+  if session.releaseInput then pcall(session.releaseInput);session.releaseInput=nil end
+  pcall(sendEnd,session)
+  releasing=nil
+ end
+end)

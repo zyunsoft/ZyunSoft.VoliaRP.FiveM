@@ -27,7 +27,7 @@ const paths = (directory, suffix) =>
 		.filter((path) => path.endsWith(suffix))
 		.map((path) => `${directory}/${path}`);
 const syntax = join(temporary, 'syntax.lua');
-const modules = paths('txData/server/resources/volia', '.lua');
+const modules = [...paths('txData/server/resources/volia', '.lua'), ...paths('txData/server/resources/volia-assets', '.lua')];
 writeFileSync(
 	syntax,
 	`${modules.map((path) => `assert(loadfile(${JSON.stringify(path)}))`).join('\n')}\nprint('PASS: syntax of ${modules.length} Lua modules')`,

@@ -58,7 +58,7 @@ e.GetEntityRotation=function() return {x=12,y=3,z=s.heading or 0} end
 e.SetEntityRotation=function(entity,x,y,z) if entity==20 then s.heading=z;s.pitch=x;s.roll=y end end
 e.GetEntityVelocity=function() return {x=0,y=s.speed,z=-0.4} end
 e.Entity=function() return {state={['volia:vehicle:maneuver']=s.placementActive~=false and {id=s.placementSession or 'test',player=1,action='flip'} or nil}} end
-e.SetEntityCoordsNoOffset=function(entity,x,y,z) if entity==20 then s.placements=(s.placements or 0)+1;s.placedZ=z else s.pedZ=z end end
+e.SetEntityCoordsNoOffset=function(entity,x,y,z) if entity==20 then s.placements=(s.placements or 0)+1;s.placedZ=z else s.pedX=x;s.pedY=y;s.pedZ=z end end
 e.ActivatePhysics=function(entity) assert(entity==20);s.physicsAwake=true end
 e.SetEntityHeading=function(entity,heading) if entity==20 then s.heading=heading end end
 e.GetHeadingFromVector_2d=function() return 0 end
@@ -83,7 +83,8 @@ e.HasEntityCollidedWithAnything=function() return s.collided or false end
 e.IsDisabledControlPressed=function(_,control) return s.held[control] or false end
 e.GetControlInstructionalButton=function(_,control) return 't_'..control end
 e.ApplyForceToEntityCenterOfMass=function() s.force=s.force+1 end
-e.SetEntityVelocity=function(_,x,y,z)
+e.SetEntityVelocity=function(entity,x,y,z)
+ if entity==1 then s.pedVelocity={x=x,y=y,z=z};return end
  assert(z==-0.4,'Terrain/gravity velocity must be preserved')
  local heading=math.rad(s.heading or 0)
  local speed=-math.sin(heading)*x+math.cos(heading)*y
@@ -91,10 +92,16 @@ e.SetEntityVelocity=function(_,x,y,z)
 end
 e.SetVehicleSteerBias=function(_,value) s.steering[#s.steering+1]=value end
 e.SetVehicleSteeringAngle=function(_,value) s.wheelAngle=value end
-e.StartShapeTestCapsule=function() return 1 end
-e.StartShapeTestLosProbe=function(_,_,z,_,_,endZ) return z==endZ and 2 or 3 end
+e.StartShapeTestCapsule=function(x,y) s.exitX=x;s.exitY=y;return 1 end
+e.StartShapeTestLosProbe=function(_,_,z,_,endY,endZ,flags)
+ if flags==17 and z==endZ then s.pathY=endY;return 5 end
+ return z==endZ and 2 or 3
+end
 e.StartShapeTestBox=function(_,_,z) s.boxZ=z;return 4 end
 e.GetShapeTestResult=function(probe)
+ if s.exitPending and (probe==1 or probe==3) then return 1 end
+ if probe==1 then return 2,s.exitAllBlocked or (s.exitWall and s.exitY < -2.5) or false end
+ if probe==5 then return 2,(s.exitPathWall and s.pathY < -2.5) or false end
  if probe==3 then return 2,not s.noGround,{x=0,y=0,z=0} end
  if probe==4 then return 2,s.blocked or (s.clearAbove and s.boxZ<s.clearAbove) or false end
  if probe==2 then return 2,true,{x=0,y=s.rear or -1.8,z=1},nil,20 end
@@ -246,6 +253,20 @@ s.playerPosition={x=0,y=-2.6,z=1.5}
 s.press[23]=true;r.advance(5)
 assert(s.pedZ==1 and not s.collisionDisabled,'Cancellation settles a suspended character on the nearby ground and restores collision')
 
+-- Keep a clear release position; move toward the car only when the body or path is obstructed.
+s.press[23]=false;s.speed=0;s.playerPosition=nil
+start('push');s.playerPosition={x=0,y=-2.6,z=1};s.pedX=nil;s.pedY=nil;s.pedZ=nil
+s.press[23]=true;r.advance(5)
+assert(s.pedX==nil and s.pedY==nil and s.pedZ==nil,'A free current position is kept without teleporting')
+for _,obstruction in ipairs({'exitWall','exitPathWall'}) do
+ s.press[23]=false;s.speed=0;s.playerPosition=nil
+ start('push');s.playerPosition={x=0,y=-2.6,z=1};s[obstruction]=true;s.pedY=nil
+ s.press[23]=true;r.advance(5)
+ assert(s.pedY and s.pedY > -2.6 and not s.collisionDisabled and not s.input,
+  'A blocked body or a position beyond a wall is moved closer to the car before restoring collision: '..obstruction)
+ s[obstruction]=false
+end
+
 -- Collision reading failures still leave a normally collidable character after cancellation.
 s.held[23]=false;s.press[23]=false;s.speed=0;s.playerPosition=nil
 local collisionNative=e.GetEntityCollisionDisabled
@@ -264,7 +285,9 @@ r.emit('volia:vehicle:maneuver:cancel',65535,'maneuver:1')
 assert(not s.walking and not s.input,'Server cancellation immediately stops the owned approach task')
 
 s.held[23]=false;s.press[23]=false;s.speed=0;s.playerPosition=nil;s.releaseFails=true
-start('push');r.emit('onClientResourceStop',0,'volia');r.advance(1)
+start('push');s.exitPending=true;s.press[23]=true;r.advance(1)
+assert(s.attached and s.input and s.collisionDisabled,'A pending release probe keeps the character attached and input owned')
+r.emit('onClientResourceStop',0,'volia');r.advance(1)
 assert(not s.input and not s.attached and not s.collisionDisabled,'Resource stop releases controls and collision even if animation cleanup fails')
 local last=s.requests[#s.requests]
 assert(last.name=='vehicle-maneuver-end','Cleanup failure must not strand the server lease')

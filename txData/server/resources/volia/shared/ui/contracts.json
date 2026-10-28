@@ -106,9 +106,10 @@
 		{
 			"command": "volia_seatbelt",
 			"label": "Ремінь безпеки",
-			"key": "B",
+			"key": "TAB",
 			"screen": "game",
-			"event": "volia:vehicle:seatbelt:toggle"
+			"event": "volia:vehicle:seatbelt:toggle",
+			"inVehicle": true
 		},
 		{
 			"command": "volia_stance",
@@ -134,7 +135,8 @@
 			"label": "Встати / жест вказування",
 			"key": "TAB",
 			"screen": "game",
-			"event": "volia:player:stance:stand-or-point"
+			"event": "volia:player:stance:stand-or-point",
+			"onFoot": true
 		},
 		{
 			"command": "volia_chat",
@@ -190,6 +192,7 @@
 	},
 	"operations": {
 		"vehicle-enter-request": { "target": "server", "internal": true, "group": "vehicle-enter" },
+		"vehicle-enter-confirm": { "target": "server", "internal": true, "group": "vehicle-enter-confirm" },
 		"vehicle-seatbelt-toggle": { "target": "server", "internal": true, "group": "vehicle-seatbelt" },
 		"vehicle-locks-toggle": { "target": "server", "internal": true, "group": "vehicle-locks" },
 		"vehicle-engine-request": { "target": "server", "internal": true, "group": "vehicle-engine" },
@@ -266,7 +269,7 @@
 		"vehicle": {
 			"keyHints": {
 				"engine": "E",
-				"seatbelt": "B",
+				"seatbelt": "Tab",
 				"locks": "L"
 			}
 		}

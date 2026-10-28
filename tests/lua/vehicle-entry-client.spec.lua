@@ -2,8 +2,8 @@ local fixture=dofile('tests/lua/vehicle-entry-fixture.lua')
 do
  local r,e,s=fixture()
  s.tap();assert(s.requests==1 and s.request.seat==-1)
- s.reply({ok=true,allowed=true});r.advance(2);assert(s.tasks==1 and s.shuffleBlocked)
- s.occupied=10;r.advance(50);s.occupied=0;s.trying=0;r.advance(1001);s.tap()
+ s.reply({ok=true,allowed=true,token='entry:1'});r.advance(2);assert(s.tasks==1 and s.shuffleBlocked)
+ s.occupied=10;r.advance(50);assert(s.confirmation and s.confirmation.token=='entry:1' and s.confirmation.seated);s.occupied=0;s.trying=0;r.advance(1001);s.tap()
  assert(s.requests==2,'Completed entry must release authorization for the next attempt')
 end
 do
@@ -146,4 +146,10 @@ do
  assert(s.locked)
  r.emit('onClientResourceStop',0,'volia')
  assert(not s.locked,'Resource shutdown restores the temporary locked-door animation flag')
+end
+
+do
+ local r,e,s=fixture()
+ s.tap();s.model=8;s.reply({ok=true,allowed=true,token='stale:model'});r.advance(2)
+ assert(s.tasks==0 and not s.confirmation, 'A delayed permission cannot enter a replacement model using the same handle')
 end

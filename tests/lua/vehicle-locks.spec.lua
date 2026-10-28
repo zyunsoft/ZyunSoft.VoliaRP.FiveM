@@ -13,6 +13,7 @@ e.GetVehiclePedIsIn=function() return 0 end
 e.GetPlayerPed=function() return 4 end
 e.NetworkGetEntityFromNetworkId=function(id) return id==10 and 20 or 0 end
 e.DoesEntityExist=function() return true end
+e.GetEntityModel=function() return 100 end
 e.GetEntityType=function() return 2 end
 e.GetPlayerRoutingBucket=function() return 0 end
 e.GetEntityRoutingBucket=function() return bucket end
@@ -52,3 +53,11 @@ print('Успішно: замки, серверна політика, синхр
 e.GetVehiclePedIsIn=function() return 20 end
 e.GetPedInVehicleSeat=function() return 99 end
 assert(not toggle().ok, 'Passenger cannot change locks even through a direct request')
+
+e.GetVehiclePedIsIn=function() return 0 end
+lockState=1; e.SetVehicleDoorsLocked=function() end
+local delayed
+handlers['vehicle-locks-toggle'](1,{networkId=10},function(value) delayed=value end)
+assert(delayed==nil)
+bucket=1; lockState=2; r.advance(100)
+assert(not delayed.ok and not e.Volia.Vehicle.Locks.isBusy(20), 'Bucket changes invalidate pending confirmation and release the lock')

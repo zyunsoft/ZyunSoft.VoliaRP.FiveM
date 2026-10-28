@@ -11,7 +11,15 @@ test('спідометр: видимість, нормалізація швид�
 		assert.equal(state.gear, gear);
 		assert.equal(state.previousGear, null);
 		assert.equal(state.nextGear, null);
-		assert.deepEqual(state.status, { engine: true, seatbelt: false, seatbeltSupported: true, locks: false, fuel: true, turnLeft: false, turnRight: false });
+		assert.deepEqual(state.status, {
+			engine: true,
+			seatbelt: false,
+			seatbeltSupported: true,
+			locks: false,
+			fuel: true,
+			turnLeft: false,
+			turnRight: false,
+		});
 	}
 	assert.equal(vehicleHudState({ visible: true, speed: -1, gear: 'unexpected' }).speed, 0);
 	assert.equal(vehicleHudState({ visible: true, speed: 5, gear: '21' }).gear, '—');

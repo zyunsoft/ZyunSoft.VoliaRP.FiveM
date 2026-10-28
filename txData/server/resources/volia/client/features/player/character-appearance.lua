@@ -540,7 +540,7 @@ applyOwnerSnapshotChanges = function(previous, current)
 	if ped == nil or GetEntityModel(ped) ~= getExpectedModel(modelName) then
 		appearancePreviewDrafts = {}
 		appearancePreviewFieldRequests = {}
-		applyCharacter(playerServerId, current.core, current.values)
+		applyCharacter(playerServerId, current.core, current.values, Spawn.hasSpawned())
 		return
 	end
 

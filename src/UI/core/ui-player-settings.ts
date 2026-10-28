@@ -61,7 +61,8 @@ export function createPlayerSettingsStore(bridge: Pick<NuiBridge, 'post'>, notif
 				const response = await bridge.post<{ settings?: unknown }>('player-setting-update', { settingName: name, value });
 				const settings = response.settings as Record<string, unknown> | undefined;
 				if (response.ok === true && settings && JSON.stringify(settings[name]) === JSON.stringify(value)) {
-					this.applySnapshot(settings);
+					// A broadcast may already contain a newer snapshot than this reply.
+					if (revision === startedRevision) this.applySnapshot(settings);
 					return true;
 				}
 				if (optimistic && revision === startedRevision) Object.assign(this, { [name]: previous });

@@ -50,10 +50,10 @@ for (const binding of contracts.keyBindings) {
 	assert(binding.overlay !== undefined || typeof binding.event === 'string', `Missing action for ${binding.command}`);
 	if (binding.control !== undefined) assert(Number.isInteger(binding.control));
 	if (binding.trigger !== undefined) assert(['pressed', 'released'].includes(binding.trigger));
-	if (binding.onFoot !== undefined) {
-		assert.equal(typeof binding.onFoot, 'boolean');
-		assert(Number.isInteger(binding.control));
+	for (const condition of ['onFoot', 'inVehicle']) {
+		if (binding[condition] !== undefined) assert.equal(typeof binding[condition], 'boolean');
 	}
+	assert(!(binding.onFoot && binding.inVehicle), 'A binding cannot require both vehicle and on-foot contexts');
 	if (binding.blockedControl !== undefined) assert(Number.isInteger(binding.blockedControl));
 	if (binding.releaseEvent !== undefined) {
 		assert.equal(typeof binding.releaseEvent, 'string');
@@ -160,3 +160,18 @@ for (const file of fs.readdirSync('src/UI/screens', { recursive: true }).filter(
 	assert(!/brandHeader|>VOLIA<|>RP</.test(fs.readFileSync(`src/UI/screens/${file}`, 'utf8')), `${file}: duplicates global branding`);
 assert(fs.readFileSync('src/UI/core/application/application.njk', 'utf8').includes("include 'core/application/persistent-hud.njk'"));
 console.log('PASS: root layout ownership, page requirements and centralized native/server resource boundaries');
+
+// Both resource manifests are part of the UI/game integration boundary.
+for (const resource of [root, 'txData/server/resources/volia-assets']) {
+	const source = fs.readFileSync(`${resource}/fxmanifest.lua`, 'utf8');
+	for (const [, block] of source.matchAll(/(?:shared_scripts|client_scripts|server_scripts|files)\s*\(?\s*\{([\s\S]*?)\}/g)) {
+		for (const [, reference] of block.matchAll(/['"]([^'"]+)['"]/g)) {
+			if (reference.startsWith('@')) continue;
+			assert(fs.globSync(reference, { cwd: resource }).length > 0, `${resource}: unresolved manifest path ${reference}`);
+		}
+	}
+	const paths = fs.readdirSync(resource, { recursive: true });
+	const lower = paths.map((value) => value.toLowerCase());
+	assert.equal(new Set(lower).size, paths.length, `${resource}: case-sensitive path collision`);
+}
+console.log('PASS: volia and volia-assets manifest paths, globs and path casing');

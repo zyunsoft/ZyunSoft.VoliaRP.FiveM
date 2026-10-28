@@ -29,6 +29,7 @@ function Locks.change(player, data, options, done)
 	end
 	local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(data.networkId)
 	if not character or not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+		or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity) then
 		return done({ok=false,error='Транспорт недоступний.'})
 	end
@@ -62,6 +63,7 @@ function Locks.change(player, data, options, done)
 	if not allowed then
 		return done({ok=true,allowed=false}, details)
 	end
+	local model = GetEntityModel(entity)
 	busy[entity] = true
 	local applied = pcall(SetVehicleDoorsLocked, entity, target and 2 or 1)
 	if not applied then busy[entity]=nil; return done({ok=false,error='Не вдалося змінити стан замків.'}) end
@@ -71,7 +73,16 @@ function Locks.change(player, data, options, done)
 		local currentScreen = Volia.UI.Screens.get(player)
 		if not active or active ~= connection or not currentScreen or currentScreen.id ~= 'game'
 			or State.getSelectedCharacterId(player) ~= character.id or not DoesEntityExist(entity)
-			or NetworkGetEntityFromNetworkId(data.networkId) ~= entity then
+			or NetworkGetEntityFromNetworkId(data.networkId) ~= entity or GetEntityModel(entity) ~= model
+			or GetPlayerPed(player) ~= ped or not DoesEntityExist(ped)
+			or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
+			or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity) then
+			busy[entity]=nil; return done({ok=false,error='Контекст транспорту змінився.'})
+		end
+		local currentSeat = GetVehiclePedIsIn(ped, false)
+		local a,b = GetEntityCoords(ped),GetEntityCoords(entity)
+		if (currentSeat ~= 0 and (currentSeat ~= entity or GetPedInVehicleSeat(entity,-1) ~= ped))
+			or (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 > 64 then
 			busy[entity]=nil; return done({ok=false,error='Контекст транспорту змінився.'})
 		end
 		local readOk, status = pcall(GetVehicleDoorLockStatus, entity)

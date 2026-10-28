@@ -339,3 +339,24 @@ test('released scope subscriptions do not run twice during module destruction', 
 	scope.destroy();
 	assert.equal(calls, 11);
 });
+
+test('a delayed settings confirmation cannot overwrite a newer broadcast', async () => {
+	let resolve!: (value: never) => void;
+	const settings = createPlayerSettingsStore(
+		{
+			post: () =>
+				new Promise((done) => {
+					resolve = done;
+				}),
+		},
+		new UiNotificationManager(),
+	);
+	settings.applySnapshot({ contextMenuFavorites: [], hudPanelBackgroundEnabled: true });
+	const pending = settings.set('contextMenuFavorites', ['show'], true);
+	settings.applySnapshot({ contextMenuFavorites: ['other'], hudPanelBackgroundEnabled: false });
+	resolve({ ok: true, settings: { contextMenuFavorites: ['show'], hudPanelBackgroundEnabled: true } } as never);
+	assert.equal(await pending, true);
+	assert.deepEqual(settings.contextMenuFavorites, ['other']);
+	assert.equal(settings.hudPanelBackgroundEnabled, false);
+	assert.deepEqual(settings.pending, []);
+});

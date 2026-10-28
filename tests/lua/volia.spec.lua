@@ -334,6 +334,7 @@ test(
 			isGameplayInputAvailable = function()
 				return gameplayInputAvailable
 			end,
+			isGameplayControlConsumed = function() return false end,
 			toggleOverlay = function(id)
 				toggles[#toggles + 1] = id
 			end,
@@ -363,6 +364,7 @@ test(
 		active = true
 		commands.volia_chat()
 		assert(mappings.volia_chat == 'Y' and mappings.volia_game_menu == nil)
+		assert(mappings.volia_seatbelt == 'TAB', 'Seatbelt default is Tab; pointing remains an independent on-foot action')
 		assert(toggles[1] == 'chat-composer')
 		assert(commands.volia_map_mode == nil and mappings.volia_map_mode == nil)
 		gameplayInputAvailable = true
@@ -395,6 +397,11 @@ test(
 		r.env.IsDisabledControlJustReleased = function() return false end
 		r.advance(1)
 		vehicle = true
+		local beforeTab=#events
+		commands.volia_pointing()
+		assert(#events==beforeTab, 'Tab in a vehicle does not invoke pointing')
+		commands.volia_seatbelt()
+		assert(events[#events]=='volia:vehicle:seatbelt:toggle')
 		local beforeVehicle = #blocked
 		r.advance(1)
 		for i=beforeVehicle+1,#blocked do

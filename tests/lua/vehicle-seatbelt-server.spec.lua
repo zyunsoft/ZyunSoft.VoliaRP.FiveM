@@ -4,6 +4,8 @@ local e=r.env
 local handlers, messages, screenListener = {}, {}, nil
 local connection={characters={{id='c1',status=2,gender=2}}}
 local vehicle, kind, allow = 20, 'automobile', true
+local model=100
+e.GetEntityModel=function() return model end
 local windscreenEnabled=false
 e.SetConvarReplicated=function(key,value) windscreenEnabled=key=='game_enableFlyThroughWindscreen' and value=='true' end
 e.Volia.UI={Requests={register=function(name,fn) handlers[name]=fn end},Screens={get=function() return {id='game'} end,
@@ -54,3 +56,10 @@ local passengerOff=toggle(true,2)
 assert(passengerOff.ok and not passengerOff.fastened, 'Пасажир керує власним паском')
 assert(toggle(false,1).resync, 'Стан пасажира не змінює пасок водія')
 print('Успішно: серверний стан паска, ME, повтори, КД та очищення сесії')
+
+model=101
+local replacement=toggle(false,1)
+assert(replacement.ok and replacement.fastened and not replacement.resync, 'A reused model starts with its own unfastened state')
+
+e.GetEntityHealth=function() return 0 end
+assert(not toggle(true,1).ok, 'A dead occupant cannot change the belt')

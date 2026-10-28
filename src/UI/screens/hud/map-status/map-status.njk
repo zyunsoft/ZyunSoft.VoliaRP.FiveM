@@ -1,5 +1,10 @@
 <aside class='flex flex-col gap-[var(--ui-radar-group-gap)]' aria-label='Показники персонажа'>
-	<div class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40' role='group' aria-label='Голосовий чат і рація' x-data='voiceStatus'>
+	<div
+		class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40'
+		role='group'
+		aria-label='Голосовий чат і рація'
+		x-data='voiceStatus'
+	>
 		<div
 			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-1 text-white'
 			:class="microphone(hud.voice).muted ? 'bg-red-800/90' : microphone(hud.voice).transmitting ? 'bg-emerald-700/90' : 'bg-slate-700/90'"

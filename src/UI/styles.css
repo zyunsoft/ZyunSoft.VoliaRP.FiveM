@@ -754,7 +754,9 @@ body {
 .ui-speedometer-indicator kbd {
 	display: grid;
 	place-items: center;
-	width: 5.5cqw;
+	flex: none;
+	min-width: 5.5cqw;
+	padding-inline: 0.8cqw;
 	height: 5.5cqw;
 	border-radius: 1.5cqw;
 	font-family: var(--font-sans);

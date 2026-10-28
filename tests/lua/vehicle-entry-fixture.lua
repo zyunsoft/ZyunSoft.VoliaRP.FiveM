@@ -5,7 +5,7 @@ return function()
  local noop=function() end
  e.Volia.UI={isGameplayControlConsumed=function() return s.consumed or false end,isScreenActive=function() return s.screen end,isGameplayInputAvailable=function() return s.screen end,
   send=function(m) r.sent[#r.sent+1]=m end, callback=function(n,f) r.callbacks[n]=f end,registerOverlayGuard=noop,
-  requestServer=function(name,data,cb) assert(name=='vehicle-enter-request'); s.requests=s.requests+1;s.request=data;s.response=cb end}
+  requestServer=function(name,data,cb) if name=='vehicle-enter-confirm' then s.confirmation=data; cb({ok=true});return end;assert(name=='vehicle-enter-request'); s.requests=s.requests+1;s.request=data;s.response=cb end}
  e.Volia.Targeting={getTarget=function() return {providerId='vehicle',entity=10} end}
  e.PlayerPedId=function() return 1 end
  e.PlayerId=function() return 0 end
@@ -20,7 +20,7 @@ return function()
  e.GetVehicleDoorLockStatus=function() return s.lockStatus or 1 end
  e.IsPauseMenuActive=function() return false end
  e.SetPedConfigFlag=function(_,flag,value) assert(flag==184 and value);s.shuffleBlocked=true end
- e.GetEntityModel=function() return 7 end
+ e.GetEntityModel=function() return s.model or 7 end
  e.GetVehicleModelNumberOfSeats=function() return 4 end
  e.GetVehicleMaxNumberOfPassengers=function() return s.passengers or 3 end
  e.IsThisModelACar=function() return not s.nonCar end

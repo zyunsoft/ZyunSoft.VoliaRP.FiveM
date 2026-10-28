@@ -28,14 +28,15 @@ Volia.UI.Requests.register('vehicle-seatbelt-toggle', function(player, data, don
 	end
 	local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(data.networkId)
 	if not character or not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+		or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity)
 		or GetVehiclePedIsIn(ped, false) ~= entity then return done({ok=false,error='Транспорт недоступний.'}) end
 	if unsupported[GetVehicleType(entity)] then return done({ok=false,error='У цьому транспорті немає паска безпеки.'}) end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return done({ok=false,error='Транспорт недоступний.'}) end
 	local state = sessions[player]
-	if not state or state.connection ~= connection or state.characterId ~= character.id or state.entity ~= entity or state.networkId ~= data.networkId then
-		state = {connection=connection,characterId=character.id,entity=entity,networkId=data.networkId,fastened=false}
+	if not state or state.connection ~= connection or state.characterId ~= character.id or state.entity ~= entity or state.networkId ~= data.networkId or state.model ~= GetEntityModel(entity) then
+		state = {connection=connection,characterId=character.id,entity=entity,networkId=data.networkId,model=GetEntityModel(entity),fastened=false}
 		sessions[player] = state
 	end
 	-- Reconcile after a lost response without inventing another action or message.
@@ -57,7 +58,8 @@ CreateThread(function()
 			if Connection.get(player) ~= state.connection or State.getSelectedCharacterId(player) ~= state.characterId
 				or not screen or screen.id ~= 'game'
 				or not DoesEntityExist(state.entity) or not ped or ped == 0 or not DoesEntityExist(ped)
-				or NetworkGetEntityFromNetworkId(state.networkId) ~= state.entity
+				or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
+				or NetworkGetEntityFromNetworkId(state.networkId) ~= state.entity or GetEntityModel(state.entity) ~= state.model
 				or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(state.entity)
 				or GetVehiclePedIsIn(ped, false) ~= state.entity then sessions[player] = nil end
 		end

@@ -4,6 +4,7 @@ local pending, generation, pendingVehicle = false, 0, nil
 local pendingDone
 local pendingContext
 local authorizedVehicle, authorizedAt
+local authorizationToken
 local authorizedStarted = false
 local deniedAttempt = false
 local pressedAt, aimedVehicle
@@ -52,7 +53,7 @@ local function teleportEntryTask(task)
 	if not task.allowed or task.ped ~= PlayerPedId() or yes(IsEntityDead(task.ped)) or yes(IsPedRagdoll(task.ped))
 		or not Volia.UI.isScreenActive('game')
 		or (GetVehiclePedIsIn(task.ped, false) ~= 0 and GetVehiclePedIsIn(task.ped, false) ~= task.vehicle)
-		or not yes(DoesEntityExist(task.vehicle)) or NetworkGetNetworkIdFromEntity(task.vehicle) ~= task.networkId
+		or not yes(DoesEntityExist(task.vehicle)) or NetworkGetNetworkIdFromEntity(task.vehicle) ~= task.networkId or GetEntityModel(task.vehicle) ~= task.model
 		or not nearVehicle(task.ped, task.vehicle) or not Vehicle.Seats.isAvailableTo(task.ped, task.vehicle, task.seat) then return false end
 	local locked = GetVehicleDoorLockStatus(task.vehicle)
 	if type(locked) ~= 'number' or locked >= 2 then return false end
@@ -66,7 +67,7 @@ end
 
 local function startEntryTask(ped, vehicle, seat, networkId, allowed)
 	local timeout = allowed and Vehicle.entryPathTimeoutMilliseconds or 4000
-	entryTask = {ped=ped, vehicle=vehicle, seat=seat, networkId=networkId,
+	entryTask = {ped=ped, vehicle=vehicle, seat=seat, networkId=networkId, model=GetEntityModel(vehicle),
 		allowed=allowed, startedAt=GetGameTimer()}
 	if allowed and (yes(IsEntityUpsidedown(vehicle)) or Vehicle.Seats.directPassenger(vehicle,seat)) then
 		local ok = teleportEntryTask(entryTask)
@@ -84,12 +85,15 @@ local function stopFailedEntry()
 	failedEntry = nil
 	if Vehicle.Engine then Vehicle.Engine.cancelEntry(current.vehicle) end
 	if entryTask and entryTask.vehicle == current.vehicle then stopEntryTask() end
-	if DoesEntityExist(current.vehicle) and NetworkGetNetworkIdFromEntity(current.vehicle) == current.networkId then
+	if DoesEntityExist(current.vehicle) and NetworkGetNetworkIdFromEntity(current.vehicle) == current.networkId and GetEntityModel(current.vehicle)==current.model then
 		if current.changed then SetVehicleDoorsLockedForPlayer(current.vehicle, PlayerId(), false) end
 	end
 end
 
 local function finishEntry(seated)
+	local token = authorizationToken
+	authorizationToken = nil
+	if token then Volia.UI.requestServer('vehicle-enter-confirm', {token=token,seated=seated==true}, function() end) end
 	local vehicle = authorizedVehicle
 	generation = generation + 1 -- Also invalidate delayed tasks that have not started yet.
 	authorizedVehicle, authorizedAt, authorizedStarted, deniedAttempt = nil, nil, false, false
@@ -116,7 +120,7 @@ local function showFailedEntry(ped, vehicle, seat, networkId)
 		if not wasLocked then SetVehicleDoorsLockedForPlayer(vehicle, PlayerId(), false) end
 		return
 	end
-	local current = {ped=ped, vehicle=vehicle, networkId=networkId, changed=not wasLocked}
+	local current = {ped=ped, vehicle=vehicle, networkId=networkId, model=GetEntityModel(vehicle), changed=not wasLocked}
 	failedEntry = current
 	local ok = startEntryTask(ped, vehicle, seat, networkId, false)
 	if not ok then stopFailedEntry(); return end
@@ -124,7 +128,7 @@ local function showFailedEntry(ped, vehicle, seat, networkId)
 		local started, startedTask = GetGameTimer(), false
 		while failedEntry == current and elapsed(GetGameTimer(), started) < 4000 do
 			if not Volia.UI.isGameplayInputAvailable() or not DoesEntityExist(vehicle)
-				or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId or PlayerPedId() ~= ped
+				or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId or GetEntityModel(vehicle) ~= current.model or PlayerPedId() ~= ped
 				or not nearVehicle(ped, vehicle) or not yes(GetVehicleDoorsLockedForPlayer(vehicle, PlayerId())) then break end
 			local trying = GetVehiclePedIsTryingToEnter(ped) == vehicle
 			if trying then startedTask = true elseif startedTask then break end
@@ -158,6 +162,7 @@ local function requestSeat(vehicle, seat, done, fromMenu)
 		return fail(done, 'Транспорт віддалився або став недоступним.')
 	end
 	local networkId = NetworkGetNetworkIdFromEntity(vehicle)
+	local model = GetEntityModel(vehicle)
 	local lastSeat = Vehicle.Seats.limit(vehicle)
 	if not networkId or networkId < 1 or type(seat) ~= 'number' or seat % 1 ~= 0 or seat < -1 or seat > lastSeat then
 		return fail(done, 'Обране місце недоступне.')
@@ -168,7 +173,7 @@ local function requestSeat(vehicle, seat, done, fromMenu)
 	end
 	if Vehicle.Engine then Vehicle.Engine.captureEntry(vehicle, seat) end
 	pending, pendingVehicle, pendingDone = true, vehicle, done
-	pendingContext = {ped=ped, networkId=networkId}
+	pendingContext = {ped=ped, networkId=networkId, model=model}
 	generation = generation + 1
 	local version = generation
 	pendingContext.timeout = SetTimeout(10000, function()
@@ -191,7 +196,7 @@ local function requestSeat(vehicle, seat, done, fromMenu)
 			return fail(done, nil, true)
 		end
 		if PlayerPedId() ~= ped or yes(IsEntityDead(ped)) or not Volia.UI.isScreenActive('game') or GetVehiclePedIsIn(ped, false) ~= 0
-			or not DoesEntityExist(vehicle) or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId or not nearVehicle(ped, vehicle) then
+			or not DoesEntityExist(vehicle) or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId or GetEntityModel(vehicle) ~= model or not nearVehicle(ped, vehicle) then
 			if Vehicle.Engine then Vehicle.Engine.cancelEntry(vehicle) end
 			return fail(done, 'Транспорт віддалився, посадку скасовано.')
 		end
@@ -207,17 +212,18 @@ local function requestSeat(vehicle, seat, done, fromMenu)
 			if type(done) == 'function' then done({ok=true, attempted=true}) end
 			SetTimeout(fromMenu and 170 or 0, function()
 				if version == generation and PlayerPedId() == ped and not yes(IsEntityDead(ped)) and DoesEntityExist(vehicle)
-					and NetworkGetNetworkIdFromEntity(vehicle) == networkId and nearVehicle(ped, vehicle)
+					and NetworkGetNetworkIdFromEntity(vehicle) == networkId and GetEntityModel(vehicle) == model and nearVehicle(ped, vehicle)
 					and GetVehiclePedIsIn(ped, false) == 0 then showFailedEntry(ped, vehicle, seat, networkId) end
 			end)
 			return
 		end
+		authorizationToken = result.token
 		authorizedVehicle, authorizedAt = vehicle, GetGameTimer()
 		if type(done) == 'function' then done({ok=true}) end
 		SetTimeout(fromMenu and 170 or 0, function()
 			if version ~= generation then return end
 			if PlayerPedId() ~= ped or yes(IsEntityDead(ped)) or not Volia.UI.isScreenActive('game')
-				or not DoesEntityExist(vehicle) or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId
+				or not DoesEntityExist(vehicle) or NetworkGetNetworkIdFromEntity(vehicle) ~= networkId or GetEntityModel(vehicle) ~= model
 				or not nearVehicle(ped, vehicle) or not yes(IsVehicleSeatFree(vehicle, seat)) or GetVehiclePedIsIn(ped, false) ~= 0 then
 				finishEntry(false)
 				return
@@ -256,7 +262,7 @@ CreateThread(function()
 		if pendingContext and (pendingContext.ped ~= ped or yes(IsEntityDead(ped)) or yes(IsPedRagdoll(ped))
 			or not Volia.UI.isScreenActive('game') or GetVehiclePedIsIn(ped, false) ~= 0
 			or not yes(DoesEntityExist(pendingVehicle))
-			or NetworkGetNetworkIdFromEntity(pendingVehicle) ~= pendingContext.networkId
+			or NetworkGetNetworkIdFromEntity(pendingVehicle) ~= pendingContext.networkId or GetEntityModel(pendingVehicle) ~= pendingContext.model
 			or not nearVehicle(ped, pendingVehicle)) then resetEntry() end
 		if yes(IsEntityDead(ped)) and authorizedVehicle then resetEntry() end
 		if authorizedVehicle then
@@ -269,7 +275,7 @@ CreateThread(function()
 			local invalid = (GetVehiclePedIsIn(ped, false) ~= 0 and GetVehiclePedIsIn(ped, false) ~= authorizedVehicle)
 				or not Volia.UI.isScreenActive('game') or yes(IsPedRagdoll(ped))
 				or (task and (task.ped ~= ped or not yes(DoesEntityExist(task.vehicle))
-					or NetworkGetNetworkIdFromEntity(task.vehicle) ~= task.networkId))
+					or NetworkGetNetworkIdFromEntity(task.vehicle) ~= task.networkId or GetEntityModel(task.vehicle) ~= task.model))
 			if seated or distant or invalid or elapsed(GetGameTimer(), authorizedAt) > 12000
 				or (not failedEntry and not task and not trying and (authorizedStarted or elapsed(GetGameTimer(), authorizedAt) > 500)) then
 				finishEntry(seated)

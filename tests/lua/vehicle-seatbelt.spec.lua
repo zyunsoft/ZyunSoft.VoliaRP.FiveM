@@ -2,6 +2,8 @@ local Runtime = dofile('tests/lua/runtime.lua')
 local r = Runtime.new()
 local e = r.env
 local ped, vehicle, class, active = 1, 10, 0, true
+local model=100
+e.GetEntityModel=function() return model end
 local exitBlocks = 0
 local exitPressed, lastWarning = false, nil
 local deferredCallback, deferResponse, pendingChecks = nil, false, 0
@@ -92,3 +94,10 @@ assert(seatbelt.state(ped, vehicle) == false)
 r.emit('onClientResourceStop', 0, 'volia')
 assert(flyFlags[2] == true, 'Зупинка ресурсу відновлює початковий прапорець')
 print('Успішно: стан ременя, перемикання, типи транспорту та скидання')
+
+vehicle=10; class=0; active=true
+assert(seatbelt.state(ped,vehicle)==false)
+r.emit('volia:vehicle:seatbelt:toggle',0)
+assert(seatbelt.state(ped,vehicle)==true)
+model=101
+assert(seatbelt.state(ped,vehicle)==false, 'A reused vehicle handle cannot inherit a fastened belt')

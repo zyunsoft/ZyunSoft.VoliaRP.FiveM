@@ -27,6 +27,7 @@ local function resolveDriver(player, networkId)
 	local ped = GetPlayerPed(player)
 	local entity = NetworkGetEntityFromNetworkId(networkId)
 	if not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+		or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity)
 		or GetVehiclePedIsIn(ped, false) ~= entity or GetPedInVehicleSeat(entity, -1) ~= ped then return nil end
 	return Vehicle.resolve(entity)
@@ -46,6 +47,11 @@ function Engine.request(player, data, metadata, options, done)
 	local character = characterFor(player)
 	local vehicle = type(data) == 'table' and resolveDriver(player, data.networkId) or nil
 	if not character or not vehicle or type(data.running) ~= 'boolean' then return done({ok=false, error='Транспорт або водій недоступний.'}) end
+	local previous = grants[player]
+	if previous and (GetGameTimer()-previous.issued) % 4294967296 <= 10000 then
+		return done({ok=false,error='Попередня дія з двигуном ще триває.'})
+	end
+	grants[player] = nil
 	local current = engineState(vehicle.entity)
 	if current == nil then return done({ok=false, error='Не вдалося перевірити стан двигуна.'}) end
 	if current == data.running then return done({ok=false, error='Стан двигуна вже змінився.'}) end
@@ -65,7 +71,7 @@ function Engine.request(player, data, metadata, options, done)
 		return done({ok=true, allowed=false})
 	end
 	grants[player] = {token=metadata.id, characterId=character.id, connection=Connection.get(player), vehicle=vehicle.entity, networkId=data.networkId,
-		running=data.running, issued=GetGameTimer(), report=options.report}
+		model=GetEntityModel(vehicle.entity), running=data.running, issued=GetGameTimer(), report=options.report}
 	done({ok=true, allowed=true, token=metadata.id})
 end
 
@@ -75,26 +81,30 @@ end)
 
 Requests.register('vehicle-engine-confirm', function(player, data, done)
 	local grant = grants[player]
-	if type(data) ~= 'table' or not grant or data.token ~= grant.token then return done({ok=false, error='Спроба запуску застаріла.'}) end
-	grants[player] = nil
+	if type(data) ~= 'table' or not grant or data.token ~= grant.token or grant.confirming then return done({ok=false, error='Спроба запуску застаріла.'}) end
+	grant.confirming = true
+	local function finish(result)
+		if grants[player] == grant then grants[player] = nil end
+		done(result)
+	end
 	local started = GetGameTimer()
 	local function check()
 		local character = characterFor(player)
 		local vehicle = resolveDriver(player, grant.networkId)
-		if not character or character.id ~= grant.characterId or Connection.get(player) ~= grant.connection or not vehicle or vehicle.entity ~= grant.vehicle
+		if grants[player] ~= grant or not character or character.id ~= grant.characterId or Connection.get(player) ~= grant.connection or not vehicle or vehicle.entity ~= grant.vehicle or GetEntityModel(vehicle.entity) ~= grant.model
 			or (GetGameTimer()-grant.issued) % 4294967296 > 10000 then
-			return done({ok=false, error='Контекст транспорту змінився.'})
+			return finish({ok=false, error='Контекст транспорту змінився.'})
 		end
 		local current = engineState(vehicle.entity)
-		if current == nil then return done({ok=false, error='Не вдалося перевірити стан двигуна.'}) end
+		if current == nil then return finish({ok=false, error='Не вдалося перевірити стан двигуна.'}) end
 		if current == grant.running then
 			if grant.report then pcall(grant.report, true, character, vehicle, grant.running)
 			elseif grant.running then Vehicle.publishAttempt(player, 'startEngine', character, vehicle, true)
 			else Vehicle.publishCompleted(player, 'stopEngine', character, vehicle) end
-			return done({ok=true})
+			return finish({ok=true})
 		end
 		local timeout = grant.running and 5000 or 2000
-		if (GetGameTimer()-started) % 4294967296 >= timeout then return done({ok=false, error='Не вдалося підтвердити стан двигуна.'}) end
+		if (GetGameTimer()-started) % 4294967296 >= timeout then return finish({ok=false, error='Не вдалося підтвердити стан двигуна.'}) end
 		SetTimeout(100, check)
 	end
 	check()
