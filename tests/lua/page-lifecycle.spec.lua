@@ -179,6 +179,12 @@ assert(
 failActivation = false
 open('game')
 assert(UI.isGameplayInputAvailable(), 'Ігрове керування доступне лише на активному екрані гри')
+local inputOwner, otherOwner = {}, {}
+local releaseInput = UI.acquireGameplayInput(inputOwner)
+assert(releaseInput and not UI.isGameplayInputAvailable() and UI.isGameplayInputAvailable(inputOwner))
+assert(not UI.acquireGameplayInput(otherOwner) and not UI.toggleOverlay('game-menu'), 'Exclusive gameplay input blocks competing owners and overlays')
+releaseInput();releaseInput()
+assert(UI.isGameplayInputAvailable(), 'Releasing owned gameplay input restores availability exactly once')
 local interaction = UI.Contracts.callbacks and r.callbacks['ui-interaction-state']
 interaction({ sessionId = 'page-test', focus = true }, function(result)
 	assert(result.ok)
@@ -205,6 +211,29 @@ e.SetPlayerInvincible = function(player, value)
 end
 open('character-creation')
 assert(not invincible and not camera, 'Cleanup must be registered before a native acquires a resource')
+local pauseHeld, blocked = true, 0
+local disabledGroups, enabledControls = {}, {}
+e.DisableAllControlActions = function(group) disabledGroups[group]=true end
+e.EnableControlAction = function(group, control) assert(group==0);enabledControls[control]=true end
+UI.blockGameplayControlsWithCamera()
+assert(disabledGroups[0] and disabledGroups[1] and disabledGroups[2], 'Gameplay control groups remain blocked')
+for control=1,6 do assert(enabledControls[control], 'Camera controls remain available') end
+assert(not enabledControls[24] and not enabledControls[51], 'Attack and interaction remain blocked')
+e.DisableControlAction = function(_, control) if control==199 or control==200 or control==322 then blocked=blocked+1 end end
+e.IsDisabledControlPressed = function(_, control) return control==200 and pauseHeld end
+UI.consumeGameplayControl(51,500)
+assert(UI.isGameplayControlConsumed(51),'A completed minigame consumes its activation control')
+r.advance(499);assert(UI.isGameplayControlConsumed(51),'Follow-up input is suppressed briefly')
+r.advance(2);assert(not UI.isGameplayControlConsumed(51),'Control is available after the grace period and release')
+UI.consumePausePress()
+assert(blocked==9, 'Pause controls are suppressed immediately on all input groups')
+r.advance(3)
+local whileHeld=blocked
+r.advance(3)
+assert(blocked>whileHeld, 'The cancelling press remains suppressed while held')
+pauseHeld=false;r.advance(3)
+local released=blocked;r.advance(3)
+assert(blocked==released, 'Pause suppression stops after the cancelling press is released')
 print(
 	'PASS: real page lifecycle, repeated state, reopen, stale work, frame/activation failures, throwing cleanup and resource-stop release'
 )

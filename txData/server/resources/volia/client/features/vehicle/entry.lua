@@ -295,28 +295,32 @@ CreateThread(function()
 			Wait(active and 50 or 250)
 		else
 			DisableControlAction(0, entryControl, true)
-			local now = GetGameTimer()
-			local target = Volia.Targeting.getTarget()
-			local vehicle = target and target.providerId == 'vehicle' and target.entity or 0
-			if vehicle == 0 or not DoesEntityExist(vehicle) or not nearVehicle(ped, vehicle) then vehicle = 0 end
-			if pressedAt and vehicle ~= aimedVehicle then clearPress() end
-			if vehicle ~= 0 and IsDisabledControlJustPressed(0, entryControl) then
-				pressedAt, aimedVehicle = now, vehicle
-			end
-			if pressedAt and vehicle == aimedVehicle then
-				local held = yes(IsDisabledControlPressed(0, entryControl))
-				if held and elapsed(now, pressedAt) >= Vehicle.seatMenuHoldMilliseconds then
-					local openingVehicle = aimedVehicle
-					clearPress()
-					TriggerEvent('volia:context-menu:target:vehicle-seats:open', openingVehicle)
-				elseif IsDisabledControlJustReleased(0, entryControl) then
-					local openingVehicle = aimedVehicle
-					clearPress()
-					local seat = preferredSeat(ped, openingVehicle)
-					if seat == nil then notify('У транспорті немає вільних місць.')
-					else requestSeat(openingVehicle, seat) end
+			if Volia.UI.isGameplayControlConsumed(entryControl) then
+				clearPress()
+			else
+				local now = GetGameTimer()
+				local target = Volia.Targeting.getTarget()
+				local vehicle = target and target.providerId == 'vehicle' and target.entity or 0
+				if vehicle == 0 or not DoesEntityExist(vehicle) or not nearVehicle(ped, vehicle) then vehicle = 0 end
+				if pressedAt and vehicle ~= aimedVehicle then clearPress() end
+				if vehicle ~= 0 and IsDisabledControlJustPressed(0, entryControl) then
+					pressedAt, aimedVehicle = now, vehicle
 				end
-			elseif pressedAt and elapsed(now, pressedAt) > 2000 then clearPress() end
+				if pressedAt and vehicle == aimedVehicle then
+					local held = yes(IsDisabledControlPressed(0, entryControl))
+					if held and elapsed(now, pressedAt) >= Vehicle.seatMenuHoldMilliseconds then
+						local openingVehicle = aimedVehicle
+						clearPress()
+						TriggerEvent('volia:context-menu:target:vehicle-seats:open', openingVehicle)
+					elseif IsDisabledControlJustReleased(0, entryControl) then
+						local openingVehicle = aimedVehicle
+						clearPress()
+						local seat = preferredSeat(ped, openingVehicle)
+						if seat == nil then notify('У транспорті немає вільних місць.')
+						else requestSeat(openingVehicle, seat) end
+					end
+				elseif pressedAt and elapsed(now, pressedAt) > 2000 then clearPress() end
+			end
 			Wait(0)
 		end
 	end

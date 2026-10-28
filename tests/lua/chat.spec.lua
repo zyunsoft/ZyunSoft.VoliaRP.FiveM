@@ -78,12 +78,25 @@ assert(trusted.canRollback == false, 'Серверне повідомлення 
 assert(not chat.publishAction(1, 'try', 'тест', 'other'))
 local beforeMe=#r.sent
 assert(chat.publishAction(1, 'me', 'перевірив двигун'))
-local trustedMe
+local trustedMe, trustedMeKnown, trustedMeUnknown
 for i=beforeMe+1,#r.sent do
 	local entry=r.sent[i]
 	if entry.event==chatContract.messageEvent and entry.player==1 then trustedMe=entry.args[1].message end
+	if entry.event==chatContract.messageEvent and entry.player==2 then trustedMeKnown=entry.args[1].message end
+	if entry.event==chatContract.messageEvent and entry.player==6 then trustedMeUnknown=entry.args[1].message end
 end
 assert(trustedMe and trustedMe.canRollback == false, 'Серверне ME не можна відкочувати')
+assert(trustedMeKnown and trustedMeKnown.author.displayName=='Тарас Шевченко'
+	and trustedMeUnknown and trustedMeUnknown.author.displayName=='Незнайомець',
+	'Автоматичні серверні дії персоналізуються для кожного отримувача через спільний чат')
+local actionId = {source='vehicle', id='operation:123'}
+assert(chat.publishAction(1, 'me', 'штовхає автомобіль', nil, actionId))
+local afterAction=#r.sent
+assert(chat.publishAction(1, 'me', 'штовхає автомобіль', nil, actionId) and #r.sent==afterAction,
+	'Повтор серверної дії не створює дубльоване повідомлення')
+assert(not chat.publishAction(1, 'me', 'інша дія', nil, actionId) and #r.sent==afterAction,
+	'Повторне використання ідентифікатора з іншим текстом відхиляється')
+assert(not chat.publishAction(1, 'me', 'дія', nil, {source='vehicle'}), 'Некоректна серверна ідентичність відхиляється')
 local sharedChatContract=e.Volia.Player.Chat
 assert(sharedChatContract.hasOnlyModelFields({type='ic',text='x',characterId='char1',serverSessionId=context.serverSessionId},'request'))
 assert(sharedChatContract.hasRequiredModelFields({type='ic',text='x',characterId='char1',serverSessionId=context.serverSessionId},'request'))

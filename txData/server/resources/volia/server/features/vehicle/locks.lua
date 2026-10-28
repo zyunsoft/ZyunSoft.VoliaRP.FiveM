@@ -4,6 +4,7 @@ local State = Volia.Player.State
 local busy = {}
 local Locks = {}
 Vehicle.Locks = Locks
+function Locks.isBusy(entity) return busy[entity] == true end
 
 -- Server-only entry point. Features may supply a specific target and their own
 -- policy after a future operation (for example a lockpick) has completed.
@@ -40,6 +41,7 @@ function Locks.change(player, data, options, done)
 	if busy[entity] then return done({ok=false,error='Попередня дія із замком ще триває.'}) end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return done({ok=false,error='Транспорт недоступний.'}) end
+	if Vehicle.ManeuversServer and Vehicle.ManeuversServer.isBusy(entity) then return done({ok=false,error='З транспортом уже виконують іншу дію.'}) end
 	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds, player) then return done({ok=true,allowed=false,cooldown=true}) end
 	local readOk, status = pcall(GetVehicleDoorLockStatus, entity)
 	if not readOk or type(status) ~= 'number' then return done({ok=false,error='Не вдалося перевірити стан замків.'}) end

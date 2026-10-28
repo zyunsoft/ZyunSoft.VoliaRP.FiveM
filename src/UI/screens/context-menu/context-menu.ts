@@ -8,6 +8,7 @@ interface Snapshot {
 	menuId: string;
 	allowed: boolean;
 	toggleKey: string;
+	activateKey?: string;
 	validateBeforeAction?: boolean;
 	context?: Readonly<Record<string, unknown>>;
 }
@@ -80,9 +81,9 @@ function panel(context: UiModuleContext) {
 	const transition = (kind: 'inside' | 'outside' | 'page', direction = 1) => {
 		void Alpine.nextTick(() => {
 			if (!current() || closing) return;
-			const transform = kind === 'inside' ? 'scale(0.9)' : kind === 'outside' ? 'scale(1.08)' : `rotate(${direction * 8}deg) scale(0.98)`;
+			const transform = kind === 'inside' ? 'scale(0.97)' : kind === 'outside' ? 'scale(1.03)' : `rotate(${direction * 4}deg) scale(0.98)`;
 			animate(root?.querySelector<HTMLElement>('[data-radial-level]'), [
-				{ opacity: 0.35, transform },
+				{ opacity: 1, transform },
 				{ opacity: 1, transform: 'rotate(0) scale(1)' },
 			]);
 		});
@@ -117,6 +118,9 @@ function panel(context: UiModuleContext) {
 	return {
 		session,
 		toggleKey: 'M',
+		get showToggleKey() {
+			return this.toggleKey.toUpperCase() !== this.keys.activate.toUpperCase();
+		},
 		keys: {
 			previousSlot: 'A',
 			nextSlot: 'D',
@@ -148,8 +152,7 @@ function panel(context: UiModuleContext) {
 		mount(element: HTMLElement) {
 			root = element;
 			instanceId = context.overlays.current?.instanceId;
-			const data = context.overlays.current?.data as
-				{ menuId?: string; toggleKey?: string; validateBeforeAction?: boolean; context?: Readonly<Record<string, unknown>> } | undefined;
+			const data = context.overlays.current?.data as Partial<Snapshot> | undefined;
 			if (
 				!data?.menuId ||
 				!session.open(
@@ -164,14 +167,18 @@ function panel(context: UiModuleContext) {
 				typeof data.toggleKey === 'string' && data.toggleKey.length > 0 && data.toggleKey.length <= 32 ? data.toggleKey : 'M';
 			validateBeforeAction = data.validateBeforeAction === true;
 			const toggle = this.toggleKey.toUpperCase();
+			const activate =
+				typeof data.activateKey === 'string' && data.activateKey.length > 0 && data.activateKey.length <= 32 ? data.activateKey : 'E';
+			const reserved = new Set([toggle, activate.toUpperCase(), 'ESCAPE']);
+			const choose = (...candidates: string[]) => candidates.find((candidate) => !reserved.has(candidate.toUpperCase()))!;
 			this.keys = {
-				previousSlot: toggle === 'A' ? 'ArrowLeft' : 'A',
-				nextSlot: toggle === 'D' ? 'ArrowRight' : 'D',
-				activate: toggle === 'E' ? 'Enter' : 'E',
-				back: toggle === 'S' ? 'Backspace' : 'S',
-				previousPage: toggle === 'Q' ? 'PageUp' : 'Q',
-				nextPage: toggle === 'W' ? 'PageDown' : 'W',
-				favorite: toggle === 'F' ? 'G' : 'F',
+				previousSlot: choose('A', 'ArrowLeft', 'Home'),
+				nextSlot: choose('D', 'ArrowRight', 'End'),
+				activate,
+				back: choose('S', 'Backspace', 'ArrowDown'),
+				previousPage: choose('Q', 'PageUp', '['),
+				nextPage: choose('W', 'PageDown', ']'),
+				favorite: choose('F', 'G', 'F2'),
 			};
 			releases.push(context.contextMenus.subscribe(refresh), context.settings.subscribe(refresh));
 			const mouseBack = (event: MouseEvent) => {
@@ -212,8 +219,16 @@ function panel(context: UiModuleContext) {
 					),
 				);
 			};
-			key(this.toggleKey, close);
 			key('Escape', close);
+			key(
+				this.keys.activate,
+				() => {
+					void this.activate();
+				},
+				false,
+				this.keys.activate === 'Enter',
+			);
+			if (this.showToggleKey) key(this.toggleKey, close);
 			for (const [index, number] of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].entries())
 				key(number, () => {
 					const row = session.visibleRows[index];
@@ -248,14 +263,6 @@ function panel(context: UiModuleContext) {
 					moveSelection(1);
 				},
 				true,
-			);
-			key(
-				this.keys.activate,
-				() => {
-					void this.activate();
-				},
-				false,
-				this.keys.activate === 'Enter',
 			);
 			key(
 				'Enter',
@@ -333,11 +340,11 @@ function panel(context: UiModuleContext) {
 			focusSelected();
 		},
 		back() {
-			if (closing || !current()) return;
+			if (closing || !current() || session.depth <= 1) return;
 			if (session.back()) {
 				transition('outside');
 				focusSelected();
-			} else close();
+			}
 		},
 		close,
 		destroy() {

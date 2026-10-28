@@ -57,6 +57,14 @@ r.load('shared/player/character.lua')
 r.load('client/features/player/character-appearance.lua')
 r.advance(1);assert(applied==1,'An initially visible remote player receives full appearance')
 r.advance(2000);assert(applied==1 and repairs==2,'Stable peds only check colour differences once per second')
+local appliedBeforeRevision=applied
+for _,kind in ipairs({'appearance','clothing'}) do
+ local core={model=model,face={1},change=kind}
+ bag['player:character:visualCore']=core
+ r.call(changes['player:character:visualCore'],2,core,true)
+ r.advance(1)
+end
+assert(applied==appliedBeforeRevision,'Partial appearance and clothing revisions must not rebuild a remote face')
 local previousReads=colourReads
 r.advance(1000);assert(colourReads==previousReads,'Stable reconciliation reuses replicated colours without deserializing state again')
 local beard={appearanceBeardCode='native:0',appearanceBeardColorCode=7}

@@ -111,14 +111,14 @@
 .ui-radial-slot[data-context-selected='true'] .ui-radial-slot-symbol {
 	filter: drop-shadow(0 0 8px rgb(94 233 181 / 20%));
 }
-.ui-radial-slot[aria-disabled='true'] {
+.ui-radial-slot[data-context-available='false'] {
 	color: #778692;
 	cursor: default;
 }
-.ui-radial-slot[aria-disabled='true'] .ui-radial-segment path {
+.ui-radial-slot[data-context-available='false'] .ui-radial-segment path {
 	fill: var(--ui-hud-glass-background);
 }
-.ui-radial-slot[aria-disabled='true'][data-context-selected='true'] .ui-radial-segment path {
+.ui-radial-slot[data-context-available='false'][data-context-selected='true'] .ui-radial-segment path {
 	fill: color-mix(in srgb, var(--ui-hud-glass-background) 80%, rgb(180 194 210 / 25%));
 }
 .ui-radial-hub {
@@ -135,7 +135,7 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 0.5cqw;
+	gap: 1cqw;
 	padding: 2cqw;
 	text-align: center;
 }
@@ -189,8 +189,9 @@
 .ui-radial-controls {
 	display: flex;
 	justify-content: center;
-	gap: 0.7cqw;
-	margin-top: 0.5cqw;
+	align-items: center;
+	gap: 0.9cqw;
+	margin-top: 0.7cqw;
 }
 .ui-radial-controls button,
 .ui-radial-pagination button,
@@ -227,7 +228,8 @@
 	font: inherit;
 	font-weight: 700;
 }
-.ui-radial-controls button:disabled,
+.ui-radial-controls button:disabled:not(.ui-radial-confirm),
+.ui-radial-confirm[data-unavailable='true'],
 .ui-radial-pagination button:disabled {
 	opacity: 0.3;
 	cursor: default;

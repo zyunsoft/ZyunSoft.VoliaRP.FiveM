@@ -17,6 +17,23 @@ Volia.Vehicle.entryPathTimeoutMilliseconds = 5000
 Volia.Vehicle.entryFallbackTimeoutMilliseconds = 1000
 Volia.Vehicle.seatMenuHoldMilliseconds = 450
 Volia.Vehicle.entryControl = 23 -- Стандартна GTA дія входу в транспорт (F).
+-- Allow natural settling onto a slope after verified collision-free placement.
+Volia.Vehicle.flipEligibilityThreshold = 0.75
+Volia.Vehicle.flipUprightThreshold = 0.8
+Volia.Vehicle.flipPlacementLift = 3.0
+Volia.Vehicle.flipPlacementTimeoutMilliseconds = 5000
+-- Wheel contact belongs to client physics. Unknown contact never means unsupported.
+function Volia.Vehicle.needsFlip(upright, automobile, onAllWheels)
+	return type(upright)=='number' and upright==upright and upright>=-1 and upright<=1
+		and (upright<Volia.Vehicle.flipEligibilityThreshold or (automobile==true and onAllWheels==false))
+end
+Volia.Vehicle.pushSpeed = 4.8
+Volia.Vehicle.pushSprintSpeed = 7.2
+Volia.Vehicle.pushAcceleration = 2.5
+Volia.Vehicle.pushSprintAcceleration = 5.0
+Volia.Vehicle.pushSteeringAngle = 18.0
+Volia.Vehicle.pushSteeringRate = 1.25
+Volia.Vehicle.pushTurnRate = 14.0
 
 -- One activation per uninterrupted press; callers reset on context change.
 local Hold = {}

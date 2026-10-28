@@ -5,11 +5,11 @@ const accessPolicy = `${menuId}.access`;
 
 const seats = [
 	{ seat: -1, id: 'driver', label: 'Водійське місце', icon: 'lucide:car-front', order: 10 },
-	{ seat: 0, id: 'front-passenger', label: 'Переднє пасажирське місце', icon: 'lucide:armchair', order: 20 },
+	{ seat: 0, id: 'front-passenger', label: 'Пасажирське місце 1', icon: 'lucide:armchair', order: 20 },
 	...Array.from({ length: 15 }, (_, index) => ({
 		seat: index + 1,
 		id: `passenger-${index + 1}`,
-		label: `Пасажирське місце ${index + 1}`,
+		label: `Пасажирське місце ${index + 2}`,
 		icon: 'lucide:armchair',
 		order: (index + 2) * 10,
 	})),

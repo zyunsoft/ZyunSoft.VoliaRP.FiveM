@@ -3,7 +3,7 @@ return function()
  local r = Runtime.new()
  local e, s = r.env, {held=false, pressed=false, released=false, trying=0, occupied=0, screen=true, x=0, seats={}, tasks=0, requests=0, captures=0, cancelled=0, locked=false}
  local noop=function() end
- e.Volia.UI={isScreenActive=function() return s.screen end,isGameplayInputAvailable=function() return s.screen end,
+ e.Volia.UI={isGameplayControlConsumed=function() return s.consumed or false end,isScreenActive=function() return s.screen end,isGameplayInputAvailable=function() return s.screen end,
   send=function(m) r.sent[#r.sent+1]=m end, callback=function(n,f) r.callbacks[n]=f end,registerOverlayGuard=noop,
   requestServer=function(name,data,cb) assert(name=='vehicle-enter-request'); s.requests=s.requests+1;s.request=data;s.response=cb end}
  e.Volia.Targeting={getTarget=function() return {providerId='vehicle',entity=10} end}

@@ -68,10 +68,14 @@ end
 tap()
 assert(#messages('ui:context-menu') == 0, 'No aimed target means no menu')
 target = { providerId='vehicle', entity=10, distance=2 }
+e.Volia.Vehicle.Maneuvers={options=function(entity) assert(entity==10);return {networkId=100,push=true,flip=false} end}
 tap()
 local menus = messages('ui:context-menu')
+local initialOptions = messages('ui:vehicle-maneuver-options')
+assert(#initialOptions==1 and initialOptions[1].push, 'Vehicle actions are sent before the menu opens')
 assert(#menus == 1 and menus[1].menuId == 'target-vehicle', 'A single short press opens the vehicle menu')
 assert(menus[1].toggleKey == 'K' and menus[1].context.networkId == 100 and menus[1].validateBeforeAction, 'Native rebind, validation and target identity reach NUI')
+assert(menus[1].activateKey == 'K', 'Context Action remains activation even when it also opens the menu')
 interaction('target-vehicle')
 target = nil -- The scanner clears its result when the menu takes focus.
 r.advance(1000)
@@ -137,6 +141,12 @@ positions[10].x = 5.1
 target.distance = 4
 tap()
 assert(#messages('ui:context-menu') == 5, 'Out-of-range targets are rejected')
+positions[10].x=4.5;target.distance=2
+e.IsDisabledControlPressed=function() return false end
+e.Volia.UI.consumeGameplayControl(51,500)
+tap();assert(#messages('ui:context-menu')==5,'The completed minigame press cannot reopen the target menu')
+r.advance(501);tap();assert(#messages('ui:context-menu')==6,'The target menu works again after the control is released')
+interaction(nil)
 io.write('PASS: target menu short press, native rebind, latched lifetime, separate contexts and invalidation\n')
 
 positions[10].x=4.5;target.distance=2
@@ -148,6 +158,7 @@ e.Volia.Vehicle.Entry={requestSeat=function(entity,seat,callback) entered=entere
 r.emit('volia:context-menu:target:vehicle-seats:open',0,10)
 local seatMenu=messages('ui:context-menu')
 assert(seatMenu[#seatMenu].menuId=='target-vehicle-seats' and #seatMenu[#seatMenu].context.availableSeats==4, 'Seat menu contains all free seats')
+assert(seatMenu[#seatMenu].activateKey=='K', 'Seat selection shares the native Context Action activation')
 interaction('target-vehicle-seats');target=nil
 local result
 r.callbacks['vehicle-enter-seat']({seat=0,networkId=100},function(v) result=v end)

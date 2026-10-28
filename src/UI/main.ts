@@ -30,6 +30,7 @@ import { speedometerModule } from './screens/hud/speedometer/speedometer';
 import { bodycamModule } from './screens/hud/bodycam/bodycam';
 import { reticlesModule } from './screens/hud/reticles/reticles';
 import { twoFactorModule } from './features/two-factor/two-factor';
+import { buttonMashModule } from './features/minigames/button-mash';
 
 Alpine.plugin(mask);
 
@@ -49,6 +50,7 @@ const application = new UiApplication([
 	mapStatusModule,
 	bodycamModule,
 	reticlesModule,
+	buttonMashModule,
 	compassModule,
 	speedometerModule,
 	addressModule,

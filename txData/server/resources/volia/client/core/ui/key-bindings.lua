@@ -51,7 +51,7 @@ if next(blockedControls) ~= nil or #interactionControls > 0 then
 					else
 						activated = IsDisabledControlJustReleased(0, binding.control)
 					end
-					if activated then
+					if yes(activated) and not Volia.UI.isGameplayControlConsumed(binding.control) then
 						if binding.releaseEvent and Volia.UI.isGameplayInputAvailable() then heldControls[binding] = true end
 						if binding.overlay ~= nil then
 							Volia.UI.toggleOverlay(binding.overlay)

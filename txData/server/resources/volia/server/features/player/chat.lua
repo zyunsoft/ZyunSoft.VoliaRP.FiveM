@@ -832,16 +832,51 @@ end)
 
 -- Internal server-only entry point: callers cannot choose the result through NUI.
 -- The normal delivery path still owns identity, formatting, history and routing.
-function Chat.publishAction(player, kind, text, outcome)
+local internalActions, internalOrder, internalHead = {}, {}, 1
+local internalRetention = 180000
+local internalLimit = 4096
+local function pruneInternalActions(now)
+	while internalHead <= #internalOrder do
+		local item = internalOrder[internalHead]
+		if #internalOrder - internalHead < internalLimit and elapsedGameMilliseconds(now, item.createdAt) < internalRetention then break end
+		if internalActions[item.key] == item then internalActions[item.key] = nil end
+		internalOrder[internalHead] = false
+		internalHead = internalHead + 1
+	end
+	if internalHead > 256 and internalHead > #internalOrder / 2 then
+		local remaining = {}
+		for index=internalHead,#internalOrder do remaining[#remaining+1] = internalOrder[index] end
+		internalOrder, internalHead = remaining, 1
+	end
+end
+
+-- A feature can provide a stable event ID to make retried server actions idempotent.
+-- Both values are accepted only through this server API, never from chat NUI input.
+function Chat.publishAction(player, kind, text, outcome, options)
 	if kind ~= 'me' and kind ~= 'try' then return false end
 	if kind == 'try' and outcome ~= 'success' and outcome ~= 'failure' then return false end
 	if kind == 'me' and outcome ~= nil then return false end
 	local character = playing(player)
 	if not character then return false end
+	local actionKey
+	if options ~= nil then
+		if type(options) ~= 'table' or not validIdentifier(options.source, 32, true)
+			or not validIdentifier(options.id, 64, true) then return false end
+		actionKey = ('%d:%s:%d:%s:%s'):format(#options.source, options.source, #options.id, options.id, tostring(character.id))
+		pruneInternalActions(GetGameTimer())
+		local previous = internalActions[actionKey]
+		if previous then return previous.kind == kind and previous.text == text and previous.outcome == outcome end
+	end
 	local acknowledged = false
 	local requestId = ('internal:%x:%x'):format(GetGameTimer(), sequence + 1)
 	sendMessage(player, { type=kind, text=text, characterId=tostring(character.id), serverSessionId=serverSessionId }, function(response)
 		acknowledged = response.ok == true
 	end, {id=requestId}, kind == 'try' and outcome or 'internal')
+	if acknowledged and actionKey then
+		local entry = {key=actionKey, createdAt=GetGameTimer(), kind=kind, text=text, outcome=outcome}
+		internalActions[actionKey] = entry
+		internalOrder[#internalOrder+1] = entry
+		pruneInternalActions(GetGameTimer())
+	end
 	return acknowledged
 end

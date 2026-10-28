@@ -135,3 +135,15 @@ do
  assert(result.ok and s.tasks==0,'A cancelled delayed entry must stay cancelled even if the target returns before the task starts')
 end
 print('PASS: pending entry cancellation, stale replies, single completion and delayed task invalidation')
+
+do
+ local r,e,s=fixture();s.consumed=true;s.tap()
+ assert(s.requests==0,'The F press used to cancel pushing must not start entry')
+ s.pressed=false;s.released=false;s.consumed=false;s.tap();assert(s.requests==1,'A new F press after release may enter normally')
+end
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=false});r.advance(2)
+ assert(s.locked)
+ r.emit('onClientResourceStop',0,'volia')
+ assert(not s.locked,'Resource shutdown restores the temporary locked-door animation flag')
+end

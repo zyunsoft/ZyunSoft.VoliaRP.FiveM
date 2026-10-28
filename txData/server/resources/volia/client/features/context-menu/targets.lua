@@ -92,6 +92,10 @@ AddEventHandler('volia:context-menu:target:toggle', function()
 	if not target then return end
 	local menuId = target.providerId == 'player' and 'target-player' or 'target-vehicle'
 	menuTargets[menuId] = { target = target, data = data }
+	if menuId == 'target-vehicle' and Volia.Vehicle and Volia.Vehicle.Maneuvers then
+		local options = Volia.Vehicle.Maneuvers.options(target.entity)
+		Volia.UI.send({type='ui:vehicle-maneuver-options', payload=options or {active=false}})
+	end
 	ContextMenus.toggle(menuId)
 end)
 

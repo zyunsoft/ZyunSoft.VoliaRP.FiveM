@@ -22,6 +22,7 @@
 						data-ui-focus-outline='none'
 						:data-context-key='row.key'
 						:data-context-selected='session.level?.selectedKey === row.key ? "true" : "false"'
+						:data-context-available='row.enabled ? "true" : "false"'
 						:data-ui-autofocus='session.level?.selectedKey === row.key ? "" : null'
 						:aria-disabled='!row.enabled || session.busy'
 						:aria-label='row.label'
@@ -60,13 +61,7 @@
 				</div>
 				<span class='ui-radial-unavailable' x-show='session.selected && !session.selected.enabled'>Недоступно</span>
 				<div class='ui-radial-controls'>
-					<button
-						type='button'
-						data-ui-focus-outline='none'
-						x-show='session.depth > 1 || session.pageCount > 1'
-						x-on:click='back()'
-						:aria-label='session.depth > 1 ? "Назад" : "Закрити меню"'
-					>
+					<button type='button' data-ui-focus-outline='none' x-show='session.depth > 1' x-on:click='back()' aria-label='Назад'>
 						<kbd x-text='keyLabel(keys.back)'></kbd>
 						<iconify-icon icon='lucide:arrow-left' aria-hidden='true'></iconify-icon>
 					</button>
@@ -76,9 +71,10 @@
 						data-ui-focus-outline='none'
 						x-on:click='activate()'
 						:disabled='!session.selected?.enabled || session.busy'
+						:data-unavailable='session.selected?.enabled ? "false" : "true"'
 					>
 						<kbd x-text='keyLabel(keys.activate)'></kbd>
-						<span x-text='session.busy ? "Зачекайте" : session.selected?.kind === "category" ? "Відкрити" : "Виконати"'></span>
+						<span x-text='session.selected?.kind === "category" ? "Відкрити" : "Виконати"'></span>
 					</button>
 					<button
 						class='ui-context-star'
@@ -94,7 +90,7 @@
 						<iconify-icon :icon='session.selected?.favorite ? "mdi:star" : "mdi:star-outline"' aria-hidden='true'></iconify-icon>
 					</button>
 				</div>
-				<nav class='ui-radial-pagination' aria-label='Сторінки меню'>
+				<nav class='ui-radial-pagination' x-show='session.pageCount > 1' aria-label='Сторінки меню'>
 					<button
 						type='button'
 						data-ui-focus-outline='none'
@@ -149,8 +145,10 @@
 				Обране
 			</span>
 			<span>
-				<kbd x-text='toggleKey'></kbd>
-				/
+				<span x-show='showToggleKey'>
+					<kbd x-text='toggleKey'></kbd>
+					/
+				</span>
 				<kbd>Esc</kbd>
 				Закрити
 			</span>

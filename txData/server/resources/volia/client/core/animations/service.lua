@@ -158,14 +158,14 @@ function Scope:play(dictionary, name, phase, options)
 	local duration = math.max(100, GetAnimDuration(dictionary, name) * 1000 * (1.0 - (phase or 0.0)))
 	if options.duration then duration = math.min(duration, options.duration) end
 	local taskDuration = options.duration and duration or -1
-	local blendIn, blendOut = options.blendIn or 3.0, options.blendOut or 3.0
+	local blendIn, blendOut, flags = options.blendIn or 3.0, options.blendOut or 3.0, options.flags or 2
 	self.animation = {dictionary=dictionary, name=name, phase=phase, options=options, startedAt=GetGameTimer()}
 	if phase ~= nil then
 		local position = GetEntityCoords(self.ped)
 		TaskPlayAnimAdvanced(self.ped, dictionary, name, position.x, position.y, position.z,
-			0.0, 0.0, GetEntityHeading(self.ped), blendIn, blendOut, taskDuration, 2, phase, false, false)
+			0.0, 0.0, GetEntityHeading(self.ped), blendIn, blendOut, taskDuration, flags, phase, false, false)
 	else
-		TaskPlayAnim(self.ped, dictionary, name, blendIn, -blendOut, taskDuration, 2, 0.0, false, false, false)
+		TaskPlayAnim(self.ped, dictionary, name, blendIn, -blendOut, taskDuration, flags, 0.0, false, false, false)
 	end
 	return duration
 end

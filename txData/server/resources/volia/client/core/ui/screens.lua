@@ -24,6 +24,55 @@ local lastAcknowledgedScreenId
 local pauseMenuActive
 local recoveryFocus = false
 local uiHasFocus = false
+local gameplayInputOwner
+local consumedGameplayControls = {}
+function Volia.UI.isGameplayControlConsumed(control)
+	return consumedGameplayControls[control] ~= nil
+end
+function Volia.UI.consumeGameplayControl(control, minimumMs)
+	local marker = {}
+	consumedGameplayControls[control] = marker
+	CreateThread(function()
+		local started=GetGameTimer()
+		repeat
+			DisableControlAction(0,control,true)
+			Wait(0)
+			local pressed=IsDisabledControlPressed(0,control)
+			local elapsed=(GetGameTimer()-started) % 4294967296
+			if elapsed >= (minimumMs or 0) and pressed~=true and pressed~=1 then break end
+		until consumedGameplayControls[control]~=marker or (GetGameTimer()-started) % 4294967296>=2000
+		if consumedGameplayControls[control]==marker then consumedGameplayControls[control]=nil end
+	end)
+end
+-- Keep the view controls available during exclusive gameplay actions.
+function Volia.UI.blockGameplayControlsWithCamera()
+	for group=0,2 do DisableAllControlActions(group) end
+	for control=1,6 do EnableControlAction(0,control,true) end
+end
+local suppressPause = false
+-- Consume the same press until release so it cannot open GTA's pause menu
+-- on the frame after an exclusive gameplay interaction ends.
+function Volia.UI.consumePausePress()
+	if suppressPause then return end
+	suppressPause = true
+	local function disablePause()
+		for group = 0, 2 do
+			for _, control in ipairs({199, 200, 322}) do DisableControlAction(group, control, true) end
+		end
+	end
+	disablePause()
+	CreateThread(function()
+		local started = GetGameTimer()
+		repeat
+			disablePause()
+			Wait(0)
+			local alternate, cancel = IsDisabledControlPressed(0, 200), IsDisabledControlPressed(0, 322)
+		until (alternate ~= true and alternate ~= 1 and cancel ~= true and cancel ~= 1)
+			or (GetGameTimer() - started) % 4294967296 >= 2000
+		disablePause()
+		suppressPause = false
+	end)
+end
 local uiHidesRadar = false
 local activeOverlayId
 local overlayGuards = {}
@@ -122,12 +171,20 @@ function Volia.UI.isScreenActive(screenId)
 	return type(currentScreen) == 'table' and currentScreen.id == screenId
 end
 
-function Volia.UI.isGameplayInputAvailable()
+function Volia.UI.isGameplayInputAvailable(owner)
 	return Volia.UI.isScreenActive('game')
 		and not uiHasFocus
 		and not recoveryFocus
 		and not pauseMenuActive
+		and (gameplayInputOwner == nil or gameplayInputOwner == owner)
 		and (currentScreenDefinition == nil or currentScreenDefinition.focus ~= true)
+end
+
+function Volia.UI.acquireGameplayInput(owner)
+	assert(type(owner) == 'table', 'Input ownership requires a unique token')
+	if gameplayInputOwner ~= nil or not Volia.UI.isGameplayInputAvailable() then return nil end
+	gameplayInputOwner = owner
+	return function() if gameplayInputOwner == owner then gameplayInputOwner = nil end end
 end
 
 function Volia.UI.toggleOverlay(overlayId)
@@ -135,6 +192,7 @@ function Volia.UI.toggleOverlay(overlayId)
 		Volia.Logger.error(('Некоректний ідентифікатор оверлею NUI: %s.'):format(tostring(overlayId)))
 		return false
 	end
+	if gameplayInputOwner ~= nil then return false end
 
 	Volia.UI.send({ type = 'ui:overlay-toggle', payload = { id = overlayId } })
 	return true

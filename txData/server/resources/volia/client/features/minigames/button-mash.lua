@@ -1,0 +1,21 @@
+local function finite(n) return type(n)=='number' and n==n and n~=math.huge and n~=-math.huge end
+Volia.Minigames.register('button-mash', {
+	create = function(config)
+		local minimum, maximum = config.minimum or 0, config.maximum or 100
+		local initial, increment, decay, timeout = config.initial or 0, config.increment, config.decay, config.timeout
+		assert(finite(minimum) and finite(maximum) and maximum > minimum and finite(initial) and initial >= minimum and initial < maximum)
+		assert(finite(increment) and increment > 0 and increment <= maximum-minimum and finite(decay) and decay >= 0)
+		assert(timeout == nil or (finite(timeout) and timeout > 0 and timeout <= 120))
+		return {
+			progress = (initial-minimum)/(maximum-minimum)*100, value=initial, time=0,
+			update = function(self, delta, pressed)
+				self.time = self.time + delta
+				self.value = math.max(minimum, self.value - decay * delta)
+				if pressed then self.value = math.min(maximum, self.value + increment) end
+				self.progress = (self.value-minimum)/(maximum-minimum)*100
+				if self.value >= maximum then return 'success' end
+				if timeout and self.time >= timeout then return 'failure' end
+			end,
+		}
+	end,
+})

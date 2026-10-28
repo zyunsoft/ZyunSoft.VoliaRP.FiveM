@@ -32,11 +32,13 @@ Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done)
 	if distance > 64 then return done({ok=false, error='Транспорт надто далеко.'}) end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return done({ok=false, error='Транспорт недоступний.'}) end
+	if Vehicle.ManeuversServer and not Vehicle.ManeuversServer.canEnter(entity) then return done({ok=false,error='З транспортом уже виконують іншу дію.'}) end
 	if Vehicle.SeatbeltServer then Vehicle.SeatbeltServer.reset(player) end
 	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds, player) then return done({ok=true, allowed=false, cooldown=true}) end
 	local status = GetVehicleDoorLockStatus(entity)
 	if type(status) ~= 'number' then return done({ok=false, error='Не вдалося перевірити замки.'}) end
 	local allowed = Vehicle.checkPolicy('enter', character, vehicle, {seat=data.seat,locked=status >= 2})
+	if allowed and Vehicle.ManeuversServer then Vehicle.ManeuversServer.onEntryAllowed(entity,data.seat) end
 	Vehicle.publishAttempt(player, 'enter', character, vehicle, allowed)
 	done({ok=true, allowed=allowed})
 end)

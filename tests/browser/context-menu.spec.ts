@@ -70,11 +70,12 @@ async function fixture(page: Page) {
 		},
 	};
 }
-async function open(page: Page, toggleKey = 'M') {
+async function open(page: Page, toggleKey = 'M', activateKey = 'E') {
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	await page.evaluate(
-		(toggleKey) => window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'personal', allowed: true, toggleKey } }, '*'),
-		toggleKey,
+		({ toggleKey, activateKey }) =>
+			window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'personal', allowed: true, toggleKey, activateKey } }, '*'),
+		{ toggleKey, activateKey },
 	);
 	await expect(page.getByRole('dialog', { name: 'Контекстне меню' })).toBeVisible();
 	await expect(page.locator('[data-context-selected="true"]')).toBeFocused();
@@ -84,7 +85,6 @@ const action = (page: Page, label: string) => page.locator('.ui-context-menu').g
 test('a completed Context Action tap opens each target menu and keeps it open without holding', async ({ page }) => {
 	const f = await fixture(page);
 	for (const [menuId, context, label] of [
-		['target-vehicle', { kind: 'vehicle', networkId: 100 }, 'Оглянути транспорт'],
 		['target-player', { kind: 'player', playerServerId: 42 }, 'Познайомитися'],
 	] as const) {
 		await page.keyboard.press('E');
@@ -98,6 +98,10 @@ test('a completed Context Action tap opens each target menu and keeps it open wi
 		await expect.poll(() => f.interactions.at(-1)?.focus).toBe(true);
 		await page.keyboard.press('2');
 		await expect(page.locator('.ui-context-menu')).toBeVisible();
+		await expect(page.locator('.ui-radial-confirm')).toContainText('E');
+		await page.keyboard.press('E');
+		await expect(page.getByText('Ця взаємодія поки недоступна.', { exact: true }).last()).toBeVisible();
+		await expect(page.locator('.ui-context-menu')).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	}
@@ -107,6 +111,7 @@ test('a completed Context Action tap opens each target menu and keeps it open wi
 test('target actions are denied when the target moves away or the menu closes during validation', async ({ page }) => {
 	const f = await fixture(page);
 	const openTarget = async () => {
+		await page.evaluate(() => window.postMessage({type: 'ui:vehicle-maneuver-options', payload: {networkId:100,flip:true,push:false}}, '*'));
 		await page.evaluate(() =>
 			window.postMessage(
 				{
@@ -122,18 +127,22 @@ test('target actions are denied when the target moves away or the menu closes du
 				'*',
 			),
 		);
-		await expect(action(page, 'Оглянути транспорт')).toBeVisible();
+		await expect(action(page, 'Перевернути')).toBeVisible();
 	};
 	await openTarget();
 	f.setTargetAvailable(false);
-	await action(page, 'Оглянути транспорт').click();
+	await action(page, 'Перевернути').click();
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	await expect(page.getByText('Ця взаємодія поки недоступна.')).toHaveCount(0);
 	f.setTargetAvailable(true);
 	await openTarget();
 	f.delayValidation();
-	await action(page, 'Оглянути транспорт').click();
+	const appearanceBefore = await action(page, 'Перевернути').evaluate((element) => getComputedStyle(element).color);
+	await action(page, 'Перевернути').click();
 	await expect.poll(f.validationPending).toBe(true);
+	await expect(action(page, 'Перевернути')).toHaveAttribute('aria-disabled', 'true');
+	await expect(action(page, 'Перевернути')).toHaveCSS('color', appearanceBefore);
+	await expect(page.locator('.ui-radial-confirm')).toHaveCSS('opacity', '1');
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	f.finishValidation();
@@ -147,8 +156,7 @@ test('mouse, keyboard, nested favorites, original action and reconnect use the s
 	await expect(action(page, 'Документи')).toBeFocused();
 	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Документи');
 	await expect(page.locator('.ui-radial-description')).toHaveCount(0);
-	await expect(page.locator('.ui-radial-pagination')).toBeVisible();
-	await expect(page.locator('.ui-context-page-dot[data-active="true"]')).toHaveCount(1);
+	await expect(page.locator('.ui-radial-pagination')).toBeHidden();
 	await page.keyboard.press('2');
 	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
 	await expect(action(page, 'Дії')).toBeFocused();
@@ -156,6 +164,8 @@ test('mouse, keyboard, nested favorites, original action and reconnect use the s
 	await page.keyboard.press('1');
 	await page.keyboard.press('E');
 	await expect(page.getByRole('menuitem')).toHaveCount(10);
+	await expect(page.locator('.ui-radial-pagination')).toBeVisible();
+	await expect(page.locator('.ui-context-page-dot[data-active="true"]')).toHaveCount(1);
 	await expect(page.locator('.ui-context-page')).toHaveText(/1\s*\/\s*2/);
 	await expect(page.locator('.ui-radial-category')).toHaveText('Анімації');
 	await expect(page.locator('.ui-radial-heading .ui-radial-main-icon')).toBeVisible();
@@ -243,6 +253,10 @@ test('mouse wheel rotates the selection; centre controls paginate without scroll
 	await page.dispatchEvent('body', 'mousedown', { button: 2, bubbles: true, cancelable: true });
 	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
 	await page.dispatchEvent('body', 'mousedown', { button: 2, bubbles: true, cancelable: true });
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await page.keyboard.press('S');
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await page.keyboard.press('Escape');
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	await expect.poll(() => f.interactions.at(-1)?.focus).toBe(false);
 	expect(f.errors).toEqual([]);
@@ -293,8 +307,9 @@ test('remapped activation, disabled inspection and reduced-motion close preserve
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	const f = await fixture(page);
 	await open(page, 'E');
-	await expect(page.locator('.ui-radial-confirm')).toContainText('↵');
-	await page.keyboard.press('Enter');
+	await expect(page.locator('.ui-radial-confirm')).toContainText('E');
+	await expect(page.locator('.ui-context-footer > span').last()).toHaveText('Esc Закрити', { useInnerText: true });
+	await page.keyboard.press('E');
 	await expect(page.locator('.ui-radial-category')).toHaveText('Документи');
 	await action(page, 'Ліцензії').hover();
 	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Ліцензії');
@@ -302,7 +317,7 @@ test('remapped activation, disabled inspection and reduced-motion close preserve
 	await page.keyboard.press('Enter');
 	await expect(page.getByText('Функція поки недоступна', { exact: true })).toHaveCount(0);
 	await expect.poll(() => f.interactions.at(-1)?.focus).toBe(true);
-	await page.keyboard.press('E');
+	await page.keyboard.press('Escape');
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	await expect.poll(() => f.interactions.at(-1)?.focus).toBe(false);
 	await open(page);
@@ -383,11 +398,80 @@ test('radial slots, hub and controls fit every viewport while keyboard navigatio
 test('single-page root hides back and page arrows while nested menus keep back', async ({ page }) => {
 	await fixture(page);
 	await open(page);
-	await expect(page.locator('.ui-radial-controls button[aria-label="Закрити меню"]')).toBeHidden();
+	await expect(page.locator('.ui-radial-controls button[aria-label="Назад"]')).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Попередня сторінка', exact: true })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Наступна сторінка', exact: true })).toBeHidden();
+	await expect(page.locator('.ui-radial-pagination')).toBeHidden();
+	await expect(page.locator('.ui-context-page-dot')).toBeHidden();
 	await action(page, 'Документи').click();
 	await expect(page.locator('.ui-radial-controls button[aria-label="Назад"]')).toBeVisible();
+	await expect(page.locator('.ui-radial-pagination')).toBeHidden();
 	await page.locator('.ui-radial-controls button[aria-label="Назад"]').click();
-	await expect(page.locator('.ui-radial-controls button[aria-label="Закрити меню"]')).toBeHidden();
+	await expect(page.locator('.ui-radial-controls button[aria-label="Назад"]')).toBeHidden();
+});
+
+test('native Context Action rebind applies to personal and seat menus without navigation conflicts', async ({ page }) => {
+	const f = await fixture(page);
+	await open(page, 'M', 'D');
+	await expect(page.locator('.ui-radial-confirm')).toContainText('D');
+	await page.keyboard.press('E');
+	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
+	await page.keyboard.press('D');
+	await expect(page.locator('.ui-radial-category')).toHaveText('Документи');
+	await page.keyboard.press('M');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	let selectedSeat: number | undefined;
+	await page.route('https://volia-context/vehicle-enter-seat', async (route) => {
+		selectedSeat = route.request().postDataJSON().seat;
+		await route.fulfill({ json: { ok: true } });
+	});
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:context-menu',
+				payload: {
+					menuId: 'target-vehicle-seats',
+					allowed: true,
+					toggleKey: 'K',
+					activateKey: 'K',
+					context: { kind: 'vehicle', networkId: 100, availableSeats: [{ seat: -1 }, { seat: 0 }] },
+				},
+			},
+			'*',
+		),
+	);
+	await expect(action(page, 'Водійське місце')).toBeFocused();
+	await expect(page.locator('.ui-radial-pagination')).toBeHidden();
+	await page.keyboard.press('2');
+	await expect(action(page, 'Пасажирське місце 1')).toBeFocused();
+	await page.keyboard.press('K');
+	await expect.poll(() => selectedSeat).toBe(0);
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	expect(f.errors).toEqual([]);
+});
+
+test('vehicle maneuver actions follow live vehicle conditions and execute through the vehicle feature', async ({ page }) => {
+	const f = await fixture(page);
+	let selected = '';
+	await page.route('https://volia-context/vehicle-maneuver-start', async (route) => {
+		selected = route.request().postDataJSON().action;
+		await route.fulfill({ json: { ok: true } });
+	});
+	await page.evaluate(() => window.postMessage({ type: 'ui:context-menu', payload: {
+		menuId: 'target-vehicle', allowed: true, toggleKey: 'E', activateKey: 'E', validateBeforeAction: true,
+		context: {kind: 'vehicle', networkId: 100},
+	} }, '*'));
+	await expect(page.getByRole('dialog', { name: 'Контекстне меню' })).toBeVisible();
+	await expect(action(page, 'Оглянути транспорт')).toHaveCount(0);
+	await expect(action(page, 'Перевернути')).toHaveCount(0);
+	await page.evaluate(() => window.postMessage({type: 'ui:vehicle-maneuver-options', payload: {networkId:100,flip:true,push:false}}, '*'));
+	await expect(action(page, 'Перевернути')).toBeVisible();
+	await expect(action(page, 'Штовхати')).toHaveCount(0);
+	await page.evaluate(() => window.postMessage({type: 'ui:vehicle-maneuver-options', payload: {networkId:100,flip:false,push:true}}, '*'));
+	await expect(action(page, 'Перевернути')).toHaveCount(0);
+	await expect(action(page, 'Штовхати')).toBeVisible();
+	await action(page, 'Штовхати').click();
+	await expect.poll(() => selected).toBe('push');
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	expect(f.errors).toEqual([]);
 });

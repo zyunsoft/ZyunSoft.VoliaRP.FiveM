@@ -45,11 +45,19 @@ assert(Vehicle.formatAction('stopEngine', 1, 0) == 'заглушив двигу�
 assert(Vehicle.formatAction('stopEngine', 2, 14) == 'заглушила двигун човна.')
 assert(Vehicle.formatAction('seatbeltOn', 1, 0) == 'пристебнув пасок безпеки.')
 assert(Vehicle.formatAction('seatbeltOff', 2, 0) == 'відстебнула пасок безпеки.')
+assert(Vehicle.formatAction('flip', 2, 14) == 'перевернула човен, доклавши фізичних зусиль.')
+assert(Vehicle.formatAction('flip', 1, 8) == 'перевернув мотоцикл, доклавши фізичних зусиль.')
+assert(Vehicle.formatAction('push', 2, 0) == 'уперлася руками в автомобіль і почала його штовхати.')
 local message
-e.Volia.Player.Chat={publishAction=function(player,kind,text) message={player=player,kind=kind,text=text}; return true end}
+e.Volia.Player.Chat={publishAction=function(player,kind,text,_,options) message={player=player,kind=kind,text=text,options=options}; return true end}
 assert(Vehicle.publishCompleted(1, 'stopEngine', {gender=2}, {class=14}))
 assert(message.kind=='me' and message.text=='заглушила двигун човна.')
+assert(Vehicle.publishCompleted(1, 'flip', {gender=1}, {class=8}, 'operation:1'))
+assert(message.kind=='me' and message.options.source=='vehicle:flip' and message.options.id=='operation:1')
 assert(not Vehicle.publishCompleted(1, 'startEngine', {gender=1}, {class=0}))
 assert(Vehicle.formatAction('toggleLocks', 2, 0, false) == 'відімкнути автомобіль.')
 assert(Vehicle.formatAction('toggleLocks', 1, 9, true) == 'замкнути позашляховик.')
 print('Успішно: vehicle provider, policy та утримування')
+
+assert(Vehicle.publishAttempt(1,'push',{gender=1},{class=0},false,nil,'operation:2'))
+assert(message.kind=='try' and message.options.source=='vehicle:push:attempt' and message.options.id=='operation:2')

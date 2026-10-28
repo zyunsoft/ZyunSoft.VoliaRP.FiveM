@@ -1,0 +1,115 @@
+-- The registry owns session lifetime and input; individual types own their rules.
+local Minigames = {}
+Volia.Minigames = Minigames
+local types, active, sequence = {}, nil, 0
+local stopped = false
+local function yes(value) return value == true or value == 1 end
+local function elapsed(now, before) return (now - before) % 4294967296 end
+
+function Minigames.register(id, definition)
+	assert(type(id) == 'string' and id:match('^[%w_-]+$') and types[id] == nil, 'Invalid minigame type')
+	assert(type(definition) == 'table' and type(definition.create) == 'function', 'Invalid minigame definition')
+	types[id] = definition
+	return function() if types[id] == definition then types[id] = nil end end
+end
+
+local function snapshot(session)
+	if not session then return {visible=false} end
+	local ok, label = pcall(GetControlInstructionalButton, 0, session.control, true)
+	if not ok then label = nil end
+	return {visible=true, id=session.id, type=session.kind, title=session.title, description=session.description,
+		key=type(label)=='string' and label:match('^t_(.+)$') or 'E', progress=session.game.progress, status=session.status}
+end
+local function publish(session)
+	local ok, err = pcall(function() Volia.UI.send({type='ui:minigame', payload=snapshot(session)}) end)
+	if not ok then Volia.Logger.error(('Minigame presentation failed: %s'):format(tostring(err))) end
+	return ok
+end
+function Minigames.getState() return snapshot(active) end
+function Minigames.isActive() return active ~= nil end
+
+local function finish(session, result)
+	if active ~= session then return end
+	active = nil
+	Volia.UI.consumeGameplayControl(session.control,500)
+	session.releaseInput()
+	if result == 'success' then
+		session.status, session.game.progress = 'success', 100
+		publish(session)
+		local completedSequence = sequence
+		SetTimeout(250, function() if not active and sequence == completedSequence then publish(nil) end end)
+	else
+		publish(nil)
+	end
+	local ok, err = pcall(session.complete, result, session.id)
+	if not ok then Volia.Logger.error(('Minigame completion failed: %s'):format(tostring(err))) end
+end
+function Minigames.cancel(id)
+	if active and (id == nil or id == active.id) then finish(active, 'cancelled'); return true end
+	return false
+end
+
+function Minigames.start(kind, config, complete)
+	if stopped or active or type(config) ~= 'table' or type(complete) ~= 'function' then return nil end
+	local definition = types[kind]
+	if not definition then return nil end
+	local control = config.control or 51
+	if type(control) ~= 'number' or control % 1 ~= 0 or control < 0 or control > 400 then return nil end
+	local ok, game = pcall(definition.create, config)
+	if not ok or type(game) ~= 'table' or type(game.update) ~= 'function' then return nil end
+	local token = {}
+	local release = Volia.UI.acquireGameplayInput(token)
+	if not release then return nil end
+	sequence = sequence + 1
+	local session = {id=('%s:%d'):format(GetCurrentResourceName(), sequence), kind=kind, control=control,
+		title=type(config.title)=='string' and config.title or '',
+		description=type(config.description)=='string' and config.description or '',
+		game=game, complete=complete, token=token, releaseInput=release, ped=PlayerPedId()}
+	active = session
+	if not publish(session) then
+		active = nil
+		release()
+		return nil
+	end
+	CreateThread(function()
+		local ok, err = xpcall(function()
+			local previous, published = GetGameTimer(), GetGameTimer()
+			local armed = false
+			while active == session do
+				if not Volia.UI.isGameplayInputAvailable(token) or PlayerPedId() ~= session.ped
+					or not yes(DoesEntityExist(session.ped)) or yes(IsEntityDead(session.ped)) then
+					finish(session, 'cancelled'); break
+				end
+				Volia.UI.blockGameplayControlsWithCamera()
+				local now = GetGameTimer()
+				if yes(IsDisabledControlJustPressed(0, 200)) or yes(IsDisabledControlJustPressed(0, 322)) then
+					Volia.UI.consumePausePress()
+					finish(session, 'cancelled'); break
+				end
+				if not yes(IsDisabledControlPressed(0, control)) then armed = true end
+				local pressed = armed and yes(IsDisabledControlJustPressed(0, control))
+				if pressed then armed = false end
+				local okUpdate, result = pcall(game.update, game, elapsed(now, previous) / 1000, pressed)
+				previous = now
+				if not okUpdate then
+					Volia.Logger.error(('Minigame update failed: %s'):format(tostring(result)))
+					finish(session, 'failure'); break
+				end
+				if result == 'success' or result == 'failure' then finish(session, result); break end
+				if elapsed(now, published) >= 100 then publish(session); published = now end
+				Wait(0)
+			end
+		end, debug.traceback)
+		if not ok and active == session then
+			Volia.Logger.error(('Minigame session failed: %s'):format(tostring(err)))
+			finish(session, 'failure')
+		end
+	end)
+	return session.id
+end
+
+Volia.UI.callback('minigame-state', function(_, callback) callback({ok=true, minigame=Minigames.getState()}) end)
+AddEventHandler('volia:player:character:loading', function() Minigames.cancel() end)
+AddEventHandler('onClientResourceStop', function(resource)
+	if resource == GetCurrentResourceName() then stopped = true; Minigames.cancel() end
+end)

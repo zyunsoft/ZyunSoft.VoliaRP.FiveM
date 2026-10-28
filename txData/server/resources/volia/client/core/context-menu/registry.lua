@@ -3,6 +3,18 @@ local Menus = Volia.ContextMenus
 local definitions = {}
 local activeMenuId
 local function yes(value) return value == true or value == 1 end
+local activationBinding
+for _, binding in ipairs(Volia.UI.Contracts.keyBindings) do
+	if binding.event == 'volia:context-menu:target:toggle' then activationBinding = binding; break end
+end
+
+local function controlKey(control, fallback)
+	if control and type(GetControlInstructionalButton) == 'function' then
+		local label = GetControlInstructionalButton(0, control, true)
+		return type(label) == 'string' and label:match('^t_(.+)$') or fallback
+	end
+	return fallback
+end
 
 local function finite(value)
 	return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
@@ -69,17 +81,14 @@ end
 local function state(id)
 	local definition = definitions[id]
 	local available = allowed(id)
-	local key = 'M'
-	if definition and definition.control and type(GetControlInstructionalButton) == 'function' then
-		local label = GetControlInstructionalButton(0, definition.control, true)
-		key = type(label) == 'string' and label:match('^t_(.+)$') or key
-	end
+	local key = controlKey(definition and definition.control, 'M')
+	local activateKey = controlKey(activationBinding and activationBinding.control, 'E')
 	local context = {}
 	if available and type(definition.context) == 'function' then
 		local ok, value = pcall(definition.context)
 		if ok and type(value) == 'table' then context = value else available = false end
 	end
-	return { menuId = id, allowed = available, toggleKey = key, context = context,
+	return { menuId = id, allowed = available, toggleKey = key, activateKey = activateKey, context = context,
 		validateBeforeAction = definition and (definition.validateBeforeAction == true or definition.maxDistance ~= nil) or false }
 end
 function Menus.toggle(id)
@@ -92,6 +101,13 @@ AddEventHandler('volia:ui:interaction-state', function(data)
 end)
 function Menus.canAct(id)
 	return type(id) == 'string' and id == activeMenuId and allowed(id)
+end
+function Menus.activeTarget(id)
+	if not Menus.canAct(id) then return nil end
+	local definition = definitions[id]
+	if not definition or type(definition.getTargetEntity) ~= 'function' then return nil end
+	local ok, entity = pcall(definition.getTargetEntity)
+	return ok and entity or nil
 end
 Volia.UI.callback('context-menu-validate', function(data, callback)
 	local id = type(data) == 'table' and data.menuId or nil

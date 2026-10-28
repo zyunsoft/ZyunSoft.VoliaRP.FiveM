@@ -452,14 +452,14 @@ RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
 		and (core.change == 'full' or appearanceStatus[tostring(playerServerId)] == 'loading')
 	local isGameScreenActive = Volia.UI.isScreenActive('game')
 	if Spawn.hasSpawned() and not isGameScreenActive and (pendingFullVisualRefresh ~= nil or preserveSpawnState) then
-		pendingFullVisualRefresh = ownerVisualSnapshot
+		pendingFullVisualRefresh = {core=core, values=snapshot,
+			previous=pendingFullVisualRefresh and pendingFullVisualRefresh.previous or previousSnapshot}
 		return
 	end
 	if
 		previousSnapshot ~= nil
 		and previousSnapshot.core.model == core.model
 		and appearanceStatus[tostring(GetPlayerServerId(PlayerId()))] == 'ready'
-		and core.change ~= 'full'
 		and applyOwnerSnapshotChanges ~= nil
 	then
 		applyOwnerSnapshotChanges(previousSnapshot, ownerVisualSnapshot)
@@ -476,7 +476,13 @@ AddEventHandler('volia:ui:screen:applied', function(screen)
 		return
 	end
 	pendingFullVisualRefresh = nil
-	applyCharacter(GetPlayerServerId(PlayerId()), snapshot.core, snapshot.values, true)
+	local playerServerId=GetPlayerServerId(PlayerId())
+	if snapshot.previous and snapshot.previous.core.model==snapshot.core.model
+		and appearanceStatus[tostring(playerServerId)]=='ready' then
+		applyOwnerSnapshotChanges(snapshot.previous,snapshot)
+	else
+		applyCharacter(playerServerId, snapshot.core, snapshot.values, true)
+	end
 end)
 
 local function applyChangedState(playerServerId, kind, group, changedField, appearanceOverride)
@@ -778,6 +784,13 @@ subscribe(stateKeys.visualCore, function(playerServerId, value)
 	if playerServerId == GetPlayerServerId(PlayerId()) then
 		appearancePreviewDrafts = {}
 		appearancePreviewFieldRequests = {}
+	end
+	-- These revisions accompany dedicated hair/overlay/clothing state changes.
+	-- Rebuilding the face here duplicates those handlers and visibly resets it.
+	if type(value)=='table' and (value.change=='appearance' or value.change=='clothing')
+		and appearanceStatus[tostring(playerServerId)]=='ready' then
+		local ped=getPed(playerServerId)
+		if ped and GetEntityModel(ped)==getExpectedModel(value.model) then return end
 	end
 	if type(value) == 'table' and value.change == 'face' and appearanceStatus[tostring(playerServerId)] ~= 'loading' then
 		local ped = getPed(playerServerId)

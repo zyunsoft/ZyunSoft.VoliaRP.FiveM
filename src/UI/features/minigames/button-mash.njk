@@ -1,0 +1,26 @@
+<section
+	class='ui-hud-glass-panel ui-button-mash'
+	x-data='buttonMashHud'
+	x-init='mount()'
+	x-show='state && gameplayHud && hud.visible && hudVisibility === "all"'
+	x-cloak
+	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
+	:data-complete='state?.status === "success" ? "true" : "false"'
+	aria-live='polite'
+>
+	<strong x-text='state?.title'></strong>
+	<p>
+		<span x-text='state?.description'></span>
+		<kbd x-text='state?.key'></kbd>
+	</p>
+	<div
+		class='ui-button-mash-meter'
+		role='progressbar'
+		aria-valuemin='0'
+		aria-valuemax='100'
+		:aria-valuenow='Math.round(state?.progress ?? 0)'
+	>
+		<span :style='`width: ${state?.progress ?? 0}%`'></span>
+	</div>
+	<small>Esc — скасувати</small>
+</section>

@@ -15,7 +15,10 @@ e.DoesEntityExist = function() return 1 end
 e.IsEntityDead = function() return dead end
 e.IsPedInAnyVehicle = function(_, entering) assert(entering == true); return vehicle end
 e.IsPlayerSwitchInProgress = function() return switching end
-e.GetControlInstructionalButton = function(_, control) assert(control == 244); return 't_K' end
+e.GetControlInstructionalButton = function(_, control)
+	assert(control == 244 or control == 51)
+	return control == 244 and 't_K' or 't_J'
+end
 e.Volia.Player.Spawn = { isSpawning = function() return false end }
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
@@ -32,6 +35,7 @@ end
 r.emit('volia:context-menu:personal:toggle', 0)
 assert(#messages('ui:context-menu') == 1)
 assert(messages('ui:context-menu')[1].payload.toggleKey == 'K', 'The UI close key follows the remapped native Interaction Menu binding')
+assert(messages('ui:context-menu')[1].payload.activateKey == 'J', 'All context menus use the remapped native Context Action for activation')
 vehicle = true
 r.emit('volia:context-menu:personal:toggle', 0)
 assert(#messages('ui:context-menu') == 1, 'All vehicle seats and vehicle types must prevent opening')
