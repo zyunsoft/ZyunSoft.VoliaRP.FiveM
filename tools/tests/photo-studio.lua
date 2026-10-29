@@ -65,7 +65,7 @@ env = setmetatable({
 					return bucket == 7
 				end,
 			},
-			CharacterPositionPersistence = {
+			CharacterStatePersistence = {
 				suspend = function()
 					suspended = suspended + 1
 					return { characterId = 'character', x = 1, y = 2, z = 3, heading = 4, observedAtUnixMilliseconds = 5000 }

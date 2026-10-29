@@ -306,3 +306,58 @@ do
  assert(not s.call('injury-history',1,{id=episode.id,before='invalid'}).ok)
  print('PASS: private paginated full episode history and compact live snapshots')
 end
+
+do
+ local r,e,s=fixture();local I=s.I
+ e.GetHashKey=function(name)return name=='WEAPON_FALL'and 1003 or 0 end
+ r.advance(1)
+ s.call('injury-report',1,{characterId='char1',sampleId=1,beforeHealth=200,health=200,weaponHash=1003,category='fall',ground=true})
+ r.advance(40)
+ s.call('injury-report',1,{characterId='char1',sampleId=2,beforeHealth=200,health=200,category='unknown',ground=true})
+ s.health[101]=190;r.advance(300)
+ local history=I.snapshot(1).history
+ assert(#history==1 and history[1].category=='fall','A ground heartbeat between typed evidence and HP replication must not erase the damage source')
+ r.advance(300);s.health[101]=180;r.advance(300)
+ history=I.snapshot(1).history
+ assert(#history==2 and history[2].category=='unknown','Old typed evidence cannot be reused for a new unrelated loss')
+ print('PASS: separate heartbeat sequencing and current damage evidence; stale evidence cannot label later HP losses')
+end
+
+do
+ local r,e,s=fixture();local I=s.I
+ s.connections[1].characters[1].healthPercent=40
+ r.advance(1)
+ local actor=I.actor(1)
+ assert(I.physicalHealth(actor)==40 and I.snapshot(1).healthPercent==40,'A healthy preview ped cannot replace the saved physical HP on join')
+ s.health[101]=140;r.advance(350)
+ assert(#I.snapshot(1).history==0 and I.snapshot(1).healthPercent==40,'Applying saved HP is restoration, not a new unknown injury')
+ r.advance(2100);s.health[101]=130;r.advance(350)
+ assert(I.snapshot(1).healthPercent==30 and #I.snapshot(1).history==1,'New real damage after restoration is tracked normally')
+ e.GetPlayerPed=function(player)return player==1 and 201 or player+100 end;s.health[201]=200
+ r.emit('volia:player:character:playing',0,1)
+ assert(I.physicalHealth(I.actor(1))==30,'A new ped on reconnect cannot heal from the previous saved HP')
+ print('PASS: no healing from healthy preview peds; HP restoration creates no damage and reconnect retains later losses')
+end
+
+do
+ local r,e,s=fixture();local I=s.I;local encoded={};local serial=0
+ e.json={encode=function(value)serial=serial+1;encoded[tostring(serial)]=clone(value);return tostring(serial)end,decode=function(value)return clone(encoded[value])end}
+ local now=I.now();local character=s.connections[1].characters[1]
+ character.healthPercent=1;character.stateObservedAt=now
+ character.injuryState={version=5,sequence=1,history={},episode={id='service-episode',phase='knocked',startedAt=now-30000,deadline=now+90000,
+  knockHealth=37,cause={id='first',category='vehicle',healthDelta=100}}}
+ r.advance(1)
+ local state=I.snapshot(1)
+ assert(state.active and state.episodeId=='service-episode'and state.knockHealth==37,'Service state restores knock without a local KVP injury journal')
+ assert(state.remainingMs>=89900 and state.remainingMs<=90000 and I.record(I.actor(1)).episode.startedAt==now-30000 and I.record(I.actor(1)).episode.deadline==now+90000,'Restoration does not recreate or extend the episode')
+ print('PASS: database-owned injury snapshots restore consciousness, cause and original deadlines without a legacy local journal')
+end
+
+do
+ local r,e,s=fixture();local I=s.I;local now=I.now();local character=s.connections[1].characters[1]
+ character.healthPercent=0;character.stateObservedAt=now-5000
+ r.advance(1)
+ assert(I.isKnocked(1)and I.snapshot(1).knockHealth==100,'Disconnecting before lethal attribution commits cannot turn persisted zero HP into a healthy spawn')
+ assert(I.record(I.actor(1)).episode.startedAt==now-5000,'Deferred lethal restoration retains the observation time rather than granting a new deadline')
+ print('PASS: reconnect after zero-HP observation enters knock without healing or resetting the observation time')
+end

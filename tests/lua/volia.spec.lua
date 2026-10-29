@@ -176,7 +176,7 @@ test(
 		local r = Runtime.new()
 		service(r)
 		local calls, drops = {}, 0
-		r.env.Volia.Player.CharacterPositionPersistence = {restoreConnection=function() calls[#calls + 1] = 'positions' end}
+		r.env.Volia.Player.CharacterStatePersistence = {restoreConnection=function() calls[#calls + 1] = 'positions' end}
 		r.env.DropPlayer = function()
 			drops = drops + 1
 		end
@@ -210,7 +210,7 @@ test(
 		service(r)
 		r.players[7] = 'test'
 		local steps = {}
-		r.env.Volia.Player.CharacterPositionPersistence = {
+		r.env.Volia.Player.CharacterStatePersistence = {
 			restoreConnection = function()
 				steps[#steps + 1] = 'positions'
 			end,

@@ -168,6 +168,11 @@ local function report(category,sourceEntity,weaponHash)
    local observed=I.observedWeapon(current)
    if observed then weaponHash=observed;category=I.cause(observed)end
   end
+  if category=='unknown'and Volia.Vehicle and Volia.Vehicle.Impact and Volia.Vehicle.Impact.collisionEvidence(current,true)then
+   -- Contextual collision evidence identifies the event, not an invented
+   -- weapon hash or another driver. Typed/native-ledger evidence wins.
+   category='vehicle'
+  end
   if damageEvidence then damageEvidence.consumed=true end
   if type(ClearEntityLastWeaponDamage)=='function'then ClearEntityLastWeaponDamage(current)end
  end
@@ -235,6 +240,7 @@ CreateThread(function()
     SetPedDiesWhenInjured(current,false)
    end
    if yes(IsPedFalling(current))then fallingAt=GetGameTimer()end
+   if Volia.Vehicle and Volia.Vehicle.Impact then Volia.Vehicle.Impact.collisionEvidence(current)end
    local raw=GetEntityHealth(current)
    if not pendingLethal and previousHealth and raw<previousHealth then report()end
    if state.active and state.phase=='knocked'and(raw<=100 or yes(IsEntityDead(current)))then restoreDead()end

@@ -18,11 +18,13 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 	public override void Up()
 	{
 		CreateCharacters();
+		CreateSessions();
 	}
 
 	/// <inheritdoc />
 	public override void Down()
 	{
+		DeleteTableIfExists(CharacterTableNames.Sessions);
 		DeleteTableIfExists(CharacterTableNames.Characters);
 	}
 
@@ -45,6 +47,10 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 			.WithColumn("position_y").AsDouble().NotNullable()
 			.WithColumn("position_z").AsDouble().NotNullable()
 			.WithColumn("position_heading").AsDouble().NotNullable()
+			.WithColumn("health_percent").AsDouble().NotNullable().WithDefaultValue(100)
+			.WithColumn("is_knocked").AsBoolean().NotNullable().WithDefaultValue(false)
+			.WithColumn("injury_state").AsCustom("jsonb").Nullable()
+			.WithColumn("state_observed_at").AsInt64().NotNullable().WithDefaultValue(0)
 			.WithColumn("position_observed_at").AsInt64().NotNullable().WithDefaultValue(0)
 			.WithColumn("equipped_item_return_slot").AsInt32().Nullable()
 			.WithColumn("settings").AsCustom("jsonb").NotNullable().WithDefaultValue("{}")
@@ -137,6 +143,11 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 
 		ExecuteSql($"""
 			ALTER TABLE {CharacterTableNames.Characters}
+			ADD CONSTRAINT ck_characters_health CHECK (health_percent BETWEEN 0 AND 100),
+			ADD CONSTRAINT ck_characters_state_observed_at CHECK (state_observed_at >= 0),
+			ADD CONSTRAINT ck_characters_injury_state CHECK (
+				(injury_state IS NULL OR jsonb_typeof(injury_state) = 'object')
+				AND is_knocked = COALESCE(jsonb_typeof(injury_state->'episode') = 'object', false)),
 			ADD CONSTRAINT ck_characters_gender CHECK (gender IN (1, 2)),
 			ADD CONSTRAINT ck_characters_status CHECK (status IN (1, 2)),
 			ADD CONSTRAINT ck_characters_heading CHECK (position_heading >= 0 AND position_heading < 360),
@@ -242,4 +253,33 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 			);
 			""");
 	}
+	private void CreateSessions()
+	{
+		if (Schema.Table(CharacterTableNames.Sessions).Exists())
+		{
+			return;
+		}
+
+		_ = Create.Table(CharacterTableNames.Sessions)
+		 .WithColumn("session_id").AsString(128).NotNullable()
+		 .WithColumn("character_id").AsGuid().NotNullable()
+		 .WithColumn("server_id").AsString(64).NotNullable()
+		 .WithColumn("player_id").AsInt32().NotNullable()
+		 .WithColumn("started_at").AsInt64().NotNullable()
+		 .WithColumn("last_seen_at").AsInt64().NotNullable()
+		 .WithColumn("ended_at").AsInt64().Nullable();
+		_ = Create.PrimaryKey("pk_character_sessions").OnTable(CharacterTableNames.Sessions).Column("session_id");
+		_ = Create.ForeignKey("fk_character_sessions_character").FromTable(CharacterTableNames.Sessions).ForeignColumn("character_id")
+		 .ToTable(CharacterTableNames.Characters).PrimaryColumn("item_id").OnDelete(Rule.None);
+		_ = Create.Index("ix_character_sessions_player_time").OnTable(CharacterTableNames.Sessions)
+		 .OnColumn("server_id").Ascending().OnColumn("player_id").Ascending().OnColumn("started_at").Descending();
+		_ = Create.Index("ix_character_sessions_character_time").OnTable(CharacterTableNames.Sessions)
+		 .OnColumn("character_id").Ascending().OnColumn("started_at").Descending();
+		ExecuteSql($"""
+   ALTER TABLE {CharacterTableNames.Sessions}
+   ADD CONSTRAINT ck_character_sessions_identity CHECK (length(trim(session_id)) > 0 AND length(trim(server_id)) > 0 AND player_id > 0),
+   ADD CONSTRAINT ck_character_sessions_interval CHECK (started_at > 0 AND last_seen_at >= started_at AND (ended_at IS NULL OR ended_at >= last_seen_at));
+   """);
+	}
+
 }

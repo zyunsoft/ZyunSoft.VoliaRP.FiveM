@@ -11,6 +11,12 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 public record CharacterModel : CharacterAppearanceModel
 {
 	public Guid Id { get; init; }
+	public double HealthPercent { get; init; } = 100;
+	public long StateObservedAt { get; init; }
+	public long PositionObservedAt { get; init; }
+	public bool IsKnocked { get; init; }
+	public JsonElement? InjuryState { get; init; }
+	[JsonIgnore] public string? InjuryStateJson { get; set; }
 	public string FirstName { get; init; } = string.Empty;
 	public string LastName { get; init; } = string.Empty;
 	public DateOnly DateOfBirth { get; init; }
@@ -47,7 +53,7 @@ public record CharacterModel : CharacterAppearanceModel
 			appearances,
 			Settings,
 			CreatedAt,
-			UpdatedAt);
+			UpdatedAt, new CharacterVitalState(HealthPercent, InjuryStateJson is null ? InjuryState : JsonSerializer.Deserialize<JsonElement>(InjuryStateJson)), StateObservedAt, PositionObservedAt);
 	}
 
 	internal static CharacterModel FromDomain(Character character)
@@ -56,6 +62,11 @@ public record CharacterModel : CharacterAppearanceModel
 		return new CharacterModel
 		{
 			Id = character.Id,
+			PositionObservedAt = character.PositionObservedAt,
+			HealthPercent = character.VitalState.HealthPercent,
+			InjuryState = character.VitalState.InjuryState,
+			IsKnocked = character.VitalState.IsKnocked,
+			StateObservedAt = character.StateObservedAt,
 			FirstName = character.Name.FirstName,
 			LastName = character.Name.LastName,
 			DateOfBirth = character.DateOfBirth.Value,

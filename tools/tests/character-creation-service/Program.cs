@@ -24,6 +24,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 RouteBindingChecks.Run();
+await SynchronizationChecks.RunAsync();
 await PositionChecks.RunAsync(args.Contains("--position-database-check"));
 foreach (string valid in new[] { "Тарас", "Леся", "Лук’ян", "Марія-Анна", "Ґалаґан", "Ілля", "Ївга", "Єва" })
     Check(new CharacterName(valid, "Шевченко").FirstName == valid, "Ukrainian names must be accepted");
@@ -140,6 +141,8 @@ class Repository : ICharacterRepository
     public int LockedReads { get; private set; }
     public Task<Character?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default) { LockedReads++; return Task.FromResult(Character?.Id == id ? Character : null); }
     public int Saves { get; private set; }
+    public virtual Task SaveVitalsAsync(IReadOnlyList<ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.CharacterVitalsUpdate> updates, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public virtual Task SaveSessionsAsync(IReadOnlyList<ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.CharacterSessionUpdate> updates, CancellationToken cancellationToken) => throw new NotSupportedException();
     public virtual Task<IReadOnlyList<Guid>> SavePositionsAsync(IReadOnlyList<ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data.CharacterPositionUpdate> positions, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<Dictionary<string, JsonElement>?> UpdateSettingAsync(Guid characterId, SettingName settingName, string valueJson, DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task SaveAsync(Character character, CancellationToken cancellationToken = default) { Saves++; return Task.CompletedTask; }

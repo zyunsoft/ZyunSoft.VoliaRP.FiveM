@@ -16,8 +16,9 @@ internal static class RouteBindingChecks
         builder.Services.AddControllers(options => options.Conventions.Add(convention)).AddApplicationPart(assembly);
         using var provider = builder.Services.BuildServiceProvider();
         var allActions = provider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
-        if (allActions.Count(action => action.AttributeRouteInfo?.Template == "api/fivem/server/characters/positions") != 1)
-            throw new InvalidOperationException("The server position batch route must be discovered");
+        if (allActions.Count(action => action.AttributeRouteInfo?.Template == "api/fivem/server/synchronization") != 1)
+            throw new InvalidOperationException("The unified synchronization route must be discovered");
+        if (allActions.Any(action => action.AttributeRouteInfo?.Template == "api/fivem/server/characters/positions")) throw new InvalidOperationException("Legacy position endpoint must be removed");
         foreach (string route in new[] {
             "api/fivem/users/{userId:guid}/settings/{settingName}",
             "api/fivem/users/{userId:guid}/characters/{characterId:guid}/settings/{settingName}"

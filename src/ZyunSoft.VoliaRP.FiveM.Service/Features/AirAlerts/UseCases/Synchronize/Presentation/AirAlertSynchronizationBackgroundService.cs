@@ -30,7 +30,11 @@ internal sealed partial class AirAlertSynchronizationBackgroundService(
 			AirAlertSynchronizeUseCase useCase = scope.ServiceProvider
 				.GetRequiredService<AirAlertSynchronizeUseCase>();
 			IReadOnlyList<AirAlertLocation>? alerts = await useCase.ExecuteAsync(cancellationToken);
-			if (failures > 0) LogSynchronizationRestored(logger);
+			if (failures > 0)
+			{
+				LogSynchronizationRestored(logger);
+			}
+
 			failures = 0;
 			if (alerts is not null)
 			{
@@ -43,7 +47,11 @@ internal sealed partial class AirAlertSynchronizationBackgroundService(
 		}
 		catch (Exception exception)
 		{
-			if (failures == 0) LogSynchronizationFailed(logger, exception);
+			if (failures == 0)
+			{
+				LogSynchronizationFailed(logger, exception);
+			}
+
 			failures = Math.Min(failures + 1, 10);
 		}
 	}

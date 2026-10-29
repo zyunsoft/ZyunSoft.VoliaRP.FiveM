@@ -33,7 +33,12 @@ function I.current(actor)
 end
 function I.record(actor)
  local value=records[actor.characterId]
- if not value then value={history={},sequence=0,version=0};records[actor.characterId]=value end
+ local stored=actor.character.injuryState
+ if type(stored)=='table'and type(stored.history)=='table'and type(stored.version)=='number'and type(stored.sequence)=='number'
+  and (not value or(value.syncObservedAt and (actor.character.stateObservedAt or 0)>value.syncObservedAt))then
+  value=json.decode(json.encode(stored));value.syncObservedAt=actor.character.stateObservedAt;records[actor.characterId]=value
+ end
+ if not value then value={history={},sequence=0,version=0,recoveredHealth=tonumber(actor.character.healthPercent)or 100};records[actor.characterId]=value end
  return value
 end
 function I.forPlayer(player)
@@ -44,9 +49,15 @@ function I.isKnocked(player)
  local record=I.forPlayer(player)
  return record and record.episode~=nil or false
 end
+function I.forEachRecord(callback)for id,record in pairs(records)do callback(id,record)end end
+function I.releaseRecord(id)
+ for _,binding in pairs(bindings)do if binding.characterId==id then return end end
+ records[id]=nil
+end
 local journal='injuries:active:v1'
 function I.persist()
  dirty=false
+ if Volia.ServiceClient.Core and Volia.ServiceClient.Core.Outbox then TriggerEvent('volia:injuries:changed');return end
  local saved={}
  for id,record in pairs(records)do
   if record.episode or record.recoveredHealth or record.recoveryNotice then saved[id]=record end
@@ -147,10 +158,10 @@ local function chat(player,kind,text,result,id)
  if not ok or not value then Volia.Logger.warn('Не вдалося опублікувати відігровку тяжкого ушкодження.')end
 end
 I.chat=chat
-function I.knock(actor,cause)
+function I.knock(actor,cause,observedAt)
  local record=I.record(actor)
  if record.episode then return record.episode end
- serial=serial+1;local started=I.now()
+ serial=serial+1;local now=I.now();local started=finite(observedAt)and observedAt>0 and math.min(observedAt,now)or now
  cause=cause or I.addDamage(actor,{category='unknown',confidence='unknown'})
  record.version=record.version+1;record.recoveredHealth=nil;record.recoveryNotice=nil
  record.episode={id=('knock:%x:%d'):format(started,serial),startedAt=started,deadline=started+C.knockSeconds*1000,cause=cause,phase='knocked',knockHealth=C.knockHealth}
@@ -289,14 +300,38 @@ Volia.Player.Actions.register('injuries',function(action,context)
  if not screen or screen.id~='game' then return true end
  return I.allowedWhileKnocked(action)
 end)
+-- Spawn/preview creates a healthy native ped. Until its saved HP has been
+-- observed, that temporary 200 HP must never overwrite persisted character HP.
+function I.isHealthRestoring(actor)
+ local binding=bindings[actor.player]
+ if not binding or binding.characterId~=actor.characterId or binding.ped~=actor.ped or not binding.restoreHealth then return false end
+ local expected=I.Health.raw(binding.restoreHealth,GetEntityMaxHealth(actor.ped))
+ if GetEntityHealth(actor.ped)<=expected then
+  binding.restoreHealth=nil
+  if I.resetDamageSample then I.resetDamageSample(actor)end
+ else return true end
+ return false
+end
+function I.physicalHealth(actor)
+ if I.isHealthRestoring(actor)then return I.record(actor).recoveredHealth or 100 end
+ return I.Health.percent(GetEntityHealth(actor.ped),GetEntityMaxHealth(actor.ped))
+end
 local function bind(player)
  local actor=I.actor(player)
  if not actor then return end
  local record=I.record(actor)
  local previous=bindings[player]
  if not previous or previous.characterId~=actor.characterId or previous.ped~=actor.ped then
+  -- Disconnect can precede the short damage-attribution window. A durable 0 HP
+  -- snapshot must enter knock on return, never resurrect as a healthy preview.
+  if not record.episode and record.recoveredHealth and record.recoveredHealth<=0 then
+   local observed=actor.character.stateObservedAt;local cause=record.history[#record.history]
+   if not cause or not finite(cause.at)or not finite(observed)or math.abs(cause.at-observed)>C.damageAttributionWindowMs then cause=nil end
+   I.knock(actor,cause,observed)
+  end
   if previous and I.cancelActor then I.cancelActor(player,'context')end
   bindings[player]=actor
+  if not record.episode and record.recoveredHealth and record.recoveredHealth<100 then actor.restoreHealth=record.recoveredHealth end
   I.publish(player)
  end
  return actor,record

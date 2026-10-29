@@ -4,6 +4,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Lenses.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Synchronization.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Extensions;
 
@@ -28,6 +29,7 @@ internal static class ServiceCollectionExtensions
 			.AddClothing()
 			.AddLenses()
 			.AddCharacters()
+	 .AddSynchronization()
 			.AddUsers()
 			.AddWeather(configuration)
 			.AddAirAlerts(configuration);

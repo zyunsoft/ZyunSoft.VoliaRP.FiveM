@@ -13,7 +13,7 @@ internal static class ServiceCollectionExtensions
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		return services
-			.AddPersistence()
+	 .AddPersistence()
 			.AddOperations()
 			.AddUseCases();
 	}

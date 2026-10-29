@@ -151,3 +151,19 @@ local observed=s.requests[#s.requests]
 assert(observed.name=='injury-report'and observed.data.weaponHash==1003 and observed.data.category=='fall','Native damage ledger supplies the cause when the typed event is absent')
 assert(not s.ledger and s.ledgerCleared==1,'Damage ledger is cleared after sampling to prevent stale attribution')
 print('PASS: pre-commit typed evidence and native-ledger fallback classify real damage without stale reuse')
+
+r.advance(250);s.collision=true
+local collisionReads=0
+e.Volia.Vehicle={Impact={collisionEvidence=function(_,force)collisionReads=collisionReads+1;return s.collision and{}or nil end}}
+s.health=180;r.advance(2)
+local collisionReport=s.requests[#s.requests]
+assert(collisionReport.name=='injury-report'and collisionReport.data.category=='vehicle'and not collisionReport.data.weaponHash and not collisionReport.data.sourceNetId,
+ 'Confirmed occupant crash supplies a category without inventing a native weapon or blaming a driver')
+s.health=190;r.emit('entityDamaged',0,s.ped,0,1004);r.advance(2)
+local precise=s.requests[#s.requests]
+assert(precise.data.category=='weapon'and precise.data.weaponHash==1004,'Specific damage evidence overrides a concurrent vehicle collision')
+r.advance(250);s.collision=false;s.health=180;r.advance(2)
+local unrelated=s.requests[#s.requests]
+assert(unrelated.data.category=='unknown'and not unrelated.data.weaponHash,'Driving alone or an expired impact cannot classify an unrelated HP change')
+assert(collisionReads>0)
+print('PASS: occupant collision fallback, precise weapon priority and no fabricated source/expired crash attribution')

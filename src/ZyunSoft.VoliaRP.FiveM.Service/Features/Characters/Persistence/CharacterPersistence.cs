@@ -45,12 +45,14 @@ internal sealed class CharacterPersistence(
 
 	private const string SelectFields = """
 		item_id AS Id,
+		health_percent AS HealthPercent, is_knocked AS IsKnocked, injury_state::text AS InjuryStateJson, state_observed_at AS StateObservedAt,
 		first_name AS FirstName,
 		last_name AS LastName,
 		date_of_birth AS DateOfBirth,
 		gender AS Gender,
 		status AS Status,
 		equipped_item_return_slot AS EquippedItemReturnSlot,
+		position_observed_at AS PositionObservedAt,
 		position_x AS PositionX,
 		position_y AS PositionY,
 		position_z AS PositionZ,
@@ -468,12 +470,16 @@ internal sealed class CharacterPersistence(
 	}
 
 	public Task<string?> FindCreationCommandAsync(Guid characterId, Guid operationId, CancellationToken cancellationToken = default)
-		=> QuerySingleOrDefaultAsync<string>("SELECT fingerprint FROM character_creation_commands WHERE character_id=@CharacterId AND operation_id=@OperationId;",
-			new { CharacterId = characterId, OperationId = operationId }, cancellationToken);
+	{
+		return QuerySingleOrDefaultAsync<string>("SELECT fingerprint FROM character_creation_commands WHERE character_id=@CharacterId AND operation_id=@OperationId;",
+				new { CharacterId = characterId, OperationId = operationId }, cancellationToken);
+	}
 
 	public Task RecordCreationCommandAsync(Guid characterId, Guid operationId, string fingerprint, CancellationToken cancellationToken = default)
-		=> ExecuteCommandAsync("INSERT INTO character_creation_commands (character_id, operation_id, fingerprint) VALUES (@CharacterId, @OperationId, @Fingerprint);",
-			new { CharacterId = characterId, OperationId = operationId, Fingerprint = fingerprint }, cancellationToken);
+	{
+		return ExecuteCommandAsync("INSERT INTO character_creation_commands (character_id, operation_id, fingerprint) VALUES (@CharacterId, @OperationId, @Fingerprint);",
+				new { CharacterId = characterId, OperationId = operationId, Fingerprint = fingerprint }, cancellationToken);
+	}
 
 	public Task CreateAsync(
 		Character character,
@@ -542,7 +548,7 @@ internal sealed class CharacterPersistence(
 				model.Gender,
 				model.Status,
 				model.EquippedItemReturnSlot,
-				HasPositionChanges = character.HasPositionChanges,
+				character.HasPositionChanges,
 				model.PositionX,
 				model.PositionY,
 				model.PositionZ,
@@ -716,4 +722,34 @@ internal sealed class CharacterPersistence(
 			},
 			cancellationToken);
 	}
+ public async Task SaveVitalsAsync(IReadOnlyList<CharacterVitalsUpdate> updates, CancellationToken cancellationToken)
+ {
+  var rows = JsonSerializer.Serialize(updates.Select(update => new { id=update.CharacterId, observed_at=update.ObservedAt,
+   health=update.State.HealthPercent, knocked=update.State.IsKnocked, injury=update.State.InjuryState }));
+  // Deleted/non-playing characters are obsolete observations, acknowledged as no-ops.
+  _ = await ExecuteAsync("""
+   WITH incoming AS (SELECT * FROM jsonb_to_recordset(@Rows::jsonb) AS r(id uuid, observed_at bigint, health double precision, knocked boolean, injury jsonb))
+   UPDATE characters c SET health_percent=r.health, is_knocked=r.knocked, injury_state=r.injury,
+    state_observed_at=r.observed_at, updated_at=GREATEST(c.updated_at, CURRENT_TIMESTAMP)
+   FROM incoming r WHERE c.item_id=r.id AND c.status=2 AND c.state_observed_at<r.observed_at;
+   """, new {Rows=rows}, cancellationToken);
+ }
+ public async Task SaveSessionsAsync(IReadOnlyList<CharacterSessionUpdate> updates, CancellationToken cancellationToken)
+ {
+  var rows=JsonSerializer.Serialize(updates.Select(update=>new {character_id=update.CharacterId,session_id=update.SessionId,
+   server_id=update.ServerId,player_id=update.PlayerId,started_at=update.StartedAt,last_seen_at=update.LastSeenAt,ended_at=update.EndedAt}));
+  IReadOnlyList<string> conflicts=await QueryManyAsync<string>("""
+   WITH incoming AS (SELECT r.* FROM jsonb_to_recordset(@Rows::jsonb) AS r(session_id text,character_id uuid,server_id text,player_id integer,started_at bigint,last_seen_at bigint,ended_at bigint)
+    JOIN characters c ON c.item_id=r.character_id AND c.status=2),
+   written AS (INSERT INTO character_sessions AS current (session_id,character_id,server_id,player_id,started_at,last_seen_at,ended_at)
+    SELECT session_id,character_id,server_id,player_id,started_at,last_seen_at,ended_at FROM incoming ORDER BY session_id
+    ON CONFLICT (session_id) DO UPDATE SET last_seen_at=GREATEST(current.last_seen_at,EXCLUDED.last_seen_at),
+     ended_at=COALESCE(current.ended_at,EXCLUDED.ended_at)
+    WHERE current.character_id=EXCLUDED.character_id AND current.server_id=EXCLUDED.server_id
+     AND current.player_id=EXCLUDED.player_id AND current.started_at=EXCLUDED.started_at
+    RETURNING session_id)
+   SELECT incoming.session_id FROM incoming LEFT JOIN written USING(session_id) WHERE written.session_id IS NULL;
+   """, new {Rows=rows},cancellationToken);
+  if(conflicts.Count!=0)throw new InvalidOperationException("Конфлікт ідентифікатора ігрової сесії.");
+ }
 }

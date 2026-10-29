@@ -1,6 +1,6 @@
 local I=Volia.Player.Injuries
 local C=I.Config
-local samples,intents,reports,windows={},{},{},{}
+local samples,intents,reports,windows,damageReports={},{},{},{},{}
 I.contexts={}
 local function snapshot(actor)
  return {ped=actor.ped,characterId=actor.characterId,health=GetEntityHealth(actor.ped),armour=GetPedArmour(actor.ped),at=GetGameTimer()}
@@ -16,7 +16,7 @@ local function sameHash(a,b)return type(a)=='number'and type(b)=='number'and a%4
 local function evidence(actor,report)
  local intent=intents[actor.player]
  if not fresh(actor,intent)then intent=nil end
- if not fresh(actor,report)then report=nil end
+ if not fresh(actor,report)or Volia.Clock.elapsed(report.at)>C.damageAttributionWindowMs then report=nil end
  local source=report and report.source or{}
  local nativeWeapon
  if GetEntityHealth(actor.ped)<=100 and type(GetPedSourceOfDeath)=='function'then
@@ -51,7 +51,7 @@ local function observeDamage(actor,healthDelta,armourDelta,lethal,stream,cause)
  if episode and episode.phase~='knocked'then return end
  local window=windows[actor.player]
  if healthDelta<=0 and armourDelta<=0 and not lethal then
-  if window and I.current(window.actor)and window.episodeId==episodeId(actor)and cause and cause.category~='unknown'then window.cause=cause end
+  if stream=='owner'and window and I.current(window.actor)and window.episodeId==episodeId(actor)and cause and cause.category~='unknown'then window.cause=cause end
   return
  end
  if not window or not I.current(window.actor)or window.episodeId~=episodeId(actor)then
@@ -79,6 +79,7 @@ local function observeDamage(actor,healthDelta,armourDelta,lethal,stream,cause)
  if cause and (cause.category~='unknown'or not window.cause)then window.cause=cause end
 end
 local function observe(actor)
+ if I.isHealthRestoring and I.isHealthRestoring(actor)then return end
  local before=samples[actor.player];local after=snapshot(actor);samples[actor.player]=after
  local record=I.record(actor)
  if record.episode and record.episode.phase~='knocked'then return end
@@ -86,12 +87,12 @@ local function observe(actor)
   if before.ignoreUntil and I.now()<before.ignoreUntil then after.ignoreUntil=before.ignoreUntil;return end
   local healthDelta=math.max(0,math.max(0,before.health-100)-math.max(0,after.health-100))
   local armourDelta=math.max(0,before.armour-after.armour)
-  observeDamage(actor,healthDelta,armourDelta,after.health<=100,'server',evidence(actor,reports[actor.player]))
+  observeDamage(actor,healthDelta,armourDelta,after.health<=100,'server',evidence(actor,damageReports[actor.player]))
   if not record.episode and record.recoveredHealth and after.health>100 and after.health~=before.health then
    record.recoveredHealth=I.Health.percent(after.health,GetEntityMaxHealth(actor.ped));I.persist()
   end
  elseif after.health<=100 then
-  observeDamage(actor,0,0,true,'server',evidence(actor,reports[actor.player]))
+  observeDamage(actor,0,0,true,'server',evidence(actor,damageReports[actor.player]))
  end
 end
 local function value(n)return type(n)=='number'and n==n and n>=0 and n<=1000 end
@@ -109,6 +110,9 @@ Volia.UI.Requests.register('injury-report',function(player,data,done)
  reports[player]=report
  local healthDelta=math.max(0,math.max(0,data.beforeHealth-100)-math.max(0,data.health-100))
  local armourDelta=value(data.beforeArmour)and value(data.armour)and math.max(0,data.beforeArmour-data.armour)or 0
+ -- A periodic ground/UI update is not damage evidence. Keep the recent typed
+ -- observation separate from request sequencing so a heartbeat cannot erase it.
+ if healthDelta>0 or armourDelta>0 or report.weaponHash or report.category~='unknown'then damageReports[player]=report end
  observe(actor)
  local sample=samples[player]
  local transition=sample and sample.ignoreUntil and I.now()<sample.ignoreUntil
@@ -162,4 +166,4 @@ CreateThread(function()
  end
 end)
 AddEventHandler('volia:injuries:recovered',function(player)local actor=I.actor(player);if actor then I.resetDamageSample(actor)end end)
-AddEventHandler('playerDropped',function()samples[source]=nil;intents[source]=nil;reports[source]=nil;windows[source]=nil;I.contexts[source]=nil end)
+AddEventHandler('playerDropped',function()samples[source]=nil;intents[source]=nil;reports[source]=nil;damageReports[source]=nil;windows[source]=nil;I.contexts[source]=nil end)

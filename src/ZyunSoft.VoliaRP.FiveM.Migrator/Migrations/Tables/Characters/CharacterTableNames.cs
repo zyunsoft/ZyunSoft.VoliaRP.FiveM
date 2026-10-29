@@ -5,5 +5,6 @@ namespace ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables.Characters;
 /// </summary>
 internal static class CharacterTableNames
 {
+	internal const string Sessions = "character_sessions";
 	internal const string Characters = "characters";
 }

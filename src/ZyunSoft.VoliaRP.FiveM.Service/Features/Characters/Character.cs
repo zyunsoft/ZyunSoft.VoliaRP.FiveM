@@ -20,6 +20,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 /// </summary>
 public sealed class Character : Inventory
 {
+	public CharacterVitalState VitalState { get; private set; } = CharacterVitalState.Healthy;
+	public long StateObservedAt { get; private set; }
+	public long PositionObservedAt { get; private set; }
+
 	public const string CreationPositionSettingName = "creationPosition";
 	public const int OutfitSlot = 1;
 	public const int BackpackSlot = OutfitSlot + 1;
@@ -329,7 +333,9 @@ public sealed class Character : Inventory
 		CharacterAppearances appearances,
 		Dictionary<string, JsonElement> settings,
 		DateTimeOffset createdAt,
-		DateTimeOffset updatedAt)
+		DateTimeOffset updatedAt,
+		CharacterVitalState? vitalState = null,
+		long stateObservedAt = 0, long positionObservedAt = 0)
 	{
 		return new Character(
 			id,
@@ -343,7 +349,8 @@ public sealed class Character : Inventory
 			appearances,
 			settings,
 			createdAt,
-			updatedAt);
+			updatedAt)
+		{ VitalState = vitalState ?? CharacterVitalState.Healthy, StateObservedAt = stateObservedAt, PositionObservedAt = positionObservedAt };
 	}
 
 	/// <summary>

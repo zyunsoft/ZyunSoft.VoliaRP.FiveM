@@ -12,6 +12,10 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 /// </summary>
 public interface ICharacterRepository
 {
+	/// <summary>Зберігає HP та епізоди ушкоджень пакетом, ігноруючи старі версії.</summary>
+	Task SaveVitalsAsync(IReadOnlyList<CharacterVitalsUpdate> updates, CancellationToken cancellationToken);
+	/// <summary>Дописує або закриває інтервали ігрових ID без дублювання сесій.</summary>
+	Task SaveSessionsAsync(IReadOnlyList<CharacterSessionUpdate> updates, CancellationToken cancellationToken);
 	/// <summary>Знаходить персонажа-предмет за його ідентифікатором.</summary>
 	Task<Character?> FindByIdAsync(
 		Guid id,

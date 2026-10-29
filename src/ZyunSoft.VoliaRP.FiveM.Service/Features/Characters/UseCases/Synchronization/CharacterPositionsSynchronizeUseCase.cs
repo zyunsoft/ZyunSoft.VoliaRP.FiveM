@@ -1,10 +1,10 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 
-namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.SavePositions;
+namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Synchronization;
 
 /// <summary>Приймає один перевірений пакет позицій від довіреного сервера FiveM.</summary>
-public sealed class CharacterPositionsSaveUseCase(ICharacterRepository repository, TimeProvider timeProvider)
+public sealed class CharacterPositionsSynchronizeUseCase(ICharacterRepository repository, TimeProvider timeProvider)
 {
 	public Task<IReadOnlyList<Guid>> ExecuteAsync(IReadOnlyList<CharacterPositionUpdate> positions, CancellationToken cancellationToken = default)
 	{

@@ -99,7 +99,7 @@ RegisterCommand('photostudio', function(playerSource)
 		replyError(playerSource, 'Спочатку увійдіть у гру готовим персонажем.')
 		return
 	end
-	local savedPosition = Volia.Player.CharacterPositionPersistence.suspend(playerSource)
+	local savedPosition = Volia.Player.CharacterStatePersistence.suspend(playerSource)
 	if savedPosition == nil then
 		replyError(playerSource, 'Не вдалося зафіксувати ігрову позицію персонажа.')
 		return

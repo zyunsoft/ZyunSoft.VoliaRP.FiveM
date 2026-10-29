@@ -1,182 +1,78 @@
-local handlers, threads, requests, errors = {}, {}, {}, {}
-local players = {
-  [1]={id='one',bucket=0,x=10,y=20,z=-5,heading=45},
-  [2]={id='two',bucket=7,x=100,y=200,z=300,heading=90},
-}
-local source
-local stored, encoded = {}, {}
-local nextEncoded = 0
-local function clone(value)
-  if type(value) ~= 'table' then return value end
-  local copy = {}
-  for key, item in pairs(value) do copy[key] = clone(item) end
-  return copy
+-- Integration coverage of the shared outbox and the character-owned providers.
+local Runtime=dofile('tests/lua/runtime.lua')
+local function clone(v)if type(v)~='table'then return v end;local c={};for k,x in pairs(v)do c[k]=clone(x)end;return c end
+local function fixture(journal,offset)
+ local r=Runtime.new();local e=r.env;local writes,requests={},{}
+ local function canonical(v)
+  if type(v)~='table'then return tostring(v)end
+  local keys={};for k in pairs(v)do keys[#keys+1]=k end;table.sort(keys,function(a,b)return tostring(a)<tostring(b)end)
+  local s='{';for _,k in ipairs(keys)do s=s..tostring(k)..'='..canonical(v[k])..';'end;return s..'}'
+ end
+ local encoded={};e.json={encode=function(v)local key=canonical(v);encoded[key]=clone(v);return key end,decode=function(v)return clone(assert(encoded[v]))end}
+ local stored={};if journal then stored['synchronization:outbox:v1']=e.json.encode(journal)end
+ e.GetResourceKvpString=function(k)return stored[k]end;e.SetResourceKvp=function(k,v)stored[k]=v end;e.DeleteResourceKvp=function(k)stored[k]=nil end
+ e.os={time=function()return 1800000000+math.floor(((offset or 0)+r.now)/1000)end}
+ e.GetConvar=function(_,default)return default end
+ local character={id='one',healthPercent=100};local connection={userId='user',characters={character}}
+ local ped,bucket,selected,hp=1,0,'one',190
+ e.Volia.ServiceClient={Core={Client={execute=function(op,done)requests[#requests+1]={op=clone(op),done=done}end}},Server={PlayerConnection={get=function()return connection end}}}
+ e.Volia.Player.State={getSelectedCharacterId=function()return selected end}
+ e.GetPlayerRoutingBucket=function()return bucket end;e.GetPlayerPed=function()return ped end
+ e.DoesEntityExist=function(p)return p~=0 end;e.GetEntityCoords=function()return{x=10,y=20,z=30}end;e.GetEntityHeading=function()return 45 end
+ e.GetEntityHealth=function()return hp end;e.GetEntityMaxHealth=function()return 200 end
+ local record={history={},version=1,sequence=0}
+ e.Volia.Player.Injuries={actor=function()return {character=character}end,record=function()return record end,Health={percent=function(raw)return raw-100 end}}
+ r.load('server/core/service/outbox.lua');local q=e.Volia.ServiceClient.Core.Outbox
+ r.load('server/features/synchronization/characters.lua')
+ local function saved()return clone(encoded[stored['synchronization:outbox:v1']])end
+ local function ack(index)
+  local request=requests[index];local receipts={}
+  for _,change in ipairs(request.op.body.changes)do receipts[#receipts+1]={key=change.key,observedAtUnixMilliseconds=change.observedAtUnixMilliseconds}end
+  request.done({acknowledged=receipts})
+ end
+ return r,e,q,requests,saved,ack,record,character,function(value)hp=value end,function()connection={userId='user',characters={character}}end
 end
-local gameTimer, unixTime = 4294966000, 5000
-local connection = {characters={{id='one'}}}
-local env = setmetatable({
-  Volia = {
-    Player = {State={getSelectedCharacterId=function(id) return players[id] and players[id].id end}},
-    Logger = {error=function(message) errors[#errors+1]=message end,warn=function(message) errors[#errors+1]=message end,info=function() end},
-    ServiceClient = {Core={Client={execute=function(operation, callback)
-      requests[#requests+1]={operation=operation,callback=callback}
-    end}}, Server={PlayerConnection={get=function() return connection end}}},
-  },
-  GetCurrentResourceName=function() return 'volia' end,
-  GetResourceKvpString=function(key) return stored[key] end,
-  SetResourceKvp=function(key, value) stored[key]=value end,
-  DeleteResourceKvp=function(key) stored[key]=nil end,
-  json={
-    encode=function(value) nextEncoded=nextEncoded+1; local key=tostring(nextEncoded); encoded[key]=clone(value); return key end,
-    decode=function(value) return clone(assert(encoded[value])) end,
-  },
-  GetGameTimer=function() return gameTimer end,
-  os={time=function() return unixTime end},
-  AddEventHandler=function(name, handler) handlers[name]=handler end,
-  CreateThread=function(fn) threads[#threads+1]=coroutine.create(fn) end,
-  Wait=function() coroutine.yield() end,
-  GetPlayerRoutingBucket=function(id) return players[id].bucket end,
-  GetPlayerPed=function(id) return players[id].missing and 0 or id end,
-  DoesEntityExist=function() return true end,
-  GetEntityCoords=function(id) return players[id] end,
-  GetEntityHeading=function(id) return players[id].heading end,
-}, {__index=_G})
-assert(loadfile('txData/server/resources/volia/server/features/player/character-position-persistence.lua','t',env))()
-local function tick(count)
-  for _=1,count do
-    gameTimer=(gameTimer+1000)%4294967296
-    unixTime=unixTime+1
-    for _, thread in ipairs(threads) do local ok,error=coroutine.resume(thread); assert(ok,error) end
-  end
-end
-local function drop(id) env.source=id; handlers.playerDropped() end
-local function ack(index)
-  local ids={}
-  for _, position in ipairs(requests[index].operation.body.positions) do ids[#ids+1]=position.characterId end
-  requests[index].callback({updated=#ids,updatedCharacterIds=ids},nil)
-end
-handlers['volia:player:character:playing'](1,'one')
-handlers['volia:player:character:playing'](2,'two')
-tick(2); tick(59)
-assert(#requests==0, 'Periodic saves must wait sixty seconds')
-tick(1)
-assert(#requests==1 and #requests[1].operation.body.positions==1, 'Only shared-dimension playing characters belong in the batch')
-assert(requests[1].operation.scope=='server' and requests[1].operation.body.positions[1].z==-5, 'Negative Z must be preserved for tunnels and water')
-local firstTimestamp=requests[1].operation.body.positions[1].observedAtUnixMilliseconds
-assert(firstTimestamp >= 5029000, 'Position timestamps must continue advancing when the 32-bit game timer wraps')
-players[1].x=25
-drop(1)
-assert(#requests==1,'Disconnect must not create a parallel request')
-local reconnected={characters={{id='one',positionX=10}}}
-env.Volia.Player.CharacterPositionPersistence.restoreConnection(reconnected)
-assert(reconnected.characters[1].positionX==25, 'Reconnect uses the newest queued position while a save is in flight')
+local r,e,q,requests,saved,ack,record,character,setHp,refresh=fixture()
+r.emit('volia:player:character:playing',0,1,'one');r.advance(1000)
+assert(#requests==0,'No early write on startup')
+assert(q.peek('character.vitals:one').data.healthPercent==90 and record.recoveredHealth==90)
+refresh();setHp(180);r.advance(1000)
+assert(q.peek('character.vitals:one').data.healthPercent==80,'Refreshing the service connection does not suspend active character sampling')
+local joined={characters={{id='one',stateObservedAt=0}}};e.Volia.Player.CharacterStatePersistence.restoreConnection(joined)
+assert(joined.characters[1].healthPercent==80,'Rejoining before the batch must use current server health')
+record.episode={id='ep',phase='knocked',startedAt=q.now(),deadline=q.now()+120000,knockHealth=33,cause={category='vehicle'}}
+r.emit('volia:injuries:changed',0)
+assert(q.peek('character.vitals:one').data.injuryState.episode.knockHealth==33)
+r.advance(58000);assert(#requests==1 and requests[1].op.path=='/api/fivem/server/synchronization')
+assert(#requests[1].op.body.changes==3,'Position, vital state and session share one request')
+local firstSession;for _,v in ipairs(requests[1].op.body.changes)do if v.kind=='character.session'then firstSession=v.data.sessionId end end
+record.episode.knockHealth=22;r.emit('volia:injuries:changed',0)
 ack(1)
-assert(#requests==2 and requests[2].operation.body.positions[1].x==25,'Disconnect must save the latest sampled position after an in-flight batch')
-requests[2].callback(nil,{message='network unavailable'})
-reconnected.characters[1].positionX=10
-env.Volia.Player.CharacterPositionPersistence.restoreConnection(reconnected)
-assert(reconnected.characters[1].positionX==25, 'Reconnect retains the queued position after a failed save')
-players[1].x=30
-handlers['volia:player:character:playing'](1,'one')
-tick(4)
-assert(#requests==2, 'Failed position writes must wait before retrying')
-tick(1)
-assert(#requests==3 and requests[3].operation.body.positions[1].x==30, 'New samples must supersede failed writes')
-ack(3)
-assert(connection.characters[1].positionX==30, 'Successful saves must update the server character cache')
-tick(53)
-players[1].bucket=9
-tick(60)
-assert(#requests==3, 'Private dimensions must not contribute samples')
-players[1].missing=true
-drop(1); drop(2)
-assert(#requests==3, 'Leaving in a private dimension must not save a preview position')
-players[1]={id='one',bucket=0,x=40,y=50,z=60,heading=-1}
-handlers['volia:player:character:playing'](1,'one')
-players[1].missing=true
-drop(1)
-assert(#requests==4 and requests[4].operation.body.positions[1].heading==359, 'Missing disconnect peds must use the last valid sample with normalized heading')
-ack(4)
-players[1]={id='one',bucket=0,x=80,y=50,z=60,heading=0}
-players[2]={id='two',bucket=0,x=90,y=60,z=70,heading=0}
-connection.characters[2]={id='two',positionX=55}
-handlers['volia:player:character:playing'](1,'one')
-handlers['volia:player:character:playing'](2,'two')
-tick(60)
-assert(#requests==5 and #requests[5].operation.body.positions==2)
-requests[5].callback({updated=1,updatedCharacterIds={'one'}},nil)
-assert(connection.characters[1].positionX==80, 'Confirmed records must update their local cache')
-assert(connection.characters[2].positionX==55, 'Skipped records must keep their original local cache')
-local latestTimestamp
-for _, position in ipairs(requests[5].operation.body.positions) do
-  if position.characterId=='one' then latestTimestamp=position.observedAtUnixMilliseconds end
-end
-assert(latestTimestamp>firstTimestamp, 'Observation timestamps must advance across samples and reconnects')
-assert(#errors==1, 'Only the injected network failure should be logged')
-players[1].x=81
-players[2].x=91
-tick(60)
-assert(#requests==6)
-requests[6].callback({updated=0,updatedCharacterIds={}},nil)
-assert(connection.characters[1].positionX==80 and connection.characters[2].positionX==55,
-  'An empty confirmation must not change any cached coordinates')
-for id=3,4099 do
-  players[id]={id='extra'..id,bucket=0,x=id,y=0,z=0,heading=0}
-  handlers['volia:player:character:playing'](id,players[id].id)
-end
-tick(60)
-assert(#requests==7 and #requests[7].operation.body.positions==4096, 'A large outage backlog must be split within the API limit')
-ack(7)
-assert(#requests==8 and #requests[8].operation.body.positions==3, 'The remaining backlog must be drained serially')
-ack(8)
-assert(#errors==1, 'Valid partial and empty responses must not trigger retries')
-players[1].x=123
-local suspended=env.Volia.Player.CharacterPositionPersistence.suspend(1)
-assert(suspended.x==123 and connection.characters[1].positionX==123,
-  'Entering a presentation must retain the last game position for immediate character selection')
-assert(#requests==9 and requests[9].operation.body.positions[1].x==123)
-players[1].bucket=9
-players[1].x=999
-tick(1)
-drop(1)
-assert(#requests==9,'A suspended photo session must never enqueue its temporary position')
-ack(9)
-assert(connection.characters[1].positionX==123,'Late confirmations must not replace the retained game position')
--- Stopping must return synchronously, preserving both in-flight and newest samples.
-players[2].x=444
-env.Volia.Player.CharacterPositionPersistence.suspend(2)
-assert(requests[#requests].operation.body.positions[1].x==444)
-players[3].x=777
-local beforeStop=#requests
-handlers.onResourceStop('other')
-assert(#requests==beforeStop)
-handlers.onResourceStop('volia')
-assert(#requests==beforeStop, 'Shutdown persists locally without awaiting a network callback')
-local journalKey='player:character-positions:pending'
-local final=env.json.decode(assert(stored[journalKey]))
-assert(final.two.x==444, 'Shutdown retains an in-flight write')
-assert(final.extra3.x==777, 'Shutdown retains the final active position')
--- Reload the feature with the same resource storage, then replay via the service client.
-threads={}
-assert(loadfile('txData/server/resources/volia/server/features/player/character-position-persistence.lua','t',env))()
-tick(1)
-assert(#requests==beforeStop, 'Restart waits for resource initialization before replay')
-tick(1)
-assert(#requests==beforeStop+1, 'Restart replays the durable queue')
-local staleConnection = {characters={{id='two',positionX=1},{id='extra3',positionX=2},{id='unrelated',positionX=3}}}
-env.Volia.Player.CharacterPositionPersistence.restoreConnection(staleConnection)
-assert(staleConnection.characters[1].positionX==444 and staleConnection.characters[2].positionX==777,
-  'Character selection restores the final position before the asynchronous replay completes')
-assert(staleConnection.characters[3].positionX==3, 'Recovery does not affect unrelated characters')
-ack(#requests)
-while stored[journalKey] do ack(#requests) end
-assert(stored[journalKey]==nil, 'Confirmed durable positions leave the journal')
-staleConnection.characters[1].positionX=1
-env.Volia.Player.CharacterPositionPersistence.restoreConnection(staleConnection)
-assert(staleConnection.characters[1].positionX==444,
-  'A stale connection response arriving after the replay acknowledgement still restores the saved position')
-handlers['volia:player:character:playing'](2,'two')
-staleConnection.characters[1].positionX=555
-env.Volia.Player.CharacterPositionPersistence.restoreConnection(staleConnection)
-assert(staleConnection.characters[1].positionX==555, 'Resuming gameplay releases the startup position override')
-print('PASS: shared-only batches, sixty-second interval, serial disconnect writes, retry supersession, source reuse, cached disconnect sample, partial acknowledgements, monotonic timestamps, backlog chunking')
+assert(q.peek('character.vitals:one').data.injuryState.episode.knockHealth==22,'ACK must not clear changes made during HTTP')
+r.advance(60000);assert(#requests==2)
+requests[2].done(nil,{message='offline'});assert(q.peek('character.vitals:one'),'Failed delivery retains the packet')
+r.emit('playerDropped',1)
+local savedState=saved();local session=savedState.changes['character.session:'..firstSession]
+assert(session and session.data.endedAt and session.data.lastSeenAt==session.data.endedAt,'One session key accumulates its interval and closes on exit')
+local rr,ee,qq,replayed=fixture(savedState,120000)
+local restored={characters={{id='one',stateObservedAt=0}}};ee.Volia.Player.CharacterStatePersistence.restoreConnection(restored)
+assert(restored.characters[1].injuryState.episode.knockHealth==22 and restored.characters[1].injuryState.episode.deadline==record.episode.deadline,'Restart keeps knock health and original deadline')
+rr.advance(59000);assert(#replayed==0,'Restart cannot accelerate the send interval');rr.advance(1000);assert(#replayed==1)
+local newer={characters={{id='one',stateObservedAt=qq.now()+1,positionObservedAt=qq.now()+1,healthPercent=7,positionX=99}}}
+ee.Volia.Player.CharacterStatePersistence.restoreConnection(newer)
+assert(newer.characters[1].healthPercent==7 and newer.characters[1].positionX==99,'Older queued snapshots cannot override a newer service snapshot')
+print('PASS: unified durable batching, no reconnect healing, immutable knock deadline, in-flight changes, failed delivery, interval restart and one row per session')
+
+local sr,se,sq,sent,savedStop,ackStop,stopRecord=fixture()
+sr.emit('volia:player:character:playing',0,1,'one');sr.advance(60000)
+stopRecord.episode={id='stop',phase='knocked',startedAt=sq.now(),deadline=sq.now()+120000,knockHealth=17,cause={category='vehicle'}}
+sr.emit('volia:injuries:changed',0)
+sr.emit('onResourceStop',0,'volia');ackStop(1)
+local stopped=savedStop()
+assert(stopped.changes['character.vitals:one'].data.injuryState.episode.knockHealth==17,'Late HTTP callbacks after stop must not clear the durable new state')
+local intervals=0;for _,entry in pairs(stopped.changes)do if entry.kind=='character.session'then intervals=intervals+1;assert(entry.data.endedAt)end end
+assert(intervals==1,'Shutdown closes the same session interval instead of creating another')
+local old=sq.now()-10000
+sq.stage('character.position','character.position:legacy','legacy',{x=1,y=2,z=3,heading=0},old)
+assert(sq.peek('character.position:legacy').observedAtUnixMilliseconds==old,'Legacy recovery preserves observation time instead of making an old position appear new')
+print('PASS: shutdown durability, stale callbacks, closed intervals and original legacy observation times')

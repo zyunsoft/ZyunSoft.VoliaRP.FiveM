@@ -7,7 +7,7 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.SavePositions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Synchronization;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 using ZyunSoft.VoliaRP.FiveM.Service.Infrastructure.Database.PostgreSql;
 
@@ -16,7 +16,7 @@ internal static class PositionChecks
     internal static async Task RunAsync(bool database)
     {
         var repository = new PositionRepository();
-        var useCase = new CharacterPositionsSaveUseCase(repository, TimeProvider.System);
+        var useCase = new CharacterPositionsSynchronizeUseCase(repository, TimeProvider.System);
         long observedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var first = new CharacterPositionUpdate(Guid.NewGuid(), new(1, 2, -3, 359), observedAt);
         if ((await useCase.ExecuteAsync([])).Count != 0 || repository.Calls != 0) throw new InvalidOperationException("Empty batches must not write");
@@ -74,6 +74,20 @@ internal static class PositionChecks
             if (late.Count != 0) throw new InvalidOperationException("Late packets must not overwrite newer coordinates");
             var repeated = await persistence.SavePositionsAsync([new(ready.Id, new(999,999,999,90), observedAt + 1)], DateTimeOffset.UtcNow, token);
             if (repeated.Count != 0) throw new InvalidOperationException("Retries must not overwrite an already accepted observation");
+            using var injuryDocument = JsonDocument.Parse("""{"history":[],"sequence":1,"version":3,"episode":{"id":"episode","phase":"knocked","startedAt":1800000000000,"deadline":1800000120000,"knockHealth":37,"cause":{"category":"vehicle"}}}""");
+            var knocked = new CharacterVitalState(1, injuryDocument.RootElement);
+            await persistence.SaveVitalsAsync([new(ready.Id, observedAt, knocked)], token);
+            await persistence.SaveVitalsAsync([new(ready.Id, observedAt - 1, CharacterVitalState.Healthy)], token);
+            await persistence.SaveVitalsAsync([new(ready.Id, observedAt, CharacterVitalState.Healthy)], token);
+            var storedVitals = await connection.QuerySingleAsync<(double Health, bool Knocked, long Observed)>("SELECT health_percent,is_knocked,state_observed_at FROM characters WHERE item_id=@Id", new { ready.Id }, transaction.Transaction);
+            if (storedVitals.Health != 1 || !storedVitals.Knocked || storedVitals.Observed != observedAt) throw new InvalidOperationException("Old/repeated state packets must not heal a knocked character");
+            await connection.ExecuteAsync("CREATE TEMP TABLE character_sessions (LIKE public.character_sessions INCLUDING ALL) ON COMMIT DROP", transaction: transaction.Transaction);
+            var session = new CharacterSessionUpdate(ready.Id, "test-session", "test-server", 42, observedAt, observedAt + 50, null);
+            await persistence.SaveSessionsAsync([session], token);
+            await persistence.SaveSessionsAsync([session with { LastSeenAt = observedAt + 100, EndedAt = observedAt + 100 }], token);
+            await persistence.SaveSessionsAsync([session], token);
+            var sessionState = await connection.QuerySingleAsync<(long Count, long LastSeen, long Ended)>("SELECT count(*),max(last_seen_at),max(ended_at) FROM character_sessions", transaction: transaction.Transaction);
+            if (sessionState.Count != 1 || sessionState.LastSeen != observedAt + 100 || sessionState.Ended != observedAt + 100) throw new InvalidOperationException("Session retries must update one interval without reopening it");
             await persistence.SaveAsync(ready, token);
             double x = await connection.QuerySingleAsync<double>("SELECT position_x FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
             if (x != 11) throw new InvalidOperationException("Appearance saves must not roll back a batch position");
@@ -83,8 +97,11 @@ internal static class PositionChecks
                 throw new InvalidOperationException("Appearance saves must preserve character settings");
             string findSql = (string)characterType.GetField("FindSql", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
             var current = await connection.QuerySingleAsync<CharacterModel>(findSql, new {ready.Id}, transaction.Transaction);
-            if (current.PositionX != 11 || current.FirstName != stale.FirstName)
+            if (current.PositionX != 11 || current.FirstName != stale.FirstName || current.HealthPercent != 1 || !current.IsKnocked)
                 throw new InvalidOperationException("A complete character read must include the latest saved position");
+            var restoredDomain = (Character)typeof(CharacterModel).GetMethod("ToDomain", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(current, null)!;
+            if (!restoredDomain.VitalState.IsKnocked || restoredDomain.VitalState.HealthPercent != 1 || restoredDomain.VitalState.InjuryState!.Value.GetProperty("episode").GetProperty("knockHealth").GetInt32()!=37)
+                throw new InvalidOperationException("Character domain hydration must preserve full knock parameters");
             ready.UpdatePosition(new CharacterPosition(stale.PositionX + 20, stale.PositionY, stale.PositionZ, stale.PositionHeading), DateTimeOffset.UtcNow);
             await persistence.SaveAsync(ready, token);
             x = await connection.QuerySingleAsync<double>("SELECT position_x FROM characters WHERE item_id=@Id", new {ready.Id}, transaction.Transaction);
