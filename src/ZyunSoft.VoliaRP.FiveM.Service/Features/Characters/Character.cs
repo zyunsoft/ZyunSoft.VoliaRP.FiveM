@@ -20,6 +20,7 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters;
 /// </summary>
 public sealed class Character : Inventory
 {
+	public const string CreationPositionSettingName = "creationPosition";
 	public const int OutfitSlot = 1;
 	public const int BackpackSlot = OutfitSlot + 1;
 	public const int LensSlot = BackpackSlot + 1;
@@ -303,7 +304,10 @@ public sealed class Character : Inventory
 			CharacterStatus.Creating,
 			CharacterPosition.Default,
 			CharacterAppearances.DefaultFor(gender),
-			new Dictionary<string, JsonElement>(StringComparer.Ordinal),
+			new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+			{
+				[CreationPositionSettingName] = JsonSerializer.SerializeToElement(CharacterPosition.Default),
+			},
 			now,
 			now);
 		InventoryOperationItemChange outfitChange = character.PlaceItem(OutfitSlot, outfit);

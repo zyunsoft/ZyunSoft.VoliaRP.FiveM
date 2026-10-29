@@ -72,3 +72,15 @@ interaction(nil)
 r.emit('onClientResourceStop', 0, 'volia')
 assert(not focused, 'Stopping the resource releases the cursor')
 io.write('PASS: context menu on-foot gating, native rebind, central controls, focus, vehicle entry, character switch and lifecycle\n')
+
+e.DisableControlAction=function()end
+e.IsDisabledControlPressed=function()return true end
+local first=assert(e.Volia.UI.acquireGameplayControls('test',{51,86}))
+assert(e.Volia.UI.isGameplayControlConsumed(51) and not e.Volia.UI.isGameplayControlConsumed(51,'test'))
+assert(not e.Volia.UI.acquireGameplayControls('other',{51}),'Overlapping control lease must fail')
+first();local second=assert(e.Volia.UI.acquireGameplayControls('test',{51}));first()
+assert(e.Volia.UI.isGameplayControlConsumed(51),'Old release cannot clear a newer lease')
+second();e.Volia.UI.consumeGameplayControl(51,0,true);r.advance(2200)
+assert(e.Volia.UI.isGameplayControlConsumed(51),'Held menu activation remains consumed beyond two seconds')
+e.IsDisabledControlPressed=function()return false end;r.advance(2)
+assert(not e.Volia.UI.isGameplayControlConsumed(51))

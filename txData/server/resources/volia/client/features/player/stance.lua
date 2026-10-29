@@ -3,6 +3,10 @@ local Stance = {}
 Volia.Player.Stance = Stance
 local session
 local gestures = {}
+local forced={}
+local settingForced=false
+local function hasForced()return next(forced)~=nil end
+local function skipForcedEnter()for _,reason in pairs(forced)do if reason.skipEnter then return true end end;return false end
 local stopped, loading = false, false
 local holdMilliseconds = 600
 local sprintControl = 21
@@ -24,11 +28,11 @@ local function controlPressed(control)
 	return yes(IsControlPressed(0, control)) or yes(IsDisabledControlPressed(0, control))
 end
 local function sprintPressed()
-	return Volia.Player.Sprint.canSprint(PlayerPedId()) and controlPressed(sprintControl)
+	return not hasForced() and Volia.Player.Sprint.canSprint(PlayerPedId()) and controlPressed(sprintControl)
 end
-local function available(ped, entering)
-	return not stopped and not loading and Volia.UI.isScreenActive('game') and Volia.Animations.isAvailable(ped)
-		and (not entering or (Volia.UI.isGameplayInputAvailable() and not yes(IsPauseMenuActive())))
+local function available(ped, entering, preparingGroundPose)
+	return not stopped and not loading and Volia.UI.isScreenActive('game') and Volia.Animations.isAvailable(ped, {allowRagdoll=preparingGroundPose==true})
+		and (not entering or ((settingForced or Volia.UI.isGameplayInputAvailable()) and not yes(IsPauseMenuActive())))
 		and (not entering or (yes(IsPedOnFoot(ped)) and not yes(IsPedFalling(ped)) and not yes(IsPedJumping(ped))))
 end
 local function changed()
@@ -49,7 +53,7 @@ function Stance.reset()
 	stopSession()
 end
 local function movementStrength()
-	if not Volia.UI.isGameplayInputAvailable() or yes(IsPauseMenuActive()) then return 0.0 end
+	if not Volia.UI.isGameplayInputAvailable(nil,hasForced()and'crawl'or nil) or yes(IsPauseMenuActive()) then return 0.0 end
 	local amount = math.max(math.abs(GetControlNormal(0, 30)), math.abs(GetControlNormal(0, 31)))
 	for _, control in ipairs({32, 33, 34, 35}) do
 		if controlPressed(control) then return 1.0 end
@@ -64,6 +68,9 @@ local function maintainCrouch(current)
 	current.scope:maintainMovement(0.0, fast and 2.0 or 1.0, 1.0)
 end
 local function play(current, dictionary, name, phase, options)
+	if current.skipEnter then
+		local copy={};for key,value in pairs(options or {})do copy[key]=value end;copy.interruptGetUp=true;options=copy
+	end
 	current.animationDuration = current.scope:play(dictionary, name, phase, options)
 	if not current.animationDuration then Stance.reset(); return false end
 	current.animationUpdatedAt = GetGameTimer()
@@ -76,7 +83,7 @@ local function disable(controls)
 end
 local commonControls = {22, 36, 44}
 local function readStandInput()
-	if Volia.UI.isGameplayInputAvailable() and not Volia.UI.isGameplayControlConsumed(22)
+	if not hasForced() and Volia.UI.isGameplayInputAvailable() and not Volia.UI.isGameplayControlConsumed(22)
 		and yes(IsDisabledControlJustPressed(0, 22)) then
 		-- Consume the same press through release so rising cannot turn into a jump.
 		Volia.UI.consumeGameplayControl(22)
@@ -97,7 +104,7 @@ local function updateProne(current)
 		if not play(current, crawlDictionary, 'onfront_fwd', 1.0, crawlPlayback) then return end
 		current.phase = 'idle'
 	end
-	local input = Volia.UI.isGameplayInputAvailable() and not yes(IsPauseMenuActive())
+	local input = Volia.UI.isGameplayInputAvailable(nil,hasForced()and'crawl'or nil) and not yes(IsPauseMenuActive())
 	local forward = input and GetDisabledControlNormal(0, 31) or 0.0
 	local turn = input and GetDisabledControlNormal(0, 30) or 0.0
 	-- Digital bindings remain available even when GTA's composite axis reports zero.
@@ -126,6 +133,7 @@ end
 
 -- Public API for future animations/features; no competing stance flags or loops.
 function Stance.set(mode)
+	if hasForced() and (mode~='prone' or not settingForced)then return false end
 	if mode ~= 'standing' and mode ~= 'crouched' and mode ~= 'prone' then return false end
 	if mode == 'standing' then gestures = {}; if not session then return true end end
 	local ped = PlayerPedId()
@@ -133,7 +141,7 @@ function Stance.set(mode)
 		Stance.reset()
 		if mode == 'standing' then return true end
 	end
-	if not available(ped, not (session and session.ped == ped)) then
+	if not available(ped, not (session and session.ped == ped),settingForced and skipForcedEnter()) then
 		if mode == 'standing' then Stance.reset(); return true end
 		return false
 	end
@@ -146,7 +154,7 @@ function Stance.set(mode)
 	if session and session.ped == ped and session.mode == mode then return true end
 	local current = session
 	if not current then
-		current = {ped=ped, mode=mode, revision=0}
+		current = {ped=ped, mode=mode, revision=0,skipEnter=settingForced and skipForcedEnter(),preparingGroundPose=settingForced and skipForcedEnter()}
 		current.scope = Volia.Animations.acquire(ped, 'player-stance', function()
 			if session == current then session = nil; gestures = {}; changed() end
 		end)
@@ -161,7 +169,7 @@ function Stance.set(mode)
 	CreateThread(function()
 		local function alive()
 			if session ~= current or current.revision ~= revision then return false end
-			if not available(ped) then Stance.reset(); return false end
+			if not available(ped,false,current.preparingGroundPose) then Stance.reset(); return false end
 			-- Retain the current pose while the target assets stream in.
 			if current.appliedMode then
 				disable(commonControls)
@@ -195,7 +203,7 @@ function Stance.set(mode)
 		if mode == 'crouched' then
 			if not load('set', crouchMovement) or not load('set', crouchStrafe) then return end
 		end
-		if mode == 'prone' and (not load('dict', crawlDictionary) or not load('dict', enterDictionary)) then return end
+		if mode == 'prone' and (not load('dict', crawlDictionary) or (not current.skipEnter and not load('dict', enterDictionary))) then return end
 		if mode ~= 'prone' then
 			-- Preload every stage before replacing the previous held pose.
 			if previousMode == 'prone' and not load('dict', riseDictionary) then return end
@@ -224,11 +232,20 @@ function Stance.set(mode)
 			current.scope:setMovement(crouchMovement, crouchStrafe, crouchBlend, crouchRecoveryBlend)
 		else
 			SetPedStealthMovement(ped, false, 'DEFAULT_ACTION')
+			if current.skipEnter then
+				-- Stream the crawl while physics runs, then take over before native get-up.
+				while yes(IsPedRagdoll(ped)) do if not alive()then return end;Wait(0)end
+				current.preparingGroundPose=false
+				if not alive()then return end
+				if not play(current,crawlDictionary,'onfront_fwd',1.0,crawlPlayback)then return end
+				current.phase='idle'
+			else
 			-- Start after the standing part when descending from a crouch.
 			if not play(current, enterDictionary, 'enter', current.appliedMode == 'crouched' and 0.3 or nil,
 				{duration=current.appliedMode == 'crouched' and 1500 or 3000, blendIn=4.0, blendOut=8.0}) then return end
 			current.scope:clearMovement()
 			current.phase = 'entering'
+			end
 		end
 		current.transitioning = false
 		current.appliedMode = mode
@@ -304,3 +321,31 @@ AddEventHandler('onClientResourceStop', function(resource)
 	stopped = true
 	Stance.reset()
 end)
+
+-- A forced reason survives physical interruptions; only its owner can release it.
+local forcedLoop=false
+function Stance.force(owner,options)
+ assert(type(owner)=='string')
+ local token={};forced[token]={owner=owner,skipEnter=type(options)=='table'and options.skipEnter==true}
+ Stance.reset()
+ if not forcedLoop then
+  forcedLoop=true
+  CreateThread(function()
+   while hasForced()and not stopped do
+    if not session then
+     settingForced=true
+     local ok,failure=pcall(Stance.set,'prone')
+     settingForced=false
+     if not ok then Volia.Logger.error('Forced stance failed: '..tostring(failure))end
+    end
+    Wait(100)
+   end
+   forcedLoop=false
+  end)
+ end
+ return function()
+  if not forced[token]then return end
+  forced[token]=nil
+  if not hasForced()then Stance.reset()end
+ end
+end

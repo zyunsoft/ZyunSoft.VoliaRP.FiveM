@@ -150,6 +150,7 @@ env.Volia.UI = {
 	},
 }
 dofile('tools/tests/ui-contracts.lua')(env)
+assert(loadfile(root .. 'shared/core/clock.lua', 't', env))()
 assert(loadfile(root .. 'server/features/admin/photo-studio.lua', 't', env))()
 assert(commands.photostudio and commands.photostudio.restricted == true, 'The command must require server ACE authorization')
 commands.photostudio.handler(2)

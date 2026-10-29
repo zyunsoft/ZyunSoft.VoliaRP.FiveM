@@ -360,3 +360,63 @@ test('a delayed settings confirmation cannot overwrite a newer broadcast', async
 	assert.equal(settings.hudPanelBackgroundEnabled, false);
 	assert.deepEqual(settings.pending, []);
 });
+
+test('compact session changes slot count, crosses pages without wrapping and restores parent selection', async () => {
+	const f = fixture();
+	for (let i = 0; i < 17; i++)
+		f.registry.register({
+			kind: 'action',
+			id: `slot.${i}`,
+			menuId: 'personal',
+			parentId: 'documents',
+			label: `Seat ${i}`,
+			order: i,
+			run: () => {},
+		});
+	const s = f.session;
+	s.pageSize = 3;
+	s.wrap = false;
+	s.select('item:documents');
+	await s.activate();
+	s.select('item:slot.2');
+	s.move(1);
+	assert.equal(s.selected?.id, 'slot.3');
+	assert.equal(s.pageNumber, 2);
+	assert.equal(s.visibleRows.length, 3);
+	s.select('item:slot.16');
+	s.move(1);
+	assert.equal(s.selected?.id, 'slot.16');
+	s.select('item:identity');
+	s.move(-1);
+	assert.equal(s.selected?.id, 'identity');
+	s.pageSize = 5;
+	s.refresh();
+	s.select('item:identity');
+	await s.activate();
+	assert(s.back());
+	assert.equal(s.selected?.id, 'identity');
+});
+
+test('feature-owned menu titles follow live context and preserve nested category titles', async () => {
+	const f = fixture();
+	f.registry.registerMenu({
+		id: 'typed-vehicle',
+		label: 'Транспорт',
+		title: ({ data }) => {
+			if (data.invalid) throw new Error('stale context');
+			return String(data.vehicleLabel ?? 'Транспорт');
+		},
+	});
+	f.registry.register({ kind: 'category', id: 'typed-seats', menuId: 'typed-vehicle', label: 'Пересісти' });
+	f.session.open('typed-vehicle', { vehicleLabel: 'Гелікоптер' });
+	assert.equal(f.session.title, 'Гелікоптер');
+	await f.session.activate('item:typed-seats');
+	assert.equal(f.session.title, 'Пересісти');
+	assert.deepEqual(f.session.breadcrumbs, ['Гелікоптер', 'Пересісти']);
+	f.session.back();
+	assert.equal(f.session.title, 'Гелікоптер');
+	f.session.context!.data = { vehicleLabel: 'Човен' };
+	assert.equal(f.session.title, 'Човен');
+	f.session.context!.data = { invalid: true };
+	assert.equal(f.session.title, 'Транспорт');
+});

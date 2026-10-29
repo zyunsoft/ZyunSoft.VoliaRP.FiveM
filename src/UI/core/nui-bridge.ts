@@ -97,7 +97,12 @@ export class NuiBridge {
 		if (message.type === 'ui:operation-result') {
 			const payload = message.payload as { id?: string; name?: string; result?: NuiResponse } | undefined;
 			const operation = payload?.name ? this.operations.get(payload.name) : undefined;
-			if (operation && !operation.result && payload?.id === operation.id && typeof payload.result?.ok === 'boolean') {
+			if (
+				operation &&
+				(!operation.result || operation.result.pending === true) &&
+				payload?.id === operation.id &&
+				typeof payload.result?.ok === 'boolean'
+			) {
 				operation.result = { ...payload.result, operationId: operation.id };
 				for (const listener of this.resultListeners) listener(payload.name!, operation.result);
 				operation.wakeWait?.();
@@ -139,7 +144,7 @@ export class NuiBridge {
 		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
 		const fingerprint = JSON.stringify(payload);
 		let operation = this.operations.get(endpoint);
-		if (operation && operation.fingerprint !== fingerprint && !operation.result) {
+		if (operation && operation.fingerprint !== fingerprint && (!operation.result || operation.result.pending === true)) {
 			return { ok: false, pending: true, error: 'Попередня дія ще виконується. Повторіть її, щоб отримати результат.' } as T & NuiResponse;
 		}
 		if (!operation || operation.fingerprint !== fingerprint) {

@@ -20,6 +20,8 @@ local function createRuntime()
 	}
 	runtime.env.GlobalState = {}
 	runtime.env.GlobalState['volia:worldAirAlert'] = { stale = true }
+	runtime.load('shared/core/cooldowns.lua')
+	runtime.load('server/core/cooldowns.lua')
 	runtime.load('server/core/service/init.lua')
 	runtime.load('server/core/service/config.lua')
 	runtime.load('server/core/service/errors.lua')
@@ -360,3 +362,16 @@ test('Приватний TOTP зберігається лише після пі�
 end)
 
 print(('Успішно: %s перевірок'):format(count))
+
+local runtime=createRuntime()
+local airAlert=runtime.env.Volia.World.AirAlert
+assert(airAlert.publish(locations()))
+local before=#runtime.sent
+for _=1,20 do runtime.emit(airAlert.LocationListRequestEvent,42) end
+assert(#runtime.sent==before+1,'Location list flood is bounded by shared cooldown')
+runtime.advance(1000);runtime.emit(airAlert.LocationListRequestEvent,42)
+assert(#runtime.sent==before+2,'Location list becomes available after cooldown')
+assert(airAlert.publish({{name='Одеса',alertType='red'}}))
+assert(runtime.sent[#runtime.sent].args[1].locations[1]=='Одеса','Changed location set invalidates cached list')
+local sent=#runtime.sent;runtime.emit(airAlert.LocationListRequestEvent,99)
+assert(#runtime.sent==sent,'Unknown connection cannot request the list')

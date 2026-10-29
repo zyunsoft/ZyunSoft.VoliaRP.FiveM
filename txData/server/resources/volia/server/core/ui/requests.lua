@@ -4,11 +4,19 @@ local UI = Volia.UI
 local policy = UI.Contracts.transport
 local Requests = {}
 UI.Requests = Requests
-local handlers, sessions = {}, {}
+local handlers, sessions, lifecycles = {}, {}, {}
 
-function Requests.register(name, handler)
+-- timeoutMs bounds the wait, not the side effect. By default, unknown outcomes
+-- remain serialized. cancel(context) may return true only after the feature has
+-- invalidated its workers and can guarantee that no later mutation will run.
+-- Async workers may use metadata.isActive() as their cancellation fence.
+function Requests.register(name, handler, options)
 	assert(UI.Contracts.operations[name] and UI.Contracts.operations[name].target ~= 'client' and not handlers[name], 'Невідома або повторна операція UI: ' .. name)
+	options=options or {}
+	assert(type(options)=='table' and (options.timeoutMs==nil or (type(options.timeoutMs)=='number' and options.timeoutMs>=1 and options.timeoutMs<=2147483647 and options.timeoutMs%1==0)), 'Invalid UI operation timeout')
+	assert(options.cancel==nil or type(options.cancel)=='function','Invalid UI cancellation policy')
 	handlers[name] = handler
+	lifecycles[name]=options
 end
 
 RegisterNetEvent(policy.requestEvent, function(packet)
@@ -28,13 +36,11 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 	local now = GetGameTimer()
 	local session = sessions[player]
 	if not session or session.userId ~= connection.userId then
-		session = {userId=connection.userId, operations={}, groups={}, tokens=20, updatedAt=now}
+		session = {userId=connection.userId, operations={}, groups={}}
 		sessions[player] = session
+		Volia.Cooldowns.clearRate('ui:requests',player)
 	end
-	session.tokens = math.min(20, session.tokens + math.max(0, now-session.updatedAt)*0.01)
-	session.updatedAt = now
-	if session.tokens < 1 then return reply({pending=true}) end
-	session.tokens = session.tokens-1
+	if not Volia.Cooldowns.take('ui:requests',20,10,player) then return reply({pending=true}) end
 	local hashOk, fingerprint=pcall(function() return exports[GetCurrentResourceName()]:fingerprintUiRequest(encoded) end)
 	if not hashOk then return reply({ok=false,error='Некоректна структура запиту.'}) end
 	local existing = session.operations[packet.id]
@@ -42,7 +48,7 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 		if existing.name ~= packet.name or existing.fingerprint ~= fingerprint then
 			return reply({ok=false, error='Ідентифікатор дії вже використано для іншого запиту.'})
 		end
-		return reply(existing.result or {pending=true})
+		return reply(existing.result or existing.progress or {pending=true})
 	end
 	local epoch = os.time()*1000
 	if type(packet.createdAt) ~= 'number' or packet.createdAt ~= packet.createdAt or math.abs(epoch-packet.createdAt) > policy.retentionMs then
@@ -50,7 +56,7 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 	end
 	local count, pending = 0, 0
 	for id, operation in pairs(session.operations) do
-		if operation.finishedAt and now-operation.finishedAt > policy.retentionMs then
+		if operation.finishedAt and Volia.Clock.elapsed(operation.finishedAt,now) > policy.retentionMs then
 			session.operations[id] = nil
 		else
 			count=count+1
@@ -63,22 +69,47 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 	if definition.group and session.groups[definition.group] then
 		return reply({ok=false, error='Попередня дія ще виконується. Дочекайтеся її завершення.'})
 	end
-	local operation = {name=packet.name, fingerprint=fingerprint}
+	if Volia.Player and Volia.Player.Actions and not Volia.Player.Actions.allows('operation:'..packet.name,{player=player}) then return reply({ok=false,error='Ця дія зараз недоступна.'}) end
+	local operation = {name=packet.name, fingerprint=fingerprint,startedAt=now}
 	session.operations[packet.id] = operation
 	if definition.group then session.groups[definition.group] = operation end
 	local function done(result)
 		if operation.result then return end
 		assert(type(result)=='table' and type(result.ok)=='boolean', 'Операція UI має повертати фактичний результат')
 		operation.result, operation.finishedAt = result, GetGameTimer()
+		operation.progress=nil
+		if operation.timeout then ClearTimeout(operation.timeout);operation.timeout=nil end
 		if definition.group and session.groups[definition.group] == operation then session.groups[definition.group] = nil end
 		if sessions[player] == session then reply(result) end
 	end
-	local ok, failure = xpcall(function() handlers[packet.name](player, packet.data, done, {id=packet.id}) end, debug.traceback)
+	local lifecycle=lifecycles[packet.name]
+	local context={id=packet.id,player=player,data=packet.data}
+	function context.isActive() return not operation.result and sessions[player]==session and Volia.ServiceClient.Server.PlayerConnection.get(player)==connection end
+	operation.timeout=SetTimeout(lifecycle.timeoutMs or policy.operationWaitMs,function()
+		operation.timeout=nil
+		if not context.isActive() then return end
+		-- Only the owning feature can prove that cancellation prevents all later effects.
+		if lifecycle.cancel then
+			local ok,cancelled=pcall(lifecycle.cancel,context)
+			if operation.result then return end
+			if ok and cancelled==true then return done({ok=false,cancelled=true,error='Час виконання дії вичерпано.'}) end
+			if not ok then Volia.Logger.error(('Помилка скасування дії %s: %s'):format(packet.name,tostring(cancelled))) end
+		end
+		-- Uncertain writes keep their ID and serialization lock until the actual outcome.
+		operation.progress={ok=false,pending=true,unknown=true,error='Результат дії ще не підтверджено. Повторна перевірка стосується тієї самої дії.'}
+		Volia.Logger.warn(('Очікується фактичний результат UI-дії %s.'):format(packet.name))
+		reply(operation.progress)
+	end)
+	local ok, failure = xpcall(function() handlers[packet.name](player, packet.data, done, context) end, debug.traceback)
 	if not ok then
 		Volia.Logger.error(('Помилка серверної дії %s: %s'):format(packet.name, tostring(failure)))
 		done({ok=false, error='Не вдалося виконати дію.'})
 	end
-	if not operation.result then reply({pending=true}) end
+	if not operation.result then reply(operation.progress or {pending=true}) end
 end)
 
-AddEventHandler('playerDropped', function() sessions[source] = nil end)
+AddEventHandler('playerDropped', function()
+	local session=sessions[source]
+	for _,operation in pairs(session and session.operations or {}) do if operation.timeout then ClearTimeout(operation.timeout) end end
+	sessions[source] = nil
+end)

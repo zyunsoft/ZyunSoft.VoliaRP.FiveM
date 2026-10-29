@@ -204,7 +204,7 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 	end
 	local now = GetGameTimer()
 	local minimumCaptureInterval = type(data) == 'table' and data.batchScenarioId ~= nil and 250 or 1500
-	if session.capture ~= nil or (session.lastCaptureAt ~= nil and now - session.lastCaptureAt < minimumCaptureInterval) then
+	if session.capture ~= nil or (session.lastCaptureAt ~= nil and Volia.Clock.elapsed(session.lastCaptureAt,now) < minimumCaptureInterval) then
 		result(playerSource, requestId, { ok = false, error = 'Зачекайте перед наступним кадром.' })
 		return
 	end

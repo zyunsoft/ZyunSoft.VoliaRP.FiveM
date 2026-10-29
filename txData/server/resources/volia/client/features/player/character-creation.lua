@@ -155,9 +155,10 @@ Volia.UI.callback('character-creation-catalogs', function(data, callback)
 			return
 		end
 		local expectedModel = GetHashKey(modelName)
-		local deadline = GetGameTimer() + 10000
+		local deadlineStartedAt = GetGameTimer()
+		local deadlineDuration = 10000
 		local ped = PlayerPedId()
-		while active and (ped == 0 or not DoesEntityExist(ped) or GetEntityModel(ped) ~= expectedModel) and GetGameTimer() < deadline do
+		while active and (ped == 0 or not DoesEntityExist(ped) or GetEntityModel(ped) ~= expectedModel) and Volia.Clock.elapsed(deadlineStartedAt) < deadlineDuration do
 			Wait(50)
 			ped = PlayerPedId()
 		end

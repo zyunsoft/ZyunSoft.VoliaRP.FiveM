@@ -43,7 +43,10 @@ function Seatbelt.state(ped, vehicle)
 		currentPed, currentVehicle = ped, vehicle
 		currentNetworkId, currentModel = networkId, model
 		if unsupported[GetVehicleClass(vehicle)] then fastened = nil else fastened = false end
-		if fastened ~= nil then flyBaseline = yes(GetPedConfigFlag(ped, flyThroughWindscreen, true)) end
+		if fastened ~= nil then
+            flyBaseline = yes(GetPedConfigFlag(ped, flyThroughWindscreen, true))
+            if Vehicle.Impact then Vehicle.Impact.prepareOccupant(ped)end
+        end
 	end
 	if fastened ~= nil then
 		local expected = not fastened
@@ -88,6 +91,7 @@ AddEventHandler('volia:vehicle:seatbelt:toggle', function()
 		end
 		if result.cooldown then Volia.Cooldowns.notifyBlocked(); return end
 		fastened = result.fastened
+        if not fastened and Vehicle.Impact then Vehicle.Impact.prepareOccupant(ped)end
 		Seatbelt.state(ped, vehicle)
 	end)
 end)

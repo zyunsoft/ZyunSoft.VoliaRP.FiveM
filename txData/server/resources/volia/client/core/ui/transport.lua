@@ -52,7 +52,7 @@ end
 local function trim(entries)
 	local count = 0
 	for id, entry in pairs(entries) do
-		if entry.finishedAt and GetGameTimer() - entry.finishedAt > policy.retentionMs then
+		if entry.finishedAt and Volia.Clock.elapsed(entry.finishedAt) > policy.retentionMs then
 			entries[id] = nil
 		else
 			count = count + 1
@@ -103,6 +103,15 @@ RegisterNetEvent(policy.resultEvent, function(id, result)
 	if not request or request.result or type(result) ~= 'table' or type(result.ok) ~= 'boolean' then
 		return
 	end
+	if result.pending==true then
+		if not request.progress then
+			request.progress=result
+			local operation=operations[id]
+			if operation then operation.progress=result;publishResult(id,operation.name,result) end
+		end
+		return
+	end
+	request.progress=nil
 	request.result, request.finishedAt = result, GetGameTimer()
 	request.data = nil
 	if request.timer then
@@ -166,7 +175,7 @@ function UI.callback(name, handler)
 				if operation.name ~= name or not equal(operation.data, data) then
 					return callback({ ok = false, error = 'Некоректна повторна дія.' })
 				end
-				return callback(operation.result or { pending = true })
+				return callback(operation.result or operation.progress or { pending = true })
 			end
 			if page and (not UI.isScreenContextCurrent or not UI.isScreenContextCurrent(page)) then
 				return callback({ ok = false, cancelled = true })
@@ -211,6 +220,7 @@ function UI.callback(name, handler)
 			end)
 		end
 		local ok, failure = xpcall(function()
+			if Volia.Player and Volia.Player.Actions and not Volia.Player.Actions.allows('operation:'..name) then done({ok=false,error='Ця дія зараз недоступна.'});return end
 			handler(data, done, metadata)
 		end, debug.traceback)
 		if not ok then

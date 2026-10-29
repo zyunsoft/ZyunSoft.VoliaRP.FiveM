@@ -8,36 +8,41 @@ Scope.__index = Scope
 local function yes(value) return value == true or value == 1 end
 
 -- Common physical interruptions. NUI focus/input are feature policy, not a physical reset.
-function Animations.isAvailable(ped)
+function Animations.isAvailable(ped, options)
 	return ped == PlayerPedId() and yes(DoesEntityExist(ped)) and yes(IsPedHuman(ped))
-		and not yes(IsEntityDead(ped)) and not yes(IsPedRagdoll(ped))
+		and not yes(IsEntityDead(ped)) and (type(options)=='table'and options.allowRagdoll == true or not yes(IsPedRagdoll(ped)))
 		and not yes(IsPedClimbing(ped)) and not yes(IsEntityInWater(ped))
 		and not yes(IsPedInMeleeCombat(ped)) and not yes(IsPedInAnyVehicle(ped, true))
 		and not yes(IsPedGettingIntoAVehicle(ped)) and not yes(IsPlayerSwitchInProgress())
 end
 function Scope:isActive() return owners[self.ped] == self end
+local function cleanup(scope, callback, ...)
+	local ok, failure=pcall(callback,...)
+	if not ok then Volia.Logger.error(('Animation owner %s cleanup failed: %s'):format(scope.owner,tostring(failure))) end
+	return ok
+end
 function Scope:release()
-	if not self:isActive() then return end
-	if yes(DoesEntityExist(self.ped)) then
-		self:stopAnimation()
-		self:clearMovement()
+	if not self:isActive() or self.releasing then return end
+	self.releasing=true
+	local ok,exists=pcall(DoesEntityExist,self.ped)
+	if ok and yes(exists) then
+		cleanup(self,self.stopAnimation,self)
+		cleanup(self,self.clearMovement,self)
 		if self.ambientBlocked then
-			SetPedCanPlayAmbientAnims(self.ped, true)
-			SetPedCanPlayAmbientBaseAnims(self.ped, true)
+			cleanup(self,SetPedCanPlayAmbientAnims,self.ped,true)
+			cleanup(self,SetPedCanPlayAmbientBaseAnims,self.ped,true)
 		end
 	end
 	owners[self.ped] = nil
 	for key, asset in pairs(self.assets) do
+		self.assets[key]=nil
 		asset.references = asset.references - 1
 		if asset.references == 0 then
-			if asset.kind == 'set' then RemoveAnimSet(asset.name) else RemoveAnimDict(asset.name) end
 			assets[key] = nil
+			cleanup(self,asset.kind=='set' and RemoveAnimSet or RemoveAnimDict,asset.name)
 		end
 	end
-	if self.onStop then
-		local ok, err = pcall(self.onStop)
-		if not ok then Volia.Logger.error(('Animation owner %s cleanup failed: %s'):format(self.owner, tostring(err))) end
-	end
+	if self.onStop then cleanup(self,self.onStop) end
 end
 function Animations.acquire(ped, owner, onStop)
 	assert(type(owner) == 'string' and owner ~= '', 'Animation owner is required')
@@ -118,17 +123,17 @@ function Scope:maintainMovement(minimum, maximum, rate)
 end
 function Scope:clearMovement()
 	if not self:isActive() or not self.movement then return end
-	ResetPedMovementClipset(self.ped, 0.25)
-	ResetPedStrafeClipset(self.ped)
-	SetPedMinMoveBlendRatio(self.ped, 0.0)
-	SetPedMaxMoveBlendRatio(self.ped, 3.0)
-	SetPedMoveRateOverride(self.ped, 1.0)
+	cleanup(self,ResetPedMovementClipset,self.ped,0.25)
+	cleanup(self,ResetPedStrafeClipset,self.ped)
+	cleanup(self,SetPedMinMoveBlendRatio,self.ped,0.0)
+	cleanup(self,SetPedMaxMoveBlendRatio,self.ped,3.0)
+	cleanup(self,SetPedMoveRateOverride,self.ped,1.0)
 	self.movement, self.strafe = nil, nil
 end
 function Scope:stopAnimation(exitSpeed)
 	if not self:isActive() or not self.animation then return end
-	self:setPlaybackRate(1.0)
-	StopAnimTask(self.ped, self.animation.dictionary, self.animation.name, exitSpeed or 3.0)
+	cleanup(self,SetEntityAnimSpeed,self.ped,self.animation.dictionary,self.animation.name,1.0)
+	cleanup(self,StopAnimTask,self.ped,self.animation.dictionary,self.animation.name,exitSpeed or 3.0)
 	self.animation = nil
 end
 function Scope:getAnimationProgress()
@@ -155,6 +160,9 @@ end
 function Scope:play(dictionary, name, phase, options)
 	if not self:isActive() or not self.assets['dict:' .. dictionary] or not yes(HasAnimDictLoaded(dictionary)) then return nil end
 	options = options or {}
+	if options.interruptGetUp and type(IsPedGettingUp)=='function'and yes(IsPedGettingUp(self.ped))and not yes(IsPedRagdoll(self.ped))then
+		ClearPedTasksImmediately(self.ped)
+	end
 	local duration = math.max(100, GetAnimDuration(dictionary, name) * 1000 * (1.0 - (phase or 0.0)))
 	if options.duration then duration = math.min(duration, options.duration) end
 	local taskDuration = options.duration and duration or -1

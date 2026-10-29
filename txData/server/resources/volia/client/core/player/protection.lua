@@ -26,7 +26,19 @@ function Protection.refresh()
 		end
 	else restoreRagdoll() end
 end
+-- Query protection owned by other systems without releasing their leases.
+function Protection.isActive(excludedOwners)
+ if next(leases)==nil then return boolean(GetPlayerInvincible(PlayerId()))end
+ if baseline==true then return true end
+ for _,lease in pairs(leases)do
+  if not excludedOwners or not excludedOwners[lease.owner]then return true end
+ end
+ return false
+end
 function Protection.setCanRagdoll(ped, enabled)
+    -- A model change can replace the ped before the next protection refresh.
+    -- Resolve the active lease against the current ped before applying requests.
+    if ped==PlayerPedId()and suppressesRagdoll()then Protection.refresh()end
 	if ped == ragdollPed then
 		ragdollBaseline = enabled
 		SetPedCanRagdoll(ped, false)

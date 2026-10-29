@@ -29,6 +29,7 @@ SetEntityCoordsNoOffset=function(_,x,y,z)
   assert(x==origin.x and y==origin.y, 'Water correction must preserve XY')
   placement={kind='water',z=z}
 end
+dofile('txData/server/resources/volia/shared/core/clock.lua')
 assert(loadfile('txData/server/resources/volia/client/features/player/spawn-surface.lua'))()
 local function place() return Volia.Player.SpawnSurface.place(7,function() return true end) end
 reset(900,20,nil,false);ground=true

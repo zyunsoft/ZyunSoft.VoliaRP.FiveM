@@ -1,0 +1,83 @@
+{% from 'components/modal-close.njk' import modalClose %}
+<div
+	class='ui-game-menu ui-injury-recovery-page h-full min-h-0 w-full overflow-y-auto p-6 max-[640px]:p-4'
+	role='dialog'
+	aria-modal='true'
+	aria-labelledby='injury-recovery-title'
+>
+	<div class='ui-injury-recovery-content'>
+		<header class='flex items-start justify-between gap-6'>
+			<div>
+				<span class='ui-injury-recovery-icon'>
+					<iconify-icon icon='lucide:heart-off' aria-hidden='true'></iconify-icon>
+				</span>
+				<h1 id='injury-recovery-title' class='ui-hud-primary mt-5 mb-3'>Втрата свідомості</h1>
+				<p class='ui-hud-secondary text-slate-300' x-text='$store.injuryRecovery.description'></p>
+			</div>
+			{{ modalClose('$store.injuryRecovery.close()', 'Закрити підсумок відродження') }}
+		</header>
+		<section class='ui-injury-recovery-details' aria-label='Причина втрати свідомості'>
+			<small>Причина втрати свідомості</small>
+			<h2 x-text='$store.injuryRecovery.outcomeLabel'></h2>
+			<p
+				x-show="$store.injuryRecovery.notice?.reason==='damage' && $store.injuryRecovery.notice?.cause?.attacker"
+				x-text="($store.injuryRecovery.notice?.cause?.attacker?.label??'')+' #'+($store.injuryRecovery.notice?.cause?.attacker?.publicId??'')"
+			></p>
+			<div class='ui-injury-recovery-origin'>
+				<div x-show="$store.injuryRecovery.notice?.reason!=='damage'">
+					<small>Останнє ушкодження</small>
+					<p x-text='$store.injuryRecovery.notice?.cause?.label'></p>
+					<small
+						x-show='$store.injuryRecovery.notice?.cause?.attacker'
+						x-text="($store.injuryRecovery.notice?.cause?.attacker?.label??'')+' #'+($store.injuryRecovery.notice?.cause?.attacker?.publicId??'')"
+					></small>
+				</div>
+				<div>
+					<small>Початкова причина тяжких ушкоджень</small>
+					<p x-text='$store.injuryRecovery.notice?.initialCause?.label'></p>
+				</div>
+			</div>
+		</section>
+		<h2 class='ui-injury-recovery-history-title text-xl font-bold'>Історія ушкоджень</h2>
+		<div
+			class='ui-injury-recovery-scroll ui-scrollbar'
+			x-on:scroll='if($el.scrollTop+$el.clientHeight>=$el.scrollHeight-240)$store.injuryRecovery.loadMore()'
+		>
+
+			<section class='ui-injury-recovery-history' aria-label='Історія ушкоджень'>
+				<template x-for='item in $store.injuryRecovery.history' :key='item.id'>
+					<article class='ui-injury-history-entry' :data-terminal='item.terminal ? "true" : "false"'>
+						<time class='ui-injury-history-time' x-text="new Date(item.at??0).toLocaleTimeString('uk-UA')"></time>
+						<div class='ui-injury-history-detail'>
+							<strong x-text='item.label'></strong>
+							<span class='ui-injury-terminal' x-show='item.terminal'>Призвело до втрати свідомості</span>
+							<small x-show='item.attacker' x-text="(item.attacker?.label??'')+' #'+(item.attacker?.publicId??'')"></small>
+							<small x-show='item.armourDelta>0' x-text="'Броня −'+item.armourDelta"></small>
+						</div>
+						<span class='ui-injury-damage-value' x-show='item.healthDelta>0' x-text="'−'+item.healthDelta+' HP'"></span>
+					</article>
+				</template>
+				<p x-show='$store.injuryRecovery.historyLoading'>Завантаження історії…</p>
+				<button
+					class='text-volia cursor-pointer mt-4'
+					x-show='$store.injuryRecovery.historyError'
+					x-on:click='$store.injuryRecovery.retryHistory()'
+				>Повторити завантаження</button>
+				<button
+					class='text-volia cursor-pointer mt-4'
+					x-show='!$store.injuryRecovery.historyError && !$store.injuryRecovery.historyLoading && $store.injuryRecovery.historyOffset<($store.injuryRecovery.notice?.total??0)'
+					x-on:click='$store.injuryRecovery.loadMore()'
+				>Показати ще</button>
+			</section>
+		</div>
+		<footer class='flex items-center justify-between gap-5'>
+			<span class='text-slate-300' x-text="$store.injuryRecovery.recovering?'Відродження…':'Персонаж відродився'"></span>
+			<button
+				class='cursor-pointer rounded-xl border border-volia/30 bg-volia/15 px-6 py-3 font-bold text-volia disabled:opacity-50'
+				type='button'
+				:disabled='$store.injuryRecovery.busy || $store.injuryRecovery.recovering'
+				x-on:click='$store.injuryRecovery.close()'
+			>Продовжити</button>
+		</footer>
+	</div>
+</div>

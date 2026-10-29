@@ -2,13 +2,25 @@ Volia.ContextMenus = {}
 local Menus = Volia.ContextMenus
 local definitions = {}
 local activeMenuId
+local stripMenuId, releaseControls, stripSessionKey
 local function yes(value) return value == true or value == 1 end
+local closeStrip, startStripInput
+-- GTA routes the same mouse buttons through different actions for drivers, passengers and pilots.
+local mouseSelect={237,24,69,92,106,122,135,257,329}
+local mouseBack={238,25,68,70,91,114,330,331}
+local stripControls={241,242,14,15,16,17,81,82,96,97,99,115,261,262,200,322}
+for _,controls in ipairs({mouseSelect,mouseBack}) do for _,control in ipairs(controls) do stripControls[#stripControls+1]=control end end
+local function justPressed(controls)
+ for _,control in ipairs(controls) do if yes(IsDisabledControlJustPressed(0,control)) then return true end end
+ return false
+end
 local activationBinding
 for _, binding in ipairs(Volia.UI.Contracts.keyBindings) do
 	if binding.event == 'volia:context-menu:target:toggle' then activationBinding = binding; break end
 end
 
 local function controlKey(control, fallback)
+	if control and Volia.UI.controlKey then return Volia.UI.controlKey(control,fallback) end
 	if control and type(GetControlInstructionalButton) == 'function' then
 		local label = GetControlInstructionalButton(0, control, true)
 		return type(label) == 'string' and label:match('^t_(.+)$') or fallback
@@ -66,10 +78,19 @@ function Menus.register(id, definition)
 		and type(definition.getTargetEntity) == 'function'), 'Invalid context menu distance rule')
 	assert(definition.distanceMode == nil or definition.distanceMode == 'entity' or definition.distanceMode == 'bounds', 'Invalid context menu distance mode')
 	definitions[id] = definition
-	return function() if definitions[id] == definition then definitions[id] = nil end end
+	return function()
+		if definitions[id] ~= definition then return end
+		if stripMenuId == id then closeStrip() end
+		definitions[id] = nil
+	end
 end
 local function allowed(id)
+	if Volia.Player.Actions and not Volia.Player.Actions.allows('context-menu') then return false end
 	local definition = definitions[id]
+	if stripMenuId == id and type(definition and definition.sessionKey)=='function' then
+		local ok,key=pcall(definition.sessionKey)
+		if not ok or key~=stripSessionKey then return false end
+	end
 	if not definition or not Volia.UI.isScreenActive('game') then return false end
 	local paused = IsPauseMenuActive()
 	if paused == true or paused == 1 then return false end
@@ -86,17 +107,40 @@ local function state(id)
 	local context = {}
 	if available and type(definition.context) == 'function' then
 		local ok, value = pcall(definition.context)
-		if ok and type(value) == 'table' then context = value else available = false end
+		if ok and type(value) == 'table' then context = value else
+			available = false
+			Volia.Logger.error(('Не вдалося отримати контекст меню %s: %s'):format(id,tostring(value)))
+		end
 	end
-	return { menuId = id, allowed = available, toggleKey = key, activateKey = activateKey, context = context,
+	return { menuId = id, presentation = definition and definition.presentation, allowed = available, toggleKey = key, activateKey = definition and definition.presentation=='strip' and 'ЛКМ' or activateKey, context = context,
+		backKey = definition and definition.presentation=='strip' and 'ПКМ' or 'S',
+		favoriteKey = definition and definition.presentation=='strip' and Volia.UI.bindingKey('volia_context_favorite') or 'F4',
 		validateBeforeAction = definition and (definition.validateBeforeAction == true or definition.maxDistance ~= nil) or false }
 end
 function Menus.toggle(id)
-	if definitions[id] == nil then return end
+	if definitions[id] == nil then Volia.Logger.error('Контекстне меню не зареєстроване: '..tostring(id));return end
 	local snapshot = state(id)
+	if definitions[id].presentation == 'strip' then
+		if stripMenuId == id then closeStrip(); return end
+		if not snapshot.allowed then return end
+		local key
+		if type(definitions[id].sessionKey)=='function' then
+			local ok,value=pcall(definitions[id].sessionKey)
+			if not ok then Volia.Logger.error('Не вдалося визначити сесію меню: '..tostring(value));return end
+			key=value
+		end
+		closeStrip()
+		releaseControls = Volia.UI.acquireGameplayControls('context-menu', stripControls)
+		if not releaseControls then return end
+		stripMenuId, activeMenuId = id, id
+		stripSessionKey = key
+		startStripInput()
+		snapshot.open = true
+	end
 	if snapshot.allowed then Volia.UI.send({ type = 'ui:context-menu', payload = snapshot }) end
 end
 AddEventHandler('volia:ui:interaction-state', function(data)
+	if stripMenuId then return end
 	activeMenuId = data.overlayId == 'context-menu' and type(data.contextMenuId) == 'string' and data.contextMenuId or nil
 end)
 function Menus.canAct(id)
@@ -116,3 +160,51 @@ end)
 Volia.UI.registerOverlayGuard('context-menu', function()
 	return activeMenuId ~= nil and allowed(activeMenuId)
 end)
+
+closeStrip = function()
+	if not stripMenuId then return end
+	local id=stripMenuId
+	stripMenuId,activeMenuId,stripSessionKey=nil,nil,nil
+	if releaseControls then releaseControls();releaseControls=nil end
+	Volia.UI.consumeGameplayControls(mouseSelect,0,true)
+	Volia.UI.consumeGameplayControls(mouseBack,0,true)
+	Volia.UI.send({type='ui:context-menu',payload={menuId=id,presentation='strip',allowed=false}})
+end
+function Menus.refresh(id)
+	if stripMenuId~=id then return end
+	local snapshot=state(id);snapshot.open=true
+	if not snapshot.allowed then closeStrip() else Volia.UI.send({type='ui:context-menu',payload=snapshot}) end
+end
+Volia.UI.callback('context-menu-state',function(_,done)
+	local snapshot=stripMenuId and state(stripMenuId) or nil
+	if snapshot then snapshot.open=true end
+	done({ok=true,menu=snapshot})
+end)
+startStripInput = function()
+ local lease=releaseControls
+ CreateThread(function()
+	local lastCheck=0
+	while stripMenuId and releaseControls==lease do
+		if stripMenuId then
+			if not Volia.UI.isGameplayInputAvailable() or (GetGameTimer()-lastCheck)%4294967296>=200 then
+				lastCheck=GetGameTimer()
+				if not Volia.UI.isGameplayInputAvailable() or not allowed(stripMenuId) then closeStrip() end
+			end
+			if stripMenuId then
+				local action
+				if yes(IsDisabledControlJustPressed(0,200)) or yes(IsDisabledControlJustPressed(0,322)) then
+					Volia.UI.consumePausePress();closeStrip()
+				elseif justPressed(mouseSelect) then action='activate'
+				elseif justPressed(mouseBack) then action='back'
+				elseif yes(IsDisabledControlJustPressed(0,241)) then action='previous'
+				elseif yes(IsDisabledControlJustPressed(0,242)) then action='next' end
+				if action and stripMenuId then Volia.UI.send({type='ui:context-menu-input',payload={menuId=stripMenuId,action=action}}) end
+			end
+		end
+		Wait(0)
+	end
+ end)
+end
+AddEventHandler('onClientResourceStop',function(resource) if resource==GetCurrentResourceName() then closeStrip() end end)
+
+AddEventHandler('volia:context-menu:favorite',function() if stripMenuId and Menus.canAct(stripMenuId) then Volia.UI.send({type='ui:context-menu-input',payload={menuId=stripMenuId,action='favorite'}}) end end)

@@ -1,0 +1,51 @@
+import type { UiModule } from '../../core/ui-module';
+const menuId = 'vehicle-interior';
+function status(data: Readonly<Record<string, unknown>>, seat: number) {
+	const seats = data.seats as { seat: number; state: string }[] | undefined;
+	return seats?.find((item) => item.seat === seat)?.state;
+}
+export const vehicleInteriorMenuModule: UiModule = {
+	id: 'vehicle-interior-menu',
+	register(context) {
+		context.contextMenus.registerPolicy(
+			'vehicle-interior.access',
+			({ data }) => Number.isSafeInteger(data.networkId) && Array.isArray(data.seats),
+		);
+		context.contextMenus.registerMenu({
+			id: menuId,
+			label: 'Транспорт',
+			title: ({ data }) => (typeof data.vehicleLabel === 'string' ? data.vehicleLabel : 'Транспорт'),
+			policy: 'vehicle-interior.access',
+			favorites: true,
+		});
+		context.contextMenus.register({
+			id: 'vehicle.interior.seats',
+			menuId,
+			kind: 'category',
+			label: 'Пересісти',
+			icon: 'lucide:armchair',
+			order: 0,
+		});
+		for (let seat = -1; seat <= 15; seat++) {
+			context.contextMenus.register({
+				id: `vehicle.interior.seat.${seat + 1}`,
+				menuId,
+				parentId: 'vehicle.interior.seats',
+				kind: 'action',
+				order: seat,
+				label: seat === -1 ? 'Водій' : `Пасажир ${seat + 1}`,
+				icon: seat === -1 ? 'lucide:car-front' : 'lucide:armchair',
+				favoritable: true,
+				description: ({ data }) =>
+					({ current: 'Ваше місце', free: 'Вільне місце', player: 'Запропонувати обмін місцями', npc: 'Зайнято NPC' })[
+						status(data, seat) ?? ''
+					] ?? '',
+				visible: ({ data }) => status(data, seat) !== undefined,
+				enabled: ({ data }) => ['free', 'player'].includes(status(data, seat) ?? ''),
+				run: async ({ data }) => {
+					await context.nui.post('vehicle-seat-transfer', { networkId: data.networkId, seat });
+				},
+			});
+		}
+	},
+};

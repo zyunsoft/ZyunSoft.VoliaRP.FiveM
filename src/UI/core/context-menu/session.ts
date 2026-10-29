@@ -8,7 +8,8 @@ interface Level {
 	pageIndex: number;
 }
 export class ContextMenuSession {
-	private static readonly pageSize = 10;
+	pageSize = 10;
+	wrap = true;
 	private items: ContextMenuRow[] = [];
 	context: ContextMenuContext | null = null;
 	levels: Level[] = [];
@@ -32,7 +33,7 @@ export class ContextMenuSession {
 		return this.items.find((row) => row.key === this.level?.selectedKey);
 	}
 	get pageCount() {
-		return Math.max(1, Math.ceil(this.items.length / ContextMenuSession.pageSize));
+		return Math.max(1, Math.ceil(this.items.length / this.pageSize));
 	}
 	get pageNumber() {
 		return (this.level?.pageIndex ?? 0) + 1;
@@ -42,16 +43,20 @@ export class ContextMenuSession {
 	}
 	get breadcrumbs() {
 		if (!this.context) return [];
-		return [
-			this.registry.menu(this.context.menuId)?.label ?? '',
-			...this.levels.slice(1).map((level) => this.registry.state(level.parentId!, this.context!)?.entry.label ?? ''),
-		];
+		return [this.menuTitle, ...this.levels.slice(1).map((level) => this.registry.state(level.parentId!, this.context!)?.entry.label ?? '')];
+	}
+	private get menuTitle() {
+		if (!this.context) return '';
+		const menu = this.registry.menu(this.context.menuId);
+		try {
+			return menu?.title?.(this.context) || menu?.label || '';
+		} catch {
+			return menu?.label || '';
+		}
 	}
 	get title() {
 		if (!this.context) return '';
-		return this.level?.parentId
-			? (this.registry.state(this.level.parentId, this.context)?.entry.label ?? '')
-			: (this.registry.menu(this.context.menuId)?.label ?? '');
+		return this.level?.parentId ? (this.registry.state(this.level.parentId, this.context)?.entry.label ?? '') : this.menuTitle;
 	}
 	open(menuId: string, data: Readonly<Record<string, unknown>> = {}) {
 		if (!this.registry.available({ menuId, data })) return false;
@@ -95,10 +100,10 @@ export class ContextMenuSession {
 			return;
 		}
 		const selectedIndex = this.items.findIndex((row) => row.key === level.selectedKey);
-		if (selectedIndex >= 0) level.pageIndex = Math.floor(selectedIndex / ContextMenuSession.pageSize);
+		if (selectedIndex >= 0) level.pageIndex = Math.floor(selectedIndex / this.pageSize);
 		level.pageIndex = Math.max(0, Math.min(this.pageCount - 1, level.pageIndex));
-		const start = level.pageIndex * ContextMenuSession.pageSize;
-		this.visibleRows = this.items.slice(start, start + ContextMenuSession.pageSize);
+		const start = level.pageIndex * this.pageSize;
+		this.visibleRows = this.items.slice(start, start + this.pageSize);
 	}
 	select(key: string) {
 		if (this.level?.selectedKey === key) return;
@@ -117,7 +122,9 @@ export class ContextMenuSession {
 		if (!level || delta === 0 || !this.items.length) return;
 		const index = this.items.findIndex((row) => row.key === level.selectedKey);
 		for (let offset = 1; offset <= this.items.length; offset++) {
-			const next = (index + Math.sign(delta) * offset + this.items.length) % this.items.length;
+			const candidate = index + Math.sign(delta) * offset;
+			if (!this.wrap && (candidate < 0 || candidate >= this.items.length)) return;
+			const next = (candidate + this.items.length) % this.items.length;
 			if (!this.items[next]?.enabled) continue;
 			this.select(this.items[next]!.key);
 			return;
@@ -129,8 +136,8 @@ export class ContextMenuSession {
 		const next = Math.max(0, Math.min(this.pageCount - 1, level.pageIndex + Math.sign(delta)));
 		if (next === level.pageIndex) return;
 		level.pageIndex = next;
-		const start = next * ContextMenuSession.pageSize;
-		const pageRows = this.items.slice(start, start + ContextMenuSession.pageSize);
+		const start = next * this.pageSize;
+		const pageRows = this.items.slice(start, start + this.pageSize);
 		level.selectedKey = pageRows.find((row) => row.enabled)?.key ?? pageRows[0]?.key ?? '';
 		this.updateVisibleRows();
 	}

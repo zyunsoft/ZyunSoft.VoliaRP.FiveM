@@ -90,10 +90,9 @@ local function stopFailedEntry()
 	end
 end
 
-local function finishEntry(seated)
+local function finishEntry(seated, message)
 	local token = authorizationToken
 	authorizationToken = nil
-	if token then Volia.UI.requestServer('vehicle-enter-confirm', {token=token,seated=seated==true}, function() end) end
 	local vehicle = authorizedVehicle
 	generation = generation + 1 -- Also invalidate delayed tasks that have not started yet.
 	authorizedVehicle, authorizedAt, authorizedStarted, deniedAttempt = nil, nil, false, false
@@ -104,6 +103,15 @@ local function finishEntry(seated)
 		if vehicle and not failedEntry and Vehicle.Engine then Vehicle.Engine.cancelEntry(vehicle) end
 	end
 	stopFailedEntry()
+	if token then
+		local version, ped = generation, PlayerPedId()
+		Volia.UI.requestServer('vehicle-enter-confirm', {token=token,seated=seated==true}, function(result)
+			if message and generation==version and PlayerPedId()==ped and Volia.UI.isScreenActive('game')
+				and not (type(result)=='table' and result.ok and result.reported==true) then
+				notify(type(result)=='table' and result.error or message)
+			end
+		end)
+	elseif message then notify(message) end
 end
 
 local function clearPending()
@@ -230,8 +238,7 @@ local function requestSeat(vehicle, seat, done, fromMenu)
 			end
 			local ok = startEntryTask(ped, vehicle, seat, networkId, true)
 			if not ok then
-				finishEntry(false)
-				notify('Не вдалося почати посадку.')
+				finishEntry(false, 'Не вдалося почати посадку.')
 			end
 		end)
 	end)
@@ -243,12 +250,12 @@ local function clearPress()
 	pressedAt, aimedVehicle = nil, nil
 end
 
-local function resetEntry()
+local function resetEntry(message)
 	clearPress()
 	local done = pendingDone
 	if pendingVehicle and Vehicle.Engine then Vehicle.Engine.cancelEntry(pendingVehicle) end
 	clearPending()
-	finishEntry(false)
+	finishEntry(false, message)
 	if type(done) == 'function' then fail(done, 'Посадку скасовано.') end
 end
 
@@ -284,12 +291,10 @@ CreateThread(function()
 				local blocked = not task.fallbackAt and (elapsed(GetGameTimer(), task.startedAt) >= Vehicle.entryPathTimeoutMilliseconds
 					or (not trying and elapsed(GetGameTimer(), task.startedAt) > 500))
 				if expired then
-					resetEntry()
-					notify('Не вдалося сісти в транспорт.')
+					resetEntry('Не вдалося сісти в транспорт.')
 				elseif blocked then
 					if not teleportEntryTask(task) then
-						resetEntry()
-						notify('Транспорт або обране місце більше недоступні.')
+						resetEntry('Транспорт або обране місце більше недоступні.')
 					end
 				end
 			end

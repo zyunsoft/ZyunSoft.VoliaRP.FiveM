@@ -238,3 +238,26 @@ test('контекст сторінки впорядкований, а повт�
 		[5, 5],
 	);
 });
+
+test('невизначений результат зберігає дію до пізнього підтвердження', async (t) => {
+	const bridge = setup(t);
+	let id = '';
+	let calls = 0;
+	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		id = JSON.parse(String(options?.body)).__operation.id;
+		calls++;
+		return Response.json({ pending: true });
+	});
+	const action = bridge.post('character-selection-play', { characterId: 'one' });
+	await flush();
+	bridge.dispatch({
+		type: 'ui:operation-result',
+		payload: { id, name: 'character-selection-play', result: { ok: false, pending: true, unknown: true } },
+	});
+	await flush();
+	assert.equal((await action).unknown, true);
+	assert.equal((await bridge.post('character-selection-play', { characterId: 'two' })).pending, true);
+	bridge.dispatch({ type: 'ui:operation-result', payload: { id, name: 'character-selection-play', result: { ok: true } } });
+	assert.equal((await bridge.post('character-selection-play', { characterId: 'one' })).ok, true);
+	assert.equal(calls, 1);
+});

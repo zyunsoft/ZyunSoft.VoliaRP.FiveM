@@ -4,7 +4,6 @@ Volia = Volia or {}
 local entries = {}
 local buckets = {}
 local localSubject = {}
-local clockModulo = 4294967296
 local Cooldowns = {}
 Volia.Cooldowns = Cooldowns
 
@@ -18,7 +17,7 @@ end
 
 local function remaining(entry, now)
 	if not entry then return 0 end
-	local elapsed = (now-entry.startedAt) % clockModulo
+	local elapsed = Volia.Clock.elapsed(entry.startedAt,now)
 	return math.max(0, entry.duration-elapsed)
 end
 
@@ -71,7 +70,7 @@ function Cooldowns.clearSubject(subject)
 end
 
 local function refill(bucket, now)
-	local elapsed = (now-bucket.updatedAt) % clockModulo
+	local elapsed = Volia.Clock.elapsed(bucket.updatedAt,now)
 	bucket.tokens = math.min(bucket.capacity, bucket.tokens + elapsed * bucket.rate / 1000)
 	bucket.updatedAt = now
 end

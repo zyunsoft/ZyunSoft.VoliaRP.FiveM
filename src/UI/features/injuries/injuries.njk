@@ -1,0 +1,101 @@
+<div class='ui-injury-host' x-data='injuryHud' x-init='mount()' x-show='state?.active' x-cloak>
+	<section class='ui-injury ui-hud-glass-panel' role='status' aria-live='polite'>
+		<header>
+			<span class='ui-injury-emblem'>
+				<iconify-icon icon='lucide:heart-pulse'></iconify-icon>
+			</span>
+			<strong>Тяжкі ушкодження</strong>
+		</header>
+		<div class='ui-injury-cause'>
+			<strong :title="state?.cause?.label??'Причина уточнюється'" x-text="state?.cause?.label??'Причина уточнюється'"></strong>
+			<span
+				x-show='state?.cause?.attacker'
+				x-text="state?.cause?.attacker ? state.cause.attacker.label+' #'+state.cause.attacker.publicId : ''"
+			></span>
+		</div>
+		<small x-show='state?.interaction' x-text="state?.interaction?.action==='firstAid'?'Вам надають допомогу':'З вами взаємодіють'"></small>
+		<div
+			class='ui-injury-health'
+			:data-severity="(state?.knockHealth??100)<25?'critical':(state?.knockHealth??100)<50?'low':'stable'"
+			x-show="state?.phase==='knocked'"
+			role='progressbar'
+			aria-label='Рівень свідомості'
+			aria-valuemin='0'
+			:aria-valuemax='state?.knockMaximum??100'
+			:aria-valuenow='state?.knockHealth??100'
+		>
+			<div>
+				<span>Свідомість</span>
+				<strong x-text="Math.ceil((state?.knockHealth??100)/(state?.knockMaximum??100)*100)+'%'"></strong>
+			</div>
+			<div class='ui-injury-health-track'>
+				<span :style="{width:Math.max(0,Math.min(100,(state?.knockHealth??100)/(state?.knockMaximum??100)*100))+'%'}"></span>
+			</div>
+		</div>
+		<div class='ui-injury-history-toolbar' x-show='history.length'>
+			<span>Останні ушкодження</span>
+			<button
+				type='button'
+				x-show='hasOlder'
+				:disabled='historyLoading'
+				x-on:click='loadOlder()'
+				x-text="historyLoading?'Завантаження…':historyError?'Повторити':'Раніше'"
+			></button>
+		</div>
+		<ul
+			class='ui-injury-history-list ui-scrollbar'
+			x-ref='history'
+			tabindex='0'
+			aria-label='Історія ушкоджень'
+			x-show='history.length'
+			x-on:scroll='if($el.scrollTop<16 && hasOlder && !historyError)loadOlder()'
+			x-on:wheel='if($event.deltaY<0 && $el.scrollTop<16 && hasOlder && !historyError)loadOlder()'
+		>
+			<template x-for='item in history' :key='item.id'>
+				<li>
+					<iconify-icon class='ui-injury-hit-icon' :icon='damageIcon(item)' aria-hidden='true'></iconify-icon>
+					<span :title="item.label+(item.attacker?' · '+item.attacker.label+' #'+item.attacker.publicId:'')" x-text='item.label'></span>
+					<span x-show='item.healthDelta>0' x-text="'−'+item.healthDelta+' HP'"></span>
+				</li>
+			</template>
+		</ul>
+		<div
+			class='ui-injury-resist ui-injury-surrender'
+			x-show="state?.phase==='knocked' && state?.knockHealth>0 && state?.knockHealth<(state?.knockMaximum??100)"
+		>
+			<kbd x-text="state?.resistKey??'Space'"></kbd>
+			<span>Натискайте, щоб триматися</span>
+		</div>
+		<footer x-show="state?.phase==='knocked'">
+			<div class='ui-injury-unlock ui-injury-deadline' x-show='state?.remainingMs>0'>
+				<iconify-icon icon='lucide:hourglass' aria-hidden='true'></iconify-icon>
+				<span>Здатися через</span>
+				<strong
+					x-text="Math.floor(Math.ceil((state?.remainingMs??0)/1000)/60)+':'+String(Math.ceil((state?.remainingMs??0)/1000)%60).padStart(2,'0')"
+				></strong>
+			</div>
+			<span class='ui-injury-surrender' x-show='state?.remainingMs<=0'>
+				<kbd x-text="state?.key??'E'"></kbd>
+				Утримуйте, щоб втратити свідомість
+			</span>
+			<small class='ui-injury-deadline' x-show='state?.maximumRemainingMs!=null'>
+				<iconify-icon icon='lucide:clock-3' aria-hidden='true'></iconify-icon>
+				<span>Відродження через</span>
+				<strong
+					x-text="Math.floor(Math.ceil((state?.maximumRemainingMs??0)/1000)/60)+':'+String(Math.ceil((state?.maximumRemainingMs??0)/1000)%60).padStart(2,'0')"
+				></strong>
+			</small>
+		</footer>
+
+		<span class='ui-injury-status' x-show="state?.phase==='recovering'">
+			<svg class='ui-loading-spinner' x-show="state?.phase==='recovering'" viewBox='0 0 48 48' aria-hidden='true'>
+				<circle class='ui-loading-track' cx='24' cy='24' r='18'></circle>
+				<circle class='ui-loading-ring' cx='24' cy='24' r='18'></circle>
+			</svg>
+			<span x-text="'Відновлення…'"></span>
+		</span>
+		<div class='ui-injury-hold' x-show='state?.hold>0'>
+			<span :style="{width:(state?.hold??0)*100+'%'}"></span>
+		</div>
+	</section>
+</div>

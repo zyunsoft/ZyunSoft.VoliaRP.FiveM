@@ -15,8 +15,12 @@ local function nearby(first, second)
 	return (first.x - second.x)^2 + (first.y - second.y)^2 <= horizontalTolerance^2
 end
 
+local function point(value)
+	return type(value) == 'table' or type(value) == 'vector3'
+end
+
 function SpawnPosition.validate(saved, current, confirmed)
-	if type(saved) ~= 'table' or type(current) ~= 'table' then return false end
+	if not point(saved) or not point(current) or (confirmed ~= nil and not point(confirmed)) then return false end
 	for _, point in ipairs({saved, current}) do
 		if not finite(point.x) or not finite(point.y) or not finite(point.z) then return false end
 	end

@@ -5,7 +5,7 @@ return function()
  local noop=function() end
  e.Volia.UI={isGameplayControlConsumed=function() return s.consumed or false end,isScreenActive=function() return s.screen end,isGameplayInputAvailable=function() return s.screen end,
   send=function(m) r.sent[#r.sent+1]=m end, callback=function(n,f) r.callbacks[n]=f end,registerOverlayGuard=noop,
-  requestServer=function(name,data,cb) if name=='vehicle-enter-confirm' then s.confirmation=data; cb({ok=true});return end;assert(name=='vehicle-enter-request'); s.requests=s.requests+1;s.request=data;s.response=cb end}
+  requestServer=function(name,data,cb) if name=='vehicle-enter-confirm' then s.confirmation=data; cb(s.confirmResult or {ok=true,reported=true});return end;assert(name=='vehicle-enter-request'); s.requests=s.requests+1;s.request=data;s.response=cb end}
  e.Volia.Targeting={getTarget=function() return {providerId='vehicle',entity=10} end}
  e.PlayerPedId=function() return 1 end
  e.PlayerId=function() return 0 end

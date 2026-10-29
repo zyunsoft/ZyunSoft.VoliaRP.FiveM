@@ -7,7 +7,7 @@ e.GetEntityType = function() return kind end
 e.GetEntityModel = function() return 123 end
 e.GetVehicleClass = function() return 2 end
 e.GetVehicleNumberPlateText = function() return 'TEST' end
-r.load('shared/player/vehicle.lua')
+r.load('shared/player/vehicle.lua');r.load('shared/player/vehicle-presentation.lua')
 r.load('server/features/vehicle/provider.lua')
 r.load('server/features/vehicle/policies.lua')
 r.load('server/features/vehicle/chat.lua')

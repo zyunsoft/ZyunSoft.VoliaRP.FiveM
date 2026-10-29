@@ -335,12 +335,12 @@ function Appearance.applyFace(appearance, ped, changedField, isCurrent)
 			appearance.appearanceHeadThirdMix,
 			false
 		)
-		local blendDeadline = GetGameTimer() + 2000
+		local blendStartedAt = GetGameTimer()
 		while
 			DoesEntityExist(ped)
 			and (isCurrent == nil or isCurrent())
 			and not HasPedHeadBlendFinished(ped)
-			and GetGameTimer() < blendDeadline
+			and Volia.Clock.elapsed(blendStartedAt) < 2000
 		do
 			Wait(0)
 		end

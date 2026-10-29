@@ -87,7 +87,10 @@ export class UiHudLayout {
 		this.set('--ui-persistent-height', bounds.height);
 		// Прихований HUD має нульові розміри; зберігаємо його останнє видиме компонування.
 		const gameplayHud = this.host.querySelector<HTMLElement>('#hud-layer');
-		if (gameplayHud && gameplayHud.getClientRects().length === 0) return;
+		if (gameplayHud && (gameplayHud.getClientRects().length === 0 || getComputedStyle(gameplayHud).visibility === 'hidden')) {
+			this.set('--ui-notification-bottom', 0);
+			return;
+		}
 		const panel = this.host.querySelector<HTMLElement>('[data-hud-region="top-center"]');
 		const panelHeight = panel?.offsetHeight || 56;
 		const available = Math.max(0, (bounds.left - w / 2 - gap) * 2);
@@ -108,6 +111,25 @@ export class UiHudLayout {
 		if (occupiedRail && occupiedRail.height > 0) this.radarRailBounds = occupiedRail;
 		const vehicleRegion = this.host.querySelector<HTMLElement>('[data-hud-region="bottom-right"]');
 		const vehicleBounds = vehicleRegion && vehicleRegion.offsetHeight > 0 ? vehicleRegion.getBoundingClientRect() : null;
+		const notificationGap = vehicleRegion ? parseFloat(getComputedStyle(vehicleRegion).rowGap) || gap : gap;
+		this.set('--ui-notification-bottom', vehicleBounds && vehicleBounds.width > 0 ? h - vehicleBounds.top + notificationGap : 0);
+		const leftEdge = Math.max(occupiedRail?.right ?? edge, occupiedTop?.right ?? edge) + gap;
+		const rightEdge = vehicleBounds && vehicleBounds.width > 0 ? vehicleBounds.left - gap : w - edge;
+		const lowerCompact = rightEdge - leftEdge < 280;
+		const lowerWidth = Math.min(1120, lowerCompact ? w - edge * 2 : rightEdge - leftEdge);
+		this.host.dataset.lowerHudMode = lowerCompact ? 'compact' : 'default';
+		// On short screens, two adjacent panels leave the upper HUD readable.
+		const stripVisible = (this.host.querySelector<HTMLElement>('.ui-menu-strip-host')?.offsetHeight ?? 0) > 0;
+		const requestVisible = (this.host.querySelector<HTMLElement>('.ui-request-host')?.offsetHeight ?? 0) > 0;
+		this.host.dataset.lowerHudColumns = lowerCompact && w >= 700 && stripVisible && requestVisible ? 'true' : 'false';
+		this.set('--ui-lower-left', lowerCompact ? edge : leftEdge + (rightEdge - leftEdge - lowerWidth) / 2);
+		this.set('--ui-lower-width', lowerWidth);
+		this.set(
+			'--ui-lower-bottom',
+			lowerCompact
+				? h - Math.min(occupiedTop?.top ?? h - edge, vehicleBounds?.top ?? h - edge) + gap
+				: Math.max(edge, ((1 - safeZone) * h) / 2),
+		);
 		const compact = getComputedStyle(this.host).getPropertyValue('--ui-layout-compact').trim() === '1';
 		this.host.dataset.statusMode = radar && radar.height * h < 240 ? 'compact' : 'default';
 		this.host.dataset.hudMode = compact ? 'compact' : 'default';

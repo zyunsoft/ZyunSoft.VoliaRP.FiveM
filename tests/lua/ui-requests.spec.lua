@@ -33,6 +33,8 @@ server.env.exports = { volia = {
 		return encoded
 	end,
 } }
+server.load('shared/core/cooldowns.lua')
+server.load('server/core/cooldowns.lua')
 server.load('server/core/ui/requests.lua')
 client.env.GetCloudTimeAsInt = os.time
 client.load('client/core/ui/transport.lua')

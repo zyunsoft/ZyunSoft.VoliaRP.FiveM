@@ -2,6 +2,8 @@ local ServiceClient = Volia.ServiceClient
 local Events = ServiceClient.Server.Events
 local Runner = Events.Runner or {}
 local running = false
+local generation = 0
+local cancelWait
 local hasBeenReady = false
 local lastPollFailureKey = nil
 
@@ -32,35 +34,31 @@ end
 ---@return any|nil response
 ---@return ServiceError|nil error
 local function await(request, timeoutMilliseconds)
-	local completed = false
-	local response = nil
-	local error = nil
-	local startedAt = GetGameTimer()
-
-	request(function(result, resultError)
-		response = result
-		error = resultError
-		completed = true
-	end)
-
-	while not completed do
-		if GetGameTimer() - startedAt >= timeoutMilliseconds then
-			return nil, ServiceClient.Core.Errors.create(
-				'request_timeout',
-				'Час очікування відповіді від сервісу вичерпано.',
-				nil,
-				nil)
-		end
-
-		Wait(0)
+	local pending=promise.new()
+	local completed=false
+	local timeout
+	local finish
+	finish=function(response,error)
+		if completed then return end
+		completed=true
+		if timeout then ClearTimeout(timeout) end
+		if cancelWait==finish then cancelWait=nil end
+		pending:resolve({response=response,error=error})
 	end
-
-	return response, error
+	cancelWait=finish
+	timeout=SetTimeout(timeoutMilliseconds,function()
+		finish(nil,ServiceClient.Core.Errors.create('request_timeout','Час очікування відповіді від сервісу вичерпано.',nil,nil))
+	end)
+	local ok,failure=pcall(request,finish)
+	if not ok then finish(nil,ServiceClient.Core.Errors.create('request_failed',tostring(failure),nil,nil)) end
+	local result=Citizen.Await(pending)
+	return result.response,result.error
 end
+local function current(version) return running and generation==version end
 
 ---@param event Event
 ---@return ServiceError|nil
-local function process(event)
+local function process(event,version)
 	local dispatchError
 	local requestTimeoutMilliseconds = ServiceClient.Core.Config.requestTimeoutMilliseconds
 
@@ -71,6 +69,7 @@ local function process(event)
 		end)
 	end, requestTimeoutMilliseconds)
 
+	if not current(version) then return end
 	if error ~= nil then
 		return error
 	end
@@ -94,6 +93,8 @@ local function run()
 	end
 
 	running = true
+	generation=generation+1
+	local version=generation
 	Volia.Logger.info('Запущено обробник сервісних подій')
 
 	CreateThread(function()
@@ -101,7 +102,7 @@ local function run()
 		local retryDelay = config.eventsPollRetryDelayMilliseconds
 		Wait(config.eventsStartupDelayMilliseconds)
 
-		while running do
+		while current(version) do
 			config = ServiceClient.Core.Config
 			local response, error = await(function(done)
 				Events.poll({
@@ -112,6 +113,7 @@ local function run()
 				end)
 			end, config.requestTimeoutMilliseconds)
 
+			if not current(version) then return end
 			if error ~= nil then
 				logPollFailure(error)
 				Wait(retryDelay)
@@ -128,7 +130,9 @@ local function run()
 				hasBeenReady = true
 
 				for _, event in ipairs(response and response.events or {}) do
-					local eventError = process(event)
+					if not current(version) then return end
+					local eventError = process(event,version)
+					if not current(version) then return end
 
 					if eventError ~= nil then
 						Volia.Logger.error(
@@ -150,6 +154,7 @@ function Runner.isRunning()
 end
 
 function Runner.start()
+	if running then return end
 	hasBeenReady = false
 	lastPollFailureKey = nil
 	run()
@@ -161,6 +166,8 @@ function Runner.stop()
 	end
 
 	running = false
+	generation=generation+1
+	if cancelWait then cancelWait(nil,nil) end
 	hasBeenReady = false
 	lastPollFailureKey = nil
 end

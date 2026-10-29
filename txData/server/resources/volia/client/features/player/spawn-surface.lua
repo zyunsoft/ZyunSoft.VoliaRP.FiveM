@@ -54,7 +54,8 @@ end
 -- Знаходить найближчу вертикальну поверхню на місці спавну, не зміщуючи персонажа по горизонталі.
 function SpawnSurface.place(ped, isCurrent)
 	local origin = GetEntityCoords(ped)
-	local deadline = GetGameTimer() + searchTimeoutMs
+	local deadlineStartedAt = GetGameTimer()
+	local deadlineDuration = searchTimeoutMs
 	local knownWaterSurfaceZ = getKnownWaterSurfaceZ(origin.x, origin.y, origin.z)
 	local focusZ
 	local scanZ = origin.z
@@ -74,7 +75,7 @@ function SpawnSurface.place(ped, isCurrent)
 	local function resolve()
 		focus(origin.z + 0.5)
 
-		while isCurrent() and GetGameTimer() < deadline do
+		while isCurrent() and Volia.Clock.elapsed(deadlineStartedAt) < deadlineDuration do
 			local hasWater, detectedWaterZ = GetWaterHeight(origin.x, origin.y, origin.z)
 			local waterZ = hasWater and detectedWaterZ or knownWaterSurfaceZ
 			if hasWater and IsEntityInWater(ped) then
@@ -96,7 +97,7 @@ function SpawnSurface.place(ped, isCurrent)
 					break
 				end
 				Wait(0)
-			until not isCurrent() or GetGameTimer() >= deadline
+			until not isCurrent() or Volia.Clock.elapsed(deadlineStartedAt) >= deadlineDuration
 
 			if not isCurrent() then
 				return false

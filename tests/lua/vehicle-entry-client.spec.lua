@@ -153,3 +153,14 @@ do
  s.tap();s.model=8;s.reply({ok=true,allowed=true,token='stale:model'});r.advance(2)
  assert(s.tasks==0 and not s.confirmation, 'A delayed permission cannot enter a replacement model using the same handle')
 end
+
+for _,reported in ipairs({true,false}) do
+ local r,e,s=fixture()
+ s.warpFails=true;s.confirmResult={ok=true,reported=reported}
+ s.tap();s.reply({ok=true,allowed=true,token='entry:failed'})
+ r.advance(6200)
+ assert(s.confirmation and not s.confirmation.seated)
+ local count=0
+ for _,message in ipairs(r.sent) do if message.type=='ui:notification' then count=count+1 end end
+ assert(count==(reported and 0 or 1), 'A delivered TRY suppresses the duplicate toast; a missing report retains feedback')
+end

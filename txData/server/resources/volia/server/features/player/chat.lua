@@ -485,7 +485,10 @@ local State = Volia.Player.State
 local Connection = Volia.ServiceClient.Server.PlayerConnection
 local sequence = 0
 local epoch = ('chat-%x-%x-%x'):format(os.time(), GetGameTimer(), math.random(1, 2147483646))
-local resolver = Volia.Player.ChatAcquaintanceResolver
+function Chat.displayName(characterId,firstName,lastName,gender,viewerId)
+ return Volia.Player.Identity.visible({characterId=tostring(characterId),firstName=firstName,lastName=lastName,gender=gender},viewerId).label
+end
+
 local serverSessionId = epoch
 local messageEvent = contract.messageEvent
 local rollbackPolicy = contract.rollback
@@ -643,6 +646,7 @@ Volia.UI.Requests.register('chat-rollback', function(player, data, done, metadat
 end)
 
 local function sendMessage(player, data, done, metadata, trustedOutcome)
+	if not trustedOutcome and Volia.Player.Actions and not Volia.Player.Actions.allows('chat',{player=player}) then return done({ok=false,error='Чат недоступний під час тяжкого поранення.'}) end
 	local finish = done
 	done = function(response)
 		local valid = Chat.hasOnlyModelFields(response, 'acknowledgement')
@@ -769,14 +773,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 				if rollbackState.deliveryPolicy == 'recipients' then
 					rollbackState.recipients[recipient] = recipientCharacterId
 				end
-				local displayName
-				if tostring(recipientCharacter.id) == canonical.authorCharacterId then
-					displayName = canonical.authorFirstName .. ' ' .. canonical.authorLastName
-				elseif resolver.isAcquainted(canonical.authorCharacterId, tostring(recipientCharacter.id)) then
-					displayName = canonical.authorFirstName .. ' ' .. canonical.authorLastName
-				else
-					displayName = canonical.authorGender == 2 and 'Незнайомка' or 'Незнайомець'
-				end
+				local displayName=Chat.displayName(canonical.authorCharacterId,canonical.authorFirstName,canonical.authorLastName,canonical.authorGender,recipientCharacter.id)
 				local personalized={
 					messageId=canonical.messageId,
 					sequence=canonical.sequence,

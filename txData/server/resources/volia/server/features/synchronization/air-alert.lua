@@ -4,6 +4,7 @@ local PlayerConnection = ServiceClient.Server.PlayerConnection
 local userSettings = Volia.Player.Settings
 local currentAlertTypesByLocationName = nil
 local locationStateKeyPrefix = airAlert.LocationStateKeyPrefix
+local cachedLocationNames
 local lastPublishedLocationNamesSignature
 
 -- Remove the oversized state bag left by earlier versions of this resource.
@@ -102,6 +103,15 @@ local function normalizeLocations(locations)
 end
 
 local function publishLocationState(alertTypesByLocationName)
+	-- Alert changes do not change the sorted location catalogue.
+	if cachedLocationNames then
+		local count=0
+		for name in pairs(alertTypesByLocationName) do
+			count=count+1
+			if not currentAlertTypesByLocationName[name] then cachedLocationNames=nil;break end
+		end
+		if cachedLocationNames and count~=#cachedLocationNames then cachedLocationNames=nil end
+	end
 	for locationName, alertType in pairs(alertTypesByLocationName) do
 		local stateKey = locationStateKeyPrefix .. locationName
 		if GlobalState[stateKey] ~= alertType then
@@ -121,6 +131,7 @@ local function publishLocationState(alertTypesByLocationName)
 end
 
 local function getLocationNames()
+	if cachedLocationNames then return cachedLocationNames end
 	if currentAlertTypesByLocationName == nil then
 		return nil
 	end
@@ -137,6 +148,7 @@ local function getLocationNames()
 		end
 		return normalizedFirst < normalizedSecond
 	end)
+	cachedLocationNames=names
 	return names
 end
 
@@ -173,6 +185,7 @@ end)
 
 RegisterNetEvent(airAlert.LocationListRequestEvent, function()
 	local playerSource = source
+	if not PlayerConnection.get(playerSource) or not Volia.Cooldowns.try('air-alert:locations',1000,playerSource) then return end
 	local locationNames = getLocationNames()
 	if locationNames == nil then
 		return

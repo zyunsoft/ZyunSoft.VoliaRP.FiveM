@@ -11,6 +11,7 @@ local denyStart = false
 local operations, disabled, keep, controlRequests, changes, engineCalls, sounds = {}, {}, 0, 0, 0, {}, {}
 e.Volia.UI = {
 	isScreenActive=function() return true end,
+	isGameplayControlConsumed=function() return false end,
 	isGameplayInputAvailable=function() return inputAvailable end,
 	send=function(message) r.sent[#r.sent+1]=message end,
 	requestServer=function(name,data,callback)
@@ -129,3 +130,12 @@ assert(not engine and #sounds==previousSounds+1, 'Заборонена спро�
 r.advance(500)
 assert(#sounds==previousSounds+1, 'Утримання кнопки не повторює звук')
 print('Успішно: утримування, запуск, вимкнення, сигнал і радіоколесо')
+
+-- Losing the driver seat is independent from leaving the vehicle altogether.
+context=false;driver=false;vehicle=0;r.advance(100)
+driver=true;vehicle=10;engine=true;r.advance(100)
+local beforeDriverLoss=changes
+for _,occupiedVehicle in ipairs({10,0}) do
+ driver=false;vehicle=occupiedVehicle;r.advance(300)
+ assert(changes==beforeDriverLoss and engine,'Forced driver removal or passenger relocation must not stop the engine')
+end

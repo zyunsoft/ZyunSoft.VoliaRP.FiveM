@@ -13,4 +13,4 @@ Volia.ContextMenus.register('personal', {
 			and not yes(IsPedInAnyVehicle(ped, true)) and not yes(IsPlayerSwitchInProgress())
 	end,
 })
-AddEventHandler('volia:context-menu:personal:toggle', function() Volia.ContextMenus.toggle('personal') end)
+AddEventHandler('volia:context-menu:personal:toggle', function() Volia.ContextMenus.toggle(yes(IsPedInAnyVehicle(PlayerPedId(), true)) and 'vehicle-interior' or 'personal') end)

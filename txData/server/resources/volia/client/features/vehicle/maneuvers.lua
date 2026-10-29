@@ -17,11 +17,14 @@ local function flipNeeded(vehicle, upright)
 end
 local placementJobs={}
 local completedPlacements={}
-RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,model,sessionId)
+RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,model,sessionId,anchor)
 	if source~=65535 and source~='65535' then return end
 	if type(networkId)~='number' or type(model)~='number' or type(sessionId)~='string' then return end
 	local vehicle=NetworkGetEntityFromNetworkId(networkId)
 	if not vehicle or vehicle==0 or placementJobs[vehicle] then return end
+	local completed=completedPlacements[sessionId]
+	local placementOrigin=anchor or (completed and completed.origin) or GetEntityCoords(vehicle)
+	if not placementOrigin or type(placementOrigin.x)~='number' or type(placementOrigin.y)~='number' or type(placementOrigin.z)~='number' then return end
 	local function current()
 		if stopped or not yes(DoesEntityExist(vehicle)) or not yes(IsEntityAVehicle(vehicle))
 			or NetworkGetNetworkIdFromEntity(vehicle)~=networkId or GetEntityModel(vehicle)~=model
@@ -34,11 +37,10 @@ RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,mod
 		local ped=GetPlayerPed(player)
 		if not yes(DoesEntityExist(ped)) or yes(IsEntityDead(ped)) or yes(IsPedRagdoll(ped))
 			or yes(IsPedInAnyVehicle(ped,true)) then return false end
-		local a,b=GetEntityCoords(ped),GetEntityCoords(vehicle)
+		local a,b=GetEntityCoords(ped),placementOrigin
 		return (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2<=64
 	end
 	if not current() then return end
-	local completed=completedPlacements[sessionId]
 	if completed and completed.networkId==networkId and completed.model==model then
 		TriggerServerEvent('volia:vehicle:maneuver:placed',networkId,sessionId,true)
 		return
@@ -46,68 +48,25 @@ RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,mod
 	placementJobs[vehicle]=true
 	CreateThread(function()
 		local ok,result=xpcall(function()
-			if not flipNeeded(vehicle) then return end
-			local minimum,maximum=GetModelDimensions(model)
-			if not minimum or not maximum then return end
-			local origin=GetEntityCoords(vehicle)
-			local heading=GetEntityHeading(vehicle)
-			local angle=math.rad(heading)
-			local height=maximum.z-minimum.z
-			if height<=0 or height>10 then return end
-			local function point(x,y)
-				return origin.x+x*math.cos(angle)-y*math.sin(angle),origin.y+x*math.sin(angle)+y*math.cos(angle)
+			if not flipNeeded(vehicle) then
+				-- A previous owner may have placed the vehicle before losing its acknowledgement.
+				return type(anchor)=='table' and yes(IsVehicleOnAllWheels(vehicle))
 			end
-			local searchStarted=GetGameTimer()
-			local function probe(handle)
-				local started=GetGameTimer()
-				while current() and elapsed(GetGameTimer(),started)<150
-					and elapsed(GetGameTimer(),searchStarted)<2500 do
-					local status,hit,position=GetShapeTestResult(handle)
-					if status==2 then return yes(hit),position end
-					if status==0 then return nil end
-					Wait(0)
-				end
-			end
-			-- Sample the footprint, ignoring the target vehicle. Start just above
-			-- its current origin so an overhead bridge is not mistaken for ground.
-			local ground
-			for _,offset in ipairs({{0,0},{minimum.x,minimum.y},{maximum.x,minimum.y},
-				{minimum.x,maximum.y},{maximum.x,maximum.y}}) do
-				local x,y=point(offset[1],offset[2])
-				local hit,position=probe(StartShapeTestLosProbe(x,y,origin.z+0.5,x,y,origin.z-height-2.0,17,vehicle,7))
-				if not hit or not position then return end
-				ground=math.max(ground or position.z,position.z)
-			end
-			local baseZ=ground-minimum.z+0.15
-			if math.abs(baseZ-origin.z)>height+0.5 then return end
-			local x,y=point((minimum.x+maximum.x)/2,(minimum.y+maximum.y)/2)
-			-- A curb or a low prop may block the upright body at ground level.
-			-- Find the lowest clear pose above it, then let gravity settle the car.
-			local targetZ
-			local steps=math.ceil(Vehicle.flipPlacementLift/0.35)
-			for step=0,steps do
-				if not current() or elapsed(GetGameTimer(),searchStarted)>=2500 then return end
-				local candidateZ=baseZ+math.min(Vehicle.flipPlacementLift,step*0.35)
-				local blocked=probe(StartShapeTestBox(x,y,candidateZ+(minimum.z+maximum.z)/2,
-					maximum.x-minimum.x+0.08,maximum.y-minimum.y+0.08,height,
-					0.0,0.0,heading,2,19,vehicle,7))
-				if blocked==nil then return end
-				if blocked==false then targetZ=candidateZ;break end
-			end
-			if not targetZ or not current() then return end
+			local target,origin=Vehicle.findFlipPlacement(vehicle,current)
+			if not target or not current() then return end
 			local latest=GetEntityCoords(vehicle)
 			if (latest.x-origin.x)^2+(latest.y-origin.y)^2+(latest.z-origin.z)^2>0.04 then return end
 			if not flipNeeded(vehicle) then return end
 			-- Apply the verified pose together on the owner, without disabling
 			-- collision, freezing physics, or evicting passengers.
-			SetEntityCoordsNoOffset(vehicle,origin.x,origin.y,targetZ,false,false,true)
-			SetEntityRotation(vehicle,0.0,0.0,heading,2,true)
+			SetEntityCoordsNoOffset(vehicle,target.x,target.y,target.z,false,false,true)
+			SetEntityRotation(vehicle,0.0,0.0,target.heading,2,true)
 			ActivatePhysics(vehicle)
 			return true
 		end,debug.traceback)
 		placementJobs[vehicle]=nil
 		if ok and result==true then
-			local completed={networkId=networkId,model=model}
+			local completed={networkId=networkId,model=model,origin=placementOrigin}
 			completedPlacements[sessionId]=completed
 			SetTimeout(5000,function()
 				if completedPlacements[sessionId]==completed then completedPlacements[sessionId]=nil end
@@ -155,7 +114,8 @@ local function available(vehicle, action, ped, ignoreActive)
 		local localPosition=GetOffsetFromEntityGivenWorldCoords(vehicle,position.x,position.y,position.z)
 		return localPosition and type(localPosition.x)=='number' and type(localPosition.y)=='number'
 			and localPosition.x>=minimum.x-0.5 and localPosition.x<=maximum.x+0.5
-			and localPosition.y<=minimum.y+0.5 and localPosition.y>=minimum.y-3.0
+			and ((localPosition.y<=minimum.y+0.5 and localPosition.y>=minimum.y-3.0)
+				or (localPosition.y>=maximum.y-0.5 and localPosition.y<=maximum.y+3.0))
 	end
 	return false
 end
@@ -176,16 +136,18 @@ end
 -- clear path back to the car: a point beyond a thin wall is not a safe exit.
 local function settlePed(session)
 	local ped=session.ped
-	if not session.attached or PlayerPedId()~=ped or not Volia.Animations.isAvailable(ped) then return end
+	if not (session.attached or session.relocated) or PlayerPedId()~=ped or not Volia.Animations.isAvailable(ped) then return end
 	local origin=GetEntityCoords(ped)
-	local candidates={origin}
+	local candidates=session.relocated and {} or {origin}
 	local reference
 	if yes(DoesEntityExist(session.vehicle)) and GetEntityModel(session.vehicle)==session.model
 		and NetworkGetNetworkIdFromEntity(session.vehicle)==session.networkId then
 		local minimum,maximum=GetModelDimensions(session.model)
-		reference=GetOffsetFromEntityInWorldCoords(session.vehicle,0.0,minimum.y+0.3,minimum.z+1.0)
-		for _,offset in ipairs({{0,minimum.y-0.45},{minimum.x-0.5,minimum.y+0.6},
-			{maximum.x+0.5,minimum.y+0.6},{minimum.x-0.5,0},{maximum.x+0.5,0}}) do
+		local side=session.pushDirection or 1
+		local edge=side==1 and minimum.y or maximum.y
+		reference=GetOffsetFromEntityInWorldCoords(session.vehicle,0.0,edge+side*0.3,minimum.z+1.0)
+		for _,offset in ipairs({{0,edge-side*0.45},{minimum.x-0.5,edge+side*0.6},
+			{maximum.x+0.5,edge+side*0.6},{minimum.x-0.5,0},{maximum.x+0.5,0},{0,minimum.y-0.7},{0,maximum.y+0.7}}) do
 			candidates[#candidates+1]=GetOffsetFromEntityInWorldCoords(session.vehicle,offset[1],offset[2],minimum.z+1.0)
 		end
 	end
@@ -196,6 +158,10 @@ local function settlePed(session)
 	local function current()
 		return PlayerPedId()==ped and yes(DoesEntityExist(ped)) and Volia.Animations.isAvailable(ped)
 			and Volia.UI.isScreenActive('game')
+            and (not session.relocated or not Volia.Player.Actions or Volia.Player.Actions.allows('operation:vehicle-maneuver-begin'))
+			and (not session.relocated or not stopped and yes(DoesEntityExist(session.vehicle))
+				and GetEntityModel(session.vehicle)==session.model and NetworkGetNetworkIdFromEntity(session.vehicle)==session.networkId
+				and not yes(IsPedInAnyVehicle(ped,true)) and not yes(IsPedRagdoll(ped)))
 	end
 	local function probe(handle)
 		local waiting=GetGameTimer()
@@ -325,7 +291,7 @@ local function startFlip(session)
 				local waiting=GetGameTimer()
 				while active==session do
 					if not valid(session) or not Volia.UI.isGameplayInputAvailable(commitToken) then return finish(session) end
-					if elapsed(GetGameTimer(),waiting)>=8000 then return finish(session,'Сервер не підтвердив перевертання.') end
+					if elapsed(GetGameTimer(),waiting)>=Vehicle.flipPlacementTimeoutMilliseconds+3000 then return finish(session,'Сервер не підтвердив перевертання.') end
 					Volia.UI.blockGameplayControlsWithCamera()
 					Wait(0)
 				end
@@ -337,6 +303,7 @@ local function startFlip(session)
 				Volia.UI.requestServer('vehicle-maneuver-flip',{sessionId=session.serverId},function(response)
 					if active~=session then return end
 					if type(response)~='table' or not response.ok then return finish(session,type(response)=='table' and response.error or 'Не вдалося перевернути транспорт.') end
+					session.relocated=response.relocated==true
 					finish(session)
 				end)
 			end)
@@ -364,14 +331,16 @@ local function cancelPushRequested(session)
 	end
 	return false
 end
--- Find the rear surface around hand height; unusual models can have a bumper
+-- Find the selected end surface around hand height; unusual models can have a bumper
 -- or protruding extras beyond the point where the character actually pushes.
 local function pushOffset(session, minimum, maximum)
 	local vehicle=session.vehicle
-	local rear=minimum.y
+	local side=session.pushDirection
+	local edge=side==1 and minimum.y or maximum.y
+	local surface=edge
 	local height=minimum.z+1.15
-	local from=GetOffsetFromEntityInWorldCoords(vehicle,0.0,minimum.y-1.5,height)
-	local to=GetOffsetFromEntityInWorldCoords(vehicle,0.0,maximum.y,height)
+	local from=GetOffsetFromEntityInWorldCoords(vehicle,0.0,edge-side*1.5,height)
+	local to=GetOffsetFromEntityInWorldCoords(vehicle,0.0,side==1 and maximum.y or minimum.y,height)
 	local probe=StartShapeTestLosProbe(from.x,from.y,from.z,to.x,to.y,to.z,2,session.ped,7)
 	local started=GetGameTimer()
 	while valid(session) and Volia.UI.isGameplayInputAvailable(session.inputToken) and elapsed(GetGameTimer(),started)<400 do
@@ -385,14 +354,15 @@ local function pushOffset(session, minimum, maximum)
 			if yes(hit) and entity==vehicle and position then
 				local localPoint=GetOffsetFromEntityGivenWorldCoords(vehicle,position.x,position.y,position.z)
 				if localPoint and type(localPoint.y)=='number' and localPoint.y==localPoint.y then
-					rear=math.max(minimum.y,math.min(minimum.y+0.6,localPoint.y))
+					surface=side==1 and math.max(minimum.y,math.min(minimum.y+0.6,localPoint.y))
+						or math.min(maximum.y,math.max(maximum.y-0.6,localPoint.y))
 				end
 			end
 			break
 		end
 		Wait(0)
 	end
-	return rear-0.8
+	return surface-side*0.8
 end
 local function startPush(session)
 	if not control(session) then return finish(session,'Не вдалося отримати керування транспортом.') end
@@ -402,15 +372,19 @@ local function startPush(session)
 	session.releaseInput=Volia.UI.acquireGameplayInput(token)
 	if not session.releaseInput then return finish(session,'Керування персонажем недоступне.') end
 	session.inputToken=token
+	local origin=GetEntityCoords(session.ped)
+	local localPosition=GetOffsetFromEntityGivenWorldCoords(session.vehicle,origin.x,origin.y,origin.z)
+	session.pushDirection=localPosition.y>(minimum.y+maximum.y)/2 and -1 or 1
+	local facing=session.pushDirection==1 and 0.0 or 180.0
 	local offset=pushOffset(session,minimum,maximum)
 	if not offset or not valid(session) or not Volia.UI.isGameplayInputAvailable(token) then return finish(session) end
 	local destination=GetOffsetFromEntityInWorldCoords(session.vehicle,0.0,offset,minimum.z+1.0)
 	local position=GetEntityCoords(session.ped)
 	local d=(position.x-destination.x)^2+(position.y-destination.y)^2+(position.z-destination.z)^2
-	if d>9 then return finish(session,'Підійдіть до задньої частини автомобіля.') end
+	if d>9 then return finish(session,'Підійдіть ближче до передньої або задньої частини транспорту.') end
 	if d>1.2 then
 		session.approaching = true
-		TaskGoStraightToCoord(session.ped,destination.x,destination.y,destination.z,1.0,4000,GetEntityHeading(session.vehicle),0.25)
+		TaskGoStraightToCoord(session.ped,destination.x,destination.y,destination.z,1.0,4000,GetEntityHeading(session.vehicle)+facing,0.25)
 		local started=GetGameTimer()
 		while valid(session) and Volia.UI.isGameplayInputAvailable(token) and elapsed(GetGameTimer(),started)<4000 do
 			Volia.UI.blockGameplayControlsWithCamera()
@@ -424,13 +398,13 @@ local function startPush(session)
 			Wait(0)
 		end
 		if not valid(session) or not Volia.UI.isGameplayInputAvailable(token) or elapsed(GetGameTimer(),started)>=4000 then
-			return finish(session,'Не вдалося підійти до автомобіля.')
+			return finish(session,'Не вдалося підійти до транспорту.')
 		end
 	end
-	if not available(session.vehicle,'push',session.ped,true) or not control(session) then return finish(session,'Автомобіль більше недоступний.') end
+	if not available(session.vehicle,'push',session.ped,true) or not control(session) then return finish(session,'Транспорт більше недоступний.') end
 	local collisionStateOk, collisionDisabled = pcall(GetEntityCollisionDisabled, session.ped)
 	session.collisionDisabledBefore = collisionStateOk and yes(collisionDisabled) or false
-	AttachEntityToEntity(session.ped,session.vehicle,0,0.0,offset,minimum.z+1.0,0.0,0.0,0.0,false,false,false,true,2,true)
+	AttachEntityToEntity(session.ped,session.vehicle,0,0.0,offset,minimum.z+1.0,0.0,0.0,facing,false,false,false,true,2,true)
 	session.attached=true
 	SetEntityCollision(session.ped,false,false)
 	if not session.scope:play(dictionary,animation,nil,{flags=1,blendIn=2.0,blendOut=3.0}) then return finish(session,'Анімація недоступна.') end
@@ -446,11 +420,13 @@ local function startPush(session)
 	Volia.UI.requestServer('vehicle-maneuver-push-ready',{sessionId=session.serverId},function(response)
 		if active~=session then return end
 		if type(response)~='table' or not response.ok then return finish(session,type(response)=='table' and response.error or 'Штовхання недоступне.') end
+		if response.allowed==false then return finish(session) end
 		session.ready=true
 	end)
 	session.handbrake=yes(GetVehicleHandbrake(session.vehicle))
 	local commandedSpeed=GetEntitySpeedVector(session.vehicle,true).y
 	local previous,checkAt,waiting,moving,steering=GetGameTimer(),GetGameTimer(),false,nil,0.0
+	local wasColliding,previousDirection=false,0
 	session.scope:setPlaybackRate(0.05)
 	while valid(session) and session.releaseInput and Volia.UI.isGameplayInputAvailable(session.inputToken)
 		and yes(NetworkHasControlOfEntity(session.vehicle)) and yes(IsEntityAttachedToEntity(session.ped,session.vehicle)) do
@@ -461,7 +437,8 @@ local function startPush(session)
 			or (yes(IsEntityInAir(session.vehicle)) and GetEntityHeightAboveGround(session.vehicle)>1.5) then return finish(session) end
 		local velocity=GetEntityVelocity(session.vehicle)
 		local previousVelocity=session.lastVelocity
-		if previousVelocity and yes(HasEntityCollidedWithAnything(session.vehicle))
+		local colliding=yes(HasEntityCollidedWithAnything(session.vehicle))
+		if previousVelocity and colliding
 			and (velocity.x-previousVelocity.x)^2+(velocity.y-previousVelocity.y)^2+(velocity.z-previousVelocity.z)^2>9 then
 			return finish(session)
 		end
@@ -476,7 +453,8 @@ local function startPush(session)
 				if active==session and (type(response)~='table' or not response.ok) then finish(session,'Штовхання припинено: умови змінилися.') end
 			end)
 		end
-		local direction=session.ready and ((held(32) and 1 or 0)-(held(33) and 1 or 0)) or 0
+		local movement=session.ready and ((held(32) and 1 or 0)-(held(33) and 1 or 0)) or 0
+		local direction=movement*session.pushDirection
 		local advancing=direction~=0
 		local sprinting=advancing and held(21) and Volia.Player.Sprint.canSprint(session.ped)
 		local animationRate=advancing and (sprinting and 1.3 or 1.0) or 0.05
@@ -484,7 +462,7 @@ local function startPush(session)
 		session.scope:maintainAnimation()
 		local frame=math.min(0.1,elapsed(now,previous)/1000)
 		local target=session.ready and ((held(34) and 1 or 0)
-			- (held(35) and 1 or 0)) or 0
+			- (held(35) and 1 or 0))*session.pushDirection or 0
 		local step=frame*Vehicle.pushSteeringRate
 		steering=steering+math.max(-step,math.min(step,target-steering))
 		if session.ready then
@@ -495,12 +473,23 @@ local function startPush(session)
 		if advancing and not yes(IsEntityInAir(session.vehicle)) then
 			SetVehicleHandbrake(session.vehicle,false)
 			local targetSpeed=(sprinting and Vehicle.pushSprintSpeed or Vehicle.pushSpeed)*direction
-			if direction<0 then targetSpeed=targetSpeed*0.5 end
+			if movement<0 then targetSpeed=targetSpeed*0.5 end
 			local acceleration=sprinting and Vehicle.pushSprintAcceleration or Vehicle.pushAcceleration
 			-- Integrate the requested speed, not the speed after each physics tick's
-			-- drag. A collision discards that accumulated request immediately.
+			-- drag. Contact blocks acceleration only toward the obstacle;
+			-- moving away must still overcome static friction.
 			local forwardSpeed=GetEntitySpeedVector(session.vehicle,true).y
-			if yes(HasEntityCollidedWithAnything(session.vehicle)) then commandedSpeed=forwardSpeed end
+			local reset=colliding and not wasColliding
+			if colliding then
+				local ok,normal=pcall(GetCollisionNormalOfLastHitForEntity,session.vehicle)
+				if ok and normal and type(normal.x)=='number' and type(normal.y)=='number'
+					and type(normal.z)=='number' and math.abs(normal.z)<0.5 then
+					local heading=math.rad(GetEntityHeading(session.vehicle))
+					local contact=(-math.sin(heading)*normal.x+math.cos(heading)*normal.y)*direction
+					reset=reset or contact < -0.1
+				end
+			end
+			if reset or direction~=previousDirection then commandedSpeed=forwardSpeed end
 			commandedSpeed=commandedSpeed+math.max(-acceleration*frame,
 				math.min(acceleration*frame,targetSpeed-commandedSpeed))
 			-- Steering follows distance travelled: no pivoting against an obstacle.
@@ -519,6 +508,7 @@ local function startPush(session)
 			-- Releasing W leaves momentum to physics and drops stored acceleration.
 			commandedSpeed=GetEntitySpeedVector(session.vehicle,true).y
 		end
+		wasColliding,previousDirection=colliding,direction
 		previous=now
 		Wait(0)
 	end

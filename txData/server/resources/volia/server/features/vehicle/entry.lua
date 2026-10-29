@@ -2,6 +2,16 @@ local Vehicle = Volia.Vehicle
 local Connection = Volia.ServiceClient.Server.PlayerConnection
 local State = Volia.Player.State
 local grants = {}
+AddEventHandler('volia:injuries:knocked',function(player)grants[player]=nil end)
+Vehicle.EntryServer = {}
+function Vehicle.EntryServer.isSeatPending(vehicle,seat)
+ for player,grant in pairs(grants) do
+  if grant.entity==vehicle and grant.seat==seat and Connection.get(player)==grant.connection
+   and State.getSelectedCharacterId(player)==grant.characterId and GetPlayerPed(player)==grant.ped
+   and GetEntityModel(vehicle)==grant.model then return true end
+ end
+ return false
+end
 
 Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done, metadata)
 	local connection = Connection.get(player)
@@ -29,6 +39,7 @@ Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done,
 		or GetPedInVehicleSeat(entity, data.seat) ~= 0 then
 		return done({ok=false, error='Транспорт або місце недоступні.'})
 	end
+	if Vehicle.SeatTransfers and not Vehicle.SeatTransfers.canEnter(entity,data.seat) then return done({ok=false,error='Місце зарезервоване для пересадки.'}) end
 	local from, to = GetEntityCoords(ped), GetEntityCoords(entity)
 	local distance = (from.x-to.x)^2 + (from.y-to.y)^2 + (from.z-to.z)^2
 	if distance > 64 then return done({ok=false, error='Транспорт надто далеко.'}) end
@@ -86,8 +97,8 @@ Volia.UI.Requests.register('vehicle-enter-confirm', function(player,data,done)
 			if item.id==grant.characterId and tonumber(item.status)==2 then character=item;break end
 		end
 		if not vehicle or not character then return finish({ok=false,error='Посадка недоступна.'}) end
-		Vehicle.publishAttempt(player,'enter',character,vehicle,seated,nil,grant.token,{seat=grant.seat})
-		finish({ok=true,seated=seated})
+		local reported=Vehicle.publishAttempt(player,'enter',character,vehicle,seated,nil,grant.token,{seat=grant.seat})
+		finish({ok=true,seated=seated,reported=reported==true})
 	end
 	check()
 end)

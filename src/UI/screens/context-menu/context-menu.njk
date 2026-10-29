@@ -84,7 +84,7 @@
 						:disabled='!session.settings.loaded || session.settings.isUpdating("contextMenuFavorites")'
 						:aria-label='(session.selected?.favorite ? "Видалити з обраного: " : "Додати в обране: ") + session.selected?.label'
 						:aria-pressed='session.selected?.favorite'
-						:title='keys.favorite + " — обране"'
+						:title='keys.favorite + " Обране"'
 						x-on:click='session.toggleFavorite()'
 					>
 						<iconify-icon :icon='session.selected?.favorite ? "mdi:star" : "mdi:star-outline"' aria-hidden='true'></iconify-icon>
@@ -130,7 +130,7 @@
 			<span>
 				<kbd x-text='keyLabel(keys.previousSlot)'></kbd>
 				<kbd x-text='keyLabel(keys.nextSlot)'></kbd>
-				/ колесо — вибір
+				/ колесо Вибір
 			</span>
 			<span>
 				<kbd x-text='keyLabel(keys.activate)'></kbd>

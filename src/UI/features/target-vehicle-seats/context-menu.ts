@@ -19,7 +19,12 @@ export const targetVehicleSeatsMenuModule: UiModule = {
 	id: 'target-vehicle-seats-context-menu',
 	register(context) {
 		context.contextMenus.registerPolicy(accessPolicy, ({ data }) => data.kind === 'vehicle' && Array.isArray(data.availableSeats));
-		context.contextMenus.registerMenu({ id: menuId, label: 'Місце в транспорті', policy: accessPolicy });
+		context.contextMenus.registerMenu({
+			id: menuId,
+			label: 'Місце в транспорті',
+			title: ({ data }) => (typeof data.vehicleLabel === 'string' ? data.vehicleLabel : 'Місце в транспорті'),
+			policy: accessPolicy,
+		});
 
 		for (const item of seats) {
 			context.contextMenus.register({
@@ -50,7 +55,6 @@ export const targetVehicleSeatsMenuModule: UiModule = {
 						context.overlays.closeByDefinition('context-menu');
 						return;
 					}
-					context.notifications.error(result.error ?? 'Не вдалося сісти на це місце.', { title: 'Посадка' });
 				},
 			});
 		}

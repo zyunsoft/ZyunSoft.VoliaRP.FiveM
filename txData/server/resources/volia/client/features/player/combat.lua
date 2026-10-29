@@ -4,6 +4,7 @@ local loading = false
 local function applyCombatPolicy()
 	local enabled = not loading and Volia.UI.isScreenActive('game')
 		and Volia.World.Zones.canLocalAttack()
+		and (not Volia.Player.Actions or Volia.Player.Actions.allows('combat'))
 	local player = PlayerId()
 	local ped = PlayerPedId()
 	NetworkSetFriendlyFireOption(enabled)
@@ -13,6 +14,7 @@ local function applyCombatPolicy()
 	end
 end
 
+AddEventHandler('volia:injuries:local-changed', applyCombatPolicy)
 AddEventHandler('volia:ui:screen:applied', applyCombatPolicy)
 AddEventHandler('volia:zones:local-changed', applyCombatPolicy)
 AddEventHandler('volia:player:character:loading', function()

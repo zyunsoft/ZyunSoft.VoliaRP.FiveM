@@ -69,6 +69,8 @@ local function fixture()
 	end
 	e.StopAnimTask = function(ped, dictionary, name, exitSpeed) s.stoppedAnimation={ped=ped,dictionary=dictionary,name=name,exitSpeed=exitSpeed} end
 	e.GetEntityAnimCurrentTime = function(_, dictionary, name) return name=='getup_l_0' and (s.standProgress or 0.0) or 0.0 end
+	e.IsPedGettingUp=function()return s.gettingUp==true end
+	e.ClearPedTasksImmediately=function()s.gettingUp=false;s.cancelledGetUp=(s.cancelledGetUp or 0)+1 end
 	r.load('client/core/animations/service.lua')
 	r.load('client/features/player/stance.lua')
 	s.stance=e.Volia.Player.Stance
@@ -468,4 +470,18 @@ do
  assert(not s.jumpConsumed and not s.disabled[22], 'Normal standing jump is not intercepted')
  s.jumpPressed=false;s.stance.set('crouched');r.advance(2);s.gameplay=false;s.jumpPressed=true;r.advance(2)
  assert(not s.jumpConsumed, 'Focused UI cannot trigger rising through Jump')
+end
+
+do
+ local r,e,s=fixture();s.ragdoll=true
+ local release=s.stance.force('injuries',{skipEnter=true})
+ r.advance(150);assert(#s.animations==0,'Forced crawl waits for ragdoll to finish')
+ s.ragdoll=false;s.gettingUp=true;r.advance(1)
+ assert(s.cancelledGetUp==1,'Forced crawl cancels the native get-up task before it can stand the character')
+ assert(s.stance.get()=='prone'and #s.animations>0)
+ for _,animation in ipairs(s.animations)do assert(animation.dictionary=='move_crawl','Knock never replays the voluntary lying-down intro')end
+ s.water=true;r.advance(150);assert(not s.stance.isActive(),'Water retains its natural movement context')
+ s.water=false;r.advance(150);assert(s.stance.get()=='prone','Leaving water restores forced crawl without clearing the knock reason')
+ release();assert(not s.stance.isActive())
+ print('PASS: ragdoll-to-crawl without lying-down animation and water-to-ground continuity')
 end

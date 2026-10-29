@@ -71,14 +71,14 @@ local function applyFacialAnimation(session, ped)
 	if dictionary == nil then
 		dictionary = IsPedMale(ped) and 'facials@gen_male@base' or 'facials@gen_female@base'
 		session.facialAnimationDictionary = dictionary
-		session.facialAnimationDeadline = GetGameTimer() + 5000
+		session.facialAnimationStartedAt = GetGameTimer()
 		RequestAnimDict(dictionary)
 	end
 	if session.facialAnimationFailed then
 		return
 	end
 	if not HasAnimDictLoaded(dictionary) then
-		if GetGameTimer() >= session.facialAnimationDeadline then
+		if Volia.Clock.elapsed(session.facialAnimationStartedAt) >= 5000 then
 			session.facialAnimationFailed = true
 			Volia.Logger.error(
 				('Не вдалося завантажити анімацію обличчя прев’ю: %s.'):format(dictionary)
@@ -136,9 +136,9 @@ local function requestAnimation(session, pose)
 	RequestAnimDict(pose.dictionary)
 
 	CreateThread(function()
-		local deadline = GetGameTimer() + (pose.loadTimeout or 5000)
+		local startedAt = GetGameTimer()
 		while not HasAnimDictLoaded(pose.dictionary) do
-			if activeSession ~= session or session.animationRequestId ~= requestId or GetGameTimer() >= deadline then
+			if activeSession ~= session or session.animationRequestId ~= requestId or Volia.Clock.elapsed(startedAt) >= (pose.loadTimeout or 5000) then
 				if activeSession == session and session.animationRequestId == requestId then
 					Volia.Logger.error(('Не вдалося завантажити анімацію прев’ю: %s.'):format(pose.dictionary))
 				end

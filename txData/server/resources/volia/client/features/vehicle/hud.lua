@@ -39,7 +39,7 @@ CreateThread(function()
 			if vehicle ~= lastVehicle or smoothed == nil then
 				smoothed, shownSpeed = sample.speed, math.floor(sample.speed + 0.5)
 			else
-				local dt = math.min(250, math.max(0, now - lastTime))
+				local dt = math.min(250, Volia.Clock.elapsed(lastTime,now))
 				smoothed = smoothed + (sample.speed - smoothed) * (1 - math.exp(-dt / 90))
 				-- Невеликий гістерезис прибирає мерехтіння на межі двох цілих значень.
 				if math.abs(smoothed - shownSpeed) >= 0.65 then shownSpeed = math.floor(smoothed + 0.5) end

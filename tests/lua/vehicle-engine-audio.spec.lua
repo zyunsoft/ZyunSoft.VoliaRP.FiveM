@@ -7,7 +7,8 @@ local function setup()
 	local previous = false
 	e.Volia.UI = {
 		isScreenActive=function() return true end,
-		isGameplayInputAvailable=function() return true end,
+		isGameplayControlConsumed=function() return false end,
+	isGameplayInputAvailable=function() return true end,
 		send=function() end,
 		requestServer=function(name, _, callback)
 			assert(name=='vehicle-engine-request')

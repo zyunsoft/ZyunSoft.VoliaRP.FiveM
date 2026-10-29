@@ -159,8 +159,8 @@ local function loadLocalModel(modelName, generation, visualCore)
 	end
 	RequestModel(model)
 
-	local deadline = GetGameTimer() + 10000
-	while not HasModelLoaded(model) and generations[tostring(GetPlayerServerId(PlayerId()))] == generation and GetGameTimer() < deadline do
+	local startedAt = GetGameTimer()
+	while not HasModelLoaded(model) and generations[tostring(GetPlayerServerId(PlayerId()))] == generation and Volia.Clock.elapsed(startedAt) < 10000 do
 		Wait(0)
 	end
 	if generations[tostring(GetPlayerServerId(PlayerId()))] ~= generation or not HasModelLoaded(model) then
@@ -191,12 +191,12 @@ local function waitForRemoteModel(playerServerId, modelName, generation)
 		return nil
 	end
 
-	local deadline = GetGameTimer() + 10000
+	local startedAt = GetGameTimer()
 	local ped = getPed(playerServerId)
 	while
 		(ped == nil or GetEntityModel(ped) ~= expectedModel)
 		and generations[tostring(playerServerId)] == generation
-		and GetGameTimer() < deadline
+		and Volia.Clock.elapsed(startedAt) < 10000
 	do
 		Wait(50)
 		ped = getPed(playerServerId)
@@ -330,13 +330,13 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 
 	CreateThread(function()
 		local ok, failure = xpcall(function()
-			local deadline = GetGameTimer() + 10000
+			local startedAt = GetGameTimer()
 			while
 				generations[playerKey] == generation
 				and (type(read(stateKeys.face)) ~= 'table' or type(read(stateKeys.hair)) ~= 'table' or (isLocalPlayer and not NetworkIsPlayerActive(
 					PlayerId()
 				)))
-				and GetGameTimer() < deadline
+				and Volia.Clock.elapsed(startedAt) < 10000
 			do
 				Wait(50)
 			end

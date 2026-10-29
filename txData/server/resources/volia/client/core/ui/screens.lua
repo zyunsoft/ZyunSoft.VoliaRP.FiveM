@@ -25,24 +25,65 @@ local pauseMenuActive
 local recoveryFocus = false
 local uiHasFocus = false
 local gameplayInputOwner
+local gameplayInputLeaseCount=0
 local consumedGameplayControls = {}
-function Volia.UI.isGameplayControlConsumed(control)
-	return consumedGameplayControls[control] ~= nil
+local gameplayControlOwners = {}
+local leasedControlLoop=false
+function Volia.UI.acquireGameplayControls(owner, controls)
+	assert(type(owner)=='string' and owner~='' and type(controls)=='table' and #controls>0,'Invalid control lease')
+	for _,control in ipairs(controls) do if gameplayControlOwners[control] then return nil end end
+	for _,control in ipairs(controls) do gameplayControlOwners[control]=owner;for group=0,2 do DisableControlAction(group,control,true) end end
+	if not leasedControlLoop then
+		leasedControlLoop=true
+		CreateThread(function()
+			while next(gameplayControlOwners) do
+				for control in pairs(gameplayControlOwners) do for group=0,2 do DisableControlAction(group,control,true) end end
+				Wait(0)
+			end
+			leasedControlLoop=false
+		end)
+	end
+	local released=false
+	return function()
+		if released then return end
+		released=true
+		for _,control in ipairs(controls) do if gameplayControlOwners[control]==owner then gameplayControlOwners[control]=nil end end
+	end
 end
-function Volia.UI.consumeGameplayControl(control, minimumMs)
+function Volia.UI.isGameplayControlConsumed(control, owner)
+	return consumedGameplayControls[control] ~= nil or (gameplayControlOwners[control]~=nil and gameplayControlOwners[control]~=owner)
+end
+-- A control group shares one release boundary (for example mouse aliases in different vehicles).
+function Volia.UI.consumeGameplayControls(controls, minimumMs, untilRelease)
 	local marker = {}
-	consumedGameplayControls[control] = marker
+	for _, control in ipairs(controls) do consumedGameplayControls[control] = marker end
 	CreateThread(function()
-		local started=GetGameTimer()
+		local started = GetGameTimer()
 		repeat
-			DisableControlAction(0,control,true)
+			local active = false
+			for _, control in ipairs(controls) do
+				if consumedGameplayControls[control] == marker then
+					active = true
+					for group = 0, 2 do DisableControlAction(group, control, true) end
+				end
+			end
+			if not active then break end
 			Wait(0)
-			local pressed=IsDisabledControlPressed(0,control)
-			local elapsed=(GetGameTimer()-started) % 4294967296
-			if elapsed >= (minimumMs or 0) and pressed~=true and pressed~=1 then break end
-		until consumedGameplayControls[control]~=marker or (GetGameTimer()-started) % 4294967296>=2000
-		if consumedGameplayControls[control]==marker then consumedGameplayControls[control]=nil end
+			local pressed = false
+			for _, control in ipairs(controls) do
+				local value = IsDisabledControlPressed(0, control)
+				if value == true or value == 1 then pressed = true end
+			end
+			local elapsed = (GetGameTimer() - started) % 4294967296
+			if elapsed >= (minimumMs or 0) and not pressed then break end
+		until not untilRelease and (GetGameTimer() - started) % 4294967296 >= 2000
+		for _, control in ipairs(controls) do
+			if consumedGameplayControls[control] == marker then consumedGameplayControls[control] = nil end
+		end
 	end)
+end
+function Volia.UI.consumeGameplayControl(control, minimumMs, untilRelease)
+	Volia.UI.consumeGameplayControls({control}, minimumMs, untilRelease)
 end
 -- Keep the view controls available during exclusive gameplay actions.
 function Volia.UI.blockGameplayControlsWithCamera()
@@ -171,8 +212,9 @@ function Volia.UI.isScreenActive(screenId)
 	return type(currentScreen) == 'table' and currentScreen.id == screenId
 end
 
-function Volia.UI.isGameplayInputAvailable(owner)
-	return Volia.UI.isScreenActive('game')
+function Volia.UI.isGameplayInputAvailable(owner, action)
+	return (not Volia.Player.Actions or Volia.Player.Actions.allows(action or 'gameplay'))
+		and Volia.UI.isScreenActive('game')
 		and not uiHasFocus
 		and not recoveryFocus
 		and not pauseMenuActive
@@ -182,9 +224,16 @@ end
 
 function Volia.UI.acquireGameplayInput(owner)
 	assert(type(owner) == 'table', 'Input ownership requires a unique token')
-	if gameplayInputOwner ~= nil or not Volia.UI.isGameplayInputAvailable() then return nil end
-	gameplayInputOwner = owner
-	return function() if gameplayInputOwner == owner then gameplayInputOwner = nil end end
+	if (gameplayInputOwner ~= nil and gameplayInputOwner~=owner) or not Volia.UI.isGameplayInputAvailable(owner) then return nil end
+	gameplayInputOwner = owner;gameplayInputLeaseCount=gameplayInputLeaseCount+1
+	local released=false
+	return function()
+		if released then return end
+		released=true
+		if gameplayInputOwner~=owner then return end
+		gameplayInputLeaseCount=gameplayInputLeaseCount-1
+		if gameplayInputLeaseCount==0 then gameplayInputOwner=nil end
+	end
 end
 
 function Volia.UI.toggleOverlay(overlayId)
@@ -192,7 +241,7 @@ function Volia.UI.toggleOverlay(overlayId)
 		Volia.Logger.error(('Некоректний ідентифікатор оверлею NUI: %s.'):format(tostring(overlayId)))
 		return false
 	end
-	if gameplayInputOwner ~= nil then return false end
+	if gameplayInputOwner ~= nil or (Volia.Player.Actions and not Volia.Player.Actions.allows('overlay:'..overlayId)) then return false end
 
 	Volia.UI.send({ type = 'ui:overlay-toggle', payload = { id = overlayId } })
 	return true

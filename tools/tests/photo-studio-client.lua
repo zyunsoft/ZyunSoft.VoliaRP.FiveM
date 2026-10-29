@@ -194,6 +194,7 @@ env.Volia.UI.requestServer = function(name, packet, callback)
 	requests[#requests + 1] = { action = packet.action, data = packet.data }
 	callback({ ok = true, networkId = 99, path = 'captures/test.webp' })
 end
+assert(loadfile(root .. 'shared/core/clock.lua', 't', env))()
 assert(loadfile(root .. 'client/features/admin/photo-studio.lua', 't', env))()
 screen.onState({ data = { sessionId = 7, gender = 1 } })
 assert(invincible, 'The isolated session must protect the player')

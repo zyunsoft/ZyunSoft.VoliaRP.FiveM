@@ -57,7 +57,8 @@ local function settleSpawnOnGround(attempt)
 		return DoesEntityExist(ped) and HasCollisionLoadedAroundEntity(ped) and not IsEntityWaitingForWorldCollision(ped)
 	end
 	local function waitForCollision(timeoutMs)
-		local deadline = GetGameTimer() + timeoutMs
+		local deadlineStartedAt = GetGameTimer()
+		local deadlineDuration = timeoutMs
 		repeat
 			if not isCurrent() then
 				return false
@@ -65,7 +66,7 @@ local function settleSpawnOnGround(attempt)
 			local location = GetEntityCoords(ped)
 			RequestCollisionAtCoord(location.x, location.y, location.z)
 			Wait(50)
-		until not isCurrent() or hasSafeCollision() or GetGameTimer() >= deadline
+		until not isCurrent() or hasSafeCollision() or Volia.Clock.elapsed(deadlineStartedAt) >= deadlineDuration
 		return isCurrent() and hasSafeCollision()
 	end
 
@@ -96,9 +97,10 @@ local function settleSpawnOnGround(attempt)
 
 	-- Фізика запускається тільки після підтвердження поверхні та колізій навколо персонажа.
 	FreezeEntityPosition(ped, false)
-	local settleDeadline = GetGameTimer() + 5000
+	local settleDeadlineStartedAt = GetGameTimer()
+	local settleDeadlineDuration = 5000
 	local groundedFrames = 0
-	while isCurrent() and GetGameTimer() < settleDeadline do
+	while isCurrent() and Volia.Clock.elapsed(settleDeadlineStartedAt) < settleDeadlineDuration do
 		Wait(50)
 		if not isCurrent() then
 			if DoesEntityExist(ped) then
@@ -148,13 +150,14 @@ local function applyPendingSpawn()
 		return
 	end
 
-	local deadline = GetGameTimer() + 10000
+	local deadlineStartedAt = GetGameTimer()
+	local deadlineDuration = 10000
 	while
 		GetResourceState('spawnmanager') ~= 'started'
 		and pendingSpawn == position
 		and not isSpawning
 		and appearanceStatus == 'ready'
-		and GetGameTimer() < deadline
+		and Volia.Clock.elapsed(deadlineStartedAt) < deadlineDuration
 	do
 		Wait(50)
 	end
@@ -352,9 +355,10 @@ end
 
 RegisterNetEvent('volia:player:character:spawn', receiveSpawn)
 CreateThread(function()
-	local deadline = GetGameTimer() + 30000
+	local deadlineStartedAt = GetGameTimer()
+	local deadlineDuration = 30000
 	local initialized = false
-	while GetGameTimer() < deadline do
+	while Volia.Clock.elapsed(deadlineStartedAt) < deadlineDuration do
 		if hasSpawned or isSpawning or appearanceStatus ~= nil then
 			initialized = true
 			break
@@ -396,3 +400,32 @@ AddEventHandler('onClientResourceStop', function(resource)
 		FreezeEntityPosition(ped, false)
 	end
 end)
+
+-- Server-selected medical recovery uses the existing spawnmanager and surface checks.
+-- It does not rerun appearance/selection or choose a new location client-side.
+function Spawn.recover(position,healthPercent,current,complete)
+ if isSpawning or type(position)~='table'or not current()then return complete(false)end
+ local attempt={id='medical',position=position};activeSpawn=attempt;isSpawning=true
+ local function finish(ok)
+  if attempt.finished then return end
+  attempt.finished=true
+  if activeSpawn==attempt then
+   attempt.cancelled=not ok;activeSpawn=nil;isSpawning=false
+   local ped=PlayerPedId()
+   if DoesEntityExist(ped)and HasCollisionLoadedAroundEntity(ped)and not IsEntityWaitingForWorldCollision(ped)then FreezeEntityPosition(ped,false)end
+  end
+  complete(ok)
+ end
+ SetTimeout(15000,function()if not attempt.finished then finish(false)end end)
+ local ok,failure=pcall(function()
+  exports.spawnmanager:spawnPlayer({x=position.x,y=position.y,z=position.z,heading=position.heading,skipFade=true},function()
+   if attempt.finished then return end
+   if activeSpawn~=attempt or not current()then return finish(false)end
+   local success,settled=pcall(settleSpawnOnGround,attempt)
+   if not success or not settled or not current()then return finish(false)end
+   SetEntityHealth(PlayerPedId(),Volia.Player.Injuries.Health.raw(healthPercent,GetEntityMaxHealth(PlayerPedId())))
+   finish(true)
+  end)
+ end)
+ if not ok then Volia.Logger.error('Medical spawn failed: '..tostring(failure));finish(false)end
+end

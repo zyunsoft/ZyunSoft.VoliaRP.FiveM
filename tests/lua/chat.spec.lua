@@ -47,6 +47,7 @@ local stableResolver=resolverFactory(98765)
 assert(stableResolver.isAcquainted('a','b')==stableResolver.isAcquainted('b','a'))
 assert(stableResolver.isAcquainted('a','b')==stableResolver.isAcquainted('a','b'),'Рішення про знайомство стабільне протягом сесії')
 e.Volia.Player.ChatAcquaintanceResolver={isAcquainted=function(_,recipientCharacterId) return recipientCharacterId=='char2' end}
+r.load('server/core/player/identity.lua')
 r.load('server/features/player/chat.lua')
 
 local ui=e.Volia.UI.Contracts

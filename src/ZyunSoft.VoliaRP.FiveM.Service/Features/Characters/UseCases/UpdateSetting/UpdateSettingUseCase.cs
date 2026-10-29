@@ -19,6 +19,10 @@ public sealed class UpdateSettingUseCase(
 	{
 		ArgumentNullException.ThrowIfNull(character);
 		ArgumentNullException.ThrowIfNull(settingName);
+		if (settingName.Value == Character.CreationPositionSettingName)
+		{
+			throw new ArgumentException("Початкова позиція персонажа є незмінною.", nameof(settingName));
+		}
 		if (value.ValueKind == JsonValueKind.Undefined)
 		{
 			throw new ArgumentException("Значення параметра налаштування є обов’язковим.", nameof(value));

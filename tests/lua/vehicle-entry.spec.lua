@@ -12,7 +12,7 @@ e.Volia.UI = {Requests={register=function(name,fn) handlers[name]=fn end},Screen
 e.Volia.Player={State={getSelectedCharacterId=function() return 'c1' end}}
 e.Volia.ServiceClient={Server={PlayerConnection={get=function() return connection end}}}
 e.Volia.Vehicle={resolve=function(id) return {entity=id} end,checkPolicy=function(_,_,_,context) return allowed and not context.locked end,consumeAction=function() return true end,
-	publishAttempt=function(_,_,character,_,outcome,_,id,context) notices[#notices+1]={gender=character.gender,outcome=outcome,id=id,seat=context and context.seat} end}
+	publishAttempt=function(_,_,character,_,outcome,_,id,context) notices[#notices+1]={gender=character.gender,outcome=outcome,id=id,seat=context and context.seat};return true end}
 e.Volia.Cooldowns={try=function() return true end}
 e.GetPlayerPed=function() return 4 end
 e.NetworkGetEntityFromNetworkId=function(id) return id==10 and 20 or 0 end
@@ -37,7 +37,7 @@ assert(grant.allowed and grant.token and #notices==1, 'Authorization cannot repo
 local confirmation
 occupied=20; seatOccupant=4
 handlers['vehicle-enter-confirm'](1,{token=grant.token,seated=true},function(value) confirmation=value end)
-assert(confirmation.ok and notices[2].outcome)
+assert(confirmation.ok and confirmation.reported and notices[2].outcome)
 occupied=0;seatOccupant=0
 handlers['vehicle-enter-confirm'](1,{token=grant.token,seated=true},function(value) confirmation=value end)
 assert(not confirmation.ok and #notices==2, 'Confirmation is idempotent')

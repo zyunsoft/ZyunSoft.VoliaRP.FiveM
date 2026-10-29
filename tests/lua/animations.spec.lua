@@ -70,6 +70,17 @@ local faulty = animations.acquire(1, 'faulty', function() error('cleanup failed'
 local recovered = animations.acquire(1, 'recovered')
 assert(recovered:isActive() and #r.logs==1, 'A callback error is logged and does not break ownership')
 recovered:release()
+local completed=false
+local broken=animations.acquire(1,'broken-native',function()completed=true end)
+assert(broken:load('dict','broken-asset',function()return true end))
+broken.ambientBlocked=true
+local restored=false
+e.SetPedCanPlayAmbientAnims=function()error('native failure')end
+e.SetPedCanPlayAmbientBaseAnims=function()restored=true end
+e.RemoveAnimDict=function(name)removals[name]=(removals[name] or 0)+1;error('unload failure')end
+broken:release();broken:release()
+assert(not broken:isActive() and completed and restored and removals['broken-asset']==1,'Native failures cannot retain ownership or skip independent cleanup')
+local recoveredNative=animations.acquire(1,'after-native-failure');assert(recoveredNative);recoveredNative:release()
 local final = animations.acquire(1, 'final')
 r.emit('onClientResourceStop',0,'other'); assert(final:isActive())
 r.emit('onClientResourceStop',0,'volia'); assert(not final:isActive())

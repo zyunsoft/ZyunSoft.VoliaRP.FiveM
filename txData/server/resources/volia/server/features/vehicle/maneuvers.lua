@@ -33,6 +33,10 @@ local function close(session)
 		end)
 	end
 end
+AddEventHandler('volia:injuries:knocked',function(player)
+ local session=sessions[player]
+ if session then close(session);TriggerClientEvent('volia:vehicle:maneuver:cancel',player,session.id)end
+end)
 function Vehicle.ManeuversServer.canEnter(entity)
 	local session=vehicles[entity]
 	return not session or session.action=='push'
@@ -89,9 +93,16 @@ local function validate(player, networkId, action, original)
 		or original.model~=GetEntityModel(entity)) then return nil end
 	if type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0 then return nil end
 	local a,b = GetEntityCoords(ped),GetEntityCoords(entity)
+	if action=='flip' and original and original.stage=='committing' and original.placementOrigin then
+		local origin=original.placementOrigin
+		if not b or (b.x-origin.x)^2+(b.y-origin.y)^2>(Vehicle.flipPlacementSearchRadius+0.1)^2
+			or math.abs(b.z-origin.z)>Vehicle.flipPlacementMaximumHeightDifference+0.1 then return nil end
+		b=origin
+	end
 	if not a or not b or (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2>64 then return nil end
 	local value, rotation = upright(entity)
 	local velocity, motion = speed(entity)
+	if action=='push' and not original and Vehicle.SeatTransfers and not Vehicle.SeatTransfers.canEnter(entity,-1) then return nil end
 	local driver=GetPedInVehicleSeat(entity,-1)
 	local maxSpeed=action=='push' and original and original.stage=='pushing' and Vehicle.pushSprintSpeed+1.2 or 1.5
 	-- A verified elevated placement naturally falls faster than the stationary
@@ -155,8 +166,10 @@ Volia.UI.Requests.register('vehicle-maneuver-push-ready', function(player,data,d
 	local context=validate(player,session.networkId,'push',session)
 	if not context then close(session);return done({ok=false,error='Умови штовхання змінилися.'}) end
 	if not allowsOutcome('push',context) then
-		Vehicle.publishAttempt(player,'push',context.character,context.vehicle,false,nil,session.id)
-		close(session);return done({ok=false,error='Не вдалося зрушити транспорт.'})
+		local reported=Vehicle.publishAttempt(player,'push',context.character,context.vehicle,false,nil,session.id)
+		close(session)
+		if not reported then return done({ok=false,error='Не вдалося повідомити результат спроби.'}) end
+		return done({ok=true,allowed=false})
 	end
 	session.stage='pushing'
 	session.lastSeen=GetGameTimer()
@@ -196,11 +209,13 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 	if not context then close(session);return done({ok=false,error='Умови перевертання змінилися.'}) end
 	if type(NetworkGetEntityOwner)=='function' and NetworkGetEntityOwner(session.entity)==-1 then close(session);return done({ok=false,error='Транспорт не синхронізований.'}) end
 	local before=upright(session.entity)
+	local origin=GetEntityCoords(session.entity)
+	session.placementOrigin={x=origin.x,y=origin.y,z=origin.z}
 	session.stage='committing'
 	local function place()
 		local owner=NetworkGetEntityOwner(session.entity)
 		if type(owner)~='number' or owner<0 then return end
-		TriggerClientEvent('volia:vehicle:maneuver:place-on-ground',owner,session.networkId,session.model,session.id)
+		TriggerClientEvent('volia:vehicle:maneuver:place-on-ground',owner,session.networkId,session.model,session.id,session.placementOrigin)
 	end
 	local ok=pcall(place)
 	if not ok then close(session);return done({ok=false,error='Не вдалося перевернути транспорт.'}) end
@@ -215,6 +230,7 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 			or GetEntityRoutingBucket(session.entity)~=GetPlayerRoutingBucket(player) then
 			close(session);return done({ok=false,error='Контекст транспорту змінився.'})
 		end
+		if not validate(player,session.networkId,'flip',session) then close(session);return done({ok=false,error='Умови перевертання змінилися.'}) end
 		if session.placementFailed then
 			close(session);return done({ok=false,error='Недостатньо вільного місця для перевертання.'})
 		end
@@ -222,12 +238,14 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 		if session.placed and elapsed(GetGameTimer(),started)>=300 and value and value>=Vehicle.flipUprightThreshold
 			and (not before or before>=Vehicle.flipUprightThreshold or value>before+0.0001) then
 			local vehicle=Vehicle.resolve(session.entity)
-
+			local position=GetEntityCoords(session.entity)
+			local origin=session.placementOrigin
+			local relocated=origin and(position.x-origin.x)^2+(position.y-origin.y)^2>0.25 or false
 			close(session)
 			if vehicle then
 				Vehicle.publishCompleted(player,'flip',character,vehicle,session.id)
 			end
-			return done({ok=true})
+			return done({ok=true,relocated=relocated})
 		end
 		if elapsed(GetGameTimer(),started)>=Vehicle.flipPlacementTimeoutMilliseconds then
 			close(session);return done({ok=false,error='Не вдалося підтвердити перевертання.'})

@@ -44,7 +44,7 @@ local function allowSelectionRequest(selection, requestName, intervalMillisecond
 	local now = GetGameTimer()
 	selection.requestTimestamps = selection.requestTimestamps or {}
 	local lastRequestAt = selection.requestTimestamps[requestName]
-	if lastRequestAt ~= nil and now >= lastRequestAt and now - lastRequestAt < intervalMilliseconds then
+	if lastRequestAt ~= nil and Volia.Clock.elapsed(lastRequestAt,now) < intervalMilliseconds then
 		return false
 	end
 	selection.requestTimestamps[requestName] = now
@@ -66,11 +66,11 @@ end
 local function allowAppearanceUpdate(selection)
 	local now = GetGameTimer()
 	local rate = selection.appearanceUpdateRate
-	if rate == nil or now < rate.updatedAt then
+	if rate == nil then
 		rate = { tokens = appearanceUpdateBurst, updatedAt = now }
 		selection.appearanceUpdateRate = rate
 	else
-		local elapsedMilliseconds = now - rate.updatedAt
+		local elapsedMilliseconds = Volia.Clock.elapsed(rate.updatedAt,now)
 		rate.tokens = math.min(appearanceUpdateBurst, rate.tokens + elapsedMilliseconds * appearanceUpdateRatePerSecond / 1000)
 		rate.updatedAt = now
 	end
@@ -86,7 +86,7 @@ local function logSelectionRejection(playerSource, selection, action, reason)
 	local now = GetGameTimer()
 	selection.rejectionLogTimestamps = selection.rejectionLogTimestamps or {}
 	local lastLoggedAt = selection.rejectionLogTimestamps[action]
-	if lastLoggedAt ~= nil and now >= lastLoggedAt and now - lastLoggedAt < rejectedSelectionLogIntervalMilliseconds then
+	if lastLoggedAt ~= nil and Volia.Clock.elapsed(lastLoggedAt,now) < rejectedSelectionLogIntervalMilliseconds then
 		return
 	end
 	selection.rejectionLogTimestamps[action] = now
@@ -497,8 +497,7 @@ Volia.UI.Requests.register('character-selection-preview', function(playerSource,
 	local now = GetGameTimer()
 	if
 		selection.lastPreviewRequestAt ~= nil
-		and now >= selection.lastPreviewRequestAt
-		and now - selection.lastPreviewRequestAt < previewRequestIntervalMilliseconds
+		and Volia.Clock.elapsed(selection.lastPreviewRequestAt,now) < previewRequestIntervalMilliseconds
 	then
 		selection.previewRequestId = requestId
 		selection.previewPending = false

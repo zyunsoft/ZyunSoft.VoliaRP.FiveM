@@ -9,8 +9,7 @@ local function allow(source)
 	local bucket = buckets[key]
 
 	if bucket == nil
-		or now < bucket.startedAt
-		or now - bucket.startedAt >= config.playerRateLimitWindowMilliseconds then
+		or Volia.Clock.elapsed(bucket.startedAt,now) >= config.playerRateLimitWindowMilliseconds then
 		bucket = {
 			startedAt = now,
 			count = 0,
@@ -19,7 +18,7 @@ local function allow(source)
 	end
 
 	if bucket.count >= config.playerRateLimitMaxRequests then
-		local retryAfter = config.playerRateLimitWindowMilliseconds - (now - bucket.startedAt)
+		local retryAfter = config.playerRateLimitWindowMilliseconds - (Volia.Clock.elapsed(bucket.startedAt,now))
 
 		return false, ServiceClient.Core.Errors.create(
 			'rate_limited',

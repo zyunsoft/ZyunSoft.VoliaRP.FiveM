@@ -4,6 +4,7 @@ export const hudRegions = [
 	'top-right',
 	'bottom-left',
 	'bottom-right',
+	'bottom-center',
 	'center',
 	'radar-right',
 	'radar-top',

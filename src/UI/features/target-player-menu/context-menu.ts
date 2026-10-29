@@ -10,7 +10,12 @@ export const targetPlayerMenuModule: UiModule = {
 			accessPolicy,
 			({ data }) => data.kind === 'player' && Number.isSafeInteger(data.playerServerId) && Number(data.playerServerId) > 0,
 		);
-		context.contextMenus.registerMenu({ id: menuId, label: 'Меню гравця', policy: accessPolicy });
+		context.contextMenus.registerMenu({
+			id: menuId,
+			label: 'Меню персонажа',
+			title: ({ data }) => (typeof data.targetLabel === 'string' ? data.targetLabel : 'Меню персонажа'),
+			policy: accessPolicy,
+		});
 
 		for (const [id, label, icon, order] of [
 			['target.player.introduce', 'Познайомитися', 'lucide:handshake', 10],
@@ -25,6 +30,7 @@ export const targetPlayerMenuModule: UiModule = {
 				icon,
 				order,
 				policy: accessPolicy,
+				visible: ({ data }) => !data.injury,
 				run: () => {
 					context.notifications.info('Ця взаємодія поки недоступна.', { title: label });
 				},

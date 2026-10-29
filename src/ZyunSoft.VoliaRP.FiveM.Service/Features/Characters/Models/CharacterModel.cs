@@ -21,6 +21,9 @@ public record CharacterModel : CharacterAppearanceModel
 	public double PositionY { get; init; }
 	public double PositionZ { get; init; }
 	public double PositionHeading { get; init; }
+	/// <summary>Незмінна стартова позиція; старі персонажі були створені у Default.</summary>
+	public CharacterPosition CreationPosition => Settings.TryGetValue(Character.CreationPositionSettingName, out JsonElement origin)
+		? origin.Deserialize<CharacterPosition>() : CharacterPosition.Default;
 	public DateTimeOffset CreatedAt { get; init; }
 	public DateTimeOffset UpdatedAt { get; init; }
 	public Dictionary<string, JsonElement> Settings { get; set; } = new(StringComparer.Ordinal);

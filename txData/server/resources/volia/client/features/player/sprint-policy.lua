@@ -3,7 +3,7 @@ local Sprint = {}
 Volia.Player.Sprint = Sprint
 
 function Sprint.canSprint(ped)
-	return true
+	return not Volia.Player.Actions or Volia.Player.Actions.allows('sprint')
 end
 
 CreateThread(function()

@@ -1,0 +1,53 @@
+<div class='ui-menu-strip-host' x-data='contextMenuStrip' x-init='mount($el)' x-show='session.context !== null' x-cloak>
+	<template x-if='session.context'>
+		<section class='ui-menu-strip ui-hud-glass-panel' aria-label='Контекстне меню'>
+			<header>
+				<strong x-text='session.title'></strong>
+				<small x-text='session.selected?.description'></small>
+				<span
+					class='ui-context-page'
+					x-show='session.pageCount > 1'
+					role='status'
+					:aria-label="'Сторінка '+session.pageNumber+' з '+session.pageCount"
+				>
+					<template x-for='pageNumber in session.pageCount' :key='pageNumber'>
+						<span class='ui-context-page-dot' :data-active='pageNumber === session.pageNumber ? "true" : "false"' aria-hidden='true'></span>
+					</template>
+				</span>
+			</header>
+			<div class='ui-menu-strip-items' role='menu'>
+				<template x-for='row in session.visibleRows' :key='row.key'>
+					<div
+						role='menuitem'
+						:aria-disabled='!row.enabled'
+						:aria-current='session.selected?.key===row.key'
+						:data-active='session.selected?.key===row.key'
+						:data-disabled='!row.enabled'
+					>
+						<iconify-icon :icon='row.icon'></iconify-icon>
+						<span x-text='row.label'></span>
+					</div>
+				</template>
+			</div>
+			<footer>
+				<span>Колесо Вибір</span>
+				<span>
+					<kbd x-text='activateKey'></kbd>
+					Обрати
+				</span>
+				<span :style="{visibility: session.depth>1 ? 'visible' : 'hidden'}" :aria-hidden='session.depth<=1'>
+					<kbd x-text='backKey'></kbd>
+					Назад
+				</span>
+				<span :style="{visibility: session.selected?.favoritable ? 'visible' : 'hidden'}" :aria-hidden='!session.selected?.favoritable'>
+					<kbd x-text='favoriteKey'></kbd>
+					Обране
+				</span>
+				<span>
+					<kbd>Esc</kbd>
+					Закрити
+				</span>
+			</footer>
+		</section>
+	</template>
+</div>

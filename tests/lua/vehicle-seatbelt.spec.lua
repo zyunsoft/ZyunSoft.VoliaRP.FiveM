@@ -8,7 +8,8 @@ local exitBlocks = 0
 local exitPressed, lastWarning = false, nil
 local deferredCallback, deferResponse, pendingChecks = nil, false, 0
 local flyFlags = {[1]=false, [2]=true}
-e.Volia.Vehicle = {tryAction=function() return true end}
+local prepared=0
+ e.Volia.Vehicle = {Impact={prepareOccupant=function(p)assert(p==ped);prepared=prepared+1 end},tryAction=function() return true end}
 e.Volia.Cooldowns = {tryAction=function() return true end, checkAction=function() pendingChecks=pendingChecks+1; return false end, try=function(key)
 	if key ~= 'vehicle:seatbelt:exit-warning' then return true end
 	if lastWarning and r.now-lastWarning < 3000 then return false end
@@ -43,6 +44,7 @@ r.load('client/features/vehicle/seatbelt.lua')
 local seatbelt = e.Volia.Vehicle.Seatbelt
 r.emit('volia:ui:screen:applied', 0, { id = 'game' })
 assert(seatbelt.state(ped, vehicle) == false)
+assert(prepared==1,'Entry prepares native physics once')
 assert(flyFlags[1] == true, 'Без паска увімкнено стандартний виліт через скло')
 deferResponse=true
 r.emit('volia:vehicle:seatbelt:toggle', 0)

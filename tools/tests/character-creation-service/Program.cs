@@ -42,6 +42,22 @@ var user = (User)Activator.CreateInstance(typeof(User), BindingFlags.Instance | 
     null, [data], null)!;
 var (character, _) = Character.Create(CharacterName.DefaultFor(CharacterGender.Male), CharacterGender.Male,
     new ClothingOutfit(ClothingOutfitName.Default), now);
+var creationOrigin = character.Settings["creationPosition"].Deserialize<CharacterPosition>();
+Check(creationOrigin == CharacterPosition.Default, "Creation origin must be persisted using the existing character settings");
+character.UpdatePosition(new CharacterPosition(10, 20, 30, 90), now);
+Check(character.Settings["creationPosition"].Deserialize<CharacterPosition>() == creationOrigin,
+    "Position synchronization must not overwrite the creation origin");
+var originDto = new CharacterModel { Settings = character.Settings, PositionX = 10 };
+Check(originDto.CreationPosition == creationOrigin, "Recovery DTO must use the immutable creation origin");
+Check(new CharacterModel().CreationPosition == CharacterPosition.Default, "Legacy characters share the service-defined creation origin");
+try
+{
+    _ = new ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.UpdateSetting.UpdateSettingUseCase(new Repository(), TimeProvider.System)
+        .ExecuteAsync(character, SettingName.Parse(Character.CreationPositionSettingName, null), JsonSerializer.SerializeToElement(CharacterPosition.Default));
+    throw new InvalidOperationException("The generic settings endpoint must not overwrite the creation origin");
+}
+catch (ArgumentException) { }
+
 Check(character.Appearances.HeadShapeMix.Value == 0.5 && character.Appearances.HeadSkinMix.Value == 0.5, "Male defaults must be balanced with linked skin inheritance");
 user.AddCharacter(User.FirstCharacterSlot, character);
 var repository = new Repository { Character = character };

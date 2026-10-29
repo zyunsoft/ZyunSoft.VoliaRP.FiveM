@@ -120,8 +120,9 @@ local function prepareModel(nextGender, expectedGeneration)
 	if model ~= nextModel or GetEntityModel(PlayerPedId()) ~= hash then
 		pageScope:suspendPresentation()
 		RequestModel(hash)
-		local deadline = GetGameTimer() + 10000
-		while not HasModelLoaded(hash) and active and generation == expectedGeneration and GetGameTimer() < deadline do
+		local deadlineStartedAt = GetGameTimer()
+		local deadlineDuration = 10000
+		while not HasModelLoaded(hash) and active and generation == expectedGeneration and Volia.Clock.elapsed(deadlineStartedAt) < deadlineDuration do
 			Wait(0)
 		end
 		if not active or generation ~= expectedGeneration or not HasModelLoaded(hash) then
@@ -141,8 +142,9 @@ local function prepareModel(nextGender, expectedGeneration)
 			SetPedFaceFeature(PlayerPedId(), index, 0.0)
 		end
 		ClearPedDecorations(PlayerPedId())
-		local deadline = GetGameTimer() + 2000
-		while not HasPedHeadBlendFinished(PlayerPedId()) and active and generation == expectedGeneration and GetGameTimer() < deadline do
+		local deadlineStartedAt = GetGameTimer()
+		local deadlineDuration = 2000
+		while not HasPedHeadBlendFinished(PlayerPedId()) and active and generation == expectedGeneration and Volia.Clock.elapsed(deadlineStartedAt) < deadlineDuration do
 			Wait(0)
 		end
 	end

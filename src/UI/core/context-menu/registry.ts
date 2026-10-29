@@ -9,7 +9,7 @@ interface Entry {
 	menuId: string;
 	parentId?: string;
 	label: string;
-	description?: string;
+	description?: string | ((context: ContextMenuContext) => string);
 	icon?: string;
 	groupId?: string;
 	order?: number;
@@ -20,6 +20,7 @@ interface Entry {
 export interface ContextMenuDefinition {
 	id: string;
 	label: string;
+	title?: (context: ContextMenuContext) => string;
 	favorites?: boolean;
 	policy?: string;
 }
@@ -192,6 +193,13 @@ export class ContextMenuRegistry {
 		const state = this.state(id, context);
 		return this.menu(context.menuId)?.favorites === true && state?.entry.kind === 'action' && state.entry.favoritable === true;
 	}
+	private description(entry: ContextEntry, context: ContextMenuContext): string | undefined {
+		try {
+			return typeof entry.description === 'function' ? entry.description(context) : entry.description;
+		} catch {
+			return undefined;
+		}
+	}
 	rows(context: ContextMenuContext, parentId: string | undefined, favorites: readonly string[]): ContextMenuRow[] {
 		const row = (id: string, favorite = false): ContextMenuRow | null => {
 			const state = this.state(id, context);
@@ -202,7 +210,7 @@ export class ContextMenuRegistry {
 				id,
 				kind: entry.kind,
 				label: favorite && entry.kind === 'action' ? (entry.favoriteLabel ?? entry.label) : entry.label,
-				description: entry.description,
+				description: this.description(entry, context),
 				groupLabel: favorite ? 'Обране' : entry.groupId ? this.entries.get(entry.groupId)?.label : undefined,
 				icon: entry.icon ?? (entry.kind === 'category' ? 'lucide:folder' : 'lucide:circle'),
 				enabled: state.enabled,

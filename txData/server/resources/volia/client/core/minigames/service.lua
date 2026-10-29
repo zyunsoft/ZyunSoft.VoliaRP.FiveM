@@ -57,14 +57,14 @@ function Minigames.start(kind, config, complete)
 	if type(control) ~= 'number' or control % 1 ~= 0 or control < 0 or control > 400 then return nil end
 	local ok, game = pcall(definition.create, config)
 	if not ok or type(game) ~= 'table' or type(game.update) ~= 'function' then return nil end
-	local token = {}
+	local token = config.inputOwner or {}
 	local release = Volia.UI.acquireGameplayInput(token)
 	if not release then return nil end
 	sequence = sequence + 1
 	local session = {id=('%s:%d'):format(GetCurrentResourceName(), sequence), kind=kind, control=control,
 		title=type(config.title)=='string' and config.title or '',
 		description=type(config.description)=='string' and config.description or '',
-		game=game, complete=complete, token=token, releaseInput=release, ped=PlayerPedId()}
+		game=game, complete=complete, token=token, releaseInput=release, ped=PlayerPedId(),startedAt=GetGameTimer()}
 	active = session
 	if not publish(session) then
 		active = nil
@@ -95,7 +95,7 @@ function Minigames.start(kind, config, complete)
 					Volia.Logger.error(('Minigame update failed: %s'):format(tostring(result)))
 					finish(session, 'failure'); break
 				end
-				if result == 'success' or result == 'failure' then finish(session, result); break end
+				if result == 'failure' or (result == 'success' and elapsed(now,session.startedAt)>=(config.minimumDurationMs or 0)) then finish(session, result); break end
 				if elapsed(now, published) >= 100 then publish(session); published = now end
 				Wait(0)
 			end

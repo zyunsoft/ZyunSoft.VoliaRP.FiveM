@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { registerContextMenuStrip } from './context-menu-strip';
 import type { UiModule, UiModuleContext } from '../../core/ui-module';
 import { ContextMenuSession } from '../../core/context-menu/session';
 import template from './context-menu.njk?template';
@@ -45,7 +46,12 @@ function panel(context: UiModuleContext) {
 	const current = () => !disposed && context.overlays.current?.instanceId === instanceId;
 	const animate = (target: HTMLElement | null | undefined, frames: Keyframe[], duration = 190) => {
 		if (!target || reducedMotion()) return;
-		for (const animation of target.getAnimations()) animation.cancel();
+		const running = target.getAnimations();
+		if (running.length > 0) {
+			const currentStyle = getComputedStyle(target);
+			frames = [{ ...frames[0], transform: currentStyle.transform, opacity: currentStyle.opacity }, ...frames.slice(1)];
+		}
+		for (const animation of running) animation.cancel();
 		const animation = target.animate(frames, { duration, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' });
 		animations.add(animation);
 		void animation.finished.then(
@@ -360,6 +366,7 @@ function panel(context: UiModuleContext) {
 export const contextMenuModule: UiModule = {
 	id: 'context-menus',
 	register(context) {
+		registerContextMenuStrip(context);
 		context.overlays.register({
 			id: 'context-menu',
 			screens: ['game'],
@@ -374,6 +381,7 @@ export const contextMenuModule: UiModule = {
 		});
 		context.data('contextMenuPanel', () => panel(context));
 		context.nui.on('ui:context-menu', (message) => {
+			if ((message.payload as { presentation?: string })?.presentation === 'strip') return;
 			const snapshot = message.payload as Snapshot | null;
 			if (!snapshot || typeof snapshot.menuId !== 'string') return;
 			const current = context.overlays.current;

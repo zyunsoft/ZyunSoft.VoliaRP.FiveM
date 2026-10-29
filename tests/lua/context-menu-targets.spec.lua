@@ -7,6 +7,7 @@ local exists = { [1] = true, [10] = true, [20] = true }
 local positions = { [1]={x=0,y=0,z=0}, [10]={x=4.5,y=0,z=0}, [20]={x=2,y=0,z=0} }
 local vehicleNetworkId = 100
 local vehicleRotated = false
+e.GetVehicleClass=function()return 0 end
 local noop = function() end
 e.SetNuiFocus = function(value) focused = value end
 e.DisplayRadar, e.SetFrontendActive, e.DisableFrontendThisFrame = noop, noop, noop
@@ -41,9 +42,9 @@ e.Volia.Targeting = { getTarget = function() return target end }
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
 r.load('client/core/context-menu/registry.lua')
-r.load('shared/player/vehicle.lua')
+r.load('shared/player/vehicle.lua');r.load('shared/player/vehicle-presentation.lua')
 r.load('client/features/vehicle/seats.lua')
-r.load('client/features/context-menu/targets.lua')
+r.load('client/features/vehicle/presentation.lua');r.load('client/features/context-menu/targets.lua')
 r.load('client/core/ui/key-bindings.lua')
 r.callbacks['ui-ready']({version=e.Volia.UI.Contracts.version,sessionId='targets',screenIds={'game','character-selection','character-creation','photo-studio'}}, function(result) assert(result.ok) end)
 r.emit('volia:ui:screen:changed', 0, {id='game',data={}}, 1)

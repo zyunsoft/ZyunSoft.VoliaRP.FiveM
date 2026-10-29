@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
@@ -10,6 +12,7 @@ public readonly record struct CharacterPosition
 	/// <summary>
 	/// Створює позицію та напрямок персонажа.
 	/// </summary>
+	[JsonConstructor]
 	public CharacterPosition(double x, double y, double z, double heading)
 	{
 		if (!double.IsFinite(x)

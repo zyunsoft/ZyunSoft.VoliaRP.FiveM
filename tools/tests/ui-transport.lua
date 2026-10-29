@@ -23,6 +23,7 @@ local environment = setmetatable({
 	end,
 }, { __index = _G })
 
+assert(loadfile('txData/server/resources/volia/shared/core/clock.lua', 't', environment))()
 assert(loadfile('txData/server/resources/volia/client/core/ui/transport.lua', 't', environment))()
 local emptyScreenData = {}
 environment.Volia.UI.send({ type = 'ui:screen', payload = { id = 'game', data = emptyScreenData } })
@@ -61,3 +62,15 @@ assert(getmetatable(acknowledgement.message.metadata).__jsontype == 'object', 'C
 assert(getmetatable(sent[5].payload.result.message.metadata).__jsontype == 'object', 'Published chat acknowledgements must retain object metadata')
 
 print('PASS: порожні дані екрана та метадані чату передаються як JSON-об’єкти')
+
+local allowed=false
+environment.Volia.Player={Actions={allows=function()return allowed end}}
+local function packet()return{__operation={id='policy-denial',createdAt=os.time()*1000}}end
+local denied
+callbacks['chat-send'](packet(),function(result)denied=result end)
+assert(denied.ok==false and not denied.pending,'Policy denials must finish their operation')
+allowed=true
+local replay
+callbacks['chat-send'](packet(),function(result)replay=result end)
+assert(replay==denied,'A denied action must replay the same terminal result after the policy changes')
+print('PASS: action policy denials are terminal, cached and cannot turn into a later replayed action')

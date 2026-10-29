@@ -46,13 +46,16 @@ local send=e.TriggerClientEvent
 local placementCalls=0
 local dropNext=false
 local denyPlacement=false
-e.TriggerClientEvent=function(event,owner,networkId,model,id)
- send(event,owner,networkId,model,id)
+local relocateTo
+e.TriggerClientEvent=function(event,owner,networkId,model,id,anchor)
+ send(event,owner,networkId,model,id,anchor)
  if event=='volia:vehicle:maneuver:place-on-ground' then
+  assert(type(anchor)=='table' and type(anchor.x)=='number','Placement uses a server-owned origin')
   placementCalls=placementCalls+1
   if dropNext then dropNext=false;return end
   if denyPlacement then r.emit('volia:vehicle:maneuver:placed',owner,networkId,id,false);return end
   rotation={x=0,y=0,z=rotation.z}
+  if relocateTo then distance=relocateTo end
   if fallingPlacement then vertical=-5 end
   r.emit('volia:vehicle:maneuver:placed',owner,networkId,id,true)
  end
@@ -132,7 +135,8 @@ assert(retried and retried.ok and placementCalls==callsBefore+2 and rolls==0,'Fl
 e.Volia.Vehicle.setManeuverOutcomePolicy(function() rolls=rolls+1;return false end)
 local denied=request(1,'begin',{networkId=10,action='push'});assert(denied.ok)
 local beforeEvents=#events
-assert(not request(1,'push-ready',{sessionId=denied.sessionId}).ok)
+local deniedResult=request(1,'push-ready',{sessionId=denied.sessionId})
+assert(deniedResult.ok and deniedResult.allowed==false and deniedResult.error==nil, 'A reported TRY failure is a completed outcome, not a transport error')
 assert(not attempts[#attempts].outcome and #events==beforeEvents and not e.Volia.Vehicle.ManeuversServer.isBusy(20),'Failed push emits try only and releases the lease')
 local deniedFlip=request(1,'begin',{networkId=10,action='flip'});assert(deniedFlip.ok)
 local deniedResult
@@ -172,3 +176,21 @@ local settled
 handlers['vehicle-maneuver-flip'](1,{sessionId=lifted.sessionId},function(value) settled=value end)
 r.advance(3400)
 assert(settled and settled.ok,'Gravity after an elevated placement must not invalidate its acknowledgement')
+
+rotation={x=0,y=0,z=0};velocity=0;driver=0;distance=1
+ e.Volia.Vehicle.SeatTransfers={canEnter=function(_,seat)assert(seat==-1);return false end}
+assert(not request(1,'begin',{networkId=10,action='push'}).ok,'A reserved driver seat prevents a new push session')
+
+e.Volia.Vehicle.SeatTransfers=nil
+rotation={x=0,y=180,z=0};velocity=0;vertical=0;driver=0;distance=1;fallingPlacement=false;denyPlacement=false;relocateTo=10
+local relocation=request(1,'begin',{networkId=10,action='flip'});assert(relocation.ok)
+local result
+handlers['vehicle-maneuver-flip'](1,{sessionId=relocation.sessionId},function(value)result=value end)
+r.advance(3400)
+assert(result and result.ok and result.relocated==true,'Authorized relocation may move the vehicle beyond interaction range, while the initiator stays near the original point')
+rotation={x=0,y=180,z=0};distance=1;relocateTo=80
+local excessive=request(1,'begin',{networkId=10,action='flip'});assert(excessive.ok)
+result=nil
+handlers['vehicle-maneuver-flip'](1,{sessionId=excessive.sessionId},function(value)result=value end)
+r.advance(3400)
+assert(result and not result.ok and not e.Volia.Vehicle.ManeuversServer.isBusy(20),'A relocation outside the permitted radius is not accepted')

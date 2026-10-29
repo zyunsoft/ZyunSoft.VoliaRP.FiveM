@@ -204,7 +204,7 @@ CreateThread(function()
 				DisableControlAction(0, 71, true)
 				DisableControlAction(0, 87, true)
 			end
-			if enabled then
+			if enabled and not Volia.UI.isGameplayControlConsumed(controls.context) then
 				DisableControlAction(0, controls.radioWheel, true)
 				local contextPressed = yes(IsControlPressed(0, controls.context)) or yes(IsDisabledControlPressed(0, controls.context))
 				local radioPressed = yes(IsDisabledControlPressed(0, controls.radioWheel))

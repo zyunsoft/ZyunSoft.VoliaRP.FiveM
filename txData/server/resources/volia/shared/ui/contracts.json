@@ -38,6 +38,8 @@
 		}
 	},
 	"messages": [
+		"ui:confirmation-request",
+		"ui:context-menu-input",
 		"ui:screen",
 		"ui:pause-state",
 		"ui:hud",
@@ -56,9 +58,15 @@
 		"ui:minigame",
 		"ui:vehicle-maneuver-options",
 		"ui:context-menu",
-		"ui:overlay-close"
+		"ui:overlay-close",
+		"ui:injury",
+		"ui:injury-interaction",
+		"ui:injury-history-scroll"
 	],
 	"callbacks": [
+		"confirmation-state",
+		"context-menu-state",
+		"vehicle-seat-transfer",
 		"ui-ready",
 		"ui-interaction-state",
 		"context-menu-validate",
@@ -100,9 +108,56 @@
 		"chat-send",
 		"chat-rollback",
 		"ui-screen-retry",
-		"reticle-state"
+		"reticle-state",
+		"injury-state",
+		"injury-recovery-dismiss",
+		"injury-history",
+		"injury-interaction-start"
 	],
+	"confirmations": {
+		"timeoutMs": 30000,
+		"holdMs": 1000,
+		"requestCooldownMs": 3000
+	},
+	"vehicleSeats": {
+		"maximumTransferSpeed": 5.0,
+		"stepTimeoutMs": 2500,
+		"minigame": {
+			"timeoutMs": 15000,
+			"increment": 20,
+			"decay": 12
+		}
+	},
 	"keyBindings": [
+		{
+			"command": "volia_confirmation_accept",
+			"label": "Утримувати — прийняти запит",
+			"key": "K",
+			"screen": "game",
+			"event": "volia:confirmations:pressed",
+			"releaseEvent": "volia:confirmations:released"
+		},
+		{
+			"command": "volia_confirmation_decline",
+			"label": "Вiдхилити запит",
+			"key": "J",
+			"screen": "game",
+			"event": "volia:confirmations:decline"
+		},
+		{
+			"command": "volia_confirmation_cancel",
+			"label": "Скасувати надiсланий запит",
+			"key": "U",
+			"screen": "game",
+			"event": "volia:confirmations:cancel"
+		},
+		{
+			"command": "volia_context_favorite",
+			"label": "Обране в транспортному меню",
+			"key": "F4",
+			"screen": "game",
+			"event": "volia:context-menu:favorite"
+		},
 		{
 			"command": "volia_stance",
 			"label": "Утримувати — лягти",
@@ -128,8 +183,14 @@
 			"key": "TAB",
 			"screen": "game",
 			"actions": [
-				{ "event": "volia:player:stance:point", "onFoot": true },
-				{ "event": "volia:vehicle:seatbelt:toggle", "inVehicle": true }
+				{
+					"event": "volia:player:stance:point",
+					"onFoot": true
+				},
+				{
+					"event": "volia:vehicle:seatbelt:toggle",
+					"inVehicle": true
+				}
 			]
 		},
 		{
@@ -185,23 +246,98 @@
 		"resultEvent": "volia:ui:result"
 	},
 	"operations": {
-		"vehicle-enter-request": { "target": "server", "internal": true, "group": "vehicle-enter" },
-		"vehicle-enter-confirm": { "target": "server", "internal": true, "group": "vehicle-enter-confirm" },
-		"vehicle-seatbelt-toggle": { "target": "server", "internal": true, "group": "vehicle-seatbelt" },
-		"vehicle-locks-toggle": { "target": "server", "internal": true, "group": "vehicle-locks" },
-		"vehicle-engine-request": { "target": "server", "internal": true, "group": "vehicle-engine" },
-		"vehicle-engine-confirm": { "target": "server", "internal": true, "group": "vehicle-engine-confirm" },
-		"vehicle-maneuver-begin": { "target": "server", "internal": true, "group": "vehicle-maneuver" },
-		"vehicle-maneuver-push-ready": { "target": "server", "internal": true, "group": "vehicle-maneuver-ready" },
-		"vehicle-maneuver-check": { "target": "server", "internal": true, "group": "vehicle-maneuver-check" },
-		"vehicle-maneuver-flip": { "target": "server", "internal": true, "group": "vehicle-maneuver-flip" },
-		"vehicle-maneuver-end": { "target": "server", "internal": true, "group": "vehicle-maneuver-end" },
+		"confirmation-snapshot": {
+			"target": "server",
+			"internal": true
+		},
+		"confirmation-hold": {
+			"target": "server",
+			"internal": true
+		},
+		"confirmation-answer": {
+			"target": "server",
+			"internal": true
+		},
+		"confirmation-cancel": {
+			"target": "server",
+			"internal": true
+		},
+		"vehicle-seat-transfer-request": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-seat-transfer-request"
+		},
+		"vehicle-enter-request": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-enter"
+		},
+		"vehicle-enter-confirm": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-enter-confirm"
+		},
+		"vehicle-seatbelt-toggle": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-seatbelt"
+		},
+		"vehicle-locks-toggle": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-locks"
+		},
+		"vehicle-engine-request": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-engine"
+		},
+		"vehicle-engine-confirm": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-engine-confirm"
+		},
+		"vehicle-maneuver-begin": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-maneuver"
+		},
+		"vehicle-maneuver-push-ready": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-maneuver-ready"
+		},
+		"vehicle-maneuver-check": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-maneuver-check"
+		},
+		"vehicle-maneuver-flip": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-maneuver-flip"
+		},
+		"vehicle-maneuver-end": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-maneuver-end"
+		},
 		"two-factor-status": {},
-		"two-factor-enroll": { "group": "two-factor" },
-		"two-factor-confirm": { "group": "two-factor" },
-		"two-factor-verify": { "group": "two-factor" },
-		"two-factor-disable": { "group": "two-factor" },
-		"two-factor-cancel": { "group": "two-factor" },
+		"two-factor-enroll": {
+			"group": "two-factor"
+		},
+		"two-factor-confirm": {
+			"group": "two-factor"
+		},
+		"two-factor-verify": {
+			"group": "two-factor"
+		},
+		"two-factor-disable": {
+			"group": "two-factor"
+		},
+		"two-factor-cancel": {
+			"group": "two-factor"
+		},
 		"character-selection-preview": {
 			"group": "character"
 		},
@@ -249,6 +385,57 @@
 			"group": "photo-studio",
 			"maximumPayloadBytes": 4210688,
 			"latent": true
+		},
+		"vehicle-seat-transfer-step": {
+			"target": "server",
+			"internal": true
+		},
+		"vehicle-seat-transfer-minigame": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-state": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-report": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-surrender": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-resist": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-history": {
+			"target": "server"
+		},
+		"injury-recovery-dismiss": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-recovery-ack": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-interaction-start": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-interaction-result": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-interaction-cancel": {
+			"target": "server",
+			"internal": true
+		},
+		"injury-target": {
+			"target": "server",
+			"internal": true
 		}
 	},
 	"feedback": {

@@ -31,7 +31,8 @@ local function resolveTarget(kind, requireGameplayInput)
 	if kind == 'vehicle' then
 		if not yes(IsEntityAVehicle(target.entity)) then return nil end
 		local networkId = NetworkGetNetworkIdFromEntity(target.entity)
-		local data = { kind = 'vehicle' }
+		local data = Volia.Vehicle.presentation(target.entity)
+		data.kind = 'vehicle'
 		if networkId and networkId > 0 then data.networkId = networkId end
 		return target, data
 	end
@@ -91,6 +92,15 @@ AddEventHandler('volia:context-menu:target:toggle', function()
 	local target, data = resolveTarget(current.providerId, true)
 	if not target then return end
 	local menuId = target.providerId == 'player' and 'target-player' or 'target-vehicle'
+	if menuId=='target-player' and Volia.Player.Injuries and Volia.Player.Injuries.prepareTarget then
+		Volia.Player.Injuries.prepareTarget(target.playerServerId,function(extra)
+			if not extra then return end
+			if not validMenuTarget('player',{target=target,data=data}) then return end
+			data.targetLabel=extra.targetLabel;data.injury=extra.injury
+			menuTargets[menuId]={target=target,data=data};ContextMenus.toggle(menuId)
+		end)
+		return
+	end
 	menuTargets[menuId] = { target = target, data = data }
 	if menuId == 'target-vehicle' and Volia.Vehicle and Volia.Vehicle.Maneuvers then
 		local options = Volia.Vehicle.Maneuvers.options(target.entity)

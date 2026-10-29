@@ -12,7 +12,12 @@ export const targetVehicleMenuModule: UiModule = {
 			context.contextMenus.invalidate();
 		});
 		context.contextMenus.registerPolicy(accessPolicy, ({ data }) => data.kind === 'vehicle');
-		context.contextMenus.registerMenu({ id: menuId, label: 'Меню транспорту', policy: accessPolicy });
+		context.contextMenus.registerMenu({
+			id: menuId,
+			label: 'Меню транспорту',
+			title: ({ data }) => (typeof data.vehicleLabel === 'string' ? data.vehicleLabel : 'Меню транспорту'),
+			policy: accessPolicy,
+		});
 		for (const [kind, label, icon, order] of [
 			['flip', 'Перевернути', 'lucide:rotate-ccw', 1],
 			['push', 'Штовхати', 'lucide:hand', 2],

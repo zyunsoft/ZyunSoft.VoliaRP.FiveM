@@ -21,7 +21,12 @@ Volia.Vehicle.entryControl = 23 -- Стандартна GTA дія входу в
 Volia.Vehicle.flipEligibilityThreshold = 0.75
 Volia.Vehicle.flipUprightThreshold = 0.8
 Volia.Vehicle.flipPlacementLift = 3.0
-Volia.Vehicle.flipPlacementTimeoutMilliseconds = 5000
+Volia.Vehicle.flipPlacementTimeoutMilliseconds = 7000
+Volia.Vehicle.flipPlacementSearchMilliseconds = 5000
+Volia.Vehicle.flipPlacementLocalSearchMilliseconds = 2500
+Volia.Vehicle.flipPlacementLocalSearchRadius = 12
+Volia.Vehicle.flipPlacementSearchRadius = 60
+Volia.Vehicle.flipPlacementMaximumHeightDifference = 25.0
 -- Wheel contact belongs to client physics. Unknown contact never means unsupported.
 function Volia.Vehicle.needsFlip(upright, automobile, onAllWheels)
 	return type(upright)=='number' and upright==upright and upright>=-1 and upright<=1

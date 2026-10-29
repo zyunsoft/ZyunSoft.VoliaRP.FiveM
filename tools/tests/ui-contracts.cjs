@@ -121,7 +121,7 @@ const serverOperations = new Set();
 const clientOperations = new Set();
 for (const file of files(`${root}/server`)) {
 	const source = fs.readFileSync(file, 'utf8');
-	for (const [, name] of source.matchAll(/(?:Volia\.UI\.)?Requests\.register\(['"]([^'"]+)['"]/g)) {
+	for (const [, name] of source.matchAll(/(?<![\w.])(?:Volia\.UI\.)?Requests\.register\(['"]([^'"]+)['"]/g)) {
 		assert(Object.hasOwn(contracts.operations, name), `${file}: unknown server operation ${name}`);
 		assert(!serverOperations.has(name), `Duplicate server operation ${name}`);
 		serverOperations.add(name);

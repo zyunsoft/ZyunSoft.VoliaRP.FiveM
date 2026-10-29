@@ -3,6 +3,7 @@ local Requests = Volia.UI.Requests
 local Connection = Volia.ServiceClient.Server.PlayerConnection
 local State = Volia.Player.State
 local grants = {}
+AddEventHandler('volia:injuries:knocked',function(player)grants[player]=nil end)
 local Engine = {}
 Vehicle.Engine = Engine
 local function engineState(entity)
@@ -23,6 +24,7 @@ local function characterFor(player)
 end
 
 local function resolveDriver(player, networkId)
+	if Volia.Player.Actions and not Volia.Player.Actions.allows('vehicle',{player=player})then return nil end
 	if type(networkId) ~= 'number' or networkId < 1 or networkId % 1 ~= 0 then return nil end
 	local ped = GetPlayerPed(player)
 	local entity = NetworkGetEntityFromNetworkId(networkId)

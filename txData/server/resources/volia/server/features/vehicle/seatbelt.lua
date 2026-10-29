@@ -9,6 +9,13 @@ local unsupported = {bike=true,boat=true,heli=true,plane=true,train=true,submari
 -- This FiveM setting is disabled by default and must be replicated to clients.
 SetConvarReplicated('game_enableFlyThroughWindscreen', 'true')
 
+function Seatbelt.isFastened(player, vehicle)
+ local state=sessions[player]
+ return state~=nil and state.fastened==true and state.connection==Connection.get(player)
+  and state.characterId==State.getSelectedCharacterId(player) and state.entity==vehicle
+  and DoesEntityExist(vehicle) and state.model==GetEntityModel(vehicle)
+  and NetworkGetEntityFromNetworkId(state.networkId)==vehicle and GetVehiclePedIsIn(GetPlayerPed(player),false)==vehicle
+end
 function Seatbelt.reset(player) sessions[player] = nil end
 
 Volia.UI.Screens.onChange(function(player, screen)
@@ -16,6 +23,7 @@ Volia.UI.Screens.onChange(function(player, screen)
 end)
 
 Volia.UI.Requests.register('vehicle-seatbelt-toggle', function(player, data, done)
+	if Vehicle.SeatTransfers and Vehicle.SeatTransfers.isActorBusy(player) then return done({ok=false,error='Спочатку завершіть пересадку.'}) end
 	local connection = Connection.get(player)
 	local screen = Volia.UI.Screens.get(player)
 	if not connection or not screen or screen.id ~= 'game' or type(data) ~= 'table'

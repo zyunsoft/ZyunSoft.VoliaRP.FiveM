@@ -15,6 +15,10 @@ function Runtime.new()
 		local success, delay = coroutine.resume(thread, ...)
 		assert(success, debug.traceback(thread, tostring(delay)))
 		if coroutine.status(thread) ~= 'dead' then
+			if type(delay)=='table' and delay.waitingPromise then
+				delay.waitingPromise.waiters[#delay.waitingPromise.waiters+1]=thread
+				return
+			end
 			schedule(thread, math.max(delay or 0, 1))
 		end
 	end
@@ -40,6 +44,7 @@ function Runtime.new()
 		runtime.now = target
 	end
 	function runtime.load(path)
+		if not env.Volia.Clock then assert(loadfile('txData/server/resources/volia/shared/core/clock.lua','t',env))() end
 		dofile('tools/tests/ui-contracts.lua')(env)
 		assert(loadfile('txData/server/resources/volia/' .. path, 't', env))()
 	end
@@ -71,6 +76,21 @@ function Runtime.new()
 		runtime.timers[id] = nil
 	end
 	env.Wait = coroutine.yield
+	-- Model FiveM promises by suspending until resolution, without a polling timer.
+	env.promise={new=function()
+		local value={state=0,waiters={}}
+		function value:resolve(result)
+			if self.state~=0 then return end
+			self.state=1;self.value=result
+			for _,thread in ipairs(self.waiters) do schedule(thread,0) end
+			self.waiters={}
+		end
+		return value
+	end}
+	env.Citizen={Await=function(value)
+		if value.state==0 then coroutine.yield({waitingPromise=value}) end
+		return value.value
+	end}
 	env.GetGameTimer = function()
 		return runtime.now
 	end

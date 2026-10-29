@@ -1,3 +1,5 @@
+import { confirmationRequestsModule } from './features/confirmation-requests/confirmation-requests';
+import { vehicleInteriorMenuModule } from './features/vehicle-interior/context-menu';
 import { contextMenuModule } from './screens/context-menu/context-menu';
 import { personalMenuModule } from './features/personal-menu/personal-menu';
 import { demoDocumentsMenuModule } from './features/demo-documents/context-menu';
@@ -29,6 +31,7 @@ import { compassModule } from './screens/hud/compass/compass';
 import { speedometerModule } from './screens/hud/speedometer/speedometer';
 import { bodycamModule } from './screens/hud/bodycam/bodycam';
 import { reticlesModule } from './screens/hud/reticles/reticles';
+import { injuriesModule } from './features/injuries/injuries';
 import { twoFactorModule } from './features/two-factor/two-factor';
 import { buttonMashModule } from './features/minigames/button-mash';
 
@@ -36,8 +39,11 @@ Alpine.plugin(mask);
 
 const application = new UiApplication([
 	gameplayModule,
+	injuriesModule,
 	twoFactorModule,
 	contextMenuModule,
+	confirmationRequestsModule,
+	vehicleInteriorMenuModule,
 	personalMenuModule,
 	demoDocumentsMenuModule,
 	demoActionsMenuModule,
