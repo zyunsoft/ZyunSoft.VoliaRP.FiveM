@@ -7,7 +7,7 @@
 	>
 		<div
 			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-1 text-white'
-			:class="microphone(hud.voice).muted ? 'bg-red-800/90' : microphone(hud.voice).transmitting ? 'bg-emerald-700/90' : 'bg-slate-700/90'"
+			:class="microphone(hud.voice).muted ? 'bg-red-800/(--ui-panel-opacity)' : microphone(hud.voice).transmitting ? 'bg-emerald-700/(--ui-panel-opacity)' : 'bg-slate-700/(--ui-panel-opacity)'"
 			:aria-label='voiceLabel(hud.voice)'
 			role='img'
 			:title='voiceLabel(hud.voice)'
@@ -21,7 +21,7 @@
 			></iconify-icon>
 		</div>
 		<div
-			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 bg-slate-600/90 px-1 py-1 text-white/80'
+			class='flex min-h-[3rem] w-full flex-col items-center justify-center gap-0.5 bg-slate-600/(--ui-panel-opacity) px-1 py-1 text-white/80'
 			aria-label='Рація: функція ще не доступна'
 			role='img'
 			title='Рація: функція ще не доступна'
@@ -31,7 +31,7 @@
 	</div>
 	<div class='w-full overflow-hidden rounded-xl shadow-md shadow-black/40' role='group' aria-label='Вода та їжа'>
 		<div
-			class='flex min-h-[3.75rem] w-full flex-col items-center justify-center gap-0.5 bg-sky-700/90 px-1.5 py-1.5 text-white'
+			class='flex min-h-[3.75rem] w-full flex-col items-center justify-center gap-0.5 bg-sky-700/(--ui-panel-opacity) px-1.5 py-1.5 text-white'
 			aria-label='Вода: дані поки недоступні'
 			role='img'
 			title='Вода: дані поки недоступні'
@@ -48,7 +48,7 @@
 				items-center
 				justify-center
 				gap-0.5
-				bg-yellow-700/90
+				bg-yellow-700/(--ui-panel-opacity)
 				px-1.5
 				py-1.5
 				text-white

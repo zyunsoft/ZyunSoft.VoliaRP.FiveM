@@ -49,8 +49,9 @@ function Engine.request(player, data, metadata, options, done)
 	local character = characterFor(player)
 	local vehicle = type(data) == 'table' and resolveDriver(player, data.networkId) or nil
 	if not character or not vehicle or type(data.running) ~= 'boolean' then return done({ok=false, error='Транспорт або водій недоступний.'}) end
+	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
 	local previous = grants[player]
-	if previous and (GetGameTimer()-previous.issued) % 4294967296 <= 10000 then
+	if previous and Volia.Clock.elapsed(previous.issued) <= 10000 then
 		return done({ok=false,error='Попередня дія з двигуном ще триває.'})
 	end
 	grants[player] = nil
@@ -73,7 +74,7 @@ function Engine.request(player, data, metadata, options, done)
 		return done({ok=true, allowed=false})
 	end
 	grants[player] = {token=metadata.id, characterId=character.id, connection=Connection.get(player), vehicle=vehicle.entity, networkId=data.networkId,
-		model=GetEntityModel(vehicle.entity), running=data.running, issued=GetGameTimer(), report=options.report}
+		ped=GetPlayerPed(player),model=GetEntityModel(vehicle.entity), running=data.running, issued=GetGameTimer(), report=options.report}
 	done({ok=true, allowed=true, token=metadata.id})
 end
 
@@ -93,22 +94,46 @@ Requests.register('vehicle-engine-confirm', function(player, data, done)
 	local function check()
 		local character = characterFor(player)
 		local vehicle = resolveDriver(player, grant.networkId)
-		if grants[player] ~= grant or not character or character.id ~= grant.characterId or Connection.get(player) ~= grant.connection or not vehicle or vehicle.entity ~= grant.vehicle or GetEntityModel(vehicle.entity) ~= grant.model
-			or (GetGameTimer()-grant.issued) % 4294967296 > 10000 then
+		if grants[player] ~= grant or GetPlayerPed(player)~=grant.ped or not character or character.id ~= grant.characterId or Connection.get(player) ~= grant.connection or not vehicle or vehicle.entity ~= grant.vehicle or GetEntityModel(vehicle.entity) ~= grant.model
+			or Volia.Clock.elapsed(grant.issued) > 10000 then
 			return finish({ok=false, error='Контекст транспорту змінився.'})
 		end
 		local current = engineState(vehicle.entity)
 		if current == nil then return finish({ok=false, error='Не вдалося перевірити стан двигуна.'}) end
 		if current == grant.running then
-			if grant.report then pcall(grant.report, true, character, vehicle, grant.running)
-			elseif grant.running then Vehicle.publishAttempt(player, 'startEngine', character, vehicle, true)
-			else Vehicle.publishCompleted(player, 'stopEngine', character, vehicle) end
+			if not grant.reported then Engine.report(player,grant,character,vehicle) end
 			return finish({ok=true})
 		end
 		local timeout = grant.running and 5000 or 2000
-		if (GetGameTimer()-started) % 4294967296 >= timeout then return finish({ok=false, error='Не вдалося підтвердити стан двигуна.'}) end
+		if Volia.Clock.elapsed(started) >= timeout then
+			if not grant.reported then
+				grant.reported=true
+				if grant.report then pcall(grant.report,false,character,vehicle,grant.running)
+				else Vehicle.publishAttempt(player,grant.running and 'startEngine' or 'stopEngine',character,vehicle,false,nil,grant.token,{unconfirmed=true}) end
+			end
+			return finish({ok=false, error='Не вдалося підтвердити стан двигуна.'})
+		end
 		SetTimeout(100, check)
 	end
 	check()
 end)
 AddEventHandler('playerDropped', function() grants[source] = nil end)
+
+function Engine.report(player,grant,character,vehicle)
+ if grant.reported then return end
+ grant.reported=true
+ if grant.report then pcall(grant.report,true,character,vehicle,grant.running)
+ elseif grant.running then
+  Vehicle.publishAttempt(player,'startEngine',character,vehicle,true,nil,grant.token)
+ else Vehicle.publishCompleted(player,'stopEngine',character,vehicle,grant.token) end
+end
+function Engine.flush(player)
+ local grant=grants[player]
+ if not grant or grant.reported or not grant.confirming then return end
+ local character,vehicle=characterFor(player),resolveDriver(player,grant.networkId)
+ if character and character.id==grant.characterId and Connection.get(player)==grant.connection
+  and GetPlayerPed(player)==grant.ped and vehicle and vehicle.entity==grant.vehicle and GetEntityModel(vehicle.entity)==grant.model
+  and Volia.Clock.elapsed(grant.issued)<=10000 and engineState(vehicle.entity)==grant.running then
+  Engine.report(player,grant,character,vehicle)
+ end
+end

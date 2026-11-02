@@ -2,7 +2,8 @@ local Runtime=dofile('tests/lua/runtime.lua')
 local r=Runtime.new()
 local e=r.env
 local visible,ped=true,21
-local applied,repairs=0,0
+local applied,overlayWrites=0,0
+local lastBeard
 local colourReads=0
 local faceDelay=0
 local finishedFaces={}
@@ -22,6 +23,7 @@ e.GetPlayerServerId=function(index) return index==0 and 1 or 2 end
 e.GetPlayerFromServerId=function(id) return id==1 and 0 or visible and 5 or -1 end
 e.GetPlayerPed=function(index) return index==0 and 10 or ped end
 e.GetActivePlayers=function() return visible and {0,5} or {0} end
+e.GetPedHeadOverlayData=function()error('Stable appearance must never poll native overlay colours')end
 e.NetworkIsSessionStarted=function() return true end
 e.NetworkIsPlayerActive=function() return true end
 e.DoesEntityExist=function(entity) return entity==ped or entity==10 end
@@ -45,18 +47,16 @@ e.Volia.Player.Appearance={
   return true
  end,
  applyHair=function(_,_,entity) hairWrites[#hairWrites+1]=entity;return true end,
- applyOverlay=function() return true end,
+ applyOverlay=function(group,data)overlayWrites=overlayWrites+1;if group=='beard'then lastBeard=data end;return true end,
  applyTattoos=function() return true end,
- reconcileOverlayColors=function(entity,gender,read)
-  assert(entity==ped and gender==1 and read('beard').appearanceBeardColorCode==bag['player:character:appearance:beard'].appearanceBeardColorCode)
-  repairs=repairs+1
- end,
+
 }
 e.json={encode=function() return '{}' end}
 r.load('shared/player/character.lua')
 r.load('client/features/player/character-appearance.lua')
 r.advance(1);assert(applied==1,'An initially visible remote player receives full appearance')
-r.advance(2000);assert(applied==1 and repairs==2,'Stable peds only check colour differences once per second')
+local initialOverlays=overlayWrites
+r.advance(2000);assert(applied==1 and overlayWrites==initialOverlays,'Stable peds never poll or rewrite overlay colours')
 local appliedBeforeRevision=applied
 for _,kind in ipairs({'appearance','clothing'}) do
  local core={model=model,face={1},change=kind}
@@ -66,16 +66,17 @@ for _,kind in ipairs({'appearance','clothing'}) do
 end
 assert(applied==appliedBeforeRevision,'Partial appearance and clothing revisions must not rebuild a remote face')
 local previousReads=colourReads
-r.advance(1000);assert(colourReads==previousReads,'Stable reconciliation reuses replicated colours without deserializing state again')
-local beard={appearanceBeardCode='native:0',appearanceBeardColorCode=7}
+r.advance(1000);assert(colourReads==previousReads,'Stable appearance does not read replicated overlay values repeatedly')
+local beard={appearanceBeardCode='native:0',appearanceBeardColorCode=7,appearanceBeardSecondaryColorCode=12}
 bag['player:character:appearance:beard']=beard
 r.call(changes['player:character:appearance:beard'],2,beard,true)
-r.advance(1000);assert(colourReads==previousReads+1,'Replicated changes refresh cached colours immediately')
-visible=false;r.advance(1000);local before=repairs
-r.advance(2000);assert(repairs==before and applied==1,'Out-of-scope peds are not polled or reapplied')
+r.advance(1000);assert(colourReads==previousReads and overlayWrites==initialOverlays+1 and lastBeard.appearanceBeardSecondaryColorCode==12,'Replicated changes apply the received colours once without rereading an older state bag value')
+visible=false;r.advance(1000);local before=overlayWrites
+r.advance(2000);assert(overlayWrites==before and applied==1,'Out-of-scope peds are not polled or reapplied')
 visible=true;r.advance(1000);assert(applied==2,'Returning to scope reapplies appearance even when the ped handle is reused')
 ped=22;r.advance(1000);assert(applied==3,'A replacement remote ped is initialized without a state bag change')
-r.advance(1000);assert(applied==3 and repairs>before,'After reinitialization only colour differences are checked')
+local replacementOverlays=overlayWrites
+r.advance(1000);assert(applied==3 and overlayWrites==replacementOverlays,'After reinitialization no periodic colour writes are needed')
 
 faceDelay=50;ped=23;r.advance(1000)
 local hairCount=#hairWrites
@@ -101,4 +102,16 @@ bag['player:character:visualCore']=latest
 r.call(changes['player:character:visualCore'],2,latest,true)
 r.advance(60)
 assert(finishedFaces[#finishedFaces]==5 and finishedFaces[#finishedFaces-1]~=4,'A face update received during full initialization supersedes the old visual core')
-print('PASS: appearance scope, cached colours, state changes, ped replacement and stale blend cancellation')
+-- The incoming state value is authoritative even before another bag read catches up.
+local blend={model=model,face={6},change='face'}
+r.call(changes['player:character:visualCore'],2,blend,true)
+r.advance(1)
+local duringBlend={appearanceBeardCode='native:0',appearanceBeardColorCode=9,appearanceBeardSecondaryColorCode=10}
+r.call(changes['player:character:appearance:beard'],2,duringBlend,true)
+assert(lastBeard.appearanceBeardColorCode==9,'A callback applies its received value rather than stale replicated state')
+r.advance(60)
+assert(lastBeard.appearanceBeardColorCode==9 and lastBeard.appearanceBeardSecondaryColorCode==10,'Completion of head blending reapplies the latest overlay colours')
+local stableOverlays=overlayWrites
+r.advance(1000)
+assert(overlayWrites==stableOverlays,'No background colour repair runs after the face revision completes')
+print('PASS: appearance scope, event-driven colours, state changes, ped replacement and stale blend cancellation')

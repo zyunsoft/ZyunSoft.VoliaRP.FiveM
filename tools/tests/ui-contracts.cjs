@@ -98,7 +98,12 @@ for (const [before, after] of [
 	['server/core/ui/request-fingerprint.js', 'server/core/ui/requests.lua'],
 	['server/core/ui/requests.lua', 'server/features/player/character-selection.lua'],
 	['shared/ui/contracts.lua', 'client/core/ui/transport.lua'],
+	['client/core/ui/control-labels.lua', 'client/core/minigames/service.lua'],
+	['client/core/ui/control-labels.lua', 'client/core/ui/key-bindings.lua'],
 	['shared/player/chat-contract.lua', 'client/features/player/chat.lua'],
+	['shared/ui/contracts.lua', 'client/core/ui/action-feedback.lua'],
+	['client/core/player/character-session.lua', 'client/core/ui/action-feedback.lua'],
+	['server/core/player/action-feedback.lua', 'server/features/player/chat.lua'],
 	['server/features/player/chat-acquaintance-resolver.lua', 'server/features/player/chat.lua'],
 	['server/core/player/state.lua', 'server/core/player/character-visual-state.lua'],
 	['server/features/player/connection.lua', 'server/features/player/character-selection.lua'],
@@ -112,10 +117,15 @@ for (const [before, after] of [
 	assert(manifest.indexOf(before) < manifest.indexOf(after), `${before} must load before ${after}`);
 console.log('PASS: overlay bindings, callback callers and manifest dependencies');
 
-const voiceConfig = fs.readFileSync(`${root}/voice.cfg`, 'utf8');
-assert.match(voiceConfig, /^\s*set\s+sv_voiceChat\s+true\s*$/m, 'Для індикатора голосу потрібно ввімкнути голосовий чат FiveM Enhanced');
-assert.match(voiceConfig, /^\s*voice_internal\s*$/m, 'Потрібно запустити вбудований голосовий сервер FiveM Enhanced');
-console.log('Успішно: запуск голосового сервера Enhanced і порядок підключення індикатора');
+// server.cfg belongs to the deployment and is not committed to the repository.
+const serverConfigPath = 'txData/server/server.cfg';
+if (fs.existsSync(serverConfigPath)) {
+	const serverConfig = fs.readFileSync(serverConfigPath, 'utf8');
+	assert.match(serverConfig, /^\s*set\s+sv_voiceChat\s+true\s*$/m, 'Для індикатора голосу потрібно ввімкнути голосовий чат FiveM Enhanced');
+	assert.match(serverConfig, /^\s*voice_internal\s*$/m, 'Потрібно запустити вбудований голосовий сервер FiveM Enhanced');
+	assert(serverConfig.indexOf('voice_internal') < serverConfig.indexOf('ensure volia'), 'Голосовий сервер запускається перед volia');
+	console.log('Успішно: налаштування голосового сервера Enhanced у server.cfg');
+}
 
 const serverOperations = new Set();
 const clientOperations = new Set();
@@ -128,7 +138,14 @@ for (const file of files(`${root}/server`)) {
 	}
 }
 for (const file of files(`${root}/client`)) {
-	for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(/Volia\.UI\.serverCallback\(['"]([^'"]+)['"]/g)) clientOperations.add(name);
+	const source = fs.readFileSync(file, 'utf8');
+	for (const [, name] of source.matchAll(/Volia\.UI\.serverCallback\(['"]([^'"]+)['"]/g)) clientOperations.add(name);
+	// A domain adapter can normalize its response while retaining the shared RPC.
+	const forwarded = new Set([...source.matchAll(/Volia\.UI\.requestServer\(['"]([^'"]+)['"]/g)].map(([, name]) => name));
+	for (const [, name] of source.matchAll(/Volia\.UI\.callback\(['"]([^'"]+)['"]/g)) {
+		if (forwarded.has(name) && contracts.operations[name]?.target !== 'client' && !contracts.operations[name]?.internal)
+			clientOperations.add(name);
+	}
 }
 assert.deepEqual(
 	[...serverOperations].sort(),

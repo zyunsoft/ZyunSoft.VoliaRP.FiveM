@@ -26,6 +26,7 @@ e.IsDisabledControlJustPressed=function(_,control)
 	if control==200 then local value=cancel;cancel=false;return value end
 	return false
 end
+r.load('client/core/ui/control-labels.lua')
 r.load('client/core/minigames/service.lua')
 r.load('client/features/minigames/button-mash.lua')
 local function start(options)
@@ -59,4 +60,24 @@ id=start();alive=false;r.advance(2)
 assert(results[5].result=='cancelled' and not owner,'Screen or input loss cancels the active session')
 alive=true;id=start();e.DisableAllControlActions=function() error('native failure') end;r.advance(1)
 assert(results[6].result=='failure' and not owner, 'Unexpected input errors release the session and its controls')
+e.DisableAllControlActions=function()end
+local completionCount=0
+local definition={create=function()return {progress=0,update=function()end}end}
+local remove=e.Volia.Minigames.register('owned',definition)
+assert(e.Volia.Minigames.start('owned',{},function(result)assert(result=='cancelled');completionCount=completionCount+1 end))
+remove();assert(not owner and completionCount==1 and not e.Volia.Minigames.isActive(),'Unregistering a running type cancels its whole input session')
+local removeNext=e.Volia.Minigames.register('owned',definition)
+remove();assert(e.Volia.Minigames.start('owned',{},function()end),'A repeated disposer cannot delete a replacement type')
+removeNext()
+for _,value in ipairs({'bad',-1,math.huge,0/0})do
+ assert(not start({minimumDurationMs=value}),'Invalid common duration cannot acquire input')
+end
+e.GetControlInstructionalButton=function()return 'b_2000'end
+assert(start()and e.Volia.Minigames.getState().key=='Space','Minigames resolve special key labels through the shared input API')
+e.Volia.Minigames.cancel()
+e.Volia.UI.consumeGameplayControl=function()error('native cleanup failed')end
+local completed=false
+assert(e.Volia.Minigames.start('button-mash',{increment=20,decay=10,timeout=10},function(result)assert(result=='cancelled');completed=true end))
+e.Volia.Minigames.cancel()
+assert(completed and not owner and not e.Volia.Minigames.isActive(),'A failed native cleanup cannot retain input or skip the owning domain completion')
 print('PASS: minigame registration, ownership, input, decay, success, cancellation, timeout and cleanup')

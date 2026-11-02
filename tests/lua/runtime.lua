@@ -132,7 +132,7 @@ function Runtime.new()
 	env.TriggerEvent = function(name, ...)
 		runtime.emit(name, env.source, ...)
 	end
-	env.Volia = { Player = {}, Logger = { info = env.print, warn = env.print, warning = env.print, error = env.print } }
+	env.Volia = { Player = {}, Logger = { debug = function() end, info = env.print, warn = env.print, warning = env.print, error = env.print } }
 	return runtime
 end
 

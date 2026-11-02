@@ -11,7 +11,11 @@ function Events.register(eventType, handler)
 		type(eventType) == 'string' and type(handler) == 'function' and handlers[eventType] == nil,
 		'Invalid or duplicate service event handler'
 	)
-	handlers[eventType] = handler
+	local registration = {handler = handler}
+	handlers[eventType] = registration
+	return function()
+		if handlers[eventType] == registration then handlers[eventType] = nil end
+	end
 end
 
 ---@param eventType string
@@ -22,9 +26,9 @@ end
 ---@param event Event
 ---@param callback fun(error: ServiceError|nil)
 function Events.dispatch(event, callback)
-	local handler = handlers[event.type]
+	local registration = handlers[event.type]
 
-	if handler == nil then
+	if registration == nil then
 		return callback(
 			ServiceClient.Core.Errors.create(
 				'unknown_event',
@@ -54,7 +58,7 @@ function Events.dispatch(event, callback)
 	end
 
 	local ok, invocationError = xpcall(function()
-		handler(event, done)
+		registration.handler(event, done)
 	end, debug.traceback)
 
 	if not ok then

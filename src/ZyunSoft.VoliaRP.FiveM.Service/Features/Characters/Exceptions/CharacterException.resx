@@ -16,4 +16,11 @@
   <data name="CharacterStarterOutfitInvalid" xml:space="preserve"><value>Оберіть стартовий одяг для поточної статі персонажа.</value></data>
   <data name="CharacterOutfitGenderInvalid" xml:space="preserve"><value>Комплект містить одяг, не призначений для статі цього персонажа.</value></data>
   <data name="CharacterCreationCommandInvalid" xml:space="preserve"><value>Некоректний або повторно використаний ідентифікатор збереження.</value></data>
+  <data name="CharacterHealthInvalid" xml:space="preserve"><value>Здоров’я персонажа має бути від 0 до 100%, а в ноці — не більше 1%.</value></data>
+  <data name="CharacterInjuryStateInvalid" xml:space="preserve"><value>Поточний стан ушкоджень персонажа некоректний.</value></data>
+  <data name="CharacterRecoveryPositionInvalid" xml:space="preserve"><value>Позиція відновлення персонажа некоректна.</value></data>
+  <data name="CharacterKnockStateInvalid" xml:space="preserve"><value>Параметри ноку персонажа некоректні.</value></data>
+  <data name="CharacterRecoveryStateInvalid" xml:space="preserve"><value>Параметри відновлення персонажа некоректні.</value></data>
+  <data name="CharacterSessionInvalid" xml:space="preserve"><value>Ідентифікатор або інтервал сесії персонажа некоректний.</value></data>
+  <data name="CharacterSessionConflict" xml:space="preserve"><value>Ідентифікатор ігрової сесії вже використано для іншого персонажа або інтервалу.</value></data>
 </root>

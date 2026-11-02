@@ -4,6 +4,7 @@ local now, bucket, selected, currentScreen = 1000, 0, 'character', nil
 local suspended, applied, played = 0, {}, {}
 local permissions = { [1] = true }
 local failScreen = false
+local notices = {}
 local encodedMetadata
 local connection = { characters = { { id = 'character', gender = 1, status = 2 } } }
 local playerConnection = {
@@ -32,6 +33,7 @@ local env
 local function noop() end
 env = setmetatable({
 	Volia = {
+		Admin = {Operator={notice=function(player,message) notices[#notices+1]={player=player,message=message} end,allowed=function(player)return permissions[player]==true end,register=function(id,handler)commands[id]={handler=handler}end}},
 		Player = {
 			State = {
 				getSelectedCharacterId = function()
@@ -151,11 +153,12 @@ env.Volia.UI = {
 }
 dofile('tools/tests/ui-contracts.lua')(env)
 assert(loadfile(root .. 'shared/core/clock.lua', 't', env))()
+assert(loadfile(root .. 'shared/core/cooldowns.lua', 't', env))()
 assert(loadfile(root .. 'server/features/admin/photo-studio.lua', 't', env))()
-assert(commands.photostudio and commands.photostudio.restricted == true, 'The command must require server ACE authorization')
-commands.photostudio.handler(2)
+assert(commands['photo-studio'], 'The feature registers an operator action')
+commands['photo-studio'].handler(2)
 assert(suspended == 0 and currentScreen == nil, 'An unauthorized command must not change player state')
-commands.photostudio.handler(1)
+commands['photo-studio'].handler(1)
 assert(
 	suspended == 1 and bucket == 7 and selected == 'character' and currentScreen.id == 'photo-studio',
 	'Opening the studio must suspend position tracking while retaining the active character identity'
@@ -233,13 +236,13 @@ assert(
 )
 permissions[1] = true
 failScreen = true
-commands.photostudio.handler(1)
+commands['photo-studio'].handler(1)
 assert(
 	suspended == 2 and bucket == 0 and selected == 'character' and currentScreen.id == 'game' and #applied == 1,
 	'If the photo-studio screen cannot open, the transition must return the same character to shared play'
 )
 failScreen = false
-commands.photostudio.handler(1)
+commands['photo-studio'].handler(1)
 local restartSessionId = currentScreen.data.sessionId
 handlers.onResourceStop('another-resource')
 assert(bucket == 7 and currentScreen.id == 'photo-studio', 'Stopping an unrelated resource must not change the active studio session')

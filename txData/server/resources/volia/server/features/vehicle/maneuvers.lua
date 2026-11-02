@@ -20,9 +20,10 @@ local function allowsOutcome(action, context)
 	return ok and allowed==true
 end
 local duration = {flip=30000, push=10000}
-local function elapsed(now, before) return (now-before) % 4294967296 end
+local function elapsed(now, before) return Volia.Clock.elapsed(before,now) end
 local function exists(entity) return entity and entity ~= 0 and DoesEntityExist(entity) end
 local function close(session)
+	if Vehicle.ManeuversServer.reportEnd then Vehicle.ManeuversServer.reportEnd(session) end
 	if sessions[session.player] == session then sessions[session.player] = nil end
 	if vehicles[session.entity] == session then vehicles[session.entity] = nil end
 	if type(Entity)=='function' and exists(session.entity) and NetworkGetEntityFromNetworkId(session.networkId)==session.entity then
@@ -41,13 +42,9 @@ function Vehicle.ManeuversServer.canEnter(entity)
 	local session=vehicles[entity]
 	return not session or session.action=='push'
 end
-function Vehicle.ManeuversServer.onEntryAllowed(entity,seat)
-	local session=vehicles[entity]
-	if session and session.action=='push' and seat==-1 then
-		close(session)
-		TriggerClientEvent('volia:vehicle:maneuver:cancel',session.player,session.id)
-	end
-end
+-- Entry and seat transfers do not terminate pushing. The driver's running
+-- engine plus accelerator signal ends the lease instead.
+function Vehicle.ManeuversServer.onEntryAllowed() end
 -- State bags outlive a resource restart, whereas these sessions do not.
 -- Remove only this feature's stale markers once at startup.
 if type(GetAllVehicles)=='function' and type(Entity)=='function' then
@@ -89,7 +86,7 @@ local function validate(player, networkId, action, original)
 	local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(networkId)
 	if not character or not exists(ped) or not exists(entity) or GetEntityType(entity)~=2
 		or GetEntityRoutingBucket(entity)~=GetPlayerRoutingBucket(player) or GetVehiclePedIsIn(ped,false)~=0 then return nil end
-	if original and (original.connection~=connection or original.characterId~=character.id or original.entity~=entity
+	if original and (original.ped~=ped or original.connection~=connection or original.characterId~=character.id or original.entity~=entity
 		or original.model~=GetEntityModel(entity)) then return nil end
 	if type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0 then return nil end
 	local a,b = GetEntityCoords(ped),GetEntityCoords(entity)
@@ -111,7 +108,7 @@ local function validate(player, networkId, action, original)
 		if motion.x^2+motion.y^2>1.5^2 then return nil end
 		maxSpeed=12.0
 	end
-	if not value or not velocity or velocity>maxSpeed or driver==nil or (action=='push' and driver~=0) then return nil end
+	if not value or not velocity or velocity>maxSpeed or driver==nil then return nil end
 	local ok, vehicleType = pcall(GetVehicleType, entity)
 	if not ok or type(vehicleType)~='string' then return nil end
 	-- The server validates replicated orientation. Upright automobiles additionally
@@ -128,6 +125,22 @@ local function validate(player, networkId, action, original)
 	return {entity=entity,character=character,connection=connection,vehicle=vehicle,rotation=rotation}
 end
 
+-- Only an active, server-validated push can supply damage attribution.
+function Vehicle.ManeuversServer.getPusher(entity)
+ local session=vehicles[entity]
+ if not session or session.action~='push' or session.stage~='pushing'
+  or elapsed(GetGameTimer(),session.lastSeen)>duration.push then return end
+ local context=validate(session.player,session.networkId,'push',session)
+ if context then return session.player,context.character end
+end
+
+function Vehicle.ManeuversServer.reportEnd(session)
+ if not session.narrated or session.reported or session.pushReported then return end
+ session.reported=true
+ local context=validate(session.player,session.networkId,session.action,session)
+ if context then Vehicle.publishCancelled(session.player,session.action,context.character,context.vehicle,session.id) end
+end
+
 Volia.UI.Requests.register('vehicle-maneuver-begin', function(player, data, done)
 	if type(data)~='table' or (data.action~='flip' and data.action~='push') or type(data.networkId)~='number'
 		or data.networkId<1 or data.networkId%1~=0 then return done({ok=false,error='Некоректна дія з транспортом.'}) end
@@ -141,9 +154,14 @@ Volia.UI.Requests.register('vehicle-maneuver-begin', function(player, data, done
 	serial=serial+1
 	local session={id=('maneuver:%s:%s'):format(GetGameTimer(),serial),player=player,entity=context.entity,
 		model=GetEntityModel(context.entity),networkId=data.networkId,action=data.action,characterId=context.character.id,
-		connection=context.connection,created=GetGameTimer(),stage='started'}
+		ped=GetPlayerPed(player),connection=context.connection,created=GetGameTimer(),stage='started'}
 	session.lastSeen=session.created
 	sessions[player],vehicles[context.entity]=session,session
+	if data.action=='flip' then
+		if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
+		Vehicle.publishCompleted(player,'flipStart',context.character,context.vehicle,session.id)
+		session.narrated=true
+	end
 	if type(Entity)=='function' then pcall(function() Entity(context.entity).state:set('volia:vehicle:maneuver',{id=session.id,player=player,action=data.action},true) end) end
 	local function expire()
 		if sessions[player]~=session then return end
@@ -165,7 +183,11 @@ Volia.UI.Requests.register('vehicle-maneuver-push-ready', function(player,data,d
 	if not session or session.stage~='started' then return done({ok=false,error='Сесія штовхання завершена.'}) end
 	local context=validate(player,session.networkId,'push',session)
 	if not context then close(session);return done({ok=false,error='Умови штовхання змінилися.'}) end
+	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
+	Vehicle.publishCompleted(player,'push',context.character,context.vehicle,session.id)
+	session.narrated=true
 	if not allowsOutcome('push',context) then
+		session.reported=true
 		local reported=Vehicle.publishAttempt(player,'push',context.character,context.vehicle,false,nil,session.id)
 		close(session)
 		if not reported then return done({ok=false,error='Не вдалося повідомити результат спроби.'}) end
@@ -173,9 +195,19 @@ Volia.UI.Requests.register('vehicle-maneuver-push-ready', function(player,data,d
 	end
 	session.stage='pushing'
 	session.lastSeen=GetGameTimer()
-	if not Vehicle.publishAttempt(player,'push',context.character,context.vehicle,true,nil,session.id) then
-		close(session);return done({ok=false,error='Не вдалося підтвердити початок дії.'})
+	local origin=GetEntityCoords(session.entity)
+	session.pushOrigin={x=origin.x,y=origin.y,z=origin.z}
+	local function observeMovement()
+		if sessions[player]~=session or session.stage~='pushing' or session.pushReported then return end
+		local current=validate(player,session.networkId,'push',session)
+		if not current then return close(session) end
+		local position=GetEntityCoords(session.entity)
+		if (position.x-origin.x)^2+(position.y-origin.y)^2>=0.25 then
+			session.pushReported=true
+			Vehicle.publishAttempt(player,'push',current.character,current.vehicle,true,nil,session.id)
+		else SetTimeout(100,observeMovement) end
 	end
+	SetTimeout(100,observeMovement)
 	done({ok=true})
 end)
 Volia.UI.Requests.register('vehicle-maneuver-check', function(player,data,done)
@@ -199,6 +231,9 @@ end)
 Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 	local session=getSession(player,data,'flip')
 	if not session or session.stage~='started' then return done({ok=false,error='Сесію перевертання не підтверджено.'}) end
+	local initial=validate(player,session.networkId,'flip',session)
+	if not initial then return done({ok=false,error='Умови перевертання змінилися.'}) end
+	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
 	session.stage='waiting'
 	local function commit()
 	if sessions[player]~=session or not getSession(player,data,'flip') then
@@ -232,6 +267,8 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 		end
 		if not validate(player,session.networkId,'flip',session) then close(session);return done({ok=false,error='Умови перевертання змінилися.'}) end
 		if session.placementFailed then
+			session.reported=true
+			Vehicle.publishAttempt(player,'flip',character,Vehicle.resolve(session.entity),false,nil,session.id)
 			close(session);return done({ok=false,error='Недостатньо вільного місця для перевертання.'})
 		end
 		local value=upright(session.entity)
@@ -241,6 +278,7 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 			local position=GetEntityCoords(session.entity)
 			local origin=session.placementOrigin
 			local relocated=origin and(position.x-origin.x)^2+(position.y-origin.y)^2>0.25 or false
+			session.reported=true
 			close(session)
 			if vehicle then
 				Vehicle.publishCompleted(player,'flip',character,vehicle,session.id)
@@ -248,6 +286,8 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 			return done({ok=true,relocated=relocated})
 		end
 		if elapsed(GetGameTimer(),started)>=Vehicle.flipPlacementTimeoutMilliseconds then
+			session.reported=true
+			Vehicle.publishAttempt(player,'flip',character,Vehicle.resolve(session.entity),false,nil,session.id,{unconfirmed=true})
 			close(session);return done({ok=false,error='Не вдалося підтвердити перевертання.'})
 		end
 		-- Server RPC delivery can overlap an ownership transfer. Retry only while
@@ -272,3 +312,53 @@ Volia.UI.Requests.register('vehicle-maneuver-end', function(player,data,done)
 	done({ok=true})
 end)
 AddEventHandler('playerDropped',function() local session=sessions[source];if session then close(session) end end)
+
+RegisterNetEvent('volia:vehicle:maneuver:push-input',function(id,input)
+ local player=tonumber(source)
+ local session=sessions[player]
+ if not session or session.id~=id or session.action~='push' or session.stage~='pushing' or type(input)~='table'
+  or (input.direction~=-1 and input.direction~=0 and input.direction~=1)
+  or (input.steering~=-1 and input.steering~=0 and input.steering~=1)
+  or type(input.sprinting)~='boolean' or type(input.reverse)~='boolean' then return end
+ if session.lastInput and Volia.Clock.elapsed(session.lastInput)<50 then return end
+ if not validate(player,session.networkId,'push',session) then return end
+ local owner=NetworkGetEntityOwner(session.entity)
+ if type(owner)~='number' or owner<1 or owner==player then return end
+ session.lastInput=GetGameTimer()
+ TriggerClientEvent('volia:vehicle:maneuver:push-owner-input',owner,{id=session.id,player=player,networkId=session.networkId,
+  model=session.model,direction=input.direction,steering=input.steering,sprinting=input.sprinting,reverse=input.reverse})
+end)
+RegisterNetEvent('volia:vehicle:maneuver:driver-takeover',function(networkId,id)
+ if type(networkId)~='number' or networkId<1 or networkId%1~=0 or type(id)~='string' then return end
+ local entity=NetworkGetEntityFromNetworkId(networkId)
+ local session=vehicles[entity]
+ local player=tonumber(source)
+ if not session or session.id~=id or session.action~='push' or not player
+  or not GetPlayerPed(player) or GetPlayerPed(player)==0 or not DoesEntityExist(GetPlayerPed(player))
+  or GetPedInVehicleSeat(entity,-1)~=GetPlayerPed(player) or Connection.get(player)==nil
+  or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(entity)
+  or not DoesEntityExist(entity) or GetEntityModel(entity)~=session.model then return end
+ local running=GetIsVehicleEngineRunning(entity)
+ if running~=true and running~=1 then return end
+ close(session)
+ TriggerClientEvent('volia:vehicle:maneuver:cancel',session.player,session.id)
+end)
+
+RegisterNetEvent('volia:vehicle:maneuver:driver-handbrake',function(networkId,id,held)
+ if type(networkId)~='number' or networkId<1 or networkId%1~=0 or type(id)~='string' or type(held)~='boolean' then return end
+ local entity=NetworkGetEntityFromNetworkId(networkId)
+ local session=vehicles[entity]
+ local player=tonumber(source)
+ local ped=player and GetPlayerPed(player)
+ if not session or session.id~=id or session.action~='push' or not ped or ped==0
+  or not DoesEntityExist(ped) or not DoesEntityExist(entity) or GetEntityModel(entity)~=session.model
+  or GetPedInVehicleSeat(entity,-1)~=ped or Connection.get(player)==nil
+  or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(entity) then return end
+ local previous=session.driverBrake
+ if previous and previous.player==player and previous.held==held then return end
+ session.driverBrake={player=player,held=held}
+ local marker=Entity(entity).state['volia:vehicle:maneuver']
+ if type(marker)=='table' and marker.id==session.id then
+  Entity(entity).state:set('volia:vehicle:maneuver',{id=session.id,player=session.player,action='push',handbrakeDriver=session.driverBrake},true)
+ end
+end)

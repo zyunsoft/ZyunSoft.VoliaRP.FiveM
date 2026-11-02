@@ -1,5 +1,7 @@
 local I=Volia.Player.Injuries
 local C=I.Config
+local History=I.History
+local EventKind=Volia.Player.DamageHistoryCodes.kind
 local Connection=Volia.ServiceClient.Server.PlayerConnection
 local State=Volia.Player.State
 local records,bindings={},{}
@@ -23,7 +25,9 @@ function I.actor(player)
  if not connection or not id or not screen or screen.id~='game' or not ped or ped==0 or not DoesEntityExist(ped)then return end
  for _,character in ipairs(connection.characters or {})do
   if character.id==id and tonumber(character.status)==2 then
-   return {player=player,character=character,characterId=tostring(id),connection=connection,ped=ped,bucket=GetPlayerRoutingBucket(player)}
+   local persistence=Volia.Player.CharacterStatePersistence
+   return {player=player,character=character,characterId=tostring(id),connection=connection,ped=ped,bucket=GetPlayerRoutingBucket(player),
+    sessionId=persistence and persistence.sessionId(player)}
   end
  end
 end
@@ -34,9 +38,10 @@ end
 function I.record(actor)
  local value=records[actor.characterId]
  local stored=actor.character.injuryState
- if type(stored)=='table'and type(stored.history)=='table'and type(stored.version)=='number'and type(stored.sequence)=='number'
+ if type(stored)=='table'and type(stored.version)=='number'and type(stored.sequence)=='number'
+  and type(stored.phase)=='number'and stored.phase%1==0 and stored.phase>=0 and stored.phase<=3
   and (not value or(value.syncObservedAt and (actor.character.stateObservedAt or 0)>value.syncObservedAt))then
-  value=json.decode(json.encode(stored));value.syncObservedAt=actor.character.stateObservedAt;records[actor.characterId]=value
+  value=History.restore(stored,tonumber(actor.character.healthPercent)or 100);value.syncObservedAt=actor.character.stateObservedAt;records[actor.characterId]=value
  end
  if not value then value={history={},sequence=0,version=0,recoveredHealth=tonumber(actor.character.healthPercent)or 100};records[actor.characterId]=value end
  return value
@@ -50,34 +55,15 @@ function I.isKnocked(player)
  return record and record.episode~=nil or false
 end
 function I.forEachRecord(callback)for id,record in pairs(records)do callback(id,record)end end
-function I.releaseRecord(id)
+function I.releaseRecord(id,player)
+ if player and bindings[player]and bindings[player].characterId==id then bindings[player]=nil end
  for _,binding in pairs(bindings)do if binding.characterId==id then return end end
  records[id]=nil
+ return true
 end
-local journal='injuries:active:v1'
 function I.persist()
  dirty=false
- if Volia.ServiceClient.Core and Volia.ServiceClient.Core.Outbox then TriggerEvent('volia:injuries:changed');return end
- local saved={}
- for id,record in pairs(records)do
-  if record.episode or record.recoveredHealth or record.recoveryNotice then saved[id]=record end
- end
- SetResourceKvp(journal,json.encode(saved))
-end
-local encoded=GetResourceKvpString(journal)
-if encoded then
- local ok,saved=pcall(json.decode,encoded)
- if ok and type(saved)=='table' then
-  for id,record in pairs(saved)do
-   local e=type(record)=='table' and record.episode
-   if type(id)=='string' and type(record)=='table' and type(record.history)=='table' and finite(record.version) and finite(record.sequence)
-    and (not e or (type(e.id)=='string' and finite(e.startedAt) and finite(e.deadline) and type(e.cause)=='table'
-      and (e.phase=='knocked' or e.phase=='recovering')))then
-    while #record.history>C.historyLimit do table.remove(record.history,1) end
-    records[id]=record
-   end
-  end
- else Volia.Logger.error('Не вдалося відновити стан тяжких ушкоджень.')end
+ TriggerEvent('volia:injuries:changed')
 end
 local pointProvider=function()return {}end
 function I.setRespawnProvider(provider)assert(type(provider)=='function');pointProvider=provider end
@@ -104,9 +90,9 @@ local function recoveryNotice(record)
  local e=record.episode
  if not e or e.phase~='recovering'or not e.recovery or e.recovery.mode=='firstAid'or e.recovery.mode=='administrative'then return end
  local history=e.damageHistory or e.closedSnapshot and e.closedSnapshot.history or record.history
- return {id=e.recovery.id,reason=e.recovery.mode,initialCause=e.cause,
+ return {id=e.recovery.id,episodeId=e.id,startedAt=e.startedAt,deadline=e.deadline,knockHealth=e.knockHealth,careRetryAt=e.careRetryAt,recovery=e.recovery,reason=e.recovery.mode,initialCause=e.cause,
   cause=e.terminationCause or e.completion and e.completion.cause or history[#history]or e.cause,
-  history=history,terminalId=e.terminationCause and e.terminationCause.id}
+  history=history,historyFrom=e.historyFrom,completedAt=e.completedAt,terminalId=e.terminationCause and e.terminationCause.id}
 end
 function I.snapshot(player)
  local actor=I.actor(player)
@@ -138,10 +124,14 @@ function I.addDamage(actor,observation,duringKnock)
  local record=I.record(actor)
  if record.episode and (not duringKnock or record.episode.phase~='knocked')then return end
  record.sequence=record.sequence+1
- local item={id=actor.characterId..':'..record.sequence,order=record.sequence,at=I.now(),category=I.Causes[observation.category] and observation.category or 'unknown',
+ local item={id=History.newId(),order=record.sequence,at=observation.at or I.now(),category=I.Causes[observation.category] and observation.category or 'unknown',
  causeLabel=I.Causes[observation.category]or I.Causes.unknown,
  healthDelta=observation.healthDelta,armourDelta=observation.armourDelta,confidence=observation.confidence or 'server',attacker=observation.attacker,
- weaponHash=observation.weaponHash,bone=observation.bone,sourceLabel=observation.sourceLabel,attribution=observation.attribution}
+ weaponHash=observation.weaponHash,bone=observation.bone,sourceLabel=observation.sourceLabel,attribution=observation.attribution,
+ contributors=observation.contributors,vehicleModel=observation.vehicleModel,vehicleNetworkId=observation.vehicleNetworkId,position=observation.position}
+ record.lastDamage=item
+ History.append(actor,item,EventKind.damage,record.episode)
+ I.markDirty()
  record.history[#record.history+1]=item
  if duringKnock then
   local episode=record.episode
@@ -153,8 +143,8 @@ function I.addDamage(actor,observation,duringKnock)
  while #record.history>C.historyLimit do table.remove(record.history,1)end
  return item
 end
-local function chat(player,kind,text,result,id)
- local ok,value=pcall(Volia.Player.Chat.publishAction,player,kind,text,result,{source='injuries',id=id})
+local function chat(player,kind,text,result,id,feedback)
+ local ok,value=pcall(Volia.Player.Chat.publishAction,player,kind,text,result,{source='injuries',id=id,feedback=feedback})
  if not ok or not value then Volia.Logger.warn('Не вдалося опублікувати відігровку тяжкого ушкодження.')end
 end
 I.chat=chat
@@ -164,13 +154,15 @@ function I.knock(actor,cause,observedAt)
  serial=serial+1;local now=I.now();local started=finite(observedAt)and observedAt>0 and math.min(observedAt,now)or now
  cause=cause or I.addDamage(actor,{category='unknown',confidence='unknown'})
  record.version=record.version+1;record.recoveredHealth=nil;record.recoveryNotice=nil
- record.episode={id=('knock:%x:%d'):format(started,serial),startedAt=started,deadline=started+C.knockSeconds*1000,cause=cause,phase='knocked',knockHealth=C.knockHealth}
+ record.episode={id=('knock:%x:%d'):format(started,serial),startedAt=started,deadline=started+C.knockSeconds*1000,cause=cause,phase='knocked',knockHealth=C.knockHealth,historyFrom=math.min(started,record.history[1]and record.history[1].at or started)}
+ History.transition(actor,EventKind.knock,record.episode,cause)
  local history={};for _,item in ipairs(record.history)do history[#history+1]=item end
  if #history==0 or history[#history].id~=cause.id then history[#history+1]=cause end
  record.episode.damageHistory=history
+ History.episodeStarted(actor)
  I.persist();I.publish(actor.player)
  TriggerEvent('volia:injuries:knocked',actor.player,record.episode.id)
- chat(actor.player,'me',tonumber(actor.character.gender)==2 and 'зазнала тяжких ушкоджень і впала.' or 'зазнав тяжких ушкоджень і впав.',nil,record.episode.id)
+ chat(actor.player,'me',tonumber(actor.character.gender)==2 and 'втратила сили від отриманих ушкоджень.' or 'втратив сили від отриманих ушкоджень.',nil,record.episode.id)
  return record.episode
 end
 function I.recover(actor,mode,completion)
@@ -181,7 +173,8 @@ function I.recover(actor,mode,completion)
   point=I.respawnPoint(actor)
   if not point then return false,'Не налаштовано допустиму точку відродження. Стан поранення збережено.'end
  end
- record.version=record.version+1;e.phase='recovering'
+ record.version=record.version+1;e.phase='recovering';e.completedAt=I.now()
+ History.transition(actor,(mode=='firstAid'or mode=='administrative')and EventKind.recovery or EventKind.consciousness,e,completion and completion.cause or e.terminationCause or e.cause,mode)
  e.recovery={id=e.id..':recover',mode=mode,position=point,healthPercent=10,version=record.version}
  e.completion=completion
  if mode~='firstAid' and mode~='administrative' then
@@ -248,15 +241,11 @@ Volia.UI.Requests.register('injury-recovery-ack',function(player,data,done)
    record.recoveryNotice=recoveryNotice(record)
   end
   record.episode=nil;record.recoveredHealth=10;record.version=record.version+1;record.protectedUntil=I.now()+C.transitionProtectionMs
+  record.history={};record.historyFrom=(e.completedAt or I.now())+1
   if I.resetDamageSample then I.resetDamageSample(actor)end
   I.persist();I.publish(player)
   TriggerEvent('volia:injuries:recovered',player)
-  if completion and completion.actorPlayer then
-   local other=I.actor(completion.actorPlayer)
-   if other and other.characterId==completion.actorIdentity.characterId then
-    if completion.action=='firstAid' then chat(other.player,'try','надати першу медичну допомогу пораненому персонажу.','success',completion.id)end
-   end
-  end
+  if completion and completion.action=='firstAid' and I.reportCareCompletion then I.reportCareCompletion(completion) end
   done({ok=true,state=I.snapshot(player)})
  end
  confirm()
@@ -269,6 +258,9 @@ Volia.UI.Requests.register('injury-recovery-dismiss',function(player,data,done)
 end)
 Volia.UI.Requests.register('injury-history',function(player,data,done)
  local actor=I.actor(player);local record=actor and I.record(actor)
+ if not actor then return done({ok=false,error='Історія ушкоджень недоступна.'})end
+ History.ensure(actor,function(ok)
+ if not ok then return done({ok=false,error='Не вдалося отримати історію ушкоджень. Повторіть пізніше.'})end
  local notice=record and recoveryNotice(record)
  local source=record and(notice and notice.id==data.id and notice or record.episode and record.episode.id==data.id and record.episode)
  local history=source and(source.damageHistory or source.history)or{}
@@ -282,6 +274,7 @@ Volia.UI.Requests.register('injury-history',function(player,data,done)
   local item=visibleDamage(history[index],actor.characterId);item.terminal=item.id==source.terminalId;page[#page+1]=item
  end
  done({ok=true,id=source.id,items=page,total=#history,offset=start,nextOffset=ending})
+ end)
 end)
 
 function I.isAttackBlocked(player)
@@ -325,12 +318,13 @@ local function bind(player)
   -- Disconnect can precede the short damage-attribution window. A durable 0 HP
   -- snapshot must enter knock on return, never resurrect as a healthy preview.
   if not record.episode and record.recoveredHealth and record.recoveredHealth<=0 then
-   local observed=actor.character.stateObservedAt;local cause=record.history[#record.history]
+   local observed=actor.character.stateObservedAt;local cause=record.lastDamage or record.history[#record.history]
    if not cause or not finite(cause.at)or not finite(observed)or math.abs(cause.at-observed)>C.damageAttributionWindowMs then cause=nil end
    I.knock(actor,cause,observed)
   end
   if previous and I.cancelActor then I.cancelActor(player,'context')end
   bindings[player]=actor
+  History.ensure(actor)
   if not record.episode and record.recoveredHealth and record.recoveredHealth<100 then actor.restoreHealth=record.recoveredHealth end
   I.publish(player)
  end

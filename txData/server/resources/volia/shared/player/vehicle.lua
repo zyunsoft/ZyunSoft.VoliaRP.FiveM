@@ -20,10 +20,10 @@ Volia.Vehicle.entryControl = 23 -- Стандартна GTA дія входу в
 -- Allow natural settling onto a slope after verified collision-free placement.
 Volia.Vehicle.flipEligibilityThreshold = 0.75
 Volia.Vehicle.flipUprightThreshold = 0.8
+Volia.Vehicle.flipMaximumSubmergedLevel = 0.5
 Volia.Vehicle.flipPlacementLift = 3.0
 Volia.Vehicle.flipPlacementTimeoutMilliseconds = 7000
 Volia.Vehicle.flipPlacementSearchMilliseconds = 5000
-Volia.Vehicle.flipPlacementLocalSearchMilliseconds = 2500
 Volia.Vehicle.flipPlacementLocalSearchRadius = 12
 Volia.Vehicle.flipPlacementSearchRadius = 60
 Volia.Vehicle.flipPlacementMaximumHeightDifference = 25.0
@@ -60,10 +60,12 @@ function Hold.update(state, pressed, now)
 	return false, progress
 end
 
--- Two middle parameters are undocumented engine thresholds; keep them explicit.
+-- World-space speed loss over a short crash window (metres/second).
 Volia.Vehicle.Windscreen = {
-	minimumSpeed = 25.0 / 3.6,
-	secondaryThreshold = 25.0 / 3.6,
-	modifier = 17.0,
-	minimumDamage = 100.0,
+	minimumSpeed = 60.0 / 3.6,
+	minimumSpeedLoss = 8.0,
+	minimumLossRatio = 0.35,
+	sampleWindow = 180,
+	velocityRetention = 0.85,
+	vehicleClearanceMilliseconds = 400,
 }

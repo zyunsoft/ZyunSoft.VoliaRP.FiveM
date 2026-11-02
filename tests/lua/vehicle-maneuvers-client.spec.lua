@@ -22,7 +22,7 @@ e.Volia.Player.Stance={isActive=function() return false end}
 e.Volia.Player.Sprint={canSprint=function() return s.sprintAllowed~=false end}
 e.Volia.Animations={isAvailable=function() return s.alive~=false end,acquire=function(_,_,onStop)
  local scope={isActive=function() return true end,load=function() return true end,play=function() return 1000 end,
-  maintainAnimation=noop,setPlaybackRate=noop,release=function() if s.releaseFails then error('cleanup test') end;onStop() end}
+  maintainAnimation=noop,setPlaybackRate=function(_,rate)s.poseRate=rate end,setAnimationProgress=function(_,phase)s.posePhase=phase end,release=function() if s.releaseFails then error('cleanup test') end;onStop() end}
  return scope
 end}
 e.Volia.Minigames={start=function(_,_,done) s.complete=done;s.minigame='game:1';return s.minigame end,
@@ -42,6 +42,12 @@ e.GetEntityHeightAboveGround=function() return s.height or 0 end
 e.GetEntitySpeed=function() return math.abs(s.speed) end
 e.GetEntitySpeedVector=function() return {x=0,y=s.speed,z=0} end
 e.GetPedInVehicleSeat=function() return s.driver end
+e.GetVehiclePedIsIn=function()return 0 end
+e.GetIsVehicleEngineRunning=function()return s.engine==true end
+e.GetVehicleThrottleOffset=function()return s.throttle or 0 end
+e.IsPedAPlayer=function()return false end
+e.GetControlNormal=function()return 0 end
+e.GetDisabledControlNormal=function()return 0 end
 e.HasEntityClearLosToEntity=function() return s.los~=false end
 e.GetEntityUprightValue=function() return s.up end
 e.GetEntityModel=function() return 123 end
@@ -71,17 +77,19 @@ e.TaskTurnPedToFaceEntity=noop
 e.DoesAnimDictExist=function() return true end
 e.IsEntityPlayingAnim=function() return s.animation~=false end
 e.IsEntityInWater=function() return s.water or false end
+e.GetEntitySubmergedLevel=function()return s.submerged or 0.8 end
 e.IsVehicleOnAllWheels=function() return s.allWheels or false end
 e.SetVehicleOnGroundProperly=function() s.placements=(s.placements or 0)+1;return true end
 e.GetEntityCollisionDisabled=function() return s.collisionDisabled or false end
 e.SetEntityCollision=function(_,enabled) s.collisionDisabled=not enabled end
+e.SetEntityNoCollisionEntity=function(ped,vehicle,frame)assert(ped==1 and vehicle==20 and frame==true);s.pairIgnored=true end
 e.AttachEntityToEntity=function(_,_,_,_,y,_,_,_,rotation) s.attached=true;s.collisionDisabled=true;s.attachedY=y;s.attachRotation=rotation end
 e.IsEntityAttachedToEntity=function() return s.attached end
 e.DetachEntity=function() s.attached=false end
 e.DisableAllControlActions=noop
 e.IsDisabledControlJustPressed=function(_,control) local value=s.press[control];s.press[control]=false;return value end
 e.IsControlPressed=function(_,control) return s.enabledHeld and s.enabledHeld[control] or false end
-e.GetVehicleHandbrake=function() return true end
+e.GetVehicleHandbrake=function() return s.driver==0 or s.driverBrake==true end
 e.SetVehicleHandbrake=function(_,value) s.handbrake=value end
 e.HasEntityCollidedWithAnything=function() return s.collided or false end
  e.GetCollisionNormalOfLastHitForEntity=function()
@@ -97,7 +105,7 @@ e.SetEntityVelocity=function(entity,x,y,z)
  local heading=math.rad(s.heading or 0)
  local speed=-math.sin(heading)*x+math.cos(heading)*y
  assert(math.abs(speed)<=7.20001);s.speed=speed*(s.drag or 1);s.commanded=speed;s.rolls=s.rolls+1
- if s.wall and (speed*s.wall>0 or math.abs(speed)<0.05) then s.speed=0 end
+ if s.wall and speed*s.wall>0 then s.speed=0 end -- Small steps away from contact remain free.
 end
 e.SetVehicleSteerBias=function(_,value) s.steering[#s.steering+1]=value end
 e.SetVehicleSteeringAngle=function(_,value) s.wheelAngle=value end
@@ -107,19 +115,23 @@ e.StartShapeTestLosProbe=function(_,_,z,_,endY,endZ,flags)
  if flags==17 and z==endZ then s.pathY=endY;return 5 end
  return z==endZ and 2 or 3
 end
-e.StartShapeTestBox=function(x,y,z,_,_,_,_,_,_,_,flags) s.boxX=x;s.boxY=y;s.boxZ=z;s.boxFlags=flags;return 4 end
+s.boxes={}
+e.StartShapeTestBox=function(x,y,z,_,_,_,_,_,_,_,flags)
+ local id=100+#s.boxes+1;s.boxes[#s.boxes+1]={x=x,y=y,z=z,flags=flags};return id
+end
 e.GetShapeTestResult=function(probe)
  if s.exitPending and (probe==1 or probe==3) then return 1 end
  if probe==1 then return 2,s.exitAllBlocked or (s.exitWall and s.exitY < -2.5) or false end
  if probe==5 then return 2,(s.exitPathWall and s.pathY < -2.5) or false end
  if probe==3 then return 2,not s.noGround,{x=0,y=0,z=0},{x=0,y=0,z=1} end
- if probe==4 and s.boxFlags==2 then return 2,false end
- if probe==4 then return 2,s.blocked or (s.blockedNear and s.boxX*s.boxX+s.boxY*s.boxY<s.blockedNear*s.blockedNear) or (s.clearAbove and s.boxZ<s.clearAbove) or false end
+ local box=s.boxes[probe-100]
+ if box and box.flags==2 then return 2,false end
+ if box then return 2,s.blocked or (s.blockedNear and box.x*box.x+box.y*box.y<s.blockedNear*s.blockedNear) or (s.clearAbove and box.z<s.clearAbove) or false end
  if probe==2 then return 2,true,{x=0,y=s.rear or -1.8,z=1},nil,20 end
  return 2,s.obstructed or false
 end
 r.load('shared/player/vehicle.lua')
-r.load('client/features/vehicle/placement.lua');r.load('client/features/vehicle/maneuvers.lua')
+r.load('client/features/vehicle/push-physics.lua');r.load('client/features/vehicle/placement.lua');r.load('client/features/vehicle/maneuvers.lua')
 r.emit('volia:vehicle:maneuver:place-on-ground',0,10,123,'test')
 assert(not s.placements, 'Local events cannot trigger placement')
 s.up=1;s.height=0.8
@@ -175,6 +187,13 @@ local function start(action)
 end
 local options=e.Volia.Vehicle.Maneuvers.options(20)
 assert(options.flip and not options.push,'An overturned car exposes flip only')
+s.water=true;s.submerged=0.1
+assert(e.Volia.Vehicle.Maneuvers.options(20).flip,'An overturned car touching shallow shoreline water exposes flip')
+s.submerged=0.8
+assert(not e.Volia.Vehicle.Maneuvers.options(20).flip,'Deeply submerged vehicles remain ineligible')
+s.submerged=0/0
+assert(not e.Volia.Vehicle.Maneuvers.options(20).flip,'Unknown immersion cannot authorize recovery')
+s.submerged=nil;s.water=false
 s.driver=2;assert(e.Volia.Vehicle.Maneuvers.options(20).flip,'Occupied vehicles can be flipped');s.driver=0
 s.air=true;s.height=0.8;assert(e.Volia.Vehicle.Maneuvers.options(20).flip,'A car resting upside down remains eligible even if reported airborne')
 s.height=10;assert(not e.Volia.Vehicle.Maneuvers.options(20).flip,'Airborne vehicles cannot be righted');s.air=false;s.height=0
@@ -218,6 +237,7 @@ for index=beforeDenied+1,#s.messages do
 end
 s.deniedPush=false
 start('push');assert(s.attached and s.input and s.cameraFrames>0,'Push owns gameplay input while leaving camera controls available')
+assert(not s.collisionDisabled and s.pairIgnored,'Pushing retains world collision')
 assert(math.abs(s.attachedY - (-2.6))<0.001,'Placement uses the measured rear surface with room for the animation')
 s.held[32]=true;r.advance(300);assert(s.speed>0.5 and s.rolls>0,'Forward input accelerates the car')
 local normalSpeed=s.speed;s.held[21]=true;r.advance(100)
@@ -229,7 +249,7 @@ assert(s.heading>0 and s.wheelAngle>0,'Left input turns the vehicle and wheels')
 s.held[34]=false;s.held[35]=true;r.advance(100);assert(s.steering[#s.steering]<0,'Right input steers the wheels right')
 assert(s.wheelAngle<0,'Right input turns the vehicle and wheels in the opposite direction')
 s.held[35]=false
-s.drag=0.90;r.advance(2500)
+s.drag=0.9999;r.advance(2500) -- Roughly 10% drag per second at the fixture's 1 ms frames.
 assert(s.commanded>4.7,'Normal speed ramps up despite per-frame drag')
 s.enabledHeld={[21]=true};r.advance(1000)
 assert(s.commanded>7.1 and s.handbrake==false,'Enabled sprint input reaches sprint speed despite drag')
@@ -262,8 +282,19 @@ for _,request in ipairs(s.requests) do assert(request.name~='vehicle-maneuver-fl
 s.near=true;s.up=1;s.speed=0;s.requests={};s.minigame=nil;s.rear=-1.4
 start('push');assert(s.attached and math.abs(s.attachedY-(-2.2))<0.001,'A different rear surface adjusts the position')
 s.driver=2;local beforeDriver=#s.steering;local rollsBefore=s.rolls;r.advance(5)
-assert(not s.attached and not s.input,'A driver entering interrupts the push')
-assert(#s.steering==beforeDriver and s.rolls==rollsBefore,'A driver entering immediately stops steering and acceleration without overriding the driver')
+assert(s.attached and s.input,'A seated driver does not interrupt the push')
+s.engine=false;s.throttle=1;r.advance(5);assert(s.attached,'Gas with the engine off does not interrupt')
+s.engine=true;s.throttle=0;r.advance(5);assert(s.attached,'An idling driver does not interrupt')
+s.throttle=1;r.advance(5);assert(not s.attached and not s.input,'Gas with a running engine interrupts the push')
+s.engine=false;s.throttle=0
+s.driver=0;s.control=true;s.speed=0;s.up=1;s.held={};s.press={}
+start('push');s.driver=2;s.control=false;r.advance(60)
+assert(s.attached and s.input,'Ownership transfer to a seated driver does not detach the pusher')
+local relayed=false
+for _,message in ipairs(r.sent)do if message.event=='volia:vehicle:maneuver:push-input' then relayed=true end end
+assert(relayed,'Input is sent to the current network owner while the pusher lacks control')
+s.engine=true;s.throttle=1;r.advance(5);assert(not s.attached,'Driver acceleration also stops a delegated push')
+s.engine=false;s.throttle=0;s.control=true;s.driver=0
 print('PASS: maneuver visibility, minigame, obstruction, server flip, push force and cleanup')
 for _,reason in ipairs({'control','water','airborne','death','speed','impact'}) do
  s.driver=0;s.control=true;s.water=false;s.air=false;s.height=0;s.alive=true;s.up=1;s.speed=0;s.collided=false
@@ -335,7 +366,8 @@ s.held[32]=true;r.advance(400)
 assert(s.commanded < -0.8,'W pushes the vehicle backward from the front')
 s.held[21]=true;r.advance(1200);assert(s.commanded < -6.5,'Front pushing keeps full sprint acceleration')
 s.held[34]=true;r.advance(100);assert(s.wheelAngle<0,'Front steering follows the character facing direction')
-s.driver=2;r.advance(5);assert(not s.attached and not s.input,'Driver entering also cancels front pushing')
+s.driver=2;r.advance(5);assert(s.attached,'A driver can sit during front pushing')
+s.engine=true;s.throttle=1;r.advance(5);assert(not s.attached and not s.input,'Driver acceleration cancels front pushing');s.engine=false;s.throttle=0
 s.driver=0;s.speed=0;s.playerPosition=nil;s.rear=nil;s.held={};s.press={}
 
 
@@ -360,9 +392,17 @@ start('push');s.collided=true;s.contactNormal={x=0,y=-0.3,z=0.95};s.held[32]=tru
 assert(s.speed>0.8,'Ground contact on a slope does not suppress acceleration')
 s.contactNormal=nil;s.collided=false;s.press[23]=true;r.advance(5)
 s.speed=0;s.held={};s.press={}
+-- The owner must allow the same shoreline case that the menu allows.
+s.alive=true;s.control=true;s.driver=0;s.up=0.3;s.speed=0;s.height=0;s.water=true;s.submerged=0.1
+s.blockedNear=nil;s.clearAbove=nil;s.placementActive=true;s.placementSession='shoreline'
+local beforeShore=s.placements
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'shoreline');r.advance(100)
+assert(s.placements==beforeShore+1,'Shallow water does not invalidate an owner placement onto a verified dry surface')
+s.water=false;s.submerged=nil
+s.up=1;s.exitPending=false
 s.held[23]=false;s.press[23]=false;s.speed=0;s.playerPosition=nil;s.releaseFails=true
 start('push');s.exitPending=true;s.press[23]=true;r.advance(1)
-assert(s.attached and s.input and s.collisionDisabled,'A pending release probe keeps the character attached and input owned')
+assert(s.attached and s.input and not s.collisionDisabled and s.pairIgnored,'A pending release retains world collision and ignores only the pushed car')
 r.emit('onClientResourceStop',0,'volia');r.advance(1)
 assert(not s.input and not s.attached and not s.collisionDisabled,'Resource stop releases controls and collision even if animation cleanup fails')
 local last=s.requests[#s.requests]

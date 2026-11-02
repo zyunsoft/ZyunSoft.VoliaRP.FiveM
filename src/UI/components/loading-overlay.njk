@@ -1,0 +1,22 @@
+{% from 'components/loading-spinner.njk' import loadingSpinner %}
+
+{% macro loadingOverlay(visible, label) %}
+	<template x-teleport='#screen-loading-layer'>
+		<div
+			class='ui-screen-loading'
+			x-data='uiLoadingOverlay'
+			x-effect='setVisible({{ visible }})'
+			:data-active='{{ visible }}'
+			x-show='{{ visible }}'
+			x-cloak
+			role='status'
+			aria-live='polite'
+			aria-label='{{ label }}'
+		>
+			<div class='grid justify-items-center gap-6 px-6 text-center'>
+				{{ loadingSpinner() }}
+				<p class='m-0 text-[clamp(1rem,1.8vh,1.375rem)] font-semibold text-slate-200'>{{ label }}</p>
+			</div>
+		</div>
+	</template>
+{% endmacro %}

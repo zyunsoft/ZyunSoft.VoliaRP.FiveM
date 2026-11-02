@@ -1,4 +1,16 @@
-.chat-hud [data-chat-history] {
+/* Keep the archive mounted and measured while the temporary feed occupies its slot. */
+.chat-hud [data-chat-history].chat-history--suspended {
+	position: absolute;
+	inset-inline: 0;
+	top: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+.chat-hud [data-chat-transient] {
+	justify-content: flex-end;
+}
+
+.chat-hud :is([data-chat-history], [data-chat-transient]) {
 	max-height: calc(min(var(--ui-chat-history-height, 32vh), var(--ui-chat-history-budget)) + var(--ui-chat-history-bleed, 0px));
 	margin-top: calc(-1 * var(--ui-chat-history-bleed, 0px));
 	width: 100%;
@@ -54,14 +66,14 @@
 	--chat-base-rgb: 8 14 24;
 	--chat-message-background: var(--ui-hud-glass-background);
 	/* Використовуємо шари RGB замість color-mix, щоб CEF у FiveM коректно обробляв токени теми. */
-	--chat-rail-background: rgb(var(--chat-base-rgb) / 96%);
+	--chat-rail-background: var(--ui-panel-background);
 	--chat-rail-tint: rgb(var(--chat-accent-rgb) / 36%);
 	--chat-composer-background: var(--ui-hud-glass-background);
-	--chat-field-background: rgb(6 11 19 / 98%);
+	--chat-field-background: var(--ui-panel-background);
 	--chat-field-tint: rgb(var(--chat-accent-rgb) / 8%);
-	--chat-option-background: rgb(13 20 30 / 96%);
+	--chat-option-background: var(--ui-panel-background);
 	--chat-option-tint: rgb(var(--chat-accent-rgb) / 7%);
-	--chat-option-active-background: rgb(var(--chat-base-rgb) / 96%);
+	--chat-option-active-background: var(--ui-panel-background);
 	--chat-option-active-tint: rgb(var(--chat-accent-rgb) / 24%);
 	--chat-option-border: rgb(var(--chat-accent-rgb) / 24%);
 	--chat-field-border: rgb(var(--chat-accent-rgb) / 30%);
@@ -170,7 +182,7 @@
 	overflow: hidden;
 	border: 0;
 	border-radius: 14px 14px 14px 0;
-	background-color: rgb(var(--chat-emoji-picker-background-rgb));
+	background-color: var(--ui-panel-background);
 }
 
 .chat-emoji-picker-host em-emoji-picker {
@@ -222,7 +234,7 @@
 
 .chat-scroll-latest {
 	border-color: rgb(var(--chat-accent-rgb) / 42%) !important;
-	background-color: rgb(var(--chat-base-rgb) / 96%) !important;
+	background-color: var(--ui-panel-background) !important;
 	background-image: linear-gradient(rgb(var(--chat-accent-rgb) / 14%), rgb(var(--chat-accent-rgb) / 14%)) !important;
 	color: rgb(var(--chat-accent-text-rgb)) !important;
 	box-shadow: 0 8px 22px rgb(0 0 0 / 42%) !important;
@@ -375,7 +387,7 @@
 	display: inline-flex;
 	width: 1em;
 	height: 1em;
-	font-size: 14px;
+	font-size: 18px;
 }
 .chat-message-type-rail span {
 	font-size: clamp(10px, 0.833333vh, 12px);

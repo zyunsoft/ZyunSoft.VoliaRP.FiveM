@@ -39,6 +39,7 @@ local visible, aiming, paused, entity, hitDistance, pendingResult = false, false
 local probes = 0
 local probeCreatedAt = 0
 local probeReads = 0
+local obstacleFlags, probeFlags = 0, 0
 local vector
 local vectorMeta = {
 	__sub = function(a, b) return vector(a.x - b.x, a.y - b.y, a.z - b.z) end,
@@ -73,8 +74,11 @@ env.NetworkGetPlayerIndexFromPed = function() return 2 end
 env.NetworkIsPlayerActive = function() return true end
 env.GetPlayerServerId = function() return 42 end
 env.IsEntityAVehicle = function(value) return value == 9 end
-env.StartShapeTestLosProbe = function(_, _, _, _, _, _, flags, ignored)
-	assert(flags == 511 and ignored == 1, 'Trace includes obstacles and ignores local ped')
+env.StartShapeTestLosProbe = function(_, _, _, _, _, _, flags, ignored, options)
+	assert(flags & 256 == 0 and flags & 31 == 31 and flags & 64 == 64 and ignored == 1,
+	 'Trace ignores foliage but retains world, objects, vehicles, peds, ragdolls and glass')
+	assert(options == 4, 'Only non-collidable surfaces are ignored; glass and see-through obstacles keep their collision policy')
+	probeFlags = flags
 	probes = probes + 1
 	probeCreatedAt = r2.now
 	probeReads = 0
@@ -85,7 +89,7 @@ env.GetShapeTestResult = function()
 	if not pendingResult and r2.now - probeCreatedAt >= 16 then return 0 end
 	probeReads = probeReads + 1
 	if probeReads == 1 then return 1 end
-	return pendingResult and 1 or 2, true, vector(0, hitDistance, 0), vector(0, 0, 1), entity
+	return pendingResult and 1 or 2, true, vector(0, hitDistance, 0), vector(0, 0, 1), obstacleFlags & probeFlags ~= 0 and 0 or entity
 end
 r2.load('shared/player/targeting.lua')
 r2.load('client/core/targeting/registry.lua')
@@ -99,6 +103,19 @@ assert(env.Volia.Targeting.getTarget().providerId == 'vehicle', 'Nearby vehicle 
 entity = 11
 r2.advance(60)
 assert(env.Volia.Targeting.getTarget().playerServerId == 42, 'Player target has server id')
+for _,targetEntity in ipairs({9,11}) do
+ entity,obstacleFlags=targetEntity,256
+ r2.advance(60)
+ assert(env.Volia.Targeting.getTarget().entity==targetEntity, 'Foliage does not hide a vehicle or another player')
+ for _,solid in ipairs({1,2,16,64,257}) do
+  obstacleFlags=solid;r2.advance(60)
+  assert(env.Volia.Targeting.getTarget()==nil, 'Solid world, objects, vehicles or glass still block a target, including behind foliage')
+ end
+ obstacleFlags=256;r2.advance(60)
+ assert(env.Volia.Targeting.getTarget().entity==targetEntity, 'The marker returns when only foliage remains')
+end
+obstacleFlags=0
+
 entity = 0
 r2.advance(60)
 assert(env.Volia.Targeting.getTarget() == nil, 'World geometry blocks targets behind it')

@@ -121,6 +121,7 @@ drain = function(entry)
 			for field, value in pairs(response) do
 				entry.character[field] = value
 			end
+			Volia.ServiceClient.Server.PlayerConnection.updateCharacter(entry.userId, entry.character, VisualState.getCharacterAppearanceFields())
 		else
 			local failure = tostring(error.message)
 			if entry.lastFailure ~= failure then

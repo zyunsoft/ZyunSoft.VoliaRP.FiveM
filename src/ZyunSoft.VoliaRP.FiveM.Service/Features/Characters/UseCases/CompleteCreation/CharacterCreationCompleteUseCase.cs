@@ -51,7 +51,7 @@ public sealed class CharacterCreationCompleteUseCase(ICharacterRepository charac
 			}
 
 			DateTimeOffset now = timeProvider.GetUtcNow();
-			if (character.Status == CharacterStatus.Creating)
+			if (character.Status == CharacterStatus.Creating && !character.HasClothing)
 			{
 				await starterOutfitGrant.ExecuteAsync(character, user.Id, starterOutfitCode, token);
 			}

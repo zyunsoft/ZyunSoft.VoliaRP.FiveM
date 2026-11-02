@@ -1,10 +1,8 @@
+import { operatorMenuModule } from './features/operator/context-menu';
 import { confirmationRequestsModule } from './features/confirmation-requests/confirmation-requests';
 import { vehicleInteriorMenuModule } from './features/vehicle-interior/context-menu';
 import { contextMenuModule } from './screens/context-menu/context-menu';
 import { personalMenuModule } from './features/personal-menu/personal-menu';
-import { demoDocumentsMenuModule } from './features/demo-documents/context-menu';
-import { demoActionsMenuModule } from './features/demo-actions/context-menu';
-import { demoSocialMenuModule } from './features/demo-social/context-menu';
 import { targetPlayerMenuModule } from './features/target-player-menu/context-menu';
 import { targetVehicleMenuModule } from './features/target-vehicle-menu/context-menu';
 import { targetVehicleSeatsMenuModule } from './features/target-vehicle-seats/context-menu';
@@ -45,9 +43,7 @@ const application = new UiApplication([
 	confirmationRequestsModule,
 	vehicleInteriorMenuModule,
 	personalMenuModule,
-	demoDocumentsMenuModule,
-	demoActionsMenuModule,
-	demoSocialMenuModule,
+	operatorMenuModule,
 	targetPlayerMenuModule,
 	targetVehicleMenuModule,
 	targetVehicleSeatsMenuModule,

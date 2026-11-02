@@ -3,7 +3,7 @@ local function fixture()
 	local events, callbacks, appliedScreens = {}, {}, {}
 	local closed, nativeClosed = 0, 0
 	local messages = {}
-	Volia = { Logger = { info = function() end, warn = function() end, error = error } }
+	Volia = { Logger = { debug = function() end, info = function() end, warn = function() end, error = error } }
 	RegisterNetEvent = function(name, callback)
 		events[name] = callback
 	end

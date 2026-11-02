@@ -23,6 +23,7 @@ local function fixture(journal,offset)
  local record={history={},version=1,sequence=0}
  e.Volia.Player.Injuries={actor=function()return {character=character}end,record=function()return record end,Health={percent=function(raw)return raw-100 end}}
  r.load('server/core/service/outbox.lua');local q=e.Volia.ServiceClient.Core.Outbox
+ r.load('shared/player/damage-history.lua');r.load('server/features/injuries/history.lua')
  r.load('server/features/synchronization/characters.lua')
  local function saved()return clone(encoded[stored['synchronization:outbox:v1']])end
  local function ack(index)
@@ -42,13 +43,13 @@ local joined={characters={{id='one',stateObservedAt=0}}};e.Volia.Player.Characte
 assert(joined.characters[1].healthPercent==80,'Rejoining before the batch must use current server health')
 record.episode={id='ep',phase='knocked',startedAt=q.now(),deadline=q.now()+120000,knockHealth=33,cause={category='vehicle'}}
 r.emit('volia:injuries:changed',0)
-assert(q.peek('character.vitals:one').data.injuryState.episode.knockHealth==33)
+assert(q.peek('character.vitals:one').data.injuryState.consciousness==33)
 r.advance(58000);assert(#requests==1 and requests[1].op.path=='/api/fivem/server/synchronization')
 assert(#requests[1].op.body.changes==3,'Position, vital state and session share one request')
 local firstSession;for _,v in ipairs(requests[1].op.body.changes)do if v.kind=='character.session'then firstSession=v.data.sessionId end end
 record.episode.knockHealth=22;r.emit('volia:injuries:changed',0)
 ack(1)
-assert(q.peek('character.vitals:one').data.injuryState.episode.knockHealth==22,'ACK must not clear changes made during HTTP')
+assert(q.peek('character.vitals:one').data.injuryState.consciousness==22,'ACK must not clear changes made during HTTP')
 r.advance(60000);assert(#requests==2)
 requests[2].done(nil,{message='offline'});assert(q.peek('character.vitals:one'),'Failed delivery retains the packet')
 r.emit('playerDropped',1)
@@ -56,7 +57,7 @@ local savedState=saved();local session=savedState.changes['character.session:'..
 assert(session and session.data.endedAt and session.data.lastSeenAt==session.data.endedAt,'One session key accumulates its interval and closes on exit')
 local rr,ee,qq,replayed=fixture(savedState,120000)
 local restored={characters={{id='one',stateObservedAt=0}}};ee.Volia.Player.CharacterStatePersistence.restoreConnection(restored)
-assert(restored.characters[1].injuryState.episode.knockHealth==22 and restored.characters[1].injuryState.episode.deadline==record.episode.deadline,'Restart keeps knock health and original deadline')
+assert(restored.characters[1].injuryState.consciousness==22 and restored.characters[1].injuryState.deadline==record.episode.deadline,'Restart keeps knock health and original deadline')
 rr.advance(59000);assert(#replayed==0,'Restart cannot accelerate the send interval');rr.advance(1000);assert(#replayed==1)
 local newer={characters={{id='one',stateObservedAt=qq.now()+1,positionObservedAt=qq.now()+1,healthPercent=7,positionX=99}}}
 ee.Volia.Player.CharacterStatePersistence.restoreConnection(newer)
@@ -69,10 +70,39 @@ stopRecord.episode={id='stop',phase='knocked',startedAt=sq.now(),deadline=sq.now
 sr.emit('volia:injuries:changed',0)
 sr.emit('onResourceStop',0,'volia');ackStop(1)
 local stopped=savedStop()
-assert(stopped.changes['character.vitals:one'].data.injuryState.episode.knockHealth==17,'Late HTTP callbacks after stop must not clear the durable new state')
+assert(stopped.changes['character.vitals:one'].data.injuryState.consciousness==17,'Late HTTP callbacks after stop must not clear the durable new state')
 local intervals=0;for _,entry in pairs(stopped.changes)do if entry.kind=='character.session'then intervals=intervals+1;assert(entry.data.endedAt)end end
 assert(intervals==1,'Shutdown closes the same session interval instead of creating another')
 local old=sq.now()-10000
 sq.stage('character.position','character.position:legacy','legacy',{x=1,y=2,z=3,heading=0},old)
 assert(sq.peek('character.position:legacy').observedAtUnixMilliseconds==old,'Legacy recovery preserves observation time instead of making an old position appear new')
 print('PASS: shutdown durability, stale callbacks, closed intervals and original legacy observation times')
+
+local factTime=sq.now()
+sq.append('character.damage','damage:1','one',{e={1}},factTime)
+sq.append('character.damage','damage:2','other',{e={2}},factTime)
+local facts={}
+sq.forEach('character.damage','one',function(item)facts[#facts+1]=item;item.data.e[1]=99 end)
+assert(#facts==1 and sq.peek('damage:1').data.e[1]==1,'Indexed fact reads are scoped to one character and cannot mutate delivery data')
+assert(not pcall(sq.append,'character.damage','damage:1','one',{e={2}},factTime),'The same immutable event ID cannot overwrite another fact')
+print('PASS: indexed immutable facts, independent character scopes and defensive copies')
+
+local cr,ce,cq,_,_,ca=fixture()
+local released=0
+ce.Volia.Player.Injuries.releaseRecord=function(id,player)
+ assert(id=='one'and player==1);released=released+1
+end
+cr.emit('volia:player:character:playing',0,1,'one')
+cr.advance(60000);ca(1)
+assert(cq.peek('character.vitals:one')==nil)
+cr.emit('playerDropped',1)
+assert(released==1,'An acknowledged vitals snapshot must not retain the disconnected character cache')
+print('PASS: character cache is released after clean synchronization and disconnect')
+local sampled=0
+local dispose=cq.register('temporary',function()sampled=sampled+1 end)
+dispose()
+local replacement=cq.register('temporary',function()sampled=sampled+10 end)
+dispose();cq.collect()
+assert(sampled==10,'A stale disposer cannot remove a replacement outbox provider')
+replacement();cq.collect();assert(sampled==10)
+print('PASS: outbox registration cleanup cannot delete a newer provider')

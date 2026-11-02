@@ -17,6 +17,18 @@
 >
 	<div class='relative min-h-0'>
 		{% include "./chat-history.njk" %}
+		<div
+			class='flex flex-col pt-[var(--ui-hud-edge-inset)]'
+			data-chat-transient
+			x-show='$store.chat.transientMode'
+			x-cloak
+			:aria-label='$store.chat.transientEnabled ? "Нові повідомлення чату" : "Повідомлення чату"'
+			role='log'
+			aria-live='polite'
+			aria-relevant='additions'
+		>
+			<template x-for='message in $store.chat.previewMessages' :key='message.uiKey'>{% include "./chat-message.njk" %}</template>
+		</div>
 		<button
 			class='
 				chat-scroll-latest

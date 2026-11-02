@@ -8,6 +8,7 @@ local client = r.env.Volia.ServiceClient
 local handlers, calls, replies = {}, {}, {}
 client.Server.Events.register = function(name, handler)
 	handlers[name] = handler
+	return function()if handlers[name]==handler then handlers[name]=nil end end
 end
 client.Core.Client = {
 	execute = function(operation, callback)
@@ -61,4 +62,13 @@ assert(r.env.GlobalState[weather.ForecastStateKey] == forecast)
 r.emit('onResourceStop', 0, 'volia')
 r.advance(10000)
 assert(calls['server.weather.forecast'] == 3)
+assert(next(handlers)==nil and next(r.timers)==nil,'Shutdown releases event registrations and scheduled retries')
+local applied=0
+local dispose=client.Core.Synchronization.register({eventType='temporary',payloadField='data',description='temporary',errorCode='invalid',operation='temporary',path='/temporary',apply=function()applied=applied+1;return true end})
+r.advance(1000)
+dispose();replies.temporary({},nil)
+assert(applied==0 and handlers.temporary==nil,'A disposed synchronizer ignores an in-flight HTTP result')
+local stop=client.Core.Synchronization.register({eventType='early-stop',apply=function()error('not called')end})
+stop();r.advance(1000)
+assert(next(r.timers)==nil and calls['early-stop']==nil,'Disposal before startup cancels the scheduled request')
 print('PASS: current/forecast startup retries, validation, newer event precedence and synchronizer shutdown')

@@ -2,6 +2,12 @@ Volia.Targeting = Volia.Targeting or {}
 local Targeting = Volia.Targeting
 local providers, current = {}, nil
 
+-- World geometry, vehicles and objects block physical interactions between peds.
+function Targeting.hasClearPath(from, to)
+	local clear = HasEntityClearLosToEntity(from, to, 19)
+	return clear == true or clear == 1
+end
+
 -- Providers identify targets; gameplay features own actions and server validation.
 function Targeting.registerProvider(definition)
 	assert(type(definition) == 'table' and type(definition.id) == 'string' and definition.id ~= '', 'Targeting provider requires an id')

@@ -10,7 +10,7 @@ function I.trackDrivers(players)
    local vehicle=GetVehiclePedIsIn(actor.ped,false)
    if exists(vehicle) and GetPedInVehicleSeat(vehicle,-1)==actor.ped then
     drivers[vehicle]={netId=NetworkGetNetworkIdFromEntity(vehicle),model=GetEntityModel(vehicle),bucket=actor.bucket,
-     at=GetGameTimer(),attacker=Volia.Player.Identity.capture(actor.player,actor.character)}
+     at=GetGameTimer(),attacker=I.History.captureAttacker(actor.player,actor.character)}
    end
   end
  end
@@ -35,16 +35,20 @@ function I.damageSource(actor,netId)
   local identity
   for _,source in ipairs(GetPlayers())do
    local current=I.actor(tonumber(source))
-   if current and current.ped==driver and current.bucket==actor.bucket then identity=Volia.Player.Identity.capture(current.player,current.character);break end
+   if current and current.ped==driver and current.bucket==actor.bucket then identity=I.History.captureAttacker(current.player,current.character);break end
   end
-  return {category='vehicle',attacker=identity or previous and previous.attacker,
-   sourceLabel=Volia.Vehicle.typeText(nil,GetVehicleType(entity)).label,
-   attribution=identity and 'current-driver' or previous and 'recent-driver' or 'unknown-driver'}
+  local maneuvers=Volia.Vehicle.ManeuversServer
+  local pusher,character
+  if maneuvers and maneuvers.getPusher then pusher,character=maneuvers.getPusher(entity)end
+  local pushedBy=pusher and I.History.captureAttacker(pusher,character)
+  return {category='vehicle',attacker=pushedBy or identity or previous and previous.attacker,
+   sourceLabel=Volia.Vehicle.typeText(nil,GetVehicleType(entity)).label,vehicleModel=GetEntityModel(entity),vehicleNetworkId=netId,
+   attribution=pushedBy and 'vehicle-pusher' or identity and 'current-driver' or previous and 'recent-driver' or 'unknown-driver'}
  elseif kind==1 then
   for _,source in ipairs(GetPlayers())do
    local current=I.actor(tonumber(source))
    if current and current.ped==entity and current.bucket==actor.bucket then
-    return {attacker=Volia.Player.Identity.capture(current.player,current.character),attribution='owner-observed-ped'}
+    return {attacker=I.History.captureAttacker(current.player,current.character),attribution='owner-observed-ped'}
    end
   end
  end

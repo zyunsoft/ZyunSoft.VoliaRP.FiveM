@@ -33,11 +33,12 @@ export const vehicleInteriorMenuModule: UiModule = {
 				parentId: 'vehicle.interior.seats',
 				kind: 'action',
 				order: seat,
-				label: seat === -1 ? 'Водій' : `Пасажир ${seat + 1}`,
-				icon: seat === -1 ? 'lucide:car-front' : 'lucide:armchair',
+				label: seat === -1 ? 'Водійське місце' : `Пасажирське місце ${seat + 1}`,
+				shortLabel: seat === -1 ? '' : String(seat + 1),
+				icon: seat === -1 ? 'mdi:steering' : 'lucide:armchair',
 				favoritable: true,
 				description: ({ data }) =>
-					({ current: 'Ваше місце', free: 'Вільне місце', player: 'Запропонувати обмін місцями', npc: 'Зайнято NPC' })[
+					({ current: 'Ваше місце', free: 'Вільне', player: 'Запропонувати обмін місцями', npc: 'Зайнято NPC' })[
 						status(data, seat) ?? ''
 					] ?? '',
 				visible: ({ data }) => status(data, seat) !== undefined,

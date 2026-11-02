@@ -31,9 +31,9 @@ local function sprintPressed()
 	return not hasForced() and Volia.Player.Sprint.canSprint(PlayerPedId()) and controlPressed(sprintControl)
 end
 local function available(ped, entering, preparingGroundPose)
-	return not stopped and not loading and Volia.UI.isScreenActive('game') and Volia.Animations.isAvailable(ped, {allowRagdoll=preparingGroundPose==true})
+	return not stopped and not loading and Volia.UI.isScreenActive('game')
+		and Volia.Animations.isAvailable(ped, {allowRagdoll=preparingGroundPose==true, requireGrounded=entering==true})
 		and (not entering or ((settingForced or Volia.UI.isGameplayInputAvailable()) and not yes(IsPauseMenuActive())))
-		and (not entering or (yes(IsPedOnFoot(ped)) and not yes(IsPedFalling(ped)) and not yes(IsPedJumping(ped))))
 end
 local function changed()
 	TriggerEvent('volia:player:stance:changed', Stance.get())
@@ -190,7 +190,7 @@ function Stance.set(mode)
 			while alive() do
 				local progress = finishPhase and current.scope:getAnimationProgress()
 				if progress and progress >= finishPhase then return true end
-				if current.animationElapsed + ((GetGameTimer() - current.animationUpdatedAt) % 4294967296) * current.playbackRate >= current.animationDuration then return true end
+				if current.animationElapsed + (Volia.Clock.elapsed(current.animationUpdatedAt)) * current.playbackRate >= current.animationDuration then return true end
 				current.scope:blockAmbient()
 				disable(commonControls)
 				disable(proneControls)
@@ -234,7 +234,7 @@ function Stance.set(mode)
 			SetPedStealthMovement(ped, false, 'DEFAULT_ACTION')
 			if current.skipEnter then
 				-- Stream the crawl while physics runs, then take over before native get-up.
-				while yes(IsPedRagdoll(ped)) do if not alive()then return end;Wait(0)end
+				while Volia.Animations.isPhysicsActive(ped) do if not alive()then return end;Wait(0)end
 				current.preparingGroundPose=false
 				if not alive()then return end
 				if not play(current,crawlDictionary,'onfront_fwd',1.0,crawlPlayback)then return end
@@ -276,7 +276,7 @@ local function beginGesture(kind, mode)
 	CreateThread(function()
 		while gestures[kind] == current do
 			if not available(ped) or not Volia.UI.isGameplayInputAvailable() then gestures[kind] = nil; return end
-			if (GetGameTimer() - current.startedAt) % 4294967296 >= holdMilliseconds then
+			if Volia.Clock.elapsed(current.startedAt) >= holdMilliseconds then
 				current.consumed = true
 				Stance.set(mode)
 				return
@@ -292,7 +292,7 @@ AddEventHandler('volia:player:stance:crouch:released', function()
 	local gesture = gestures.crouch
 	gestures.crouch = nil
 	if not gesture or gesture.consumed or session
-		or (GetGameTimer() - gesture.startedAt) % 4294967296 >= holdMilliseconds
+		or Volia.Clock.elapsed(gesture.startedAt) >= holdMilliseconds
 		or not available(gesture.ped, true) then return end
 	-- The native control is held by the input router so the hold can be distinguished.
 	-- Restore its normal toggle only for a short, uninterrupted press while standing.
@@ -343,9 +343,11 @@ function Stance.force(owner,options)
    forcedLoop=false
   end)
  end
- return function()
+ return function(nextMode)
   if not forced[token]then return end
   forced[token]=nil
-  if not hasForced()then Stance.reset()end
+  if not hasForced()then
+   if nextMode=='standing'then Stance.set('standing')else Stance.reset()end
+  end
  end
 end

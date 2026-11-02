@@ -91,11 +91,13 @@ local function connectionRuntime()
 		return { 'license:test', 'fivem:123', 'discord:456' }
 	end
 	r.env.Volia.Player.State = {
+		getUserId = function(id) return bound[id] end,
 		setUserId = function(id, user)
 			bound[id] = user
 			return true
 		end,
 	}
+	r.load('server/core/player/ownership.lua')
 	r.load('server/features/player/connection.lua')
 	local function connect(id)
 		local result = { done = 0 }
@@ -114,6 +116,47 @@ end
 local function response(id)
 	return { userId = id, settings = {}, characters = {} }
 end
+
+test('Підключення: production блокує дубль до HTTP, помилка та таймаут звільняють резервування',function()
+	local r,connection,responses,_,connect=connectionRuntime()
+	local first=connect(100)
+	local duplicate=connect(101)
+	assert(#responses==1 and duplicate.done==1 and duplicate.error~=nil)
+	responses[1](response('account'))
+	r.players[7]='player';assert(connection.bind(7,100))
+	assert(connect(102).error~=nil and #responses==1,'A bound session still holds its account reservation')
+	r.emit('playerDropped',7)
+	local failed=connect(103)
+	responses[2](nil,{code='unavailable',message='unavailable'})
+	assert(failed.done==1 and failed.error~=nil)
+	local expired=connect(104)
+	assert(#responses==3)
+	r.advance(300001)
+	assert(expired.done==1 and expired.error~=nil,'A pending login expires explicitly')
+	local fresh=connect(105)
+	responses[3](response('stale'))
+	assert(fresh.done==0 and expired.done==1,'Late callbacks cannot complete an expired reservation')
+	responses[4](response('account'))
+	assert(fresh.done==1 and fresh.error==nil and first.done==1)
+end)
+
+test('Підключення: sv_devMode дозволяє дві сесії одного облікового запису',function()
+	local r,connection,responses,_,connect=connectionRuntime()
+	r.env.GetConvar=function()return 'true'end
+	local first,second=connect(100),connect(101)
+	responses[1](response('account'));responses[2](response('account'))
+	r.players[7]='first';r.players[8]='second'
+	assert(first.done==1 and second.done==1 and not first.error and not second.error)
+	assert(connection.bind(7,100) and connection.bind(8,101))
+	connection.get(7).characters={{id='character',status=2,appearanceBeardCode='old'}}
+	connection.get(8).characters={{id='character',status=2,appearanceBeardCode='old'}}
+	connection.updateCharacter('account',{id='character',status=1,hasClothing=true},{'appearanceBeardCode'})
+	assert(connection.get(7).characters[1].status==1 and connection.get(8).characters[1].status==1,'Character updates reach every live session of this account')
+	assert(connection.get(8).characters[1].appearanceBeardCode==nil,'Removed appearance fields are cleared in every snapshot')
+	r.emit('playerDropped',7)
+	connection.updateCharacter('account',{id='character',status=2})
+	assert(connection.get(7)==nil and connection.get(8).characters[1].status==2,'Disconnect removes only its own indexed snapshot')
+end)
 
 test(
 	'Підключення: tempID прив’язується до фінального ID, контекст очищується після виходу',
@@ -358,6 +401,7 @@ test(
 		r.env.CreateThread = function(callback)
 			controlLoop = callback
 		end
+		r.load('client/core/ui/control-labels.lua')
 		r.load('client/core/ui/key-bindings.lua')
 		commands.volia_chat()
 		assert(#toggles == 0)

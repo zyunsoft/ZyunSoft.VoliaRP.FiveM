@@ -26,6 +26,7 @@ async function game(page: Page, waitForHud = true) {
 			const url = String(input);
 			if (!url.startsWith('https://volia-test/')) return original(input, options);
 			const endpoint = url.split('/').at(-1);
+			if (endpoint === 'ui-operation-clock') return Response.json({ ok: true, epochMs: Date.now() });
 			if (endpoint === 'air-alert-location-select' && (window as unknown as { failNextNuiRequest?: boolean }).failNextNuiRequest) {
 				(window as unknown as { failNextNuiRequest: boolean }).failNextNuiRequest = false;
 				return new Response(JSON.stringify({ ok: false, error: 'Тестова помилка сервера' }));
@@ -1058,11 +1059,14 @@ test('форма чату оформлює всі елементи темою т
 	];
 	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
 	await expect(form).toHaveAttribute('data-panel-background-enabled', 'true');
+	await expect(form).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 	const glass = await form.evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-hud-glass-background').trim());
 	expect(glass).not.toBe('');
 	const normalBackground = await form.evaluate((el) => getComputedStyle(el).backgroundColor);
 	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: true });
-	expect(await form.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(normalBackground);
+	await expect(form).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
+	expect(normalBackground).toBe('rgba(8, 15, 27, 0.5)');
+	expect(await form.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(8, 15, 27, 0.5)');
 	await input.fill('Тематичний текст');
 	const initialBounds = await form.boundingBox();
 	const composerTints: string[] = [];
@@ -1617,7 +1621,7 @@ test('історія чату має стабільне компонування
 	const icMessage = history.locator('article').last();
 	await expect(icMessage).toHaveAttribute('data-chat-type', 'ic');
 	await expect(icMessage).toHaveAttribute('data-delivery', 'accepted');
-	await expect(icMessage.locator('.chat-message-content')).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
+	await expect(icMessage.locator('.chat-message-content')).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 	const icRailAppearance = await icMessage.locator('.chat-message-type-rail').evaluate((element) => ({
 		background: getComputedStyle(element).backgroundColor,
 		tint: getComputedStyle(element).backgroundImage,
@@ -1701,7 +1705,7 @@ test('історія чату має стабільне компонування
 		expect(parseFloat(await message.locator('p').evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
 		await expect(message.locator('.chat-message-type-rail span')).toHaveCSS('font-size', '10px');
 		await expect(message).toHaveAttribute('data-delivery', 'accepted');
-		await expect(message.locator('.chat-message-content')).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
+		await expect(message.locator('.chat-message-content')).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 		const railAppearance = await message.locator('.chat-message-type-rail').evaluate((element) => ({
 			background: getComputedStyle(element).backgroundColor,
 			tint: getComputedStyle(element).backgroundImage,
@@ -1842,7 +1846,7 @@ test('історія чату має стабільне компонування
 	const surfaces = await page
 		.locator('.chat-composer-field')
 		.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
-	for (const color of surfaces) expect(Number(color.match(/rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)/)?.[1] ?? 1)).toBeGreaterThanOrEqual(0.9);
+	for (const color of surfaces) expect(Number(color.match(/rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)/)?.[1] ?? 1)).toBe(0.5);
 	await input.fill('Довге повідомлення '.repeat(25));
 	await input.press('Enter');
 	await expect(input).toHaveValue('');
@@ -2223,53 +2227,95 @@ test('OOC зберігає компонування чату, поки HUD пр�
 	expect(chatBounds!.x + chatBounds!.width).toBeLessThanOrEqual(900);
 });
 
-test('нові повідомлення під OOC не перемикають видиму історію на перші рядки', async ({ page }) => {
-	await game(page);
-	await page.setViewportSize({ width: 800, height: 600 });
-	const history = page.locator('[data-chat-history]');
-	const messages = Array.from({ length: 60 }, (_, index) => ({
-		messageId: `ooc-history:${index}`,
-		sequence: index + 1,
-		serverTime: '12:00:00',
-		type: 'ic',
-		text: `Повідомлення ${index}. ${'Довгий рядок '.repeat((index % 4) + 1)}`,
-		author: { displayName: 'Гравець', playerId: 1 },
-		metadata: {},
-	}));
-	await sendChat(page, messages);
-	await expect(history).toHaveAttribute('data-chat-history-count', '60');
-	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
-	await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
-	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
-	await expect(history).toBeHidden();
-	await sendChat(page, { ...messages[0], messageId: 'ooc-history:hidden', sequence: 61, text: 'Повідомлення під OOC' });
-	await expect(history).toHaveAttribute('data-chat-history-count', '61');
-	expect(await history.evaluate((el) => el.clientHeight)).toBeGreaterThan(0);
-	await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
-	const frames = await page.evaluate(async () => {
-		const frames: { first: string | null; height: number; remaining: number }[] = [];
-		window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*');
-		for (let frame = 0; frame < 16; frame++) {
-			await new Promise(requestAnimationFrame);
-			const el = document.querySelector<HTMLElement>('[data-chat-history]')!;
-			if (getComputedStyle(el).visibility === 'hidden') continue;
-			frames.push({
-				first: el.querySelector('[data-chat-ui-key]')?.getAttribute('data-chat-ui-key') ?? null,
-				height: el.clientHeight,
-				remaining: el.scrollHeight - el.clientHeight - el.scrollTop,
-			});
-		}
-		return frames;
+for (const width of [800, 1920])
+	test(`закриття OOC зберігає чат покадрово при затриманому поверненні радара: ${width}px`, async ({ page }) => {
+		await game(page);
+		await page.setViewportSize({ width, height: width === 800 ? 600 : 1080 });
+		const history = page.locator('[data-chat-history]');
+		const messages = Array.from({ length: 60 }, (_, index) => ({
+			messageId: `ooc-history:${index}`,
+			sequence: index + 1,
+			serverTime: '12:00:00',
+			type: 'ic',
+			text: `Повідомлення ${index}. ${'Довгий рядок '.repeat((index % 4) + 1)}`,
+			author: { displayName: 'Гравець', playerId: 1 },
+			metadata: {},
+		}));
+		await sendChat(page, messages);
+		await expect(history).toHaveAttribute('data-chat-history-count', '60');
+		await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+		await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+		await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+		await expect(history).toBeHidden();
+		await send(page, 'ui:hud', {
+			visible: true,
+			radarLayout: {
+				left: 0.05,
+				top: 0.774,
+				right: 0.191,
+				bottom: 0.95,
+				width: 0.141,
+				height: 0.176,
+				mode: 'normal',
+				visible: false,
+			},
+		});
+
+		await sendChat(page, { ...messages[0], messageId: 'ooc-history:hidden', sequence: 61, text: 'Повідомлення під OOC' });
+		await expect(history).toHaveAttribute('data-chat-history-count', '61');
+		expect(await history.evaluate((el) => el.clientHeight)).toBeGreaterThan(0);
+		await expect.poll(() => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+		const frames = await page.evaluate(async () => {
+			const frames: { first: string | null; height: number; remaining: number; x: number; y: number }[] = [];
+			window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*');
+			for (let frame = 0; frame < 60; frame++) {
+				await new Promise(requestAnimationFrame);
+
+				// Keep the radar hidden beyond the former 300 ms timeout.
+				if (frame === 30)
+					window.postMessage(
+						{
+							type: 'ui:hud',
+							payload: {
+								visible: true,
+								radarLayout: {
+									left: 0.05,
+									top: 0.774,
+									right: 0.191,
+									bottom: 0.95,
+									width: 0.141,
+									height: 0.176,
+									mode: 'normal',
+									visible: true,
+								},
+							},
+						},
+						'*',
+					);
+				const el = document.querySelector<HTMLElement>('[data-chat-history]')!;
+
+				if (getComputedStyle(el).visibility === 'hidden') continue;
+				frames.push({
+					first: el.querySelector('[data-chat-ui-key]')?.getAttribute('data-chat-ui-key') ?? null,
+					height: el.clientHeight,
+					x: el.getBoundingClientRect().x,
+					y: el.getBoundingClientRect().y,
+					remaining: el.scrollHeight - el.clientHeight - el.scrollTop,
+				});
+			}
+			return frames;
+		});
+		expect(frames.length).toBeGreaterThan(0);
+		expect(new Set(frames.map((frame) => frame.first)).size).toBe(1);
+		expect(new Set(frames.map((frame) => frame.height)).size).toBe(1);
+		expect(new Set(frames.map((frame) => frame.x)).size).toBe(1);
+		expect(new Set(frames.map((frame) => frame.y)).size).toBe(1);
+		for (const frame of frames) expect(frame.remaining).toBeLessThanOrEqual(1);
+		await send(page, 'ui:pause-state', undefined, { active: true });
+		await expect(history).toBeHidden();
+		await send(page, 'ui:pause-state', undefined, { active: false });
+		await expect(history).toBeVisible();
 	});
-	expect(frames.length).toBeGreaterThan(0);
-	expect(new Set(frames.map((frame) => frame.first)).size).toBe(1);
-	expect(new Set(frames.map((frame) => frame.height)).size).toBe(1);
-	for (const frame of frames) expect(frame.remaining).toBeLessThanOrEqual(1);
-	await send(page, 'ui:pause-state', undefined, { active: true });
-	await expect(history).toBeHidden();
-	await send(page, 'ui:pause-state', undefined, { active: false });
-	await expect(history).toBeVisible();
-});
 
 test('меню OOC працює окремо, зберігає глобальну шапку й закривається клавішею Escape', async ({ page }) => {
 	const errors: string[] = [];
@@ -2277,7 +2323,7 @@ test('меню OOC працює окремо, зберігає глобальн�
 	await game(page);
 	const infoPanel = page.locator('.ui-persistent-info-panel');
 	await expect(infoPanel).toHaveAttribute('data-panel-background-enabled', 'true');
-	await expect(infoPanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
+	await expect(infoPanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 	await expect(infoPanel).toHaveCSS('border-radius', '16px');
 	await expect(infoPanel).toHaveCSS('overflow', 'hidden');
 	await expect(infoPanel).toHaveCSS('text-shadow', 'none');
@@ -2325,7 +2371,7 @@ test('меню OOC працює окремо, зберігає глобальн�
 	await reopenedSwitch.click();
 	await page.keyboard.press('Escape');
 	await expect(infoPanel).toHaveAttribute('data-panel-background-enabled', 'true');
-	await expect(infoPanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
+	await expect(infoPanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 	const savedHudSettings = await page.evaluate(() =>
 		(window as unknown as { nuiRequests: { endpoint: string; payload: Record<string, unknown> }[] }).nuiRequests
 			.filter((request) => request.endpoint === 'player-setting-update')
@@ -2356,7 +2402,7 @@ test('заголовок вибору персонажа збігається з
 			.first()
 			.evaluate((el) => getComputedStyle(el).fontSize),
 	);
-	await expect(titlePanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.38)');
+	await expect(titlePanel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 	expect(await titlePanel.evaluate((el) => getComputedStyle(el).borderRadius)).toBe(
 		await infoPanel.evaluate((el) => getComputedStyle(el).borderRadius),
 	);
@@ -2676,6 +2722,7 @@ test('панелі редактора залишають місце для гл�
 		]) {
 			await send(page, 'ui:screen', screen, { visible: true, revision: revision++ });
 			await expect(page.locator('#active-screen aside').first()).toBeVisible();
+			await expect(page.locator('#active-screen aside').first()).toHaveCSS('background-color', 'rgb(8, 15, 27)');
 			await expect
 				.poll(() =>
 					page.evaluate(() => {
@@ -3017,6 +3064,7 @@ test('спідометр: посадка, вихід, дані, індикато
 	const arcEndpointX = await panel.locator('.ui-speedometer-dial .ui-speedometer-track').evaluate((element) => {
 		const path = element as SVGGeometryElement;
 		const endpoint = path.getPointAtLength(path.getTotalLength());
+		if (endpoint === 'ui-operation-clock') return Response.json({ ok: true, epochMs: Date.now() });
 		return new DOMPoint(endpoint.x, endpoint.y).matrixTransform(path.getScreenCTM()!).x;
 	});
 	expect(Math.abs(statusesBounds.x + statusesBounds.width - arcEndpointX)).toBeLessThan(panelBounds.width * 0.015);
@@ -3165,4 +3213,413 @@ test('спідометр: посадка, вихід, дані, індикато
 			expect(fits).toBe(true);
 		}
 	}
+});
+
+test('тимчасовий чат зберігає налаштування, приховує архів і незалежно прибирає лише нові повідомлення', async ({ page }) => {
+	await game(page);
+	const message = (id: string, sequence: number, text: string) => ({
+		messageId: id,
+		sequence,
+		serverTime: '12:00:00',
+		type: 'ic',
+		text,
+		author: { playerId: 2, displayName: 'Гравець' },
+		metadata: {},
+	});
+	await sendChat(page, [message('transient:old', 1, 'Старе повідомлення')]);
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	const toggle = page.getByRole('switch', { name: 'Тимчасові повідомлення чату', exact: true });
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	const slider = page.locator('#chat-transient-duration');
+	await expect(slider).toHaveValue('10');
+	await slider.evaluate((input: HTMLInputElement) => {
+		input.value = '3';
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	await expect(slider).toHaveValue('3');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { playerSettings: { chatTransientDurationSeconds: number } }).playerSettings.chatTransientDurationSeconds,
+			),
+		)
+		.toBe(3);
+	await page.keyboard.press('Escape');
+	const history = page.locator('[data-chat-history]');
+	const feed = page.locator('[data-chat-transient]');
+	await expect(history).toBeHidden();
+	await expect(feed.locator('article')).toHaveCount(0);
+	await sendChat(page, message('transient:a', 2, 'Нове повідомлення А'));
+	await expect(feed).toContainText('Нове повідомлення А');
+	await page.waitForTimeout(1500);
+	await sendChat(page, message('transient:b', 3, 'Нове повідомлення Б'));
+	// Re-delivery must not restart A's lifetime.
+	await sendChat(page, message('transient:a', 2, 'Нове повідомлення А'));
+	await expect(feed.locator('article').filter({ hasText: 'Нове повідомлення А' })).toHaveCount(0, { timeout: 2500 });
+	await expect(feed).toContainText('Нове повідомлення Б');
+	await sendChat(page, [message('transient:snapshot', 4, 'Повідомлення із синхронізації')]);
+	await expect(feed).not.toContainText('Повідомлення із синхронізації');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toBeVisible();
+	for (const text of ['Старе повідомлення', 'Нове повідомлення А', 'Нове повідомлення Б', 'Повідомлення із синхронізації'])
+		await expect(history).toContainText(text);
+	await page.keyboard.press('Escape');
+	await expect(history).toBeHidden();
+	await expect(feed.locator('article')).toHaveCount(0, { timeout: 5000 });
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toContainText('Нове повідомлення А');
+	await page.keyboard.press('Escape');
+	await expect(feed.locator('article')).toHaveCount(0);
+	await send(page, 'ui:notification', { type: 'info', title: 'Оператор', message: 'Новий персональний результат' });
+	await expect(feed).toContainText('Новий персональний результат');
+});
+
+test('тимчасовий чат обмежує чергу, очищується під OOC і скидається між персонажами', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:user-settings', { chatTransientEnabled: true, chatTransientDurationSeconds: 3 });
+	await page.evaluate(() => {
+		for (let i = 1; i <= 40; i++)
+			window.postMessage(
+				{
+					type: 'chat:message',
+					payload: {
+						recipientCharacterId: 'character-1',
+						serverSessionId: 'test-session',
+						message: {
+							messageId: 'transient:burst:' + i,
+							sequence: i,
+							serverTime: '12:00:00',
+							type: 'ic',
+							text: 'Пакет повідомлень ' + i,
+							author: { playerId: 2, displayName: 'Гравець' },
+							metadata: {},
+							canRollback: false,
+							rollbackRemainingMs: 0,
+							rollbackStatus: 'active',
+						},
+					},
+				},
+				'*',
+			);
+	});
+	const feed = page.locator('[data-chat-transient]');
+	const history = page.locator('[data-chat-history]');
+	await expect(history).toHaveAttribute('data-chat-history-count', '40');
+	await expect(feed.locator('article')).toHaveCount(32);
+	await expect(feed).toContainText('Пакет повідомлень 40');
+	await expect(feed).not.toContainText('Пакет повідомлень 1\n');
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(feed).toBeHidden();
+	await expect(feed.locator('article')).toHaveCount(0, { timeout: 5000 });
+	await page.keyboard.press('Escape');
+	await expect(feed.locator('article')).toHaveCount(0);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toBeVisible();
+	await expect(history).toContainText('Пакет повідомлень 40');
+	await expect(history).toHaveAttribute('data-chat-history-count', '40');
+	await page.keyboard.press('Escape');
+	await send(page, 'ui:notification', { type: 'info', title: 'Оператор', message: 'Старий персонаж' });
+	await expect(feed).toContainText('Старий персонаж');
+	await send(page, 'chat:context', { characterId: 'character-2', serverSessionId: 'test-session' });
+	await expect(feed.locator('article')).toHaveCount(0);
+	await expect(history).toHaveAttribute('data-chat-history-count', '0');
+	await send(page, 'ui:notification', { type: 'info', title: 'Оператор', message: 'Новий персонаж' });
+	await expect(feed).toContainText('Новий персонаж');
+	await expect(feed).not.toContainText('Старий персонаж');
+});
+
+test('тимчасовий режим зберігає віртуалізацію великого архіву і ручну прокрутку при відкритті форми', async ({ page }) => {
+	await game(page);
+	await page.setViewportSize({ width: 800, height: 600 });
+	await send(page, 'ui:user-settings', { chatTransientEnabled: true, chatTransientDurationSeconds: 10 });
+	await sendChat(
+		page,
+		Array.from({ length: 5000 }, (_, i) => ({
+			messageId: 'transient:archive:' + i,
+			sequence: i + 1,
+			serverTime: '12:00:00',
+			type: 'ic',
+			text: 'Архівний рядок ' + i,
+			author: { playerId: 2, displayName: 'Гравець' },
+			metadata: {},
+		})),
+	);
+	const history = page.locator('[data-chat-history]');
+	const feed = page.locator('[data-chat-transient]');
+	await expect(history).toHaveAttribute('data-chat-history-count', '5000');
+	await expect(feed.locator('article')).toHaveCount(0);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toBeVisible();
+	await expect(history).toContainText('Архівний рядок 4999');
+	expect(await history.locator('article').count()).toBeLessThan(50);
+	await history.hover();
+	await page.mouse.wheel(0, -450);
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	const visibleRow = await history.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		return Array.from(el.querySelectorAll<HTMLElement>('article'))
+			.find((row) => row.getBoundingClientRect().top >= box.top)
+			?.getAttribute('data-chat-ui-key');
+	});
+	expect(visibleRow).toBeTruthy();
+	await page.keyboard.press('Escape');
+	await send(page, 'ui:notification', { type: 'info', title: 'Оператор', message: 'Новий результат поверх архіву' });
+	await expect(feed).toContainText('Новий результат поверх архіву');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toBeVisible();
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	await expect(history.locator(`article[data-chat-ui-key="${visibleRow}"]`)).toBeAttached();
+	expect(await history.locator('article').count()).toBeLessThan(50);
+	await page.keyboard.press('Escape');
+	await send(page, 'ui:user-settings', { chatTransientEnabled: false });
+	await expect(history).toBeVisible();
+	await expect(feed).toBeHidden();
+	await send(page, 'ui:user-settings', { chatTransientEnabled: true });
+	await expect(history).toBeHidden();
+	await expect(feed.locator('article')).toHaveCount(0);
+});
+
+test('видимість серверних відігровок зберігається окремо від ручного RP, а приватна невдача показує toast', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	const toggle = page.getByRole('switch', { name: 'Приховувати серверні відігровки', exact: true });
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => (window as unknown as { playerSettings: { chatServerRoleplayEnabled: boolean } }).playerSettings.chatServerRoleplayEnabled,
+			),
+		)
+		.toBe(false);
+	await page.keyboard.press('Escape');
+	await sendChat(page, {
+		messageId: 'manual:visible',
+		sequence: 1,
+		serverTime: '12:00:00',
+		type: 'me',
+		text: 'ручна відігровка гравця.',
+		author: { playerId: 2, displayName: 'Гравець' },
+		metadata: {},
+	});
+	const history = page.locator('[data-chat-history]');
+	await expect(history).toBeVisible();
+	await expect(history).toContainText('ручна відігровка гравця.');
+	await sendChat(page, {
+		messageId: 'automatic:visible',
+		sequence: 2,
+		serverTime: '12:00:01',
+		type: 'try',
+		text: 'автоматично сісти за кермо.',
+		serverRoleplay: true,
+		author: { playerId: 2, displayName: 'Гравець' },
+		metadata: { result: 'failure' },
+	});
+	await expect(history).toHaveAttribute('data-chat-history-count', '2');
+	await expect(history).not.toContainText('автоматично сісти за кермо.');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toBeVisible();
+	await expect(history).not.toContainText('автоматично сісти за кермо.');
+	await expect(history).toContainText('ручна відігровка гравця.');
+	await page.keyboard.press('Escape');
+	await expect(history).not.toContainText('автоматично сісти за кермо.');
+	await send(page, 'ui:notification', {
+		type: 'error',
+		title: 'Транспорт',
+		message: 'Двері автомобіля замкнені; сісти на водійське місце не вдалося.',
+	});
+	const toast = page.locator('.ui-notification-surface').filter({ hasText: 'Двері автомобіля замкнені' });
+	await expect(toast).toBeVisible();
+	await expect(toast).toContainText('Транспорт');
+	await expect(history).not.toContainText('Двері автомобіля замкнені');
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+	await page.keyboard.press('Escape');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toContainText('автоматично сісти за кермо.');
+	await expect(history).toContainText('ручна відігровка гравця.');
+	await expect(history).toHaveAttribute('data-chat-history-count', '2');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false, chatTransientEnabled: true });
+	await expect(history).not.toContainText('автоматично сісти за кермо.');
+	await page.keyboard.press('Escape');
+	const preview = page.locator('[data-chat-transient]');
+	await sendChat(page, {
+		messageId: 'automatic:transient',
+		sequence: 3,
+		serverTime: '12:00:02',
+		type: 'me',
+		text: 'прихована тимчасова відігровка.',
+		serverRoleplay: true,
+		author: { playerId: 2, displayName: 'Гравець' },
+		metadata: {},
+	});
+	await expect(preview).not.toContainText('прихована тимчасова відігровка.');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).not.toContainText('прихована тимчасова відігровка.');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(history).toContainText('прихована тимчасова відігровка.');
+});
+
+test('приховані серверні відігровки не залишають прогалин у великій історії та не зсувають ручну прокрутку', async ({ page }) => {
+	await game(page);
+	await page.setViewportSize({ width: 800, height: 600 });
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
+	await sendChat(
+		page,
+		Array.from({ length: 5000 }, (_, i) => ({
+			messageId: 'filtered:archive:' + i,
+			sequence: i + 1,
+			serverTime: '12:00:00',
+			type: 'me',
+			text: (i % 2 === 0 ? 'Автоматична дія ' : 'Ручна дія ') + i,
+			...(i % 2 === 0 ? { serverRoleplay: true } : {}),
+			author: { playerId: 2, displayName: 'Гравець' },
+			metadata: {},
+		})),
+	);
+	const history = page.locator('[data-chat-history]');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).toHaveAttribute('data-chat-history-count', '5000');
+	await expect(history).toContainText('Ручна дія 4999');
+	await expect(history).not.toContainText('Автоматична дія');
+	expect(await history.locator('article').count()).toBeLessThan(50);
+	await history.hover();
+	await page.mouse.wheel(0, -450);
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	const anchor = await history.evaluate((el) => {
+		const top = el.getBoundingClientRect().top;
+		const row = Array.from(el.querySelectorAll<HTMLElement>('article')).find((row) => row.getBoundingClientRect().top >= top);
+		return row ? { key: row.dataset.chatUiKey, offset: row.getBoundingClientRect().top - top } : null;
+	});
+	expect(anchor?.key).toBeTruthy();
+	await sendChat(page, {
+		messageId: 'filtered:live',
+		sequence: 5001,
+		serverTime: '12:00:01',
+		type: 'do',
+		text: 'Нова автоматична дія.',
+		serverRoleplay: true,
+		author: { playerId: 2, displayName: 'Гравець' },
+		metadata: {},
+	});
+	await expect(history).toHaveAttribute('data-new-message-count', '0');
+	const row = history.locator(`article[data-chat-ui-key="${anchor!.key}"]`);
+	await expect(row).toBeAttached();
+	await expect
+		.poll(async () =>
+			Math.abs(
+				(await row.evaluate((el) => el.getBoundingClientRect().top)) -
+					(await history.evaluate((el) => el.getBoundingClientRect().top)) -
+					anchor!.offset,
+			),
+		)
+		.toBeLessThan(3);
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(history).toContainText('Автоматична дія');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
+	await expect(history).not.toContainText('Автоматична дія');
+	await expect(history).not.toContainText('Нова автоматична дія.');
+});
+
+test('приховування серверних відігровок зберігає місце читання при скороченні історії', async ({ page }) => {
+	await game(page);
+	await page.setViewportSize({ width: 800, height: 600 });
+	await sendChat(
+		page,
+		Array.from({ length: 200 }, (_, i) => ({
+			messageId: 'anchor:' + i,
+			sequence: i + 1,
+			serverTime: '12:00:00',
+			type: 'me',
+			text: 'Рядок ' + i,
+			...(i % 2 === 0 ? { serverRoleplay: true } : {}),
+			author: { playerId: 2, displayName: 'Гравець' },
+			metadata: {},
+		})),
+	);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	const history = page.locator('[data-chat-history]');
+	await history.hover();
+	await page.mouse.wheel(0, -4500);
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	await page.waitForTimeout(250);
+	const anchor = await history.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		const contentTop = box.top + el.clientTop + (Number.parseFloat(getComputedStyle(el).paddingTop) || 0);
+		const row = Array.from(el.querySelectorAll<HTMLElement>('article')).find(
+			(row) =>
+				Number(row.dataset.chatMessageId?.split(':').at(-1)) % 2 === 1 &&
+				row.getBoundingClientRect().top >= contentTop &&
+				row.getBoundingClientRect().top < box.bottom,
+		);
+		return row ? { key: row.dataset.chatUiKey, offset: row.getBoundingClientRect().top - box.top } : null;
+	});
+	expect(anchor?.key).toBeTruthy();
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	const row = history.locator(`article[data-chat-ui-key="${anchor!.key}"]`);
+	await expect(row).toBeAttached();
+	await expect
+		.poll(async () =>
+			Math.abs(
+				(await row.evaluate((el) => el.getBoundingClientRect().top)) -
+					(await history.evaluate((el) => el.getBoundingClientRect().top)) -
+					anchor!.offset,
+			),
+		)
+		.toBeLessThan(3);
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	await expect(row).toBeAttached();
+	await expect
+		.poll(async () =>
+			Math.abs(
+				(await row.evaluate((el) => el.getBoundingClientRect().top)) -
+					(await history.evaluate((el) => el.getBoundingClientRect().top)) -
+					anchor!.offset,
+			),
+		)
+		.toBeLessThan(3);
+});
+
+test('лічильник непрочитаного перераховується при приховуванні серверних відігровок', async ({ page }) => {
+	await game(page);
+	await page.setViewportSize({ width: 800, height: 600 });
+	await sendChat(
+		page,
+		Array.from({ length: 100 }, (_, i) => ({
+			messageId: 'read:' + i,
+			sequence: i + 1,
+			serverTime: '12:00:00',
+			type: 'me',
+			text: 'Рядок ' + i,
+			author: { playerId: 2, displayName: 'Гравець' },
+			metadata: {},
+		})),
+	);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	const history = page.locator('[data-chat-history]');
+	await history.hover();
+	await page.mouse.wheel(0, -450);
+	await expect(history).toHaveAttribute('data-follow-latest', 'false');
+	const incoming = { serverTime: '12:00:00', type: 'me', author: { playerId: 2, displayName: 'Гравець' }, metadata: {} };
+	await sendChat(page, { ...incoming, messageId: 'unread:auto', sequence: 101, text: 'Автоматична дія.', serverRoleplay: true });
+	await expect(history).toHaveAttribute('data-new-message-count', '1');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
+	await expect(history).toHaveAttribute('data-new-message-count', '0');
+	await sendChat(page, { ...incoming, messageId: 'unread:manual', sequence: 102, text: 'Ручна дія.' });
+	await expect(history).toHaveAttribute('data-new-message-count', '1');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(history).toHaveAttribute('data-new-message-count', '2');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
+	await expect(history).toHaveAttribute('data-new-message-count', '1');
+	await page.getByRole('button', { name: 'До останніх повідомлень, нових: 1', exact: true }).click();
+	await expect(history).toHaveAttribute('data-new-message-count', '0');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(history).toHaveAttribute('data-new-message-count', '0');
 });

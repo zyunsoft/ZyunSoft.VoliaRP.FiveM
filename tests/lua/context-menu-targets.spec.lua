@@ -41,6 +41,7 @@ e.Volia.Player.Spawn = { isSpawning = function() return false end }
 e.Volia.Targeting = { getTarget = function() return target end }
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
+r.load('client/core/ui/control-labels.lua')
 r.load('client/core/context-menu/registry.lua')
 r.load('shared/player/vehicle.lua');r.load('shared/player/vehicle-presentation.lua')
 r.load('client/features/vehicle/seats.lua')

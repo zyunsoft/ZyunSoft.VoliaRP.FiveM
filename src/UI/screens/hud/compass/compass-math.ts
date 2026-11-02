@@ -9,6 +9,7 @@ export const compassTicks = Array.from({ length: 217 }, (_, index) => {
 		degrees,
 		heading,
 		major: heading % 45 === 0,
+		cardinal: heading % 90 === 0,
 		label: heading % 45 === 0 ? directionLabel(heading) : '',
 	};
 });

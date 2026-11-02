@@ -58,6 +58,10 @@
 					</article>
 				</template>
 				<p x-show='$store.injuryRecovery.historyLoading'>Завантаження історії…</p>
+				<p x-show='$store.injuryRecovery.historyError' x-text='$store.injuryRecovery.historyErrorMessage'></p>
+				<p x-show='!$store.injuryRecovery.historyLoading && !$store.injuryRecovery.historyError && $store.injuryRecovery.notice?.total===0'>
+					Ушкоджень у цьому епізоді немає.
+				</p>
 				<button
 					class='text-volia cursor-pointer mt-4'
 					x-show='$store.injuryRecovery.historyError'

@@ -15,7 +15,6 @@ client_scripts {
     'client/features/interface/branding.lua',
     'client/features/interface/controls.lua',
     'client/core/map.lua',
-	'client/core/map-health.lua',
     'client/features/world/map/los-santos.lua',
     'client/features/world/map/cayo-perico.lua',
     'client/features/world/map/casino-roof.lua',

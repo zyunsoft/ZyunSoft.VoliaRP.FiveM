@@ -2,6 +2,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UiNotificationManager } from '../../src/UI/core/ui-notification-manager';
 
+test('feature feedback uses its registered destination without a duplicate toast and falls back after cleanup', () => {
+	const manager = new UiNotificationManager();
+	const messages: string[] = [];
+	const dispose = manager.route((input) => {
+		if (input.title !== 'Оператор') return undefined;
+		messages.push(input.message);
+		return 'notice:1';
+	});
+	assert.equal(manager.info('Межі зон увімкнено.', { title: 'Оператор' }), 'notice:1');
+	assert.deepEqual(messages, ['Межі зон увімкнено.']);
+	assert.equal(manager.snapshot().length, 0);
+	dispose();
+	manager.error('Дія недоступна.', { title: 'Оператор' });
+	assert.equal(manager.snapshot().length, 1);
+	manager.clear();
+});
+
 test('повторне повідомлення про затримку залишається одним тостом і поновлює його час', (t) => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 	const manager = new UiNotificationManager();

@@ -28,7 +28,10 @@ return function()
   if s.seats[seat] then return s.seats[seat]==true and 99 or s.seats[seat] end
   return s.occupied==10 and not s.notSeated and seat==(s.placementSeat or s.taskSeat) and 1 or 0
  end
- e.GetEntityCoords=function(entity) return {x=entity==1 and s.x or 0,y=0,z=0} end
+ e.GetEntityCoords=function(entity) return {x=entity==1 and s.x or 0,y=entity==1 and (s.y or 0) or 0,z=0} end
+ e.GetEntityBoneIndexByName=function(_,name)return s.bones and s.bones[name] or -1 end
+ e.GetWorldPositionOfEntityBone=function(_,bone)return assert(s.bonePositions[bone])end
+ e.GetOffsetFromEntityInWorldCoords=function(_,x,y,z)return {x=x,y=y,z=z}end
  e.GetOffsetFromEntityGivenWorldCoords=function(_,x,y,z) return {x=x,y=y,z=z} end
  e.GetModelDimensions=function() return {x=-1,y=-2,z=-1},{x=1,y=2,z=1} end
  e.IsVehicleSeatFree=function(_,seat) return not s.seats[seat] end
@@ -39,7 +42,7 @@ return function()
  e.IsDisabledControlPressed=function() return s.held end
  e.GetVehicleDoorsLockedForPlayer=function() return s.locked end
  e.SetVehicleDoorsLockedForPlayer=function(_,_,v) s.locked=v end
- e.ClearPedTasks=function() s.trying=0 end
+ e.ClearPedTasks=function() s.trying=0;s.getting=false;s.softClears=(s.softClears or 0)+1 end
  e.ClearPedTasksImmediately=function() s.trying=0;s.getting=false;s.hardClears=(s.hardClears or 0)+1 end
  e.TaskEnterVehicle=function(_,vehicle,_,seat,_,flag)
   if s.taskFails then error('task failed') end
@@ -52,6 +55,7 @@ return function()
  end
  r.load('shared/core/cooldowns.lua');r.load('client/core/cooldowns.lua');r.load('shared/player/vehicle.lua')
  e.Volia.Vehicle.Engine={captureEntry=function() s.captures=s.captures+1 end,cancelEntry=function() s.cancelled=s.cancelled+1 end}
+ r.load('client/core/ui/control-labels.lua')
  r.load('client/core/context-menu/registry.lua');r.load('client/features/vehicle/seats.lua');r.load('client/features/vehicle/entry.lua')
  function s.tap() s.held=true;s.pressed=true;r.advance(1);s.held=false;s.released=true;r.advance(1) end
  function s.reply(result) assert(s.response);s.response(result) end

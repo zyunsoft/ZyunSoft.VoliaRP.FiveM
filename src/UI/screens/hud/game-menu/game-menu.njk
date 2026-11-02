@@ -1,12 +1,5 @@
 <div class='ui-game-menu relative h-full max-h-full min-h-0 w-full overflow-hidden p-6 max-[640px]:p-4' x-data='gameMenu'>
-	<div
-		class='
-			pointer-events-none
-			absolute
-			inset-0
-			bg-[radial-gradient(ellipse_at_15%_20%,rgba(94,233,181,0.12),transparent_48%),linear-gradient(135deg,rgba(8,15,27,0.28),rgba(8,15,27,0.12))]
-		'
-	></div>
+	<div class='ui-screen-gradient pointer-events-none absolute inset-0'></div>
 	<div class='relative z-10 flex h-full min-h-0 flex-col overflow-hidden'>
 		<header
 			class='
@@ -121,7 +114,7 @@
 							rounded-xl
 							border
 							border-white/[.07]
-							bg-slate-950/[.16]
+							bg-(--ui-panel-background)
 							px-4
 							text-left
 							text-lg
@@ -163,7 +156,7 @@
 							rounded-xl
 							border
 							border-white/[.07]
-							bg-slate-950/[.16]
+							bg-(--ui-panel-background)
 							px-4
 							text-left
 							text-lg
@@ -195,6 +188,32 @@
 						<span>Допомога</span>
 					</button>
 				</nav>
+				<button
+					class='
+						mt-auto
+						flex
+						min-h-14
+						items-center
+						gap-3
+						rounded-xl
+						px-4
+						py-3
+						text-left
+						text-base
+						font-semibold
+						text-white/75
+						transition-colors
+						hover:bg-white/10
+						hover:text-white
+						disabled:opacity-50
+					'
+					type='button'
+					:disabled='returning'
+					x-on:click='returnToSelection()'
+				>
+					<iconify-icon class='shrink-0' icon='lucide:users-round' width='22' height='22' aria-hidden='true'></iconify-icon>
+					<span>Вибір персонажа</span>
+				</button>
 			</aside>
 
 			<main class='flex min-h-0 min-w-0 flex-1 flex-col pb-6 pl-6 pr-2 pt-0 max-[640px]:px-4 max-[640px]:pb-4 max-[640px]:pt-0'>
@@ -229,7 +248,7 @@
 							</div>
 						</header>
 
-						<section class='mb-6 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[640px]:p-4'>
+						<section class='mb-6 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex flex-wrap items-center gap-4'>
 								<iconify-icon class='text-volia' icon='lucide:shield-check' width='28' height='28' aria-hidden='true'></iconify-icon>
 								<div class='min-w-0 flex-1'>
@@ -249,7 +268,7 @@
 							</div>
 						</section>
 						<section
-							class='mt-0 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[1200px]:mt-8 max-[640px]:mt-6 max-[640px]:p-4'
+							class='mt-0 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[1200px]:mt-8 max-[640px]:mt-6 max-[640px]:p-4'
 						>
 							<header class='mb-6 flex items-start gap-4'>
 								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -281,7 +300,7 @@
 										rounded-xl
 										border
 										border-white/15
-										bg-slate-950/45
+										bg-(--ui-panel-background)
 										px-4
 										text-left
 										transition
@@ -318,7 +337,7 @@
 										rounded-xl
 										border
 										border-white/15
-										bg-slate-950/95
+										bg-(--ui-panel-background)
 										shadow-2xl
 										shadow-black/40
 										backdrop-blur-xl
@@ -409,7 +428,36 @@
 							</p>
 						</section>
 
-						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[640px]:p-4'>
+						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
+							<div class='flex items-center justify-between gap-6'>
+								<div class='flex min-w-0 items-start gap-4'>
+									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
+										<iconify-icon icon='lucide:compass' width='23' height='23' aria-hidden='true'></iconify-icon>
+									</div>
+									<div>
+										<h3 class='m-0 text-xl font-extrabold uppercase tracking-wide'>Компас</h3>
+										<p class='mb-0 mt-1 text-base leading-relaxed text-white/60'>Показувати напрямок камери у верхній частині екрана</p>
+									</div>
+								</div>
+								<button
+									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
+									:class="$store.playerSettings.compassEnabled ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-(--ui-panel-background)'"
+									type='button'
+									role='switch'
+									aria-label='Показувати компас'
+									:aria-checked='$store.playerSettings.compassEnabled'
+									:disabled="$store.playerSettings.isUpdating('compassEnabled')"
+									x-on:click="$store.playerSettings.set('compassEnabled', !$store.playerSettings.compassEnabled)"
+								>
+									<span
+										class='pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white transition-transform'
+										:class="$store.playerSettings.compassEnabled ? 'translate-x-6 bg-volia' : 'translate-x-0 bg-white'"
+									></span>
+								</button>
+							</div>
+						</section>
+
+						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex items-center justify-between gap-6'>
 								<div class='flex min-w-0 items-start gap-4'>
 									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -422,7 +470,7 @@
 								</div>
 								<button
 									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
-									:class="$store.playerSettings.hudPanelBackgroundEnabled ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-slate-800'"
+									:class="$store.playerSettings.hudPanelBackgroundEnabled ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-(--ui-panel-background)'"
 									type='button'
 									role='switch'
 									aria-label='Прозорі підкладки HUD'
@@ -438,7 +486,7 @@
 							</div>
 						</section>
 
-						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-slate-950/25 p-6 max-[640px]:p-4'>
+						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex items-center justify-between gap-6'>
 								<div class='flex min-w-0 items-start gap-4'>
 									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -453,7 +501,7 @@
 								</div>
 								<button
 									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
-									:class="$store.playerSettings.chatAutoCloseAfterSend ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-slate-800'"
+									:class="$store.playerSettings.chatAutoCloseAfterSend ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-(--ui-panel-background)'"
 									type='button'
 									role='switch'
 									aria-label='Автоматично закривати форму чату після надсилання'
@@ -467,6 +515,76 @@
 									></span>
 								</button>
 							</div>
+							<div class='mt-5 flex items-center justify-between gap-6 border-t border-white/10 pt-5'>
+								<div>
+									<h4 class='m-0 text-base font-bold'>Приховувати серверні відігровки</h4>
+									<p class='mb-0 mt-1 text-sm leading-relaxed text-white/60'>
+										Автоматичні ME, DO та TRY не показуватимуться в чаті. Невдалі власні дії пояснюватимуться сповіщенням. Ручні відігровки
+										залишаться видимими.
+									</p>
+								</div>
+								<button
+									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
+									:class='!$store.playerSettings.chatServerRoleplayEnabled ? "border-volia/50 bg-volia/25" : "border-white/20 bg-(--ui-panel-background)"'
+									type='button'
+									role='switch'
+									aria-label='Приховувати серверні відігровки'
+									:aria-checked='!$store.playerSettings.chatServerRoleplayEnabled'
+									:disabled='$store.playerSettings.isUpdating("chatServerRoleplayEnabled")'
+									x-on:click='$store.playerSettings.set("chatServerRoleplayEnabled", !$store.playerSettings.chatServerRoleplayEnabled)'
+								>
+									<span
+										class='pointer-events-none absolute left-1 h-5 w-5 rounded-full transition-transform'
+										:class='!$store.playerSettings.chatServerRoleplayEnabled ? "translate-x-6 bg-volia" : "translate-x-0 bg-white"'
+									></span>
+								</button>
+							</div>
+
+							<div class='mt-5 flex items-center justify-between gap-6 border-t border-white/10 pt-5'>
+								<div>
+									<h4 class='m-0 text-base font-bold'>Тимчасові повідомлення</h4>
+									<p class='mb-0 mt-1 text-sm leading-relaxed text-white/60'>
+										Коли форма закрита, показувати лише нові повідомлення на обраний час. Відкрийте чат, щоб переглянути історію.
+									</p>
+								</div>
+								<button
+									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
+									:class='$store.playerSettings.chatTransientEnabled ? "border-volia/50 bg-volia/25" : "border-white/20 bg-(--ui-panel-background)"'
+									type='button'
+									role='switch'
+									aria-label='Тимчасові повідомлення чату'
+									:aria-checked='$store.playerSettings.chatTransientEnabled'
+									:disabled='$store.playerSettings.isUpdating("chatTransientEnabled")'
+									x-on:click='$store.playerSettings.set("chatTransientEnabled", !$store.playerSettings.chatTransientEnabled)'
+								>
+									<span
+										class='pointer-events-none absolute left-1 h-5 w-5 rounded-full transition-transform'
+										:class='$store.playerSettings.chatTransientEnabled ? "translate-x-6 bg-volia" : "translate-x-0 bg-white"'
+									></span>
+								</button>
+							</div>
+							<div class='mt-4' x-show='$store.playerSettings.chatTransientEnabled'>
+								<label class='flex items-center justify-between gap-4 text-sm font-semibold' for='chat-transient-duration'>
+									Час показу повідомлень
+									<output
+										class='text-volia tabular-nums'
+										for='chat-transient-duration'
+										x-text='$store.playerSettings.chatTransientDurationSeconds + " с"'
+									></output>
+								</label>
+								<input
+									id='chat-transient-duration'
+									class='mt-3 w-full accent-volia'
+									type='range'
+									:min='chatTransientDuration.minimum'
+									:max='chatTransientDuration.maximum'
+									step='1'
+									:value='$store.playerSettings.chatTransientDurationSeconds'
+									:disabled='$store.playerSettings.isUpdating("chatTransientDurationSeconds")'
+									x-on:change='$store.playerSettings.set("chatTransientDurationSeconds", Number($event.target.value))'
+								/>
+							</div>
+
 						</section>
 					</section>
 
@@ -503,7 +621,7 @@
 						</header>
 						<h3 class='mb-4 mt-0 font-display text-2xl font-bold uppercase tracking-wide max-[640px]:text-xl'>Швидкі клавіші</h3>
 						<div class='grid grid-cols-1 gap-3 xl:grid-cols-2'>
-							<article class='flex items-center gap-4 rounded-xl border border-white/10 bg-slate-950/25 p-5'>
+							<article class='flex items-center gap-4 rounded-xl border border-white/10 bg-(--ui-panel-background) p-5'>
 								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
 									<iconify-icon icon='lucide:panel-top' width='23' height='23' aria-hidden='true'></iconify-icon>
 								</div>
@@ -516,7 +634,7 @@
 									x-text='menuKey'
 								></kbd>
 							</article>
-							<article class='flex items-center gap-4 rounded-xl border border-white/10 bg-slate-950/25 p-5'>
+							<article class='flex items-center gap-4 rounded-xl border border-white/10 bg-(--ui-panel-background) p-5'>
 								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.05] text-white/75'>
 									<iconify-icon icon='lucide:corner-down-left' width='23' height='23' aria-hidden='true'></iconify-icon>
 								</div>

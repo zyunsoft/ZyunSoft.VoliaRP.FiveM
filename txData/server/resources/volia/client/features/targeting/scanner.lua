@@ -2,6 +2,9 @@ local Targeting = Volia.Targeting
 local config = Targeting.Config
 local stopped = false
 local probe, probeStartedAt
+-- eTraceFlags: IntersectEverything (511), excluding IntersectFoliage (256).
+-- Keep solid world, objects, vehicles and glass as occluders.
+local traceWithoutFoliage = 511 & ~256
 
 local function active()
 	local ped = PlayerPedId()
@@ -19,13 +22,13 @@ local function scan()
 		local length = #(camera - GetEntityCoords(ped)) + config.maxDistance
 		local endpoint = camera + direction * length
 		-- Trace world geometry too: a wall must block targets behind it.
-		probe = StartShapeTestLosProbe(camera.x, camera.y, camera.z, endpoint.x, endpoint.y, endpoint.z, 511, ped, 4)
+		probe = StartShapeTestLosProbe(camera.x, camera.y, camera.z, endpoint.x, endpoint.y, endpoint.z, traceWithoutFoliage, ped, 4)
 		probeStartedAt = GetGameTimer()
 		-- Read immediately, then poll pending handles each frame without the scan interval delay.
 	end
 
 	local status, hit, position, _, entity = GetShapeTestResult(probe)
-	if status == 1 and (GetGameTimer() - probeStartedAt) % 4294967296 < 250 then return 0 end
+	if status == 1 and Volia.Clock.elapsed(probeStartedAt) < 250 then return 0 end
 	probe = nil
 	local target
 	if status == 2 and (hit == true or hit == 1) and entity ~= 0 and entity ~= ped and DoesEntityExist(entity) then
@@ -46,6 +49,7 @@ CreateThread(function()
 end)
 
 AddEventHandler('volia:ui:ready', function() probe = nil; Targeting.setTarget(nil, true) end)
+AddEventHandler('volia:player:character:loading', function() probe = nil; Targeting.setTarget(nil, true) end)
 AddEventHandler('onClientResourceStop', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then return end
 	stopped = true

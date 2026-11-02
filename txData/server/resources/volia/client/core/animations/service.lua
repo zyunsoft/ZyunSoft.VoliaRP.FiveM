@@ -7,11 +7,31 @@ local Scope = {}
 Scope.__index = Scope
 local function yes(value) return value == true or value == 1 end
 
+-- Scripted ground poses can briefly report Falling while their feet/root move.
+-- Require actual airborne physics before treating that flag as a fall.
+function Animations.isFalling(ped)
+	return yes(IsPedFalling(ped)) and yes(IsEntityInAir(ped))
+end
+function Animations.isPhysicsActive(ped)
+	return yes(IsPedRagdoll(ped)) or Animations.isFalling(ped)
+end
+
+local function waterAllows(ped,options)
+ if not yes(IsEntityInWater(ped)) then return true end
+ if type(options)~='table' or options.allowShallowWater~=true
+  or yes(IsPedSwimming(ped)) or yes(IsPedSwimmingUnderWater(ped)) then return false end
+ local level=GetEntitySubmergedLevel(ped)
+ return type(level)=='number' and level==level and level>=0 and level<=0.25
+end
+
 -- Common physical interruptions. NUI focus/input are feature policy, not a physical reset.
 function Animations.isAvailable(ped, options)
 	return ped == PlayerPedId() and yes(DoesEntityExist(ped)) and yes(IsPedHuman(ped))
 		and not yes(IsEntityDead(ped)) and (type(options)=='table'and options.allowRagdoll == true or not yes(IsPedRagdoll(ped)))
-		and not yes(IsPedClimbing(ped)) and not yes(IsEntityInWater(ped))
+		and not Animations.isFalling(ped)
+		and (type(options)~='table' or not options.requireGrounded
+			or (yes(IsPedOnFoot(ped)) and not yes(IsPedFalling(ped)) and not yes(IsPedJumping(ped))))
+		and not yes(IsPedClimbing(ped)) and waterAllows(ped,options)
 		and not yes(IsPedInMeleeCombat(ped)) and not yes(IsPedInAnyVehicle(ped, true))
 		and not yes(IsPedGettingIntoAVehicle(ped)) and not yes(IsPlayerSwitchInProgress())
 end
@@ -73,7 +93,7 @@ function Scope:load(kind, name, alive)
 	local started = GetGameTimer()
 	while self:isActive() and alive() and self:isActive() do
 		if yes(kind == 'set' and HasAnimSetLoaded(name) or kind == 'dict' and HasAnimDictLoaded(name)) then return true end
-		if (GetGameTimer() - started) % 4294967296 >= 5000 then self:release(); return false end
+		if Volia.Clock.elapsed(started) >= 5000 then self:release(); return false end
 		Wait(0)
 	end
 	return false
@@ -109,7 +129,7 @@ function Scope:maintainMovement(minimum, maximum, rate)
 	-- Recover only when GTA actually replaced the movement set; do not restart blends every frame.
 	if (GetPedMovementClipset(self.ped) % 4294967296) == self.movementHash then
 		self.movementObserved = true
-	elseif self.movementObserved or (GetGameTimer() - self.movementAppliedAt) % 4294967296 >= self.movementTransitionMs then
+	elseif self.movementObserved or Volia.Clock.elapsed(self.movementAppliedAt) >= self.movementTransitionMs then
 		-- Do not restart an in-progress blend when the native reports the previous set.
 		self.movementAppliedAt = GetGameTimer()
 		self.movementTransitionMs = self.recoveryBlend * 1000
@@ -140,12 +160,17 @@ function Scope:getAnimationProgress()
 	if not self:isActive() or not self.animation then return nil end
 	return GetEntityAnimCurrentTime(self.ped, self.animation.dictionary, self.animation.name)
 end
+function Scope:isAnimationPlaying()
+	return self:isActive() and self.animation ~= nil
+		and yes(IsEntityPlayingAnim(self.ped, self.animation.dictionary, self.animation.name, 3))
+end
 -- Held poses can be replaced by GTA tasks without changing our logical state.
 -- Allow a newly started animation to blend in before checking, and rate-limit recovery.
 function Scope:maintainAnimation()
 	if not self:isActive() or not self.animation then return end
+	if Animations.isPhysicsActive(self.ped) then self:release(); return end
 	local animation = self.animation
-	if (GetGameTimer() - animation.startedAt) % 4294967296 < 250 then return end
+	if Volia.Clock.elapsed(animation.startedAt) < 250 then return end
 	if not yes(IsEntityPlayingAnim(self.ped, animation.dictionary, animation.name, 3)) then
 		animation.startedAt = GetGameTimer()
 		self:play(animation.dictionary, animation.name, animation.phase, animation.options)
@@ -153,17 +178,25 @@ function Scope:maintainAnimation()
 end
 function Scope:setPlaybackRate(rate)
 	if not self:isActive() or not self.animation then return end
-	assert(type(rate) == 'number' and rate > 0.0 and rate <= 3.0, 'Invalid animation playback rate')
+	assert(type(rate) == 'number' and rate >= 0.0 and rate <= 3.0, 'Invalid animation playback rate')
 	SetEntityAnimSpeed(self.ped, self.animation.dictionary, self.animation.name, rate)
+end
+function Scope:setAnimationProgress(phase)
+ if not self:isActive() or not self.animation then return end
+ assert(type(phase)=='number' and phase>=0 and phase<=1,'Invalid animation phase')
+ self.animation.phase=phase
+ SetEntityAnimCurrentTime(self.ped,self.animation.dictionary,self.animation.name,phase)
 end
 -- phase is used for held poses and transitions that start after the standing segment.
 function Scope:play(dictionary, name, phase, options)
 	if not self:isActive() or not self.assets['dict:' .. dictionary] or not yes(HasAnimDictLoaded(dictionary)) then return nil end
+	local clipDuration = GetAnimDuration(dictionary, name)
+	if type(clipDuration) ~= 'number' or clipDuration ~= clipDuration or clipDuration <= 0 or clipDuration == math.huge then return nil end
 	options = options or {}
 	if options.interruptGetUp and type(IsPedGettingUp)=='function'and yes(IsPedGettingUp(self.ped))and not yes(IsPedRagdoll(self.ped))then
 		ClearPedTasksImmediately(self.ped)
 	end
-	local duration = math.max(100, GetAnimDuration(dictionary, name) * 1000 * (1.0 - (phase or 0.0)))
+	local duration = math.max(100, clipDuration * 1000 * (1.0 - (phase or 0.0)))
 	if options.duration then duration = math.min(duration, options.duration) end
 	local taskDuration = options.duration and duration or -1
 	local blendIn, blendOut, flags = options.blendIn or 3.0, options.blendOut or 3.0, options.flags or 2

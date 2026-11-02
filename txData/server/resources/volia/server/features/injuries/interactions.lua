@@ -1,6 +1,19 @@
 local I=Volia.Player.Injuries;local C=I.Config
 local operations,actors,targets,holds={},{},{},{}
 local sequence=0
+local careReports={}
+function I.cancelCareReport(player) careReports[player]=nil end
+function I.reportCareCompletion(completion)
+ local op=careReports[completion.actorPlayer]
+ if not op or op.id~=completion.id then return end
+ careReports[completion.actorPlayer]=nil
+ if not I.current(op.actor) or not I.current(op.target) or op.actor.bucket~=op.target.bucket
+  or GetVehiclePedIsIn(op.actor.ped,false)~=0 or Volia.Clock.elapsed(op.completedAt)>10000 then return end
+ local a,b=GetEntityCoords(op.actor.ped),GetEntityCoords(op.target.ped)
+ if (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2>C.interactionRange^2 then return end
+ I.chat(op.actor.player,'try','надати першу медичну допомогу пораненому персонажу.','success',op.id)
+ I.chat(op.actor.player,'do','Першу допомогу надано, стан пораненого стабілізовано.',nil,op.id..':state')
+end
 local chanceProvider=function()return 50 end
 local permission=function()return true end
 function I.setFirstAidChanceProvider(provider)assert(type(provider)=='function');chanceProvider=provider end
@@ -20,6 +33,7 @@ local function stop(op,result)
  SetTimeout(Volia.UI.Contracts.transport.retentionMs,function()if operations[op.id]==op then operations[op.id]=nil end end)
 end
 function I.cancelActor(player,reason)
+ careReports[player]=nil
  local op=actors[player]
  if op then stop(op,reason or 'cancelled')end
  for _,item in pairs(operations)do if not item.result and item.target.player==player then stop(item,reason or 'cancelled')end end
@@ -55,18 +69,12 @@ Volia.UI.Requests.register('injury-interaction-start',function(player,data,done)
  local record=I.record(target);local e=record.episode
  if not e or e.phase~='knocked'or data.episodeId~=e.id or not permitted(actor,target,action)then return done({ok=false,error='Поранений недоступний для цієї дії.'})end
  if actors[player]or targets[target.characterId]then return done({ok=false,error='Інша взаємодія з пораненим ще триває.'})end
- if action=='firstAid'then
-  local key='injuries:first-aid:'..e.id
-  -- The journal stores a deadline only to rehydrate the shared cooldown after restart.
-  if e.careRetryAt and e.careRetryAt>I.now()and Volia.Cooldowns.remaining(key,target.characterId)==0 then
-   Volia.Cooldowns.try(key,math.ceil(e.careRetryAt-I.now()),target.characterId)
-  end
-  if Volia.Cooldowns.remaining(key,target.characterId)>0 then return done({ok=false,error='Після невдалої ПМД потрібно зачекати перед новою спробою.'})end
- end
  if not Volia.Cooldowns.try('injuries:interaction',C.startCooldownMs,player)then return done({ok=false,error='Зачекайте перед наступною взаємодією.'})end
  sequence=sequence+1
  local op={id=('care:%x:%d'):format(GetGameTimer(),sequence),action=action,actor=actor,target=target,episodeId=e.id,startedAt=GetGameTimer()}
+ careReports[player]=nil
  operations[op.id]=op;actors[player]=op;targets[target.characterId]=op
+ I.chat(player,'me',tonumber(actor.character.gender)==2 and 'приготувалася надати першу допомогу пораненому.' or 'приготувався надати першу допомогу пораненому.',nil,op.id..':start')
  I.publish(target.player)
  local function watch()
   if op.result then return end
@@ -104,10 +112,10 @@ Volia.UI.Requests.register('injury-interaction-result',function(player,data,done
   -- Single, server-owned roll; cancellation and technical failures never reach this branch.
   op.success=math.random()*100<chance
   if not op.success then
-   local e=I.record(op.target).episode;e.careRetryAt=I.now()+C.firstAidRetryMs
-   Volia.Cooldowns.try('injuries:first-aid:'..op.episodeId,C.firstAidRetryMs,op.target.characterId)
-   I.persist();stop(op,'failure')
-   I.chat(player,'try','надати першу медичну допомогу пораненому персонажу.','failure',op.id)
+   stop(op,'failure')
+   I.chat(player,'try','надати першу медичну допомогу пораненому персонажу.','failure',op.id,false)
+   I.chat(player,'do','Стан пораненого не вдалося стабілізувати.',nil,op.id..':state',
+    {type='error',title='Перша допомога',message='Стан пораненого не вдалося стабілізувати.'})
    return done(op.result)
   end
  end
@@ -115,6 +123,8 @@ Volia.UI.Requests.register('injury-interaction-result',function(player,data,done
  local accepted,error=I.recover(op.target,'firstAid',completion)
  if not accepted then stop(op,'cancelled');return done({ok=false,error=error})end
  -- recover cancels the target reservation as part of the same non-yielding transition.
+ op.completedAt=GetGameTimer();careReports[player]=op
+ SetTimeout(10000,function()if careReports[player]==op then careReports[player]=nil end end)
  stop(op,'committed')
  done(op.result)
 end)
@@ -132,7 +142,10 @@ Volia.UI.Requests.register('injury-surrender',function(player,data,done)
  local ok,error=I.loseConsciousness(actor,'surrender')
  done({ok=ok,error=error})
 end)
-AddEventHandler('volia:injuries:knocked',function(player)I.cancelActor(player,'knocked')end)
+AddEventHandler('volia:injuries:knocked',function(player)
+ I.cancelActor(player,'knocked')
+ Volia.ConfirmationRequests.cancelForPlayer(player)
+end)
 AddEventHandler('txAdmin:events:playerHealed',function(data)
  if type(data)~='table'or type(data.target)~='number'then return end
  if data.target==-1 then for _,player in ipairs(GetPlayers())do I.adminHeal(tonumber(player))end
@@ -151,8 +164,7 @@ Volia.UI.Requests.register('injury-target',function(player,data,done)
  local identity=Volia.Player.Identity.visible(Volia.Player.Identity.capture(target.player,target.character),actor.characterId)
  local e=I.record(target).episode
  local unreserved=not actors[player]and not targets[target.characterId]
- local aidReady=not e or not e.careRetryAt or e.careRetryAt<=I.now()
- done({ok=true,targetLabel=identity.label..' #'..target.player,injury=e and {episodeId=e.id,phase=e.phase,firstAid=unreserved and aidReady and permitted(actor,target,'firstAid')}or nil})
+ done({ok=true,targetLabel=identity.label..' #'..target.player,injury=e and {episodeId=e.id,phase=e.phase,firstAid=unreserved and permitted(actor,target,'firstAid')}or nil})
 end)
 
 Volia.UI.Requests.register('injury-resist',function(player,data,done)

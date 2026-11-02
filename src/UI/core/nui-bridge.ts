@@ -30,6 +30,24 @@ export class NuiBridge {
 		this.resultListeners.add(listener);
 		return () => this.resultListeners.delete(listener);
 	}
+	private clock: { epoch: number; tick: number; wall: number } | undefined;
+	private clockRequest: Promise<boolean> | undefined;
+	private async ensureClock(): Promise<boolean> {
+		if (this.clock) {
+			const elapsed = performance.now() - this.clock.tick;
+			if (elapsed < 30000 && Math.abs(Date.now() - this.clock.wall - elapsed) < 1000) return true;
+		}
+		this.clockRequest ??= this.exchange<{ epochMs?: number }>('ui-operation-clock')
+			.then((result) => {
+				if (result.ok !== true || !Number.isFinite(result.epochMs)) return false;
+				this.clock = { epoch: result.epochMs!, tick: performance.now(), wall: Date.now() };
+				return true;
+			})
+			.finally(() => {
+				this.clockRequest = undefined;
+			});
+		return this.clockRequest;
+	}
 	private pageRevision = -1;
 	private page: UiPageContext | undefined;
 	get pageContext(): UiPageContext | undefined {
@@ -142,17 +160,27 @@ export class NuiBridge {
 		if (!Object.hasOwn(uiContracts.operations, endpoint) || !this.isGame)
 			return this.exchange<T>(endpoint, page ? { ...(payload as object), __page: page } : payload, signal);
 		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
+		if (!(await this.ensureClock()) || !this.clock)
+			return { ok: false, transportFailure: true, error: 'Не вдалося синхронізувати інтерфейс із грою. Спробуйте ще раз.' } as T &
+				NuiResponse;
+		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
 		const fingerprint = JSON.stringify(payload);
 		let operation = this.operations.get(endpoint);
 		if (operation && operation.fingerprint !== fingerprint && (!operation.result || operation.result.pending === true)) {
 			return { ok: false, pending: true, error: 'Попередня дія ще виконується. Повторіть її, щоб отримати результат.' } as T & NuiResponse;
 		}
 		if (!operation || operation.fingerprint !== fingerprint) {
-			operation = { id: crypto.randomUUID(), createdAt: Date.now(), fingerprint, payload: JSON.parse(fingerprint), page };
+			operation = {
+				id: crypto.randomUUID(),
+				createdAt: this.clock.epoch + performance.now() - this.clock.tick,
+				fingerprint,
+				payload: JSON.parse(fingerprint),
+				page,
+			};
 			this.operations.set(endpoint, operation);
 		}
 		onOperationId?.(operation.id);
-		const deadline = Date.now() + uiContracts.transport.operationWaitMs;
+		const deadline = performance.now() + uiContracts.transport.operationWaitMs;
 		while (!this.disposed && !operation.abandoned && !signal?.aborted) {
 			const exchangeController = new AbortController();
 			const abortExchange = () => exchangeController.abort();
@@ -184,6 +212,7 @@ export class NuiBridge {
 				exchangeController.abort();
 			}
 			if (typeof response.ok !== 'boolean' && response.pending !== true) response = { transportFailure: true };
+			if (response.cancelled && this.operations.get(endpoint) === operation) this.operations.delete(endpoint);
 			if (signal?.aborted || response.cancelled) return { ok: false, cancelled: true } as T & NuiResponse;
 			if (response.unknown)
 				return {
@@ -195,7 +224,7 @@ export class NuiBridge {
 				return { ...response, operationId: operation.id } as T & NuiResponse;
 			}
 			if (operation.result) continue;
-			if (Date.now() >= deadline)
+			if (performance.now() >= deadline)
 				return {
 					ok: false,
 					pending: true,

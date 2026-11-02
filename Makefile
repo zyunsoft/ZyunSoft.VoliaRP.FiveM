@@ -52,8 +52,6 @@ help:
 	@echo "  make migrator-build - Зібрати образ мігратора PostgreSQL"
 	@echo "  make migrate-up     - Застосувати всі міграції"
 	@echo "  make migrate-down [VERSION=<версія>] - Відкотити останню або до вказаної міграції"
-	@echo "  make character-reset NAME='<ім’я прізвище>' [APPLY=1] - Підготувати персонажа до повторного створення"
-	@echo "  make character-reset CHARACTER_ID='<uuid>' [APPLY=1] - Вказати персонажа за ID, якщо імена збігаються"
 	@echo "  make submodules-update - Оновити submodules та синхронізувати форки з upstream"
 
 .PHONY: build
@@ -157,11 +155,6 @@ migrate-up: migrator-build
 .PHONY: migrate-down
 migrate-down: migrator-build
 	$(COMPOSE) run --rm migrator down $(VERSION)
-
-.PHONY: character-reset
-character-reset:
-	@if [[ -z "$(strip $(NAME))" && -z "$(strip $(CHARACTER_ID))" || -n "$(strip $(NAME))" && -n "$(strip $(CHARACTER_ID))" ]]; then echo "Вкажи рівно одне: NAME='<ім’я прізвище>' або CHARACTER_ID='<uuid>'. Без APPLY=1 команда лише покаже план."; exit 2; fi
-	$(COMPOSE) exec -T service dotnet run --project tools/scripts/character-reset/CharacterReset.csproj -- $(if $(strip $(CHARACTER_ID)),--id "$(CHARACTER_ID)",--name "$(NAME)") $(if $(filter 1,$(APPLY)),--apply,)
 
 .PHONY: submodules-update
 submodules-update:

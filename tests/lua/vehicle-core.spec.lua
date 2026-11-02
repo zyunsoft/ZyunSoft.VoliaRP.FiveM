@@ -43,13 +43,14 @@ assert(Vehicle.formatAction('enter', 2, 8) == 'сісти на мотоцикл.
 assert(Vehicle.formatAction('startEngine', 1, 14) == 'завести двигун човна.')
 assert(Vehicle.formatAction('stopEngine', 1, 0) == 'заглушив двигун автомобіля.')
 assert(Vehicle.formatAction('stopEngine', 2, 14) == 'заглушила двигун човна.')
-assert(Vehicle.formatAction('seatbeltOn', 1, 0) == 'пристебнув пасок безпеки.')
-assert(Vehicle.formatAction('seatbeltOff', 2, 0) == 'відстебнула пасок безпеки.')
+assert(Vehicle.formatAction('seatbeltOn', 1, 0) == 'витягнути пасок безпеки та застебнути його.')
+assert(Vehicle.formatAction('seatbeltOff', 2, 0) == 'натиснути на кнопку замка й відстебнути пасок безпеки.')
 assert(Vehicle.formatAction('flip', 2, 14) == 'перевернула човен, доклавши фізичних зусиль.')
 assert(Vehicle.formatAction('flip', 1, 8) == 'перевернув мотоцикл, доклавши фізичних зусиль.')
 assert(Vehicle.formatAction('push', 2, 0) == 'уперлася руками в автомобіль і почала його штовхати.')
 local message
-e.Volia.Player.Chat={publishAction=function(player,kind,text,_,options) message={player=player,kind=kind,text=text,options=options}; return true end}
+local outcomes={}
+e.Volia.Player.Chat={publishAction=function(player,kind,text,_,options) if kind=='do' then outcomes[#outcomes+1]={text=text,options=options};return true end;message={player=player,kind=kind,text=text,options=options}; return true end}
 assert(Vehicle.publishCompleted(1, 'stopEngine', {gender=2}, {class=14}))
 assert(message.kind=='me' and message.text=='заглушила двигун човна.')
 assert(Vehicle.publishCompleted(1, 'flip', {gender=1}, {class=8}, 'operation:1'))
@@ -100,3 +101,13 @@ assert(Vehicle.resolve(9).class==13)
 Vehicle.publishAttempt(1,'enter',{gender=1},Vehicle.resolve(9),true,nil,nil,{seat=-1})
 assert(message.text=='сісти на велосипед за кермо.', 'A known detailed class takes precedence over the network type')
 print('PASS: server-only type resolution, neutral unknown type, driver/pilot and numbered passenger seats')
+
+assert(Vehicle.formatAction('exit',1,0)=='вийти з автомобіля.')
+
+local rolls=0
+e.math=setmetatable({random=function()rolls=rolls+1;return rolls%2==1 and 1 or 2 end},{__index=math})
+r.load('server/features/vehicle/policies.lua')
+assert(Vehicle.checkPolicy('seatbelt',{},{},{}) and not Vehicle.checkPolicy('seatbelt',{},{},{}),
+ 'Default seatbelt placeholder uses a server-side random outcome')
+Vehicle.setPolicies({enter=function()return true end,startEngine=function()return true end,toggleLocks=function()return true end,seatbelt=function()return false end})
+assert(not Vehicle.checkPolicy('seatbelt',{},{},{}) and rolls==2,'A server policy can replace the random placeholder')

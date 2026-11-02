@@ -121,7 +121,7 @@ local function run()
 			else
 				retryDelay = config.eventsPollRetryDelayMilliseconds
 				if not hasBeenReady then
-					Volia.Logger.info('Сервісні події доступні')
+					Volia.Logger.debug('Сервісні події доступні')
 				elseif lastPollFailureKey ~= nil then
 					Volia.Logger.info("З'єднання із сервісом подій відновлено")
 				end

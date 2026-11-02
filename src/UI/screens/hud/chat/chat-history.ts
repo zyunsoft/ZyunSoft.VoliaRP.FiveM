@@ -6,6 +6,7 @@ export type ChatRollbackStatus = 'active' | 'rolledBack';
 
 export interface RecipientChatMessage {
 	messageId: string;
+	serverRoleplay?: true;
 	sequence: number;
 	serverTime: string;
 	type: ChatMessageType;
@@ -19,6 +20,7 @@ export interface RecipientChatMessage {
 
 export interface ChatHistoryItem {
 	uiKey: string;
+	serverRoleplay?: true;
 	messageId?: string;
 	sequence?: number;
 	requestId?: string;
@@ -122,6 +124,7 @@ export const isRecipientChatMessage = (value: unknown): value is RecipientChatMe
 		typeof item.serverTime !== 'string' ||
 		!serverTime.test(item.serverTime) ||
 		!isChatMessageType(item.type) ||
+		(item.serverRoleplay !== undefined && item.serverRoleplay !== true) ||
 		typeof item.canRollback !== 'boolean' ||
 		!Number.isSafeInteger(item.rollbackRemainingMs) ||
 		(item.rollbackRemainingMs ?? -1) < 0 ||
@@ -190,6 +193,7 @@ export const isChatHistoryItem = (value: unknown): value is ChatHistoryItem => {
 		typeof item.serverTime !== 'string' ||
 		!serverTime.test(item.serverTime) ||
 		!isChatMessageType(item.type) ||
+		(item.serverRoleplay !== undefined && item.serverRoleplay !== true) ||
 		typeof item.canRollback !== 'boolean' ||
 		!Number.isSafeInteger(item.rollbackDeadline) ||
 		(item.rollbackDeadline ?? -1) < 0 ||
@@ -235,6 +239,7 @@ export class ChatHistory {
 	private readonly limit: number;
 	private nextOrder = 0;
 	private evictions = 0;
+	private filteredItems: readonly ChatHistoryItem[] | null = null;
 
 	constructor(limit = contract.limits.maximumHistory) {
 		if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Розмір історії чату має бути додатним цілим числом.');
@@ -251,6 +256,12 @@ export class ChatHistory {
 
 	all(): readonly ChatHistoryItem[] {
 		return this.items;
+	}
+
+	/** Filtering changes the view; the bounded archive always keeps every delivered message. */
+	visible(includeServerRoleplay: boolean): readonly ChatHistoryItem[] {
+		if (includeServerRoleplay) return this.items;
+		return (this.filteredItems ??= this.items.filter((item) => !item.serverRoleplay));
 	}
 
 	getByRequestId(requestId: string): ChatHistoryItem | undefined {
@@ -278,6 +289,28 @@ export class ChatHistory {
 			else high = middle - 1;
 		}
 		return -1;
+	}
+
+	addNotice(text: string, title: string, localTime: string, author?: RecipientChatMessage['author']): ChatHistoryItem {
+		const order = this.nextOrder++;
+		const item: ChatHistoryItem = {
+			uiKey: `notice:${order}`,
+			sequence: this.items.reduce((latest, item) => Math.max(latest, item.sequence ?? 0), 0),
+			serverTime: localTime,
+			author: author ? { ...author } : { playerId: 0, displayName: title },
+			text,
+			type: 'system',
+			canRollback: false,
+			rollbackDeadline: 0,
+			rollbackStatus: 'active',
+			delivery: 'accepted',
+			optimistic: false,
+			order,
+		};
+		this.insert(item);
+		this.byUiKey.set(item.uiKey, item);
+		this.trim();
+		return item;
 	}
 
 	addOptimistic(requestId: string, type: PlayerChatMessageType, text: string, localTime: string): ChatHistoryItem {
@@ -320,6 +353,7 @@ export class ChatHistory {
 				author: message.author,
 				text: message.text,
 				type: message.type,
+				...(message.serverRoleplay ? { serverRoleplay: true as const } : {}),
 				canRollback: message.canRollback,
 				rollbackDeadline,
 				rollbackStatus: message.rollbackStatus,
@@ -341,6 +375,7 @@ export class ChatHistory {
 		const previousIndex = this.items.indexOf(item);
 		const unchanged =
 			item.messageId === message.messageId &&
+			item.serverRoleplay === message.serverRoleplay &&
 			item.sequence === message.sequence &&
 			item.serverTime === message.serverTime &&
 			item.type === message.type &&
@@ -362,6 +397,7 @@ export class ChatHistory {
 		item.author = message.author;
 		item.text = message.text;
 		item.type = message.type;
+		item.serverRoleplay = message.serverRoleplay;
 		item.metadata = message.metadata;
 		if (item.rollbackStatus !== 'rolledBack') {
 			item.canRollback = message.canRollback;
@@ -391,6 +427,7 @@ export class ChatHistory {
 		const index = this.items.indexOf(item);
 		if (index < 0) return false;
 		this.items.splice(index, 1);
+		this.filteredItems = null;
 		this.byUiKey.delete(item.uiKey);
 		this.byRequestId.delete(requestId);
 		return true;
@@ -410,6 +447,7 @@ export class ChatHistory {
 
 	clear(): void {
 		this.items.length = 0;
+		this.filteredItems = null;
 		this.byUiKey.clear();
 		this.byMessageId.clear();
 		this.byRequestId.clear();
@@ -418,6 +456,7 @@ export class ChatHistory {
 	}
 
 	private insert(item: ChatHistoryItem): void {
+		this.filteredItems = null;
 		if (!isChatHistoryItem(item)) throw new TypeError('Елемент історії чату не відповідає спільній моделі UI.');
 		let low = 0;
 		let high = this.items.length;

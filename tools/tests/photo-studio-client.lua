@@ -35,6 +35,8 @@ env = setmetatable({
 		Player = {
 			CharacterModels = { byGender = { [1] = 'mp_m_freemode_01', [2] = 'mp_f_freemode_01' } },
 			CharacterAppearance = {
+                beginExternalPreview = function() end,
+                endExternalPreview = function() end,
 				isSpawning = function()
 					return false
 				end,

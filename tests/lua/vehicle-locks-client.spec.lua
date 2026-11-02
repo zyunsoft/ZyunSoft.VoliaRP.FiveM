@@ -22,6 +22,7 @@ r.load('client/features/vehicle/locks.lua')
 local function request() pressed=true; r.advance(1); assert(callback) end
 request(); pressed=true; r.advance(1)
 assert(pendingChecks==1, 'Повтор під час очікування перевіряє спільний КД')
+r.advance(11000)
 callback({ok=true,allowed=true,locked=true})
 assert(sounds[1]=='REMOTE_CONTROL_CLOSE', 'Підтверджене замикання відтворює звук')
 callback({ok=true,allowed=true,locked=true}); assert(#sounds==1, 'Повторна відповідь не дублює звук')

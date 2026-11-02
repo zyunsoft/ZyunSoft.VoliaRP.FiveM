@@ -1,4 +1,35 @@
 local fixture=dofile('tests/lua/vehicle-entry-fixture.lua')
+local function seatLayout(s)
+ s.bones={seat_dside_f=0,seat_pside_f=1,seat_dside_r=2,seat_pside_r=3}
+ s.bonePositions={[0]={x=-0.6,y=0.8,z=0},[1]={x=0.6,y=0.8,z=0},[2]={x=-0.6,y=-0.8,z=0},[3]={x=0.6,y=-0.8,z=0}}
+end
+for _,case in ipairs({{-2,1,-1},{2,1,0},{-2,-1,1},{2,-1,2}})do
+ local r,e,s=fixture();seatLayout(s);s.x,s.y=case[1],case[2]
+ s.tap();assert(s.request.seat==case[3],'Tap chooses the physically closest free seat, including the rear row')
+end
+do
+ local r,e,s=fixture();seatLayout(s);s.x,s.y=0.7,0.9;s.seats[0]=true
+ s.tap();assert(s.request.seat==-1,'An occupied nearest seat falls back by distance rather than by side')
+end
+do
+ local r,e,s=fixture();seatLayout(s);s.x,s.y=2,1
+ for _,point in pairs(s.bonePositions)do point.x,point.y=-point.y,point.x end
+ s.tap();assert(s.request.seat==2,'Seat distance uses world coordinates on rotated vehicles')
+end
+do
+ local r,e,s=fixture();s.x,s.y=2,-1
+ s.tap();assert(s.request.seat==2,'Missing standard bones use the nearest estimated row rather than a front-seat preference')
+end
+do
+ local r,e,s=fixture();seatLayout(s);s.passengers=7;s.x,s.y=-1,-3
+ s.bones.seat_dside_r1=4;s.bonePositions[4]={x=-0.6,y=-3,z=0}
+ s.tap();assert(s.request.seat==3,'Additional rear rows participate in nearest-seat selection')
+end
+do
+ local r,e,s=fixture();s.seats={[-1]=true,[0]=true,[1]=true,[2]=true}
+ s.tap();assert(s.requests==0,'A full vehicle cannot start an entry request')
+end
+print('PASS: nearest free seats, all four corners, occupied fallback, rotated models, missing bones, extra rows and full occupancy')
 do
  local r,e,s=fixture()
  s.tap();assert(s.requests==1 and s.request.seat==-1)
@@ -135,6 +166,18 @@ do
  assert(result.ok and s.tasks==0,'A cancelled delayed entry must stay cancelled even if the target returns before the task starts')
 end
 print('PASS: pending entry cancellation, stale replies, single completion and delayed task invalidation')
+
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=false});r.advance(2)
+ s.trying=0;s.getting=false;r.advance(2)
+ assert(not s.hardClears and not s.softClears and not s.locked,
+  'A naturally completed locked-door gesture is not interrupted with a task reset')
+end
+do
+ local r,e,s=fixture();s.tap();s.reply({ok=true,allowed=false});r.advance(4100)
+ assert(not s.hardClears and s.softClears==1 and not s.locked,
+  'A timed-out refusal cancels smoothly instead of exposing the reference pose')
+end
 
 do
  local r,e,s=fixture();s.consumed=true;s.tap()

@@ -1,33 +1,83 @@
--- GTA owns collision detection, glass, ragdoll and momentum. The seatbelt module
--- owns each ped's FlyThroughWindscreen flag. No scripted teleport or impulse.
+-- Each client owns its occupant, including passengers in remotely owned cars.
 local Impact = {}
 Volia.Vehicle.Impact = Impact
 local config = Volia.Vehicle.Windscreen
-local applied, warned = false, false
-function Impact.configure()
- local ok, result = pcall(SetFlyThroughWindscreenParams, config.minimumSpeed,
-  config.secondaryThreshold, config.modifier, config.minimumDamage)
- if ok and (result == true or result == 1) then
-  applied = true
-  return true
- end
- if not warned then
-  warned = true
-  Volia.Logger.warn('Не вдалося налаштувати штатний виліт через лобове скло; використовуються параметри гри.')
- end
- return false
-end
-function Impact.prepareOccupant(ped)
- -- A player ped can retain disabled ragdoll after preview/spawn/admin actions.
- -- Declare the gameplay requirement through the protection owner, so a live
- -- noRagdoll lease still wins and restores this requirement when released.
- Volia.Player.Protection.setCanRagdoll(ped,true)
- return Impact.configure()
-end
--- Collision observations are read by damage attribution, not used to move or
--- eject anyone. Sample only the local occupant's vehicle, at most every 50 ms;
--- actual HP loss can request a fresh sample between these ticks.
+local samples, identity, flight = {}, nil, nil
 local collisionSample,collision
+local function yes(value) return value == true or value == 1 end
+function Impact.prepareOccupant(ped)
+ Volia.Player.Protection.setCanRagdoll(ped, true)
+end
+function Impact.isEjecting() return flight~=nil end
+function Impact.reset()
+ samples, identity, flight = {}, nil, nil
+ collisionSample,collision=nil,nil
+end
+
+local function eject(ped, vehicle, previous)
+ if Volia.Player.Protection.isRagdollSuppressed() then return false end
+ Impact.prepareOccupant(ped)
+ -- Preserve the crash context before detaching so immediate HP loss remains attributable.
+ collision={ped=ped,vehicle=vehicle,model=GetEntityModel(vehicle),at=GetGameTimer()}
+ local position = GetEntityCoords(ped)
+ -- Detach at the seat, never teleport beyond the bonnet/through an obstacle.
+ -- ClearPedTasksImmediately may relocate the ped; restore the captured seat position.
+ ClearPedTasksImmediately(ped)
+ SetEntityCoordsNoOffset(ped, position.x, position.y, position.z + 0.2, false, false, false)
+ PopOutVehicleWindscreen(vehicle)
+ SetEntityNoCollisionEntity(ped, vehicle, true)
+ SetPedToRagdoll(ped, 1500, 2500, 0, false, false, false)
+ local velocity = previous.velocity
+ flight = {ped=ped, vehicle=vehicle, model=GetEntityModel(vehicle), at=GetGameTimer(),
+  vx=velocity.x*config.velocityRetention, vy=velocity.y*config.velocityRetention,
+  vz=math.max(2.0, velocity.z*config.velocityRetention+2.0), reapplied=false}
+ SetEntityVelocity(ped, flight.vx, flight.vy, flight.vz)
+ return true
+end
+
+function Impact.update(ped, vehicle, buckled)
+ if flight then
+  if flight.ped~=ped or buckled==true or (vehicle~=0 and vehicle~=flight.vehicle) or not DoesEntityExist(flight.vehicle) or GetEntityModel(flight.vehicle)~=flight.model
+   or Volia.Clock.elapsed(flight.at)>config.vehicleClearanceMilliseconds then flight=nil
+  else
+   -- Only the original car is ignored, for a bounded clearance interval.
+   -- World collision stays enabled so walls and the road stop the ragdoll.
+   SetEntityNoCollisionEntity(ped, flight.vehicle, true)
+   if not flight.reapplied then
+    SetEntityVelocity(ped, flight.vx, flight.vy, flight.vz)
+    flight.reapplied=true
+   end
+   return
+  end
+ end
+ if vehicle==0 or buckled~=false or yes(IsEntityDead(ped)) then samples,identity={},nil;return end
+ local model, networkId = GetEntityModel(vehicle), NetworkGetNetworkIdFromEntity(vehicle)
+ if not identity or identity.ped~=ped or identity.vehicle~=vehicle or identity.model~=model or identity.networkId~=networkId then
+  samples={};identity={ped=ped,vehicle=vehicle,model=model,networkId=networkId}
+ end
+ local now, velocity, forward = GetGameTimer(), GetEntityVelocity(vehicle), GetEntityForwardVector(vehicle)
+ local body, hit = GetVehicleBodyHealth(vehicle), yes(HasEntityCollidedWithAnything(vehicle))
+ local current={at=now,velocity=velocity,forward=forward,body=body,grounded=yes(IsVehicleOnAllWheels(vehicle))}
+ local candidate, candidateSpeed
+ for index=#samples,1,-1 do
+  local previous=samples[index]
+  if Volia.Clock.elapsed(previous.at,now)>config.sampleWindow then table.remove(samples,index)
+  else
+   local f=previous.forward
+   local speed=previous.velocity.x*f.x+previous.velocity.y*f.y+previous.velocity.z*f.z
+   local remaining=velocity.x*f.x+velocity.y*f.y+velocity.z*f.z
+   -- Forward loss excludes side/rear impacts; previous wheel contact excludes landings.
+   if previous.grounded and speed>=config.minimumSpeed and speed-remaining>=math.max(config.minimumSpeedLoss,speed*config.minimumLossRatio)
+    and (hit or previous.body-body>=5.0) and (not candidateSpeed or speed>candidateSpeed) then
+    candidate,candidateSpeed=previous,speed
+   end
+  end
+ end
+ if candidate and eject(ped,vehicle,candidate) then samples,identity={},nil;return end
+ samples[#samples+1]=current
+end
+-- Independent observations for damage attribution. Sample only the local occupant's vehicle, at most every 50 ms;
+-- actual HP loss can request a fresh sample between these ticks.
 function Impact.collisionEvidence(ped,force)
  if type(GetVehiclePedIsIn)~='function'then return end
  local vehicle=GetVehiclePedIsIn(ped,false)
@@ -52,11 +102,7 @@ function Impact.collisionEvidence(ped,force)
  collisionSample={ped=ped,vehicle=vehicle,model=model,at=now,body=body,speed=speed}
  return collision
 end
-Impact.configure()
--- Native tuning is global and can be reset by game/network initialization.
--- Reapply at vehicle/seatbelt lifecycle boundaries, never in a frame loop.
-AddEventHandler('onClientResourceStop',function(resource)
- if resource ~= GetCurrentResourceName() or not applied then return end
- ResetFlyThroughWindscreenParams()
- applied = false
+AddEventHandler('volia:player:character:loading', Impact.reset)
+AddEventHandler('volia:ui:screen:applied', function(screen)
+ if not screen or screen.id~='game' then Impact.reset() end
 end)

@@ -12,6 +12,23 @@ import {
 } from '../../src/UI/screens/hud/chat/chat-history';
 import { chatContract } from '../../src/UI/screens/hud/chat/chat-presentation';
 
+test('personal feedback remains ordered between server messages and uses the shared bounded history', () => {
+	const history = new ChatHistory(3);
+	history.upsert(message(10));
+	const notice = history.addNotice('Знімок збережено.', 'Зйомка сценаріїв', '12:34:57');
+	assert.ok(isChatHistoryItem(notice));
+	assert.equal(notice.type, 'system');
+	assert.equal(notice.canRollback, false);
+	history.upsert(message(11));
+	assert.deepEqual(
+		history.all().map((item) => item.text),
+		['Повідомлення 10', 'Знімок збережено.', 'Повідомлення 11'],
+	);
+	history.upsert(message(12));
+	assert.equal(history.length, 3);
+	assert.equal(history.getByMessageId('session:10'), undefined);
+});
+
 const message = (sequence: number, overrides: Partial<RecipientChatMessage> = {}): RecipientChatMessage => ({
 	messageId: `session:${sequence}`,
 	sequence,
@@ -207,4 +224,39 @@ test('серверне підтвердження повторного надс�
 	assert.equal(history.getByRequestId('retry')?.delivery, 'accepted');
 	assert.equal(history.getByRequestId('retry')?.messageId, canonical.messageId);
 	assert.equal(history.length, 1);
+});
+
+test('automatic RP filtering retains the archive and gives virtualization a contiguous visible index', () => {
+	const history = new ChatHistory(4);
+	history.upsert(message(1, { type: 'me' }));
+	const automatic = message(2, { type: 'me', serverRoleplay: true });
+	assert.equal(isRecipientChatMessage(automatic), true);
+	assert.equal(isRecipientChatMessage({ ...automatic, serverRoleplay: false }), false);
+	history.upsert(automatic);
+	history.upsert(message(3, { type: 'do' }));
+	assert.deepEqual(
+		history.visible(false).map((item) => item.sequence),
+		[1, 3],
+	);
+	assert.equal(history.visible(false), history.visible(false), 'Unchanged filtered views are cached');
+	assert.equal(history.length, 3);
+	assert.equal(history.visible(true).length, 3);
+	const window = new ChatVirtualWindow();
+	window.sync(history.visible(false));
+	assert.equal(window.indexOfKey('message:session:2'), -1);
+	assert.equal(window.indexOfKey('message:session:3'), 1);
+	history.markRolledBack('session:3', 10);
+	assert.equal(history.visible(false)[1]?.rollbackStatus, 'rolledBack');
+	history.upsert(message(4));
+	history.upsert(message(5, { serverRoleplay: true }));
+	assert.deepEqual(
+		history.visible(false).map((item) => item.sequence),
+		[3, 4],
+	);
+	assert.deepEqual(
+		history.visible(true).map((item) => item.sequence),
+		[2, 3, 4, 5],
+	);
+	history.clear();
+	assert.equal(history.visible(false).length, 0);
 });

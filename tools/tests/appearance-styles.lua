@@ -1,4 +1,4 @@
-Volia = { Player = {}, Logger = { info = function() end, warn = function() end, error = error } }
+Volia = { Player = {}, Logger = { debug = function() end, info = function() end, warn = function() end, error = error } }
 json = {
 	encode = function()
 		return '{}'
@@ -91,7 +91,7 @@ for _, path in ipairs(sharedPaths) do
 	end
 end
 assert(Volia.Player.AppearanceCatalog, 'The manifest must initialize the appearance contract before clients')
-Volia.Logger = { info = function() end, warn = function() end, error = error }
+Volia.Logger = { debug = function() end, info = function() end, warn = function() end, error = error }
 dofile(root .. 'client/features/player/appearance.lua')
 local appearance = Volia.Player.Appearance
 appearance.captureDefaultHair('mp_f_freemode_01', 1)
@@ -232,31 +232,40 @@ print('PASS: overlay palettes and explicit primary/secondary defaults')
 assert(appearance.applyHair({appearanceHairCode='base'},'mp_f_freemode_01',1))
 assert(colors[1]==0 and colors[2]==0,'Default hair colours must never be nil native arguments')
 
-local colorWrites=0
-SetPedHeadOverlayColor=function(ped,id,palette,primary,secondary)
- assert(ped==88,'Remote colour repair must act on the observed remote ped')
- overlayColors[id]={palette,primary,secondary};colorWrites=colorWrites+1
+-- Explicit primary/secondary values survive the normal apply path, including zero.
+GetNumHairColors=function()return 64 end
+GetNumMakeupColors=function()return 64 end
+assert(appearance.applyOverlay('beard',{appearanceBeardCode='native:0',appearanceBeardColorCode=7,appearanceBeardSecondaryColorCode=12,appearanceBeardOpacity=.6},1,88))
+assert(overlayColors[1][1]==1 and overlayColors[1][2]==7 and overlayColors[1][3]==12,'Both saved colours must be applied unchanged')
+assert(appearance.applyOverlay('eyebrows',{appearanceEyebrowsCode='native:0',appearanceEyebrowsColorCode=7,appearanceEyebrowsSecondaryColorCode=0},1,88))
+assert(overlayColors[2][2]==7 and overlayColors[2][3]==0,'A valid secondary zero must not be replaced by the primary colour')
+assert(appearance.applyOverlay('beard',{appearanceBeardCode='native:0',appearanceBeardColorCode=7},1,88))
+assert(overlayColors[1][2]==7 and overlayColors[1][3]==7,'Incomplete native input uses the primary colour as a safe secondary')
+assert(appearance.applyOverlay('beard',{appearanceBeardCode='native:0',appearanceBeardColorCode=-1,appearanceBeardSecondaryColorCode=64},1,88))
+assert(overlayColors[1][2]==0 and overlayColors[1][3]==0,'Invalid native indices must never be passed through')
+print('PASS: normal overlay application preserves explicit primary/secondary colours and validates native arguments')
+
+local selection={appearanceBeardCode='native:0',appearanceBeardColorCode=0,appearanceBeardSecondaryColorCode=0}
+IsGameEnhancedVersion=function()return true end
+assert(appearance.applyOverlay('beard',selection,1,88))
+assert(overlayColors[1][2]==0 and overlayColors[1][3]==0,'Native colour zero must not be silently substituted on Enhanced')
+assert(selection.appearanceBeardColorCode==0 and selection.appearanceBeardSecondaryColorCode==0)
+print('PASS: game palette values are preserved on Enhanced without a native colour substitution')
+
+local writesBeforeInspection=overlayColors[1]
+GetPedHeadOverlayData=function(ped,id)
+	assert(ped==88)
+	return true,3,1,7,12,.6
 end
-GetPedHeadOverlayData=function(_,id)
- local c=overlayColors[id] or {0,55,55}
- return true,0,c[1],c[2],c[3],1.0
-end
-local remoteBeard={appearanceBeardCode='native:0',appearanceBeardColorCode=0,appearanceBeardSecondaryColorCode=0}
-local function remoteState(group) return group=='beard' and remoteBeard or nil end
-overlayColors[1]={0,55,55}
-appearance.reconcileOverlayColors(88,1,remoteState)
-assert(colorWrites==1 and overlayColors[1][1]==1 and overlayColors[1][2]==0 and overlayColors[1][3]==0,
- 'A replicated green beard with palette zero must recover the authoritative black colour')
-appearance.reconcileOverlayColors(88,1,remoteState)
-assert(colorWrites==1,'Correct remote colours are not reapplied')
-GetNumHairColors=function() return 64 end
-remoteBeard.appearanceBeardColorCode=7;remoteBeard.appearanceBeardSecondaryColorCode=nil
-appearance.reconcileOverlayColors(88,1,remoteState)
-assert(colorWrites==2 and overlayColors[1][2]==7 and overlayColors[1][3]==7,'Missing secondary remote colour uses the selected primary')
-overlayColors[1]={0,55,55}
-appearance.reconcileOverlayColors(88,2,remoteState)
-assert(colorWrites==2,'Colour repair must not enable a beard on a female model')
-GetPedHeadOverlayData=nil
-appearance.reconcileOverlayColors(88,1,remoteState)
-assert(colorWrites==2,'An unavailable native getter does not force repeated writes')
-print('PASS: remote palette repair, preserved black, primary fallback and no redundant writes')
+local rows=appearance.inspectOverlays(88,function(key)
+	if key=='player:character:appearance:beard' then
+		return {appearanceBeardCode='native:3',appearanceBeardColorCode=7,appearanceBeardSecondaryColorCode=12,appearanceBeardOpacity=.6}
+	end
+end)
+assert(#rows==13)
+local beard
+for _,row in ipairs(rows)do if row.group=='beard' then beard=row end end
+assert(beard.expected.primary==7 and beard.expected.secondary==12 and beard.actual.available)
+assert(beard.actual.style==3 and beard.actual.primary==7 and beard.actual.secondary==12 and beard.actual.opacity==.6)
+assert(overlayColors[1]==writesBeforeInspection,'Inspecting overlays must never change them')
+print('PASS: read-only desired/native overlay comparison includes every layer and both colour channels')

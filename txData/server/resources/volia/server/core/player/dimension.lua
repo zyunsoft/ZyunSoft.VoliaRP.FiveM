@@ -241,7 +241,7 @@ function Dimension.enterPrivate(playerSource)
 		return nil
 	end
 
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Гравець %s переведений у приватний вимір %s.'):format(tostring(playerSource), tostring(bucket))
 	)
 	return bucket
@@ -261,7 +261,7 @@ function Dimension.enterShared(playerSource)
 	if not enterBucket(playerSource, sharedBucket) then
 		return false
 	end
-	Volia.Logger.info(('Гравець %s переведений у спільний вимір.'):format(tostring(playerSource)))
+	Volia.Logger.debug(('Гравець %s переведений у спільний вимір.'):format(tostring(playerSource)))
 	return true
 end
 
@@ -293,7 +293,7 @@ function Dimension.enterSpecial(playerSource, code)
 		return nil
 	end
 
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Гравець %s переведений у спеціальний вимір %s: bucket=%s.'):format(
 			tostring(playerSource),
 			code,
@@ -324,7 +324,7 @@ function Dimension.releaseSpecial(code)
 	end
 
 	specialBuckets[code] = nil
-	Volia.Logger.info(('Звільнено спеціальний вимір %s: bucket=%s.'):format(code, tostring(bucket)))
+	Volia.Logger.debug(('Звільнено спеціальний вимір %s: bucket=%s.'):format(code, tostring(bucket)))
 	return true
 end
 

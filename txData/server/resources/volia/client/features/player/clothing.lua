@@ -147,7 +147,7 @@ function Clothing.applySlot(slotName, code, model, ped)
 		SetPedPropIndex(ped, slot.id, item.drawable, item.texture, true)
 	end
 
-	Volia.Logger.info(('Застосовано слот одягу %s: код=%s, модель=%s, ped=%s.'):format(
+	Volia.Logger.debug(('Застосовано слот одягу %s: код=%s, модель=%s, ped=%s.'):format(
 		slotName, code or 'відсутній', model, tostring(ped)))
 	return true
 end

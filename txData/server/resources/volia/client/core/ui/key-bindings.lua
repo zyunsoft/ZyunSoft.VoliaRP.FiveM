@@ -82,12 +82,6 @@ if next(blockedControls) ~= nil or #interactionControls > 0 then
 	end)
 end
 
-local specialLabels={b_1000='Shift',b_1002='Tab',b_1003='Enter',b_1004='⌫',b_1013='Ctrl',b_1015='Alt',b_2000='Space'}
-for index=1,24 do specialLabels['b_'..(169+index)]='F'..index end
-function Volia.UI.controlKey(control,fallback)
- local label=GetControlInstructionalButton(0,control,true)
- return type(label)=='string' and (label:match('^t_(.+)$') or specialLabels[label] or label) or fallback
-end
 function Volia.UI.bindingKey(command)
  for _,binding in ipairs(Volia.UI.Contracts.keyBindings) do
   if binding.command==command then

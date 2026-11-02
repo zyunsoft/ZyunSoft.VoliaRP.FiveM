@@ -1,5 +1,5 @@
 local Injuries={};Volia.Player.Injuries=Injuries
-Injuries.Config={knockSeconds=120,maximumKnockSeconds=600,damageAttributionWindowMs=200,historyLimit=64,displayLimit=4,technicalHealth=200,firstAidRetryMs=30000,
+Injuries.Config={knockSeconds=120,maximumKnockSeconds=600,damageAttributionWindowMs=200,historyLimit=64,displayLimit=4,technicalHealth=200,
  interactionRange=2.5,interactionTimeoutMs=30000,startCooldownMs=3000,minimumInteractionMs=3000,knockHealth=100,episodeHistoryLimit=4096,resistGain=0.35,resistRate=6,
  surrenderHoldMs=1500,transitionProtectionMs=2000,
  minigames={firstAid={increment=12,decay=14,timeout=22}},

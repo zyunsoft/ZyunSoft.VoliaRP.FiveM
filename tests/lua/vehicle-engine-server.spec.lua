@@ -10,6 +10,7 @@ e.Volia.Player = { State = {getSelectedCharacterId=function() return 'c1' end} }
 local connection = {characters={{id='c1',status=2,gender=1}}}
 e.Volia.ServiceClient = {Server={PlayerConnection={get=function() return connection end}}}
 e.Volia.Vehicle = {
+	publishReason=function()return true end,
 	resolve=function(entity) return {entity=entity, class=0} end,
 	checkPolicy=function() return allowed end,
 	consumeAction=function() return true end,
@@ -89,26 +90,26 @@ local customConfirm=request('vehicle-engine-confirm',{token='future:1'})
 engine=true; r.advance(100)
 assert(customConfirm().ok and #reports==1 and reports[1].success and reports[1].running,
 	'Майбутня механіка отримує результат лише після підтвердження двигуна')
-assert(#attempts==2 and #completed==1, 'Власна механіка керує своїм повідомленням')
+assert(#attempts==3 and #completed==1, 'Власна механіка керує своїм повідомленням')
 engine=false; allowed=true
 assert(request('vehicle-engine-request',{networkId=10,running=true},'request:slow')().allowed)
 local slowStart=request('vehicle-engine-confirm',{token='request:slow'})
 r.advance(3000)
-assert(slowStart()==nil and #attempts==2, 'Штатному запуску надано час без завчасного повідомлення')
+assert(slowStart()==nil and #attempts==3, 'Штатному запуску надано час без завчасного повідомлення')
 engine=true; r.advance(100)
-assert(slowStart().ok and #attempts==3 and attempts[3], 'Повільний запуск підтверджується лише після зміни стану')
+assert(slowStart().ok and #attempts==4 and attempts[4], 'Повільний запуск підтверджується лише після зміни стану')
 engine=false
 assert(request('vehicle-engine-request',{networkId=10,running=true},'request:failed-start')().allowed)
 local failedStart=request('vehicle-engine-confirm',{token='request:failed-start'})
 r.advance(5100)
-assert(not failedStart().ok and #attempts==3, 'Непідтверджений запуск не оголошується успішним')
+assert(not failedStart().ok and #attempts==5 and attempts[5]==false, 'Непідтверджений запуск не оголошується успішним')
 print('Успішно: серверні перевірки водія, політики та підтвердження двигуна')
 
 engine=false
 assert(request('vehicle-engine-request',{networkId=10,running=true},'reused:model')().allowed)
 local replaced=request('vehicle-engine-confirm',{token='reused:model'})
 model=101; engine=true; r.advance(100)
-assert(not replaced().ok and #attempts==3, 'Reused handles with another model cannot confirm an old action')
+assert(not replaced().ok and #attempts==5, 'Reused handles with another model cannot confirm an old action')
 
 engine=false
 e.GetEntityHealth=function() return 0 end

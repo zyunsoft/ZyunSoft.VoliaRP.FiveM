@@ -40,6 +40,13 @@ interface Snapshot {
 	resistKey?: string;
 	interaction?: { action: string };
 }
+interface HistoryPage {
+	id: string;
+	items: Damage[];
+	offset: number;
+	nextOffset: number;
+	total: number;
+}
 interface InjuryHud {
 	state: Snapshot | null;
 	history: Damage[];
@@ -57,34 +64,74 @@ interface InjuryHud {
 export const injuriesModule: UiModule = {
 	id: 'injuries',
 	register(context) {
+		// HUD pagination and the recovery report share one NUI operation.
+		// Finish the current read before opening a page for another episode ID.
+		let historyTail = Promise.resolve();
+		const requestHistory = (payload: { id: string; offset?: number; before?: number }) => {
+			const request = historyTail.then(() => context.nui.post<HistoryPage>('injury-history', payload));
+			historyTail = request.then(
+				() => undefined,
+				() => undefined,
+			);
+			return request;
+		};
 		const report = Alpine.reactive({
 			notice: null as RecoveryNotice | null,
 			recovering: false,
 			busy: false,
 			history: [] as Damage[],
 			historyOffset: 0,
+			historyLoaded: false,
 			historyLoading: false,
 			historyError: false,
+			historyErrorMessage: '',
 			async loadMore() {
-				if (!this.notice || this.historyLoading || this.historyError || this.historyOffset >= (this.notice.total ?? 0)) return;
+				if (
+					!this.notice ||
+					this.historyLoading ||
+					this.historyError ||
+					(this.historyLoaded && this.historyOffset >= (this.notice.total ?? 0))
+				)
+					return;
 				const id = this.notice.id;
 				this.historyLoading = true;
 				try {
-					const result = await context.nui.post<{ id: string; items: Damage[]; nextOffset: number }>('injury-history', {
+					const result = await requestHistory({
 						id,
 						offset: this.historyOffset,
 					});
 					if (this.notice?.id !== id) return;
-					if (result.ok && Array.isArray(result.items) && result.nextOffset > this.historyOffset) {
-						this.history.push(...result.items);
+					if (
+						result.ok &&
+						result.id === id &&
+						Number.isInteger(result.total) &&
+						result.total >= 0 &&
+						(Array.isArray(result.items) || result.total === 0) &&
+						Number.isInteger(result.nextOffset) &&
+						result.nextOffset <= result.total &&
+						(result.nextOffset > this.historyOffset || result.nextOffset === result.total)
+					) {
+						const known = new Set(this.history.map((item) => item.id));
+						this.history.push(...(result.total === 0 ? [] : result.items).filter((item) => !known.has(item.id)));
 						this.historyOffset = result.nextOffset;
-					} else this.historyError = true;
+						this.historyLoaded = true;
+						this.notice = { ...this.notice!, total: result.total };
+					} else {
+						this.historyError = true;
+						this.historyErrorMessage = result.error ?? 'Не вдалося отримати історію ушкоджень.';
+					}
+				} catch {
+					if (this.notice?.id === id) {
+						this.historyError = true;
+						this.historyErrorMessage = 'Не вдалося отримати історію ушкоджень.';
+					}
 				} finally {
 					if (this.notice?.id === id) this.historyLoading = false;
 				}
 			},
 			retryHistory() {
 				this.historyError = false;
+				this.historyErrorMessage = '';
 				void this.loadMore();
 			},
 			get outcomeLabel() {
@@ -131,16 +178,20 @@ export const injuriesModule: UiModule = {
 			if (report.notice && context.screens.current?.id === 'game') context.overlays.open('injury-recovery');
 		};
 		const applyReport = (state: Snapshot) => {
+			if (!state || typeof state.active !== 'boolean') return;
 			const previous = report.notice?.id;
 			report.recovering = state.active && state.phase === 'recovering';
 			report.notice = !state.active || report.recovering ? (state.recoveryNotice ?? null) : null;
 			if (previous !== report.notice?.id) {
 				report.history = [];
 				report.historyOffset = 0;
+				report.historyLoaded = false;
 				report.historyLoading = false;
 				report.historyError = false;
+				report.historyErrorMessage = '';
 			}
-			if (report.notice && previous !== report.notice.id) void report.loadMore();
+			if (report.notice && (!report.historyLoaded || (report.historyOffset === 0 && (report.notice.total ?? 0) > 0)))
+				void report.loadMore();
 			if (report.notice) syncReport();
 			else context.overlays.closeByDefinition('injury-recovery');
 		};
@@ -191,6 +242,7 @@ export const injuriesModule: UiModule = {
 					return this.historyOffset > 0;
 				},
 				update(state: Snapshot) {
+					if (!state || typeof state.active !== 'boolean') return;
 					const reset = this.state?.episodeId !== state.episodeId;
 					const list = this.$refs.history as HTMLElement | undefined;
 					const atBottom = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 24;
@@ -232,7 +284,7 @@ export const injuriesModule: UiModule = {
 					this.historyLoading = true;
 					this.historyError = false;
 					try {
-						const result = await context.nui.post<{ id: string; items: Damage[]; offset: number }>('injury-history', { id, before });
+						const result = await requestHistory({ id, before });
 						if (disposed || this.state?.episodeId !== id) return;
 						if (!result.ok || !Array.isArray(result.items) || result.offset >= before) {
 							this.historyError = true;
@@ -296,6 +348,8 @@ export const injuriesModule: UiModule = {
 				menuId: 'target-player',
 				kind: 'action',
 				label,
+				shortLabel: 'ПМД',
+				description: 'Спробувати надати першу домедичну допомогу.',
 				icon,
 				order: action === 'firstAid' ? 0 : 1,
 				visible: ({ data }) => (data.injury as { phase?: string } | undefined)?.phase === 'knocked',

@@ -5,7 +5,7 @@ local operations, actors, reservations = {}, {}, {}
 local sequence=0
 local Transfers = {}
 Vehicle.SeatTransfers = Transfers
-local function elapsed(time) return (GetGameTimer()-time)%4294967296 end
+local function elapsed(time) return Volia.Clock.elapsed(time) end
 local function character(player)
 	local connection=Connection.get(player)
 	local selected=State.getSelectedCharacterId(player)
@@ -50,12 +50,19 @@ local function valid(op,initial)
 end
 local function notify(op,message)
 	for _,a in ipairs(op.actors) do
-		if current(op,a) then TriggerClientEvent('volia:vehicle:seat-transfer:feedback',a.player,{message=message}) end
+		if current(op,a) then
+			Volia.Player.ActionFeedback.publish(a.player,a.character.id,op.id..':outcome',{
+				type='warning',title='Пересадка',message=message,
+			})
+		end
 	end
 end
 local function finish(op,message)
 	if operations[op.id]~=op then return end
-	local reportFailure=op.request and not op.reported
+	local reportFailure=(op.request or op.narrated) and not op.reported
+	local a=op.actors[1]
+	local canReport=current(op,a) and GetEntityModel(op.vehicle)==op.model
+		and NetworkGetEntityFromNetworkId(op.networkId)==op.vehicle and GetEntityRoutingBucket(op.vehicle)==op.bucket
 	op.reported=true
 	operations[op.id]=nil
 	-- Release every reservation before delivering events or publishing chat.
@@ -69,9 +76,10 @@ local function finish(op,message)
 		end
 	end
 	local ok,failure=pcall(function()
-		if reportFailure and current(op,op.actors[1]) then
+		if reportFailure and canReport then
 			local a=op.actors[1]
-			Vehicle.publishAttempt(a.player,'seatSwap',a.character,Vehicle.resolve(op.vehicle),false,nil,op.id)
+			-- Both participants receive the factual outcome below through the shared feedback service.
+			Vehicle.publishAttempt(a.player,op.actors[2] and 'seatSwap' or 'seatTransfer',a.character,Vehicle.resolve(op.vehicle),false,nil,op.id,{seat=op.target,cancelled=message==nil,feedback=false})
 		end
 		if message then notify(op,message) end
 	end)
@@ -165,9 +173,10 @@ local function execute(op)
 		end
 		local vehicle=Vehicle.resolve(op.vehicle)
 		local reported
+		op.reported=true
 		if b then
 			op.reported=true
-			reported=Vehicle.publishAttempt(a.player,'seatSwap',a.character,vehicle,true,nil,op.id)
+			reported=Vehicle.publishAttempt(a.player,'seatSwap',a.character,vehicle,true,nil,op.id,{seat=op.target})
 		else
 			reported=Vehicle.publishCompleted(a.player,'seatTransfer',a.character,vehicle,op.id,{seat=seatOf(op.vehicle,a.ped)})
 		end
@@ -179,6 +188,9 @@ end
 local function beginChallenge(op)
 	if not valid(op,true) then return finish(op,'Контекст пересадки змінився.') end
 	if GetEntitySpeed(op.vehicle)>config.maximumTransferSpeed then return finish(op,'Для пересадки зменште швидкість транспорту.') end
+	for _,person in ipairs(op.actors) do if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(person.player) end end
+	Vehicle.publishCompleted(op.actors[1].player,op.actors[2] and 'seatSwapStart' or 'seatTransferStart',op.actors[1].character,Vehicle.resolve(op.vehicle),op.id)
+	op.narrated=true
 	op.phase='minigame'
 	op.challengeStarted=GetGameTimer()
 	TriggerClientEvent('volia:vehicle:seat-transfer:minigame',op.actors[1].player,{

@@ -3,22 +3,28 @@ local Minigames = {}
 Volia.Minigames = Minigames
 local types, active, sequence = {}, nil, 0
 local stopped = false
+local finish
 local function yes(value) return value == true or value == 1 end
-local function elapsed(now, before) return (now - before) % 4294967296 end
+local function elapsed(now, before) return Volia.Clock.elapsed(before,now) end
 
 function Minigames.register(id, definition)
 	assert(type(id) == 'string' and id:match('^[%w_-]+$') and types[id] == nil, 'Invalid minigame type')
 	assert(type(definition) == 'table' and type(definition.create) == 'function', 'Invalid minigame definition')
 	types[id] = definition
-	return function() if types[id] == definition then types[id] = nil end end
+	local disposed = false
+	return function()
+		if disposed then return end
+		disposed = true
+		if types[id] ~= definition then return end
+		types[id] = nil
+		if active and active.kind == id then finish(active, 'cancelled') end
+	end
 end
 
 local function snapshot(session)
 	if not session then return {visible=false} end
-	local ok, label = pcall(GetControlInstructionalButton, 0, session.control, true)
-	if not ok then label = nil end
 	return {visible=true, id=session.id, type=session.kind, title=session.title, description=session.description,
-		key=type(label)=='string' and label:match('^t_(.+)$') or 'E', progress=session.game.progress, status=session.status}
+		key=Volia.UI.controlKey(session.control, 'E'), progress=session.game.progress, status=session.status}
 end
 local function publish(session)
 	local ok, err = pcall(function() Volia.UI.send({type='ui:minigame', payload=snapshot(session)}) end)
@@ -28,11 +34,13 @@ end
 function Minigames.getState() return snapshot(active) end
 function Minigames.isActive() return active ~= nil end
 
-local function finish(session, result)
+finish = function(session, result)
 	if active ~= session then return end
 	active = nil
-	Volia.UI.consumeGameplayControl(session.control,500)
-	session.releaseInput()
+	local consumed, consumeError = pcall(Volia.UI.consumeGameplayControl, session.control, 500)
+	if not consumed then Volia.Logger.error('Minigame input consumption failed: '..tostring(consumeError)) end
+	local released, releaseError = pcall(session.releaseInput)
+	if not released then Volia.Logger.error('Minigame input cleanup failed: '..tostring(releaseError)) end
 	if result == 'success' then
 		session.status, session.game.progress = 'success', 100
 		publish(session)
@@ -55,6 +63,9 @@ function Minigames.start(kind, config, complete)
 	if not definition then return nil end
 	local control = config.control or 51
 	if type(control) ~= 'number' or control % 1 ~= 0 or control < 0 or control > 400 then return nil end
+	if config.minimumDurationMs ~= nil and (type(config.minimumDurationMs) ~= 'number'
+		or config.minimumDurationMs ~= config.minimumDurationMs or config.minimumDurationMs < 0
+		or config.minimumDurationMs > 2147483647) then return nil end
 	local ok, game = pcall(definition.create, config)
 	if not ok or type(game) ~= 'table' or type(game.update) ~= 'function' then return nil end
 	local token = config.inputOwner or {}

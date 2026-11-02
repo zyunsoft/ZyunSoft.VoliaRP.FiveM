@@ -1,9 +1,11 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Synchronization.Exceptions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
+
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization.Exceptions;
 using System.Text.Json;
 using ZyunSoft.VoliaRP.FiveM.Service.Common;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Synchronization;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Synchronization.UseCases.Apply;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization.UseCases.Apply;
 internal static class SynchronizationChecks
 {
  internal static async Task RunAsync()
@@ -21,7 +23,13 @@ internal static class SynchronizationChecks
   foreach(double value in new[]{-1d,101d,double.NaN,double.PositiveInfinity})
   {
    try { _=new CharacterVitalState(value,null);throw new InvalidOperationException("Invalid HP accepted"); }
-   catch(ArgumentOutOfRangeException) { }
+   catch(CharacterHealthInvalidException) { }
+  }
+  _=new CharacterVitalState(1,new CharacterInjuryState{Version=1,Sequence=0});
+  foreach(var injury in new CharacterInjuryState[]{new(){Version=-1},new(){Phase=CharacterInjuryPhase.Knocked},new(){Phase=CharacterInjuryPhase.Healthy,Consciousness=50},new(){LastDamageId=Guid.NewGuid()}})
+  {
+   try { _=new CharacterVitalState(1,injury);throw new InvalidOperationException("Invalid typed injury state accepted"); }
+   catch(CharacterException) { }
   }
   if(handler.Calls!=1)throw new InvalidOperationException("Invalid envelope must not reach feature handlers");
   Console.WriteLine("PASS: generic synchronization dispatch, receipts, envelope validation and health value object");

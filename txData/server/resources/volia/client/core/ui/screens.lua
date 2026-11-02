@@ -74,9 +74,9 @@ function Volia.UI.consumeGameplayControls(controls, minimumMs, untilRelease)
 				local value = IsDisabledControlPressed(0, control)
 				if value == true or value == 1 then pressed = true end
 			end
-			local elapsed = (GetGameTimer() - started) % 4294967296
+			local elapsed = Volia.Clock.elapsed(started)
 			if elapsed >= (minimumMs or 0) and not pressed then break end
-		until not untilRelease and (GetGameTimer() - started) % 4294967296 >= 2000
+		until not untilRelease and Volia.Clock.elapsed(started) >= 2000
 		for _, control in ipairs(controls) do
 			if consumedGameplayControls[control] == marker then consumedGameplayControls[control] = nil end
 		end
@@ -109,7 +109,7 @@ function Volia.UI.consumePausePress()
 			Wait(0)
 			local alternate, cancel = IsDisabledControlPressed(0, 200), IsDisabledControlPressed(0, 322)
 		until (alternate ~= true and alternate ~= 1 and cancel ~= true and cancel ~= 1)
-			or (GetGameTimer() - started) % 4294967296 >= 2000
+			or Volia.Clock.elapsed(started) >= 2000
 		disablePause()
 		suppressPause = false
 	end)
@@ -267,7 +267,7 @@ local function closeLoadscreenWhenReady(fallback)
 	ShutdownLoadingScreenNui()
 	loadscreenClosed = true
 	sendCurrentScreen(currentScreen)
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Закрито лоадскрін: екран=%s, персонаж готовий=%s, помилка=%s.'):format(
 			type(currentScreen) == 'table' and currentScreen.id or 'помилка запуску',
 			tostring(characterSpawned),
@@ -358,7 +358,7 @@ local function applyScreen(screen)
 	local isTransition = nextId ~= previousId
 
 	if isTransition then
-		Volia.Logger.info(
+		Volia.Logger.debug(
 			('Зміна екрана NUI: %s → %s.'):format(tostring(previousId or 'немає'), tostring(nextId or 'немає'))
 		)
 	end
@@ -518,7 +518,7 @@ Volia.UI.callback('ui-screen-displayed', function(data, callback)
 		screenDisplayed = true
 		if lastAcknowledgedScreenId ~= data.screenId then
 			lastAcknowledgedScreenId = data.screenId
-			Volia.Logger.info(('NUI підтвердила відображення екрана %s.'):format(data.screenId))
+			Volia.Logger.debug(('NUI підтвердила відображення екрана %s.'):format(data.screenId))
 		end
 		closeLoadscreenWhenReady()
 	elseif type(data) == 'table' then

@@ -68,6 +68,7 @@
 		"context-menu-state",
 		"vehicle-seat-transfer",
 		"ui-ready",
+		"ui-operation-clock",
 		"ui-interaction-state",
 		"context-menu-validate",
 		"minigame-state",
@@ -112,7 +113,11 @@
 		"injury-state",
 		"injury-recovery-dismiss",
 		"injury-history",
-		"injury-interaction-start"
+		"injury-interaction-start",
+		"operator-action",
+		"operator-state",
+		"operator-recreate-confirm",
+		"character-selection-return"
 	],
 	"confirmations": {
 		"timeoutMs": 30000,
@@ -243,7 +248,9 @@
 		"maximumPending": 8,
 		"maximumPayloadBytes": 16384,
 		"requestEvent": "volia:ui:request",
-		"resultEvent": "volia:ui:result"
+		"resultEvent": "volia:ui:result",
+		"clockRequestEvent": "volia:ui:clock-request",
+		"clockResultEvent": "volia:ui:clock-result"
 	},
 	"operations": {
 		"confirmation-snapshot": {
@@ -276,6 +283,11 @@
 			"target": "server",
 			"internal": true,
 			"group": "vehicle-enter-confirm"
+		},
+		"vehicle-exit-attempt": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-exit"
 		},
 		"vehicle-seatbelt-toggle": {
 			"target": "server",
@@ -436,6 +448,20 @@
 		"injury-target": {
 			"target": "server",
 			"internal": true
+		},
+		"operator-action": {
+			"target": "server",
+			"group": "operator"
+		},
+		"operator-state": {
+			"target": "server"
+		},
+		"operator-recreate-confirm": {
+			"target": "client",
+			"group": "operator"
+		},
+		"character-selection-return": {
+			"group": "character"
 		}
 	},
 	"feedback": {
@@ -460,5 +486,22 @@
 			"enabled": true,
 			"maxDistance": 3
 		}
+	},
+	"feedbackTitles": {
+		"operator-action": "Оператор",
+		"operator-recreate-confirm": "Оператор",
+		"photo-studio-subject": "Зйомка сценаріїв",
+		"photo-studio-camera": "Зйомка сценаріїв",
+		"photo-studio-camera-state": "Зйомка сценаріїв",
+		"photo-studio-batch-start": "Зйомка сценаріїв",
+		"photo-studio-capture": "Зйомка сценаріїв",
+		"photo-studio-crop-result": "Зйомка сценаріїв",
+		"photo-studio-close": "Зйомка сценаріїв"
+	},
+	"actionFeedback": {
+		"event": "volia:ui:action-feedback",
+		"maximumRemembered": 128,
+		"maximumTitleBytes": 128,
+		"maximumTextBytes": 2000
 	}
 }

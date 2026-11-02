@@ -1,3 +1,4 @@
+import { ChatTransientFeed } from './chat-transient';
 import Alpine from 'alpinejs';
 import ukrainianEmojiI18n from '@emoji-mart/data/i18n/uk.json';
 
@@ -41,6 +42,13 @@ interface ChatStore {
 	characterId: string | null;
 	serverSessionId: string | null;
 	composerOpen: boolean;
+	transientEnabled: boolean;
+	transientMode: boolean;
+	previewMessages: ChatHistoryItem[];
+	serverRoleplayVisible: boolean;
+	setRoleplayVisibility(visible: boolean): void;
+	transientMessages: ChatHistoryItem[];
+	configureTransient(enabled: boolean, seconds: number): void;
 	followLatest: boolean;
 	newMessages: number;
 	rollbackClock: number;
@@ -48,7 +56,8 @@ interface ChatStore {
 	bottomSpacer: number;
 	historyLength: number;
 	canSend: boolean;
-	setContext(characterId: unknown, serverSessionId: unknown): void;
+	ownAuthor: ChatHistoryItem['author'] | null;
+	setContext(characterId: unknown, serverSessionId: unknown, author?: unknown): void;
 	attachHistory(element: HTMLElement | null): void;
 	dispose(): void;
 	markScrollIntent(event: Event): void;
@@ -63,6 +72,7 @@ interface ChatStore {
 	accept(message: unknown, requestId: string, characterId: unknown, serverSessionId: unknown): boolean;
 	isAcceptedRequest(requestId: string): boolean;
 	receive(payload: unknown): string | undefined;
+	notice(text: string, title: string): string | undefined;
 	markRolledBack(payload: unknown): boolean;
 	label(type: ChatMessageType): string;
 	icon(type: ChatMessageType): string;
@@ -227,6 +237,8 @@ const createChatStore = (isGame: boolean): ChatStore => {
 	const pendingRenderFrames = new Set<number>();
 	let demoSequence = 5;
 	let renderedKeys: string[] = [];
+	const unreadKeys = new Set<string>();
+	let filterViewport: { anchor: ChatAnchor | null; followLatest: boolean } | null = null;
 
 	const store: ChatStore = {
 		messages: [],
@@ -234,7 +246,47 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		maximumMessageLength,
 		characterId: isGame ? null : 'demo-character',
 		serverSessionId: isGame ? null : 'demo-session',
+		ownAuthor: null,
 		composerOpen: false,
+		transientEnabled: false,
+		transientMessages: [],
+		serverRoleplayVisible: true,
+		get previewMessages() {
+			return this.transientMessages.filter((item) => this.serverRoleplayVisible || !item.serverRoleplay);
+		},
+		setRoleplayVisibility(visible) {
+			if (this.serverRoleplayVisible === visible) return;
+			const following = filterViewport?.followLatest ?? this.followLatest;
+			const previousAnchor = filterViewport?.anchor;
+			const viewport = {
+				anchor: following
+					? null
+					: previousAnchor && (visible || !history.getByKey(previousAnchor.uiKey)?.serverRoleplay)
+						? previousAnchor
+						: captureAnchor(visible, true),
+				followLatest: following,
+			};
+			filterViewport = viewport;
+			this.serverRoleplayVisible = visible;
+			refreshWindow(true);
+			afterRender(() => {
+				if (filterViewport !== viewport) return;
+				restoreFilterViewport();
+				afterRender(() => {
+					if (filterViewport !== viewport) return;
+					restoreFilterViewport();
+					filterViewport = null;
+					refreshWindow();
+				});
+			});
+		},
+		get transientMode() {
+			return this.transientEnabled && !this.composerOpen;
+		},
+		configureTransient(enabled, seconds) {
+			this.transientEnabled = enabled;
+			transientFeed.configure(enabled, seconds);
+		},
 		followLatest: true,
 		newMessages: 0,
 		rollbackClock: Math.ceil(performance.now()),
@@ -244,6 +296,9 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		canSend: !isGame,
 		dispose() {
 			disposed = true;
+			filterViewport = null;
+			unreadKeys.clear();
+			transientFeed.dispose();
 			if (rollbackClockTimer) window.clearInterval(rollbackClockTimer);
 			rollbackClockTimer = 0;
 			pendingRollbacks.clear();
@@ -262,15 +317,29 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			userScrollIntentTimer = 0;
 			historyElement = null;
 		},
-		setContext(characterId, serverSessionId) {
+		setContext(characterId, serverSessionId, author) {
 			const validCharacter = typeof characterId === 'string' && characterIdPattern.test(characterId) ? characterId : null;
 			const validSession = typeof serverSessionId === 'string' && requestIdPattern.test(serverSessionId) ? serverSessionId : null;
+			const signature = author as { playerId?: unknown; displayName?: unknown } | undefined;
+			this.ownAuthor =
+				validCharacter &&
+				signature &&
+				Number.isSafeInteger(signature.playerId) &&
+				(signature.playerId as number) > 0 &&
+				typeof signature.displayName === 'string' &&
+				signature.displayName.length > 0 &&
+				signature.displayName.length <= 96
+					? { playerId: signature.playerId as number, displayName: signature.displayName }
+					: null;
 			if (validCharacter === this.characterId && validSession === this.serverSessionId) return;
 			this.characterId = validCharacter;
 			this.serverSessionId = validSession;
 			this.canSend = !isGame || (validCharacter !== null && validSession !== null);
 			history.clear();
-			virtualWindow.sync(history.all());
+			filterViewport = null;
+			unreadKeys.clear();
+			transientFeed.clear();
+			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
 			this.messages = [];
 			renderedKeys = [];
 			this.historyLength = 0;
@@ -310,7 +379,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 								}
 								pendingResizeEntries.clear();
 								if (!changed) return;
-								if (beforeAnchorDelta !== 0 && historyElement && !this.followLatest)
+								if (beforeAnchorDelta !== 0 && historyElement && !this.followLatest && !filterViewport)
 									setScrollTop(historyElement.scrollTop + beforeAnchorDelta);
 								refreshWindow();
 								if (this.followLatest)
@@ -356,9 +425,15 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			userScrollIntent = false;
 			if (userScrollIntentTimer) window.clearTimeout(userScrollIntentTimer);
 			userScrollIntentTimer = 0;
+			// Shrinking the filtered list can clamp scrollTop before the anchor is restored.
+			if (filterViewport) {
+				if (!fromUser) return;
+				filterViewport = null;
+			}
 			const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
 			if (remaining <= historyBottomTolerance) {
 				this.followLatest = true;
+				unreadKeys.clear();
 				this.newMessages = 0;
 				return;
 			}
@@ -367,16 +442,21 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			if (!fromUser && remaining > historyBottomTolerance) return;
 			programmaticScroll = false;
 			this.followLatest = remaining <= historyBottomTolerance;
-			if (this.followLatest) this.newMessages = 0;
+			if (this.followLatest) {
+				unreadKeys.clear();
+				this.newMessages = 0;
+			}
 		},
 		observeMessage(element) {
-			resizeObserver?.observe(element);
+			if (historyElement?.contains(element)) resizeObserver?.observe(element);
 		},
 		indexOf(uiKey) {
-			return history.indexOfKey(uiKey);
+			return virtualWindow.indexOfKey(uiKey);
 		},
 		scrollToLatest() {
+			filterViewport = null;
 			this.followLatest = true;
+			unreadKeys.clear();
 			this.newMessages = 0;
 			refreshWindow();
 			if (historyElement) setScrollTop(historyElement.scrollHeight);
@@ -397,14 +477,34 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			};
 			applyMessages([message]);
 		},
+		notice(text, title) {
+			if (disposed || !this.characterId || !this.serverSessionId) return undefined;
+			const anchor = this.followLatest ? null : captureAnchor();
+			const item = history.addNotice(
+				text,
+				title,
+				now(),
+				this.ownAuthor && this.ownAuthor.playerId !== null
+					? { playerId: this.ownAuthor.playerId, displayName: this.ownAuthor.displayName }
+					: undefined,
+			);
+			transientFeed.push(item);
+			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+			this.historyLength = history.length;
+			if (!this.followLatest) unreadKeys.add(item.uiKey);
+			refreshWindow(true);
+			afterRender(() => finishMutation(anchor));
+			return item.uiKey;
+		},
 		appendOptimistic(requestId, type, text) {
 			if (!requestIdPattern.test(requestId)) return;
 			const anchor = this.followLatest ? null : captureAnchor();
-			const previousLength = history.length;
-			history.addOptimistic(requestId, type, text, now());
-			virtualWindow.sync(history.all());
+			const existing = history.getByRequestId(requestId);
+			const item = history.addOptimistic(requestId, type, text, now());
+			transientFeed.push(item);
+			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
 			this.historyLength = history.length;
-			if (!this.followLatest && history.length > previousLength) this.newMessages++;
+			if (!this.followLatest && !existing) unreadKeys.add(item.uiKey);
 			refreshWindow(true);
 			afterRender(() => finishMutation(anchor));
 		},
@@ -414,8 +514,10 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		},
 		discardRejected(requestId) {
 			const anchor = this.followLatest ? null : captureAnchor();
+			const key = history.getByRequestId(requestId)?.uiKey;
 			if (!history.setDelivery(requestId, 'failed') || !history.discardFailedOptimistic(requestId)) return;
-			virtualWindow.sync(history.all());
+			if (key) transientFeed.remove(key);
+			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
 			this.historyLength = history.length;
 			refreshWindow(true);
 			afterRender(() => finishMutation(anchor));
@@ -481,6 +583,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 				visible.rollbackStatus = 'rolledBack';
 				visible.rolledBackAt = item.rolledBackAt;
 			}
+			refreshWindow(true);
 			return true;
 		},
 		label(type) {
@@ -497,12 +600,14 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		}
 	};
 	const state = (): ChatStore => (Alpine.store('chat') as ChatStore | undefined) ?? store;
+	const transientFeed = new ChatTransientFeed((items) => {
+		state().transientMessages = items;
+	});
 
 	const applyMessages = (incoming: readonly RecipientChatMessage[], requestId?: string, countAsNew = true): { changed: boolean } => {
 		const current = state();
 		current.rollbackClock = Math.ceil(performance.now());
 		const anchor = current.followLatest ? null : captureAnchor();
-		let added = 0;
 		let changed = false;
 		for (let index = 0; index < incoming.length; index++) {
 			const message = incoming[index]!;
@@ -517,31 +622,61 @@ const createChatStore = (isGame: boolean): ChatStore => {
 				history.markRolledBack(message.messageId, pendingRollback.rolledBackAt);
 				pendingRollbacks.delete(message.messageId);
 			}
-			if (result.added) added++;
+			if (result.added) {
+				if (countAsNew && !current.followLatest) unreadKeys.add(result.item.uiKey);
+				if (countAsNew && (current.serverRoleplayVisible || !result.item.serverRoleplay)) transientFeed.push(result.item);
+			}
 			changed ||= result.changed;
 		}
 		if (!changed) return { changed: false };
-		virtualWindow.sync(history.all());
+		virtualWindow.sync(history.visible(state().serverRoleplayVisible));
 		current.historyLength = history.length;
-		if (countAsNew && !current.followLatest && added) current.newMessages += added;
 		refreshWindow(true);
 		afterRender(() => finishMutation(anchor));
 		return { changed: true };
 	};
 
-	const captureAnchor = (): ChatAnchor | null => {
+	const captureAnchor = (includeServerRoleplay = true, preferFullyVisible = false): ChatAnchor | null => {
 		if (!historyElement) return null;
 		const viewport = historyElement.getBoundingClientRect();
 		const style = getComputedStyle(historyElement);
 		const contentTop = viewport.top + historyElement.clientTop + (Number.parseFloat(style.paddingTop) || 0);
 		const contentBottom =
 			viewport.top + historyElement.clientTop + historyElement.clientHeight - (Number.parseFloat(style.paddingBottom) || 0);
-		const row = Array.from(historyElement.querySelectorAll<HTMLElement>('[data-chat-ui-key]')).find((candidate) => {
+		const rows = Array.from(historyElement.querySelectorAll<HTMLElement>('[data-chat-ui-key]'));
+		const inViewport = rows.filter((candidate) => {
 			const bounds = candidate.getBoundingClientRect();
 			return bounds.bottom > contentTop && bounds.top < contentBottom;
 		});
-		if (!row?.dataset.chatUiKey) return null;
-		return { uiKey: row.dataset.chatUiKey, offset: row.getBoundingClientRect().top - contentTop };
+		const eligible = inViewport.filter(
+			(candidate) => includeServerRoleplay || !history.getByKey(candidate.dataset.chatUiKey ?? '')?.serverRoleplay,
+		);
+		const row =
+			(preferFullyVisible ? eligible.find((candidate) => candidate.getBoundingClientRect().top >= contentTop) : undefined) ?? eligible[0];
+		if (row?.dataset.chatUiKey) return { uiKey: row.dataset.chatUiKey, offset: row.getBoundingClientRect().top - contentTop };
+		// The viewport may contain only automatic RP. Keep the closest surviving row.
+		const origin = history.indexOfKey(inViewport[0]?.dataset.chatUiKey ?? '');
+		const all = history.all();
+		for (let distance = 1; origin >= 0 && distance < all.length; distance++) {
+			for (const index of [origin + distance, origin - distance]) {
+				const item = all[index];
+				if (item && !item.serverRoleplay) return { uiKey: item.uiKey, offset: 0 };
+			}
+		}
+		return null;
+	};
+
+	const filteredScrollTop = (): number => {
+		if (filterViewport?.followLatest) return virtualWindow.totalHeight;
+		const anchor = filterViewport?.anchor;
+		const index = anchor ? virtualWindow.indexOfKey(anchor.uiKey) : -1;
+		return index >= 0 ? Math.max(0, virtualWindow.prefix(index) - anchor!.offset) : 0;
+	};
+
+	const restoreFilterViewport = (): void => {
+		if (!filterViewport) return;
+		state().followLatest = filterViewport.followLatest;
+		setScrollTop(filteredScrollTop());
 	};
 
 	const setScrollTop = (top: number): void => {
@@ -568,12 +703,24 @@ const createChatStore = (isGame: boolean): ChatStore => {
 	};
 
 	const refreshWindow = (force = false): void => {
+		if (force) transientFeed.refresh();
 		const current = state();
-		virtualWindow.sync(history.all());
+		virtualWindow.sync(history.visible(state().serverRoleplayVisible));
 		current.historyLength = history.length;
-		const range = virtualWindow.range(historyElement?.scrollTop ?? virtualWindow.totalHeight, historyElement?.clientHeight ?? 480);
+		if (force) {
+			let unread = 0;
+			for (const key of unreadKeys) {
+				const item = history.getByKey(key);
+				if (!item) unreadKeys.delete(key);
+				else if (current.serverRoleplayVisible || !item.serverRoleplay) unread++;
+			}
+			current.newMessages = unread;
+		}
+
+		const scrollTop = filterViewport ? filteredScrollTop() : (historyElement?.scrollTop ?? virtualWindow.totalHeight);
+		const range = virtualWindow.range(scrollTop, historyElement?.clientHeight ?? 480);
 		const visible = history
-			.all()
+			.visible(current.serverRoleplayVisible)
 			.slice(range.start, range.end)
 			.map((item) => ({
 				...item,
@@ -593,15 +740,16 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		refreshWindow(true);
 		void Alpine.nextTick(() =>
 			requestAnimationFrame(() => {
-				if (!historyElement) return;
+				if (!historyElement || filterViewport) return;
 				const current = state();
 				if (current.followLatest) {
 					setScrollTop(historyElement.scrollHeight);
+					unreadKeys.clear();
 					current.newMessages = 0;
 					return;
 				}
 				if (!anchor) return;
-				const index = history.indexOfKey(anchor.uiKey);
+				const index = virtualWindow.indexOfKey(anchor.uiKey);
 				if (index >= 0) setScrollTop(virtualWindow.prefix(index) - anchor.offset);
 			}),
 		);
@@ -621,7 +769,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 
 	if (!isGame) {
 		for (const message of demoMessages) history.upsert(message);
-		virtualWindow.sync(history.all());
+		virtualWindow.sync(history.visible(state().serverRoleplayVisible));
 		refreshWindow();
 	}
 	rollbackClockTimer = window.setInterval(() => {
@@ -1030,6 +1178,21 @@ export const chatModule: UiModule = {
 		context.hudComponents.register({ id: 'chat', region: 'top-left', order: 0, template: hudTemplate });
 		const chat = createChatStore(context.nui.isGame);
 		context.store('chat', chat);
+		const syncTransientSettings = () => {
+			(Alpine.store('chat') as ChatStore).setRoleplayVisibility(context.settings.chatServerRoleplayEnabled);
+			(Alpine.store('chat') as ChatStore).configureTransient(
+				context.settings.chatTransientEnabled,
+				context.settings.chatTransientDurationSeconds,
+			);
+		};
+		context.scope.own(context.settings.subscribe(syncTransientSettings));
+		syncTransientSettings();
+		context.scope.own(
+			context.notifications.route((input) => {
+				if (input.action || (input.title !== 'Оператор' && input.title !== 'Зйомка сценаріїв')) return undefined;
+				return (Alpine.store('chat') as ChatStore).notice(input.message, input.title);
+			}),
+		);
 		context.scope.own(() => chat.dispose());
 		let composer: ChatComposerController | undefined;
 		context.scope.own(() => composer?.resetForContext());
@@ -1042,7 +1205,7 @@ export const chatModule: UiModule = {
 		});
 		context.nui.on('chat:context', (message) => {
 			const chat = Alpine.store('chat') as ChatStore;
-			const payload = message.payload as { characterId?: unknown; serverSessionId?: unknown } | undefined;
+			const payload = message.payload as { characterId?: unknown; serverSessionId?: unknown; author?: unknown } | undefined;
 			const nextCharacterId = typeof payload?.characterId === 'string' ? payload.characterId : null;
 			const nextServerSessionId = typeof payload?.serverSessionId === 'string' ? payload.serverSessionId : null;
 			const contextChanged = chat.characterId !== nextCharacterId || chat.serverSessionId !== nextServerSessionId;
@@ -1051,7 +1214,7 @@ export const chatModule: UiModule = {
 				context.nui.abandonPending('chat-send');
 				context.nui.abandonPending('chat-rollback');
 			}
-			chat.setContext(nextCharacterId, nextServerSessionId);
+			chat.setContext(nextCharacterId, nextServerSessionId, payload?.author);
 			if (contextChanged && contextWasKnown) composer?.resetForContext();
 		});
 		context.data('chatComposer', () =>

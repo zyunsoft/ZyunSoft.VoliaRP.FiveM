@@ -1,6 +1,7 @@
 local contracts = assert(loadfile(assert(os.getenv('VOLIA_TEST_CONTRACT'), 'Use node tools/tests/run-lua.mjs')))()
-local sent, callbacks = {}, {}
-local environment = setmetatable({
+local sent, callbacks, netEvents = {}, {}, {}
+local environment
+environment = setmetatable({
 	Volia = { UI = { Contracts = contracts } },
 	json = {
 		object = function()
@@ -13,7 +14,12 @@ local environment = setmetatable({
 	RegisterNUICallback = function(name, callback)
 		callbacks[name] = callback
 	end,
-	RegisterNetEvent = function() end,
+	RegisterNetEvent = function(name,handler)netEvents[name]=handler end,
+	TriggerServerEvent = function(name,id)
+		assert(name==contracts.transport.clockRequestEvent)
+		environment.source=65535
+		netEvents[contracts.transport.clockResultEvent](id,{ok=true,epochMs=os.time()*1000.0})
+	end,
 	AddEventHandler = function() end,
 	SetTimeout = function() end,
 	ClearTimeout = function() end,
@@ -25,6 +31,7 @@ local environment = setmetatable({
 
 assert(loadfile('txData/server/resources/volia/shared/core/clock.lua', 't', environment))()
 assert(loadfile('txData/server/resources/volia/client/core/ui/transport.lua', 't', environment))()
+callbacks['ui-operation-clock']({},function(result)assert(result.ok)end)
 local emptyScreenData = {}
 environment.Volia.UI.send({ type = 'ui:screen', payload = { id = 'game', data = emptyScreenData } })
 assert(#sent == 1 and sent[1].payload.data ~= emptyScreenData)
@@ -35,37 +42,21 @@ local populatedScreenData = { characters = {} }
 environment.Volia.UI.send({ type = 'ui:screen', payload = { id = 'character-selection', data = populatedScreenData } })
 assert(sent[2].payload.data == populatedScreenData and getmetatable(populatedScreenData) == nil)
 
-local emptyMessageMetadata = {}
-environment.Volia.UI.send({ type = 'chat:message', payload = { message = { metadata = emptyMessageMetadata } } })
-assert(getmetatable(sent[3].payload.message.metadata).__jsontype == 'object', 'Chat message metadata must serialize as a JSON object')
-assert(getmetatable(emptyMessageMetadata) == nil, 'Chat message normalization must not mutate its source table')
-
-local emptyAcknowledgementMetadata = {}
-environment.Volia.UI.send({
-	type = 'ui:operation-result',
-	payload = { id = 'ack-event', name = 'chat-send', result = { ok = true, message = { metadata = emptyAcknowledgementMetadata } } },
-})
-assert(
-	getmetatable(sent[4].payload.result.message.metadata).__jsontype == 'object',
-	'Chat operation results must serialize message metadata as a JSON object'
-)
-assert(getmetatable(emptyAcknowledgementMetadata) == nil, 'Acknowledgement normalization must not mutate its source table')
-
 environment.Volia.UI.callback('chat-send', function(_, finish)
 	finish({ ok = true, message = { metadata = {} } })
 end)
 local acknowledgement
-callbacks['chat-send']({ __operation = { id = 'ack-callback', createdAt = os.time() * 1000 } }, function(result)
+callbacks['chat-send']({ __operation = { id = 'ack-callback', createdAt = os.time() * 1000.0 } }, function(result)
 	acknowledgement = result
 end)
-assert(getmetatable(acknowledgement.message.metadata).__jsontype == 'object', 'Chat callback results must retain object metadata')
-assert(getmetatable(sent[5].payload.result.message.metadata).__jsontype == 'object', 'Published chat acknowledgements must retain object metadata')
+assert(acknowledgement.ok, 'A registered operation completes with its actual result')
+assert(sent[3].payload.result == acknowledgement, 'Immediate and published results share the same terminal operation outcome')
 
-print('PASS: порожні дані екрана та метадані чату передаються як JSON-об’єкти')
+print('PASS: empty screen objects and domain-independent operation result delivery')
 
 local allowed=false
 environment.Volia.Player={Actions={allows=function()return allowed end}}
-local function packet()return{__operation={id='policy-denial',createdAt=os.time()*1000}}end
+local function packet()return{__operation={id='policy-denial',createdAt=os.time()*1000.0}}end
 local denied
 callbacks['chat-send'](packet(),function(result)denied=result end)
 assert(denied.ok==false and not denied.pending,'Policy denials must finish their operation')

@@ -32,10 +32,23 @@ export class UiNotificationManager {
 	private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	private readonly listeners = new Set<NotificationListener>();
+	private readonly routes = new Set<(input: UiNotificationInput) => string | undefined>();
 
 	private nextId = 0;
 
+	/** A feature may deliver feedback through another shared surface; unavailable routes fall back to a toast. */
+	route(deliver: (input: UiNotificationInput) => string | undefined): () => void {
+		this.routes.add(deliver);
+		return () => {
+			this.routes.delete(deliver);
+		};
+	}
+
 	push(input: UiNotificationInput): string {
+		for (const deliver of this.routes) {
+			const id = deliver(input);
+			if (id !== undefined) return id;
+		}
 		const durationMs = input.durationMs ?? UiNotificationManager.defaultDurationMs;
 		const duplicate = this.notifications.find(
 			(notification) =>

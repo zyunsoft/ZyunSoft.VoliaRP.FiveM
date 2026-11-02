@@ -38,7 +38,7 @@ local function openSelection(screen)
 	selectionActive = true
 	selectedCharacterId = selection.selectedCharacterId
 	if not wasActive or previousCharacterId ~= selectedCharacterId then
-		Volia.Logger.info(
+		Volia.Logger.debug(
 			('Відкрито екран вибору персонажа гравця %s: персонаж=%s.'):format(
 				tostring(GetPlayerServerId(PlayerId())),
 				tostring(selectedCharacterId)
@@ -55,6 +55,7 @@ Volia.UI.registerScreen('character-selection', {
 
 Volia.UI.serverCallback('character-selection-preview')
 Volia.UI.serverCallback('character-selection-play')
+Volia.UI.serverCallback('character-selection-return')
 Volia.UI.serverCallback('character-selection-create')
 Volia.UI.serverCallback('character-selection-continue')
 Volia.UI.serverCallback('character-selection-edit')

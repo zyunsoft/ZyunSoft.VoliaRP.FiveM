@@ -1,6 +1,6 @@
 local requests, timers = {}, {}
 local function noop() end
-Volia = { Logger = { error = noop }, Player = {}, ServiceClient = { Core = { Client = {} } } }
+Volia = { Logger = { error = noop }, Player = {}, ServiceClient = { Server = { PlayerConnection = { updateCharacter = function() end } }, Core = { Client = {} } } }
 Volia.ServiceClient.Core.Client.execute = function(operation, callback)
 	requests[#requests + 1] = { operation = operation, callback = callback }
 end
@@ -222,7 +222,7 @@ local env = setmetatable({
 	},
 }, { __index = _G })
 local transitionHandlers = {}
-env.Volia = { Logger = { info = noop, warn = noop, error = noop }, Player = {}, ServiceClient = { Server = {}, Core = {} } }
+env.Volia = { Logger = { debug = function() end, info = noop, warn = noop, error = noop }, Player = {}, ServiceClient = { Server = {}, Core = {} } }
 local resumeState = { bucket = 7, selected = 'resumed', screen = { id = 'photo-studio' }, restoredCharacter = nil, playingCharacter = nil }
 env.Volia.Player.State = {
 	get = function()
@@ -286,9 +286,12 @@ env.Volia.UI = {
 		end,
 	},
 }
+assert(loadfile(root .. 'server/core/player/ownership.lua', 't', env))()
 assert(loadfile(root .. 'server/features/player/connection.lua', 't', env))()
 dofile('tools/tests/ui-contracts.lua')(env)
 env.Volia.Player.TwoFactor = { isAllowed = function() return true end }
+assert(loadfile(root .. 'shared/core/clock.lua', 't', env))()
+assert(loadfile(root .. 'shared/core/cooldowns.lua', 't', env))()
 assert(loadfile(root .. 'server/features/player/character-selection.lua', 't', env))()
 local function findUpvalue(fn, wanted)
 	local index = 1
@@ -341,6 +344,27 @@ assert(
 	not env.Volia.Player.CharacterSelection.resume(2, 'resumed', 'photo-studio'),
 	'A stale studio session must not restore a character other than the one still active in player state'
 )
+-- Central selection captures a running session before changing its bucket, and respects an already-saved operator transition.
+local saves, activeSession = 0, true
+local selectionOwnership=env.Volia.Player.Ownership
+local originalAvailability=selectionOwnership.isCharacterAvailable
+selectionOwnership.isCharacterAvailable=function() return false end
+env.Volia.Player.CharacterStatePersistence={
+ sessionId=function() return activeSession and 'session' or nil end,
+ suspend=function()
+  assert(resumeState.bucket==0 and resumeState.selected=='resumed', 'Capture the real-world state before preview')
+  saves=saves+1;activeSession=false;return {x=1,y=2,z=3,heading=4}
+ end,
+}
+env.Volia.Player.CharacterVisualState={clearCharacterVisuals=function() return true end}
+resumeState.screen,resumeState.selected,resumeState.bucket={id='game'},'resumed',0
+assert(env.Volia.Player.CharacterSelection.open(2), 'Central selection opens after saving gameplay')
+assert(saves==1 and resumeState.bucket==7 and resumeState.selected==nil and resumeState.screen.id=='character-selection')
+resumeState.screen,resumeState.selected,resumeState.bucket={id='game'},'resumed',0
+assert(env.Volia.Player.CharacterSelection.open(2) and saves==1, 'An operator transition already suspended persistence; never save twice')
+selectionOwnership.isCharacterAvailable=originalAvailability
+print('PASS: central selection captures state before isolation and accepts already-suspended operator sessions')
+
 local setAction = findUpvalue(env.Volia.UI.Requests.handlers['character-selection-create'], 'setSelectionAction')
 local index = 1
 while true do

@@ -1,4 +1,4 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Synchronization;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization;
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Synchronization.Extensions;
 
 internal static class ServiceCollectionExtensions

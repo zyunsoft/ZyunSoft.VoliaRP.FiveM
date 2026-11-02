@@ -57,11 +57,9 @@ CreateThread(function()
 		Wait(250)
 	end
 end)
-RegisterCommand('volia_zones_debug', function(playerSource)
-	if playerSource == 0 or GetConvarInt('volia_development', 0) ~= 1
-		or not IsPlayerAceAllowed(playerSource, 'volia.zones.debug') then return end
+Volia.Admin.Operator.register('zones-debug', function(playerSource)
 	TriggerClientEvent('volia:zones:debug', playerSource, Zones.Provider.list())
-end, true)
+end)
 AddEventHandler('onResourceStop', function(resourceName)
 	if resourceName ~= GetCurrentResourceName() then return end
 	stopped = true

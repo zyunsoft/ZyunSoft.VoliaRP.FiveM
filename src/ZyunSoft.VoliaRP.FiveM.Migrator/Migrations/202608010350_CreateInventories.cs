@@ -1,3 +1,5 @@
+using System.Data;
+
 using FluentMigrator;
 
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables;
@@ -14,107 +16,143 @@ public sealed class CreateInventoriesMigration : DatabaseMigration
 	/// <inheritdoc />
 	public override void Up()
 	{
+		_ = Create.Table(InventoryTableNames.ItemTemplates)
+			.WithColumn("code").AsString(128).NotNullable().PrimaryKey()
+			.WithColumn("weight_grams").AsInt64().NotNullable()
+			.WithColumn("maximum_stack_size").AsInt32().NotNullable();
+
 		ExecuteSql($"""
-			CREATE TABLE {InventoryTableNames.ItemTemplates} (
-				code varchar(128) PRIMARY KEY,
-				weight_grams bigint NOT NULL,
-				maximum_stack_size integer NOT NULL,
-				CONSTRAINT ck_inventory_item_templates_code_non_empty CHECK (length(trim(code)) > 0),
-				CONSTRAINT ck_inventory_item_templates_weight_non_negative CHECK (weight_grams >= 0),
-				CONSTRAINT ck_inventory_item_templates_stack_size_positive CHECK (maximum_stack_size > 0)
-			);
-
-			CREATE TABLE {InventoryTableNames.Items} (
-				id uuid PRIMARY KEY,
-				quantity integer NOT NULL,
-				CONSTRAINT ck_inventory_items_quantity_positive CHECK (quantity > 0)
-			);
-
-			CREATE TABLE {InventoryTableNames.Inventories} (
-				id uuid PRIMARY KEY,
-				owner_type smallint NOT NULL,
-				revision bigint NOT NULL,
-				CONSTRAINT ck_inventories_owner_type_positive CHECK (owner_type > 0),
-				CONSTRAINT ck_inventories_revision_positive CHECK (revision > 0),
-				CONSTRAINT fk_inventories_item FOREIGN KEY (id)
-				REFERENCES {InventoryTableNames.Items} (id) ON DELETE CASCADE
-			);
-
-			CREATE INDEX ix_inventories_owner_type ON {InventoryTableNames.Inventories} (owner_type);
-
-			CREATE TABLE {InventoryTableNames.Contents} (
-				inventory_id uuid NOT NULL,
-				slot integer NOT NULL,
-				item_id uuid NOT NULL,
-				CONSTRAINT pk_inventory_contents PRIMARY KEY (inventory_id, slot),
-				CONSTRAINT ux_inventory_contents_item_id UNIQUE (item_id),
-				CONSTRAINT ck_inventory_contents_slot_positive CHECK (slot > 0),
-				CONSTRAINT ck_inventory_contents_no_self_containment CHECK (inventory_id <> item_id),
-				CONSTRAINT fk_inventory_contents_inventory FOREIGN KEY (inventory_id)
-				REFERENCES {InventoryTableNames.Inventories} (id) ON DELETE CASCADE,
-				CONSTRAINT fk_inventory_contents_item FOREIGN KEY (item_id)
-					REFERENCES {InventoryTableNames.Items} (id) ON DELETE CASCADE
-			);
-
-			CREATE TABLE {InventoryTableNames.Operations} (
-				id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-				type smallint NOT NULL,
-				source_type smallint NOT NULL,
-				source_id uuid NOT NULL,
-				actor_type smallint NOT NULL,
-				actor_id uuid NOT NULL,
-				created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
-				CONSTRAINT ck_inventory_operations_type_positive CHECK (type > 0),
-				CONSTRAINT ck_inventory_operations_source_type_positive CHECK (source_type > 0),
-				CONSTRAINT ck_inventory_operations_source_id_non_empty CHECK (source_id <> '00000000-0000-0000-0000-000000000000'),
-				CONSTRAINT ck_inventory_operations_actor_type_positive CHECK (actor_type > 0),
-				CONSTRAINT ck_inventory_operations_actor_id_non_empty CHECK (actor_id <> '00000000-0000-0000-0000-000000000000')
-			);
-
-			CREATE INDEX ix_inventory_operations_created_at
-				ON {InventoryTableNames.Operations} (created_at DESC);
-			CREATE INDEX ix_inventory_operations_source
-				ON {InventoryTableNames.Operations} (source_type, source_id);
-			CREATE INDEX ix_inventory_operations_actor
-				ON {InventoryTableNames.Operations} (actor_type, actor_id);
-
-			CREATE TABLE {InventoryTableNames.OperationItems} (
-				operation_id bigint NOT NULL,
-				item_id uuid NOT NULL,
-				from_inventory_id uuid NULL,
-				from_slot integer NULL,
-				from_quantity integer NULL,
-				from_weight_grams bigint NULL,
-				to_inventory_id uuid NULL,
-				to_slot integer NULL,
-				to_quantity integer NULL,
-				to_weight_grams bigint NULL,
-				CONSTRAINT pk_inventory_operation_items PRIMARY KEY (operation_id, item_id),
-				CONSTRAINT ck_inventory_operation_items_location CHECK (
-					(from_inventory_id IS NULL AND from_slot IS NULL AND from_quantity IS NULL AND from_weight_grams IS NULL)
-					OR (from_inventory_id IS NOT NULL AND from_slot IS NOT NULL AND from_slot > 0
-						AND from_quantity IS NOT NULL AND from_quantity > 0
-						AND from_weight_grams IS NOT NULL AND from_weight_grams >= 0)),
-				CONSTRAINT ck_inventory_operation_items_target CHECK (
-					(to_inventory_id IS NULL AND to_slot IS NULL AND to_quantity IS NULL AND to_weight_grams IS NULL)
-					OR (to_inventory_id IS NOT NULL AND to_slot IS NOT NULL AND to_slot > 0
-						AND to_quantity IS NOT NULL AND to_quantity > 0
-						AND to_weight_grams IS NOT NULL AND to_weight_grams >= 0)),
-				CONSTRAINT ck_inventory_operation_items_location_required CHECK (
-					from_inventory_id IS NOT NULL OR to_inventory_id IS NOT NULL),
-				CONSTRAINT fk_inventory_operation_items_operation FOREIGN KEY (operation_id)
-				REFERENCES {InventoryTableNames.Operations} (id) ON DELETE CASCADE
-			);
-
-			CREATE INDEX ix_inventory_operation_items_item
-				ON {InventoryTableNames.OperationItems} (item_id);
-			CREATE INDEX ix_inventory_operation_items_from_inventory
-				ON {InventoryTableNames.OperationItems} (from_inventory_id)
-				WHERE from_inventory_id IS NOT NULL;
-			CREATE INDEX ix_inventory_operation_items_to_inventory
-				ON {InventoryTableNames.OperationItems} (to_inventory_id)
-				WHERE to_inventory_id IS NOT NULL;
+			ALTER TABLE {InventoryTableNames.ItemTemplates}
+			ADD CONSTRAINT ck_inventory_item_templates_code_non_empty CHECK (length(trim(code)) > 0),
+			ADD CONSTRAINT ck_inventory_item_templates_weight_non_negative CHECK (weight_grams >= 0),
+			ADD CONSTRAINT ck_inventory_item_templates_stack_size_positive CHECK (maximum_stack_size > 0);
 			""");
+
+		_ = Create.Table(InventoryTableNames.Items)
+			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
+			.WithColumn("quantity").AsInt32().NotNullable();
+
+		ExecuteSql($"""
+			ALTER TABLE {InventoryTableNames.Items}
+			ADD CONSTRAINT ck_inventory_items_quantity_positive CHECK (quantity > 0);
+			""");
+
+		_ = Create.Table(InventoryTableNames.Inventories)
+			.WithColumn("id").AsGuid().NotNullable().PrimaryKey()
+			.WithColumn("owner_type").AsInt16().NotNullable()
+			.WithColumn("revision").AsInt64().NotNullable();
+
+		_ = Create.ForeignKey("fk_inventories_item")
+			.FromTable(InventoryTableNames.Inventories).ForeignColumns("id")
+			.ToTable(InventoryTableNames.Items).PrimaryColumns("id").OnDelete(Rule.Cascade);
+
+		ExecuteSql($"""
+			ALTER TABLE {InventoryTableNames.Inventories}
+			ADD CONSTRAINT ck_inventories_owner_type_positive CHECK (owner_type > 0),
+			ADD CONSTRAINT ck_inventories_revision_positive CHECK (revision > 0);
+			""");
+
+		_ = Create.Index("ix_inventories_owner_type").OnTable(InventoryTableNames.Inventories).OnColumn("owner_type").Ascending();
+
+		_ = Create.Table(InventoryTableNames.Contents)
+			.WithColumn("inventory_id").AsGuid().NotNullable()
+			.WithColumn("slot").AsInt32().NotNullable()
+			.WithColumn("item_id").AsGuid().NotNullable();
+
+		_ = Create.PrimaryKey("pk_inventory_contents").OnTable(InventoryTableNames.Contents).Columns("inventory_id", "slot");
+
+		_ = Create.UniqueConstraint("ux_inventory_contents_item_id").OnTable(InventoryTableNames.Contents).Columns("item_id");
+
+		_ = Create.ForeignKey("fk_inventory_contents_inventory")
+			.FromTable(InventoryTableNames.Contents).ForeignColumns("inventory_id")
+			.ToTable(InventoryTableNames.Inventories).PrimaryColumns("id").OnDelete(Rule.Cascade);
+
+		_ = Create.ForeignKey("fk_inventory_contents_item")
+			.FromTable(InventoryTableNames.Contents).ForeignColumns("item_id")
+			.ToTable(InventoryTableNames.Items).PrimaryColumns("id").OnDelete(Rule.Cascade);
+
+		ExecuteSql($"""
+			ALTER TABLE {InventoryTableNames.Contents}
+			ADD CONSTRAINT ck_inventory_contents_slot_positive CHECK (slot > 0),
+			ADD CONSTRAINT ck_inventory_contents_no_self_containment CHECK (inventory_id <> item_id);
+			""");
+
+		_ = Create.Table(InventoryTableNames.Operations)
+			.WithColumn("id").AsInt64().NotNullable().Identity().PrimaryKey()
+			.WithColumn("type").AsInt16().NotNullable()
+			.WithColumn("source_type").AsInt16().NotNullable()
+			.WithColumn("source_id").AsGuid().NotNullable()
+			.WithColumn("actor_type").AsInt16().NotNullable()
+			.WithColumn("actor_id").AsGuid().NotNullable()
+			.WithColumn("created_at").AsDateTimeOffset().NotNullable().WithDefault(SystemMethods.CurrentUTCDateTime);
+
+		ExecuteSql($"""
+			ALTER TABLE {InventoryTableNames.Operations}
+			ADD CONSTRAINT ck_inventory_operations_type_positive CHECK (type > 0),
+			ADD CONSTRAINT ck_inventory_operations_source_type_positive CHECK (source_type > 0),
+			ADD CONSTRAINT ck_inventory_operations_source_id_non_empty CHECK (source_id <> '00000000-0000-0000-0000-000000000000'),
+			ADD CONSTRAINT ck_inventory_operations_actor_type_positive CHECK (actor_type > 0),
+			ADD CONSTRAINT ck_inventory_operations_actor_id_non_empty CHECK (actor_id <> '00000000-0000-0000-0000-000000000000');
+			""");
+
+		_ = Create.Index("ix_inventory_operations_created_at").OnTable(InventoryTableNames.Operations).OnColumn("created_at").Descending();
+
+		_ = Create.Index("ix_inventory_operations_source").OnTable(InventoryTableNames.Operations).OnColumn("source_type").Ascending().OnColumn("source_id").Ascending();
+
+		_ = Create.Index("ix_inventory_operations_actor").OnTable(InventoryTableNames.Operations).OnColumn("actor_type").Ascending().OnColumn("actor_id").Ascending();
+
+		_ = Create.Table(InventoryTableNames.OperationItems)
+			.WithColumn("operation_id").AsInt64().NotNullable()
+			.WithColumn("item_id").AsGuid().NotNullable()
+			.WithColumn("from_inventory_id").AsGuid().Nullable()
+			.WithColumn("from_slot").AsInt32().Nullable()
+			.WithColumn("from_quantity").AsInt32().Nullable()
+			.WithColumn("from_weight_grams").AsInt64().Nullable()
+			.WithColumn("to_inventory_id").AsGuid().Nullable()
+			.WithColumn("to_slot").AsInt32().Nullable()
+			.WithColumn("to_quantity").AsInt32().Nullable()
+			.WithColumn("to_weight_grams").AsInt64().Nullable();
+
+		_ = Create.PrimaryKey("pk_inventory_operation_items").OnTable(InventoryTableNames.OperationItems).Columns("operation_id", "item_id");
+
+		_ = Create.ForeignKey("fk_inventory_operation_items_operation")
+			.FromTable(InventoryTableNames.OperationItems).ForeignColumns("operation_id")
+			.ToTable(InventoryTableNames.Operations).PrimaryColumns("id").OnDelete(Rule.Cascade);
+
+		ExecuteSql($"""
+			ALTER TABLE {InventoryTableNames.OperationItems}
+			ADD CONSTRAINT ck_inventory_operation_items_location CHECK ( (from_inventory_id IS NULL
+				AND from_slot IS NULL
+				AND from_quantity IS NULL
+				AND from_weight_grams IS NULL)
+				OR (from_inventory_id IS NOT NULL
+				AND from_slot IS NOT NULL
+				AND from_slot > 0
+				AND from_quantity IS NOT NULL
+				AND from_quantity > 0
+				AND from_weight_grams IS NOT NULL
+				AND from_weight_grams >= 0)),
+			ADD CONSTRAINT ck_inventory_operation_items_target CHECK ( (to_inventory_id IS NULL
+				AND to_slot IS NULL
+				AND to_quantity IS NULL
+				AND to_weight_grams IS NULL)
+				OR (to_inventory_id IS NOT NULL
+				AND to_slot IS NOT NULL
+				AND to_slot > 0
+				AND to_quantity IS NOT NULL
+				AND to_quantity > 0
+				AND to_weight_grams IS NOT NULL
+				AND to_weight_grams >= 0)),
+			ADD CONSTRAINT ck_inventory_operation_items_location_required CHECK ( from_inventory_id IS NOT NULL OR to_inventory_id IS NOT NULL);
+			""");
+
+		_ = Create.Index("ix_inventory_operation_items_item").OnTable(InventoryTableNames.OperationItems).OnColumn("item_id").Ascending();
+
+		// PostgreSQL partial index excludes absent locations.
+		ExecuteSql($"CREATE INDEX ix_inventory_operation_items_from_inventory ON {InventoryTableNames.OperationItems} (from_inventory_id) WHERE from_inventory_id IS NOT NULL;");
+
+		// PostgreSQL partial index excludes absent locations.
+		ExecuteSql($"CREATE INDEX ix_inventory_operation_items_to_inventory ON {InventoryTableNames.OperationItems} (to_inventory_id) WHERE to_inventory_id IS NOT NULL;");
 	}
 
 	/// <inheritdoc />

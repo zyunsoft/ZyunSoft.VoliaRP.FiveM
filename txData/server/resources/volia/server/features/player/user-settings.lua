@@ -13,7 +13,13 @@ local function validateBoolean(value)
 end
 
 userSettings.register('hudPanelBackgroundEnabled', validateBoolean)
+userSettings.register('compassEnabled', validateBoolean)
 userSettings.register('chatAutoCloseAfterSend', validateBoolean)
+userSettings.register('chatServerRoleplayEnabled', validateBoolean)
+userSettings.register('chatTransientEnabled', validateBoolean)
+userSettings.register('chatTransientDurationSeconds', function(value)
+	return value, type(value) == 'number' and value % 1 == 0 and value >= 3 and value <= 60
+end)
 userSettings.register('contextMenuFavorites', function(value)
 	if type(value) ~= 'table' or #value > 128 then return nil, false end
 	local ids, seen = setmetatable({}, { __jsontype = 'array' }), {}
@@ -47,8 +53,20 @@ local function publish(playerSource)
 end
 AddEventHandler(PlayerConnection.UpdatedEvent, publish)
 RegisterNetEvent(userSettings.RequestEvent, function()
+	if not PlayerConnection.get(source) or not Volia.Cooldowns.take('settings:snapshot', 3, 1, source) then return end
 	publish(source)
 end)
+
+-- Both public preferences and private security state belong to the account.
+local function applyAccountSetting(userId, name, value)
+	for _, player in ipairs(GetPlayers()) do
+		local connection = PlayerConnection.get(player)
+		if connection and connection.userId == userId and type(connection.settings) == 'table' then
+			connection.settings[name] = value
+			publish(player)
+		end
+	end
+end
 
 local function update(playerSource, request, done)
 	local settingName = request.settingName
@@ -111,9 +129,6 @@ local function update(playerSource, request, done)
 			value = value == nil and json.null or value,
 		},
 	}, function(settings, error)
-		if GetPlayerName(playerSource) == nil or PlayerConnection.get(playerSource) ~= connection then
-			return done({ ok = false, error = 'Сесія налаштувань змінилася.' })
-		end
 		if error ~= nil or type(settings) ~= 'table' or not userSettings.valuesEqual(settings[settingName], value) then
 			local description = error ~= nil and ServiceClient.Core.Errors.describe(error)
 				or 'сервіс повернув некоректні налаштування'
@@ -131,8 +146,10 @@ local function update(playerSource, request, done)
 			return
 		end
 
-		connection.settings[settingName] = settings[settingName]
-		publish(playerSource)
+		applyAccountSetting(connection.userId, settingName, settings[settingName])
+		if GetPlayerName(playerSource) == nil or PlayerConnection.get(playerSource) ~= connection then
+			return done({ ok = false, error = 'Сесія налаштувань змінилася.' })
+		end
 		finish(true, connection.settings)
 	end)
 end
@@ -148,14 +165,7 @@ function userSettings.writeTwoFactor(playerSource, userId, value, expected, call
 	}, function(settings, error)
 		local actual = type(settings) == 'table' and settings.twoFactor or nil
 		if error ~= nil or type(settings) ~= 'table' or not userSettings.valuesEqual(actual, value) then return callback(false) end
-		-- Other active sessions for this account must not keep a stale security state.
-		for _, source in ipairs(GetPlayers()) do
-			local active = PlayerConnection.get(source)
-			if active and active.userId == userId and type(active.settings) == 'table' then
-				active.settings.twoFactor = actual
-				publish(source)
-			end
-		end
+		applyAccountSetting(userId, 'twoFactor', actual)
 		callback(true)
 	end)
 end

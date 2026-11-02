@@ -1,5 +1,6 @@
 local pending = false
 local generation = 0
+AddEventHandler('volia:player:character:loading', function() generation = generation + 1; pending = false end)
 local control = Volia.Vehicle.Controls.cinematicSlowmo
 local function yes(value) return value == true or value == 1 end
 local function playLockSound(vehicle, locked)
@@ -29,15 +30,9 @@ CreateThread(function()
 						pending = true
 						generation = generation + 1
 						local version = generation
-						local timeout = SetTimeout(10000, function()
-							if version == generation and pending then
-								pending = false; generation = generation + 1
-								Volia.UI.send({type='ui:notification',payload={type='error',title='Транспорт',message='Сервер не підтвердив зміну замків.'}})
-							end
-						end)
 						Volia.UI.requestServer('vehicle-locks-toggle', {networkId=networkId}, function(result)
 							if version ~= generation or not pending then return end
-							ClearTimeout(timeout); pending = false
+							pending = false
 							if type(result)=='table' and result.cooldown then Volia.Cooldowns.notifyBlocked(); return end
 							if type(result) ~= 'table' or not result.ok then
 								Volia.UI.send({type='ui:notification',payload={type='error',title='Транспорт',message=type(result)=='table' and result.error or 'Не вдалося змінити замки.'}})

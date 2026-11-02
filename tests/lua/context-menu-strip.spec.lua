@@ -12,6 +12,7 @@ e.IsPauseMenuActive=function()return false end
 e.GetControlInstructionalButton=function(_,control)return 't_'..control end
 e.DisableControlAction=function(_,control)disabled[control]=true end
 e.IsDisabledControlJustPressed=function(_,control)local value=pressed[control];pressed[control]=nil;return value end
+r.load('client/core/ui/control-labels.lua')
 r.load('client/core/context-menu/registry.lua')
 local m=e.Volia.ContextMenus
 local dispose=m.register('strip',{presentation='strip',control=244,sessionKey=function()return session end,canOpen=function()return open end,context=function()return {networkId=10}end})

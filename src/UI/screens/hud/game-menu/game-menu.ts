@@ -1,3 +1,4 @@
+import { chatTransientDuration } from '../../../core/ui-player-settings';
 import { uiContracts } from '../../../core/ui-contracts';
 import './game-menu.css';
 import Alpine from 'alpinejs';
@@ -69,21 +70,45 @@ interface AirAlertLocationSelectController {
 }
 
 interface GameMenuController {
+	chatTransientDuration: typeof chatTransientDuration;
 	menuKey: string;
 	activeTab: GameMenuTab;
 	init(): void;
 	close(): void;
 	setActiveTab(tab: GameMenuTab): void;
+	returning: boolean;
+	returnToSelection(): Promise<void>;
 }
 
-const createGameMenuController = (close: () => void): GameMenuController => ({
+const createGameMenuController = (context: UiModuleContext): GameMenuController => ({
+	chatTransientDuration,
 	activeTab: 'settings',
+	returning: false,
 	menuKey: uiContracts.keyBindings.find((binding) => binding.overlay === 'game-menu')!.key,
 	init() {
 		getAirAlertSettingsStore().request();
 		void getTwoFactor().refresh();
 	},
-	close,
+	close() {
+		context.overlays.closeByDefinition('game-menu');
+	},
+	async returnToSelection() {
+		if (this.returning) return;
+		this.returning = true;
+		try {
+			const confirmed = await context.confirmations.confirm({
+				title: 'Повернутися до вибору персонажа?',
+				message: 'Поточний стан і позицію персонажа буде збережено.',
+				confirmLabel: 'Повернутися',
+				cancelLabel: 'Залишитися',
+			});
+			if (!confirmed || context.screens.current?.id !== 'game') return;
+			const result = await context.nui.post('character-selection-return');
+			if (result.ok) this.close();
+		} finally {
+			this.returning = false;
+		}
+	},
 	setActiveTab(tab) {
 		this.activeTab = tab;
 	},
@@ -94,7 +119,7 @@ export const gameMenuModule: UiModule = {
 	register(context) {
 		context.store('airAlertSettings', createAirAlertSettingsStore(context.nui));
 		context.nui.on('ui:air-alert:settings', (message) => getAirAlertSettingsStore().applySnapshot(message.payload));
-		context.data('gameMenu', () => createGameMenuController(() => context.overlays.closeByDefinition('game-menu')));
+		context.data('gameMenu', () => createGameMenuController(context));
 		context.data('airAlertLocationSelect', (): AirAlertLocationSelectController => ({
 			search: '',
 			isOpen: false,

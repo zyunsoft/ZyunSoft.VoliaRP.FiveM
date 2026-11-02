@@ -15,16 +15,17 @@ function Vehicle.findFlipPlacement(vehicle, current)
 	local angle=math.rad(heading)
 	local cosine,sine=math.cos(angle),math.sin(angle)
 	local started=GetGameTimer()
-	local deadline=Vehicle.flipPlacementLocalSearchMilliseconds
+	local deadline=Vehicle.flipPlacementSearchMilliseconds
+	local nearbyStreamed=false
 	local function alive()
-		return current() and (GetGameTimer()-started)%4294967296<deadline
+		return current() and Volia.Clock.elapsed(started)<deadline
 	end
 	local function point(x,y,dx,dy)
 		return origin.x+dx+x*cosine-y*sine,origin.y+dy+x*sine+y*cosine
 	end
 	local function probe(handle)
 		local before=GetGameTimer()
-		while alive() and (GetGameTimer()-before)%4294967296<150 do
+		while alive() and Volia.Clock.elapsed(before)<150 do
 			local status,hit,position,normal=GetShapeTestResult(handle)
 			if status==2 then return yes(hit),position,normal end
 			if status==0 then return end
@@ -48,12 +49,19 @@ function Vehicle.findFlipPlacement(vehicle, current)
 		local candidateHeading=roadHeading or heading
 		cosine,sine=math.cos(math.rad(candidateHeading)),math.sin(math.rad(candidateHeading))
 		local probeZ=referenceZ or origin.z
+		-- A nearby mountain shelf can be above the overturned car. Include the
+		-- rise of a supported incline across both distance and vehicle footprint.
+		local nearbyReach=math.min(Vehicle.flipPlacementMaximumHeightDifference,
+			2.0+0.5*(math.sqrt(dx*dx+dy*dy)+math.sqrt((maximum.x-minimum.x)^2+(maximum.y-minimum.y)^2)))
 		local probeTop=terrainSearch and origin.z+Vehicle.flipPlacementMaximumHeightDifference
-			or probeZ+(referenceZ and math.max(2.0,(maximum.x-minimum.x+maximum.y-minimum.y)*0.25) or 0.5)
-		local probeBottom=terrainSearch and origin.z-Vehicle.flipPlacementMaximumHeightDifference-height or probeZ-height-2.0
+			or probeZ+(referenceZ and math.max(2.0,(maximum.x-minimum.x+maximum.y-minimum.y)*0.25) or nearbyReach)
+		local probeBottom=terrainSearch and origin.z-Vehicle.flipPlacementMaximumHeightDifference-height or probeZ-height-(referenceZ and 2.0 or nearbyReach)
 		RequestCollisionAtCoord(origin.x+dx,origin.y+dy,referenceZ or origin.z)
-		-- Give collision streaming a frame before issuing asynchronous ground probes.
-		Wait(0)
+		-- The local footprint shares the streamed area around the original car.
+		-- Farther rescue points still get their own collision-streaming frame.
+		if not nearbyStreamed or dx*dx+dy*dy>Vehicle.flipPlacementLocalSearchRadius^2 then
+			Wait(0);nearbyStreamed=true
+		end
 		if not alive()then return end
 		local handles={}
 		for _,offset in ipairs({{0,0},{minimum.x,minimum.y},{maximum.x,minimum.y},{minimum.x,maximum.y},{maximum.x,maximum.y}}) do
@@ -88,12 +96,19 @@ function Vehicle.findFlipPlacement(vehicle, current)
 		end
 		local base=ground-minimum.z+0.15
 		local x,y=point((minimum.x+maximum.x)/2,(minimum.y+maximum.y)/2,dx,dy)
+		-- Launch the clearance probes together so each candidate costs one physics
+		-- round trip instead of one round trip per lift height.
+		local clearances={}
 		for step=0,math.ceil(lift/0.35) do
 			if not alive() then return end
 			local target={x=origin.x+dx,y=origin.y+dy,z=base+math.min(lift,step*0.35),heading=candidateHeading}
-			if math.abs(target.z-origin.z)>Vehicle.flipPlacementMaximumHeightDifference then return end
-			local blocked=probe(StartShapeTestBox(x,y,target.z+(minimum.z+maximum.z)/2,
-				maximum.x-minimum.x+0.08,maximum.y-minimum.y+0.08,height,0.0,0.0,candidateHeading,2,19,vehicle,7))
+			if math.abs(target.z-origin.z)>Vehicle.flipPlacementMaximumHeightDifference then break end
+			clearances[#clearances+1]={target=target,handle=StartShapeTestBox(x,y,target.z+(minimum.z+maximum.z)/2,
+				maximum.x-minimum.x+0.08,maximum.y-minimum.y+0.08,height,0.0,0.0,candidateHeading,2,19,vehicle,7)}
+		end
+		for _,clearance in ipairs(clearances) do
+			local target=clearance.target
+			local blocked=probe(clearance.handle)
 			if blocked==false and pedsClear(target,base) and alive() then
 				-- An elevated pose must not drop onto another vehicle below it.
 				local bottom,top=base+minimum.z,target.z+maximum.z
@@ -106,19 +121,8 @@ function Vehicle.findFlipPlacement(vehicle, current)
 	end
 	local target=candidate(0,0,Vehicle.flipPlacementLift)
 	if target then return target,origin end
-	-- Search increasing radii. Each failed candidate yields, even for synchronous probes.
-	for radius=1,Vehicle.flipPlacementLocalSearchRadius do
-		for sector=0,7 do
-			if not alive() then break end
-			local direction=sector*math.pi/4
-			target=candidate(radius*math.cos(direction),radius*math.sin(direction),0.35)
-			if target then return target,origin end
-			Wait(0)
-		end
-	end
-	-- Reserve the remaining budget for verified road and off-road rescue points.
-	-- Their ground probes are not restricted to the original gully floor.
-	deadline=Vehicle.flipPlacementSearchMilliseconds
+	-- Local terrain and road rescue points share one distance-ordered queue.
+	-- A phase deadline must never skip unvisited nearby shelves on a hillside.
 	if not alive() then return end
 	local nodes={}
 	local seen={}
@@ -135,9 +139,16 @@ function Vehicle.findFlipPlacement(vehicle, current)
 			end
 		end
 	end
+	for radius=1,Vehicle.flipPlacementLocalSearchRadius do
+		for sector=0,7 do
+			local direction=sector*math.pi/4
+			nodes[#nodes+1]={dx=radius*math.cos(direction),dy=radius*math.sin(direction),
+				heading=heading,distance=radius*radius,localTerrain=true,sector=sector}
+		end
+	end
 	-- Off-road rescue is independent of road-node availability. Both kinds of
 	-- candidates share the same ordered search, authorization bounds and deadline.
-	for radius=Vehicle.flipPlacementLocalSearchRadius,Vehicle.flipPlacementSearchRadius,4 do
+	for radius=Vehicle.flipPlacementLocalSearchRadius+4,Vehicle.flipPlacementSearchRadius,4 do
 		for sector=0,7 do
 			local angle=sector*math.pi/4
 			nodes[#nodes+1]={dx=radius*math.cos(angle),dy=radius*math.sin(angle),terrain=true,
@@ -146,15 +157,18 @@ function Vehicle.findFlipPlacement(vehicle, current)
 	end
 	table.sort(nodes,function(a,b)
 		if a.distance~=b.distance then return a.distance<b.distance end
-		if a.terrain~=b.terrain then return a.terrain~=true end
+		local aKind=a.localTerrain and 2 or a.terrain and 3 or 1
+		local bKind=b.localTerrain and 2 or b.terrain and 3 or 1
+		if aKind~=bKind then return aKind<bKind end
+		if a.localTerrain then return a.sector<b.sector end
 		if a.dx~=b.dx then return a.dx<b.dx end
 		return a.dy<b.dy
 	end)
-	for _,node in ipairs(nodes) do
+	for index,node in ipairs(nodes) do
 		if not alive() then return end
 		target=candidate(node.dx,node.dy,0.35,node.heading,node.z,node.terrain)
 		if target then return target,origin end
-		Wait(0)
+		if index%8==0 then Wait(0) end
 	end
 
 end

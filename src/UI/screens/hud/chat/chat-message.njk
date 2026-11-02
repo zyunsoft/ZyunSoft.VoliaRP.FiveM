@@ -18,18 +18,20 @@
 					<iconify-icon class='shrink-0 opacity-80' icon='lucide:clock-3' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 					<span x-text='message.serverTime'></span>
 				</time>
-				<span class='inline-flex min-w-0 items-center gap-1.5'>
+				<span
+					class='chat-message-sender-id shrink-0 text-base leading-none font-bold tabular-nums text-slate-400'
+					x-show='message.author.playerId !== 0'
+					x-text='message.author.playerId === null ? "#?" : "#" + message.author.playerId'
+				></span>
+				<span class='inline-flex min-w-0 flex-1 items-center gap-1.5'>
 					<iconify-icon class='shrink-0 opacity-80' icon='lucide:user-round' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 					<strong
-						class='min-w-0 max-w-[min(9rem,36vw)] truncate text-base leading-none font-extrabold'
+						class='chat-message-author min-w-0 truncate text-base leading-none font-extrabold'
 						:title='message.author.displayName'
 						x-text='message.author.displayName'
 					></strong>
 				</span>
-				<span
-					class='chat-message-sender-id shrink-0 text-base leading-none font-bold tabular-nums text-slate-400'
-					x-text='message.author.playerId === null ? "#?" : "#" + message.author.playerId'
-				></span>
+
 				<template x-if='message.type === "try"'>
 					<span
 						class='

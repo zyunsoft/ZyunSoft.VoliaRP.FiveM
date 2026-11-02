@@ -1,9 +1,14 @@
 local definitions, drawing = nil, false
 RegisterNetEvent('volia:zones:debug', function(value)
 	if source ~= 65535 then return end
-	if drawing then definitions = nil; return end
+	if drawing then
+		definitions = nil
+		Volia.UI.send({type='ui:notification',payload={type='info',title='Оператор',message='Відображення меж зон вимкнено.'}})
+		return
+	end
 	if type(value) ~= 'table' then return end
 	definitions, drawing = value, true
+	Volia.UI.send({type='ui:notification',payload={type='info',title='Оператор',message='Відображення меж зон увімкнено. Зелені й жовті контури показано у світі.'}})
 	CreateThread(function()
 		while definitions ~= nil do
 			local position = GetEntityCoords(PlayerPedId())

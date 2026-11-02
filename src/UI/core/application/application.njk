@@ -1,6 +1,7 @@
 <div
 	class='relative isolate grid h-full w-full grid-cols-1 grid-rows-1'
 	x-data='uiApplication'
+	:data-hud-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
 	:style='radarLayoutStyle()'
 	:data-radar-mode='hud.radarLayout?.mode ?? "normal"'
 >
@@ -9,7 +10,7 @@
 			absolute
 			left-[var(--ui-hud-edge-inset)]
 			top-[var(--ui-hud-edge-inset)]
-			z-30
+			z-[150]
 			pointer-events-none
 			max-w-[calc(100vw-var(--ui-persistent-width,620px)-4rem)]
 			max-[1100px]:hidden
@@ -21,7 +22,7 @@
 	>
 		<div
 			class='ui-hud-glass-panel ui-page-title-panel flex w-fit max-w-full items-center rounded-xl px-3 py-0'
-			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
+			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !$store.uiLoading.active && !screenActionPending && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
 		>
 			<h1 class='ui-hud-primary m-0 text-[42px] text-slate-50' x-text='pageTitle'></h1>
 		</div>
@@ -37,7 +38,8 @@
 			<div
 				class='ui-hud-region'
 				:data-hud-region='region'
-				x-show='!region.startsWith("radar-") || (hud.radarLayout !== null && hud.radarLayout.visible)'
+				x-show='!region.startsWith("radar-") || hud.radarLayout !== null'
+				:style='{ visibility: region.startsWith("radar-") && !hud.radarLayout?.visible ? "hidden" : "inherit" }'
 				x-data='uiHudRegion(region)'
 			>
 				<template x-for='component in components' :key='component.id'>
@@ -50,6 +52,7 @@
 			</div>
 		</template>
 	</div>
+	<div id='screen-loading-layer' class='relative z-[140] [grid-area:1/1] pointer-events-none'></div>
 	<div id='persistent-hud-layer' class='relative z-[150] [grid-area:1/1] pointer-events-none'>
 		{% include 'core/application/persistent-hud.njk' %}
 	</div>
@@ -60,7 +63,7 @@
 				<section
 					class='absolute inset-0 grid pointer-events-auto'
 					:style='{ zIndex: index }'
-					:class="{ 'bg-slate-950/48': overlay.presentation === 'dialog' || overlay.presentation === 'sheet', 'bg-slate-950/90 backdrop-blur-[2px]': overlay.presentation === 'subpage', 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' || overlay.presentation === 'floating' }"
+					:class="{ 'ui-panel-backdrop': ['dialog', 'sheet', 'subpage'].includes(overlay.presentation), 'backdrop-blur-[2px]': overlay.presentation === 'subpage', 'place-items-center p-6': overlay.presentation === 'dialog', 'place-items-end justify-center p-6': overlay.presentation === 'sheet', 'place-items-stretch': overlay.presentation === 'subpage' || overlay.presentation === 'floating' }"
 					:aria-label='overlay.definitionId'
 					:data-ui-focus='overlay.definitionId'
 					x-on:click='if ($event.target === $event.currentTarget && overlay.closeOnBackdrop) closeOverlay(overlay.instanceId)'

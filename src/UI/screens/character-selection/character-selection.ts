@@ -9,6 +9,7 @@ export interface CharacterSelectionCharacter {
 	status: number;
 	firstName: string;
 	lastName: string;
+	inUse?: boolean;
 }
 
 interface CharacterSelectionPayload {
@@ -32,9 +33,9 @@ interface CharacterSelectionController {
 	canEdit(character: CharacterSelectionCharacter): boolean;
 	actionLabel(character: CharacterSelectionCharacter | null): string;
 	isSelected(character: CharacterSelectionCharacter): boolean;
-	slotClass(character: CharacterSelectionCharacter): string;
 	slotLabel(character: CharacterSelectionCharacter, index: number): string;
 	selectSlot(character: CharacterSelectionCharacter): void;
+	stepCharacter(direction: -1 | 1): void;
 	execute(): void;
 	play(): void;
 	edit(): void;
@@ -77,20 +78,35 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 
 		return this.characters.find((character) => getCharacterId(character) === String(this.selectedCharacterId)) ?? null;
 	}
+	get navigationDisabled(): boolean {
+		return this.characters.length < 2 || this.pendingCharacterId !== null || this.context.screens.actionPending || this.genderSelectionOpen;
+	}
+	stepCharacter(direction: -1 | 1): void {
+		if (this.navigationDisabled) return;
+		const current = this.characters.findIndex((character) => this.isSelected(character));
+		const index = (current + direction + this.characters.length) % this.characters.length;
+		this.selectSlot(this.characters[index]!);
+	}
 
 	fullName(character: CharacterSelectionCharacter): string {
 		return `${character.firstName} ${character.lastName}`.trim();
 	}
 
 	canPlay(character: CharacterSelectionCharacter): boolean {
-		return character.status === 3 && this.pendingCharacterId === null && !this.context.screens.actionPending;
+		return !character.inUse && character.status === 3 && this.pendingCharacterId === null && !this.context.screens.actionPending;
 	}
 
 	canEdit(character: CharacterSelectionCharacter): boolean {
-		return (character.status === 1 || character.status === 2) && this.pendingCharacterId === null && !this.context.screens.actionPending;
+		return (
+			!character.inUse &&
+			(character.status === 1 || character.status === 2) &&
+			this.pendingCharacterId === null &&
+			!this.context.screens.actionPending
+		);
 	}
 
 	actionLabel(character: CharacterSelectionCharacter | null): string {
+		if (character?.inUse) return 'У грі';
 		if (character === null) {
 			return 'Створити персонажа';
 		}
@@ -110,25 +126,19 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 		return getCharacterId(character) === String(this.selectedCharacterId);
 	}
 
-	slotClass(character: CharacterSelectionCharacter): string {
-		if (this.isSelected(character)) {
-			return 'border-volia/70 bg-volia/10';
-		}
-
-		return 'border-white/10 bg-white/[.035] hover:border-white/25 hover:bg-white/[.075]';
-	}
-
 	slotLabel(character: CharacterSelectionCharacter, index: number): string {
-		return `Персонаж ${index + 1}: ${this.fullName(character)}`;
+		return `Персонаж ${index + 1}: ${character.status === 1 ? 'Новий персонаж' : this.fullName(character)}${character.inUse ? ' — використовується іншою сесією' : ''}`;
 	}
 
 	selectSlot(character: CharacterSelectionCharacter): void {
+		if (this.pendingCharacterId !== null || this.context.screens.actionPending || this.genderSelectionOpen) return;
 		if (this.isSelected(character) && !this.previewError) {
 			return;
 		}
 
 		this.nextPreviewRequestId += 1;
 		this.pendingPreviewRequestId = this.nextPreviewRequestId;
+		const requestId = this.pendingPreviewRequestId;
 		this.pendingCharacterId = character.itemInstanceId;
 		this.previewError = false;
 		this.selectedCharacterId = character.itemInstanceId;
@@ -138,7 +148,7 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 		});
 		void request?.catch(() => {
 			if (this.requests.signal.aborted) return;
-			if (this.pendingPreviewRequestId !== this.nextPreviewRequestId) return;
+			if (this.pendingPreviewRequestId !== requestId) return;
 			this.pendingCharacterId = null;
 			this.pendingPreviewRequestId = null;
 			this.previewError = true;
@@ -150,6 +160,7 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 			return;
 		}
 		if (this.context.screens.actionPending) return;
+		if (this.selectedCharacter?.inUse) return;
 		if (this.previewError && this.selectedCharacter !== null) {
 			this.selectSlot(this.selectedCharacter);
 			return;
@@ -210,8 +221,9 @@ class CharacterSelectionControllerImpl implements CharacterSelectionController {
 
 	confirmCreationGender(gender: 1 | 2): void {
 		if (!this.genderSelectionOpen || this.context.screens.actionPending || (gender !== 1 && gender !== 2)) return;
+		if (this.selectedCharacter === null || !this.canEdit(this.selectedCharacter) || this.selectedCharacter.status !== 1) return;
 		this.genderSelectionOpen = false;
-		this.requestAction('character-selection-create', { gender });
+		this.requestAction('character-selection-create', { gender, characterId: getCharacterId(this.selectedCharacter) });
 	}
 
 	cancelCreation(): void {
@@ -287,6 +299,16 @@ export const characterSelectionModule: UiModule = {
 		context.keyboard.subscribe('Enter', () => controller?.execute(), {
 			when: () => context.screens.current?.id === 'character-selection' && context.overlays.current === null,
 		});
+		for (const [key, direction] of [
+			['ArrowLeft', -1],
+			['ArrowRight', 1],
+		] as const) {
+			context.keyboard.subscribe(key, () => controller?.stepCharacter(direction), {
+				allowInteractiveElement: true,
+				when: () =>
+					context.screens.current?.id === 'character-selection' && context.overlays.current === null && !controller?.genderSelectionOpen,
+			});
+		}
 		context.keyboard.subscribe(
 			'Escape',
 			() => {

@@ -34,14 +34,29 @@
 						<svg class='ui-radial-segment' viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>
 							<path :d='layout[index].path' :transform='layout[index].transform'></path>
 						</svg>
+						<kbd
+							class='ui-radial-shortcut'
+							:style='layout[index].shortcutStyle'
+							x-text='index === 9 ? 0 : index + 1'
+							aria-hidden='true'
+						></kbd>
 						<span class='ui-radial-slot-content' :style='layout[index].contentStyle'>
 							<span class='ui-radial-slot-symbol'>
 								<iconify-icon :icon='row.icon' aria-hidden='true'></iconify-icon>
+								<span
+									class='ui-radial-seat-number'
+									x-show='/^[0-9]+$/.test(row.shortLabel ?? "")'
+									x-text='row.shortLabel'
+									aria-hidden='true'
+								></span>
 								<iconify-icon class='ui-radial-favorite-mark' x-show='row.favorite' icon='mdi:star' aria-hidden='true'></iconify-icon>
 							</span>
-							<span class='ui-radial-slot-label' x-text='row.label'></span>
-							<span class='ui-radial-slot-meta' aria-hidden='true'>
-								<kbd x-text='index === 9 ? 0 : index + 1'></kbd>
+							<span
+								class='ui-radial-slot-label'
+								x-show='!/^[0-9]+$/.test(row.shortLabel ?? "") && (row.shortLabel ?? row.label).length > 0'
+								x-text='row.shortLabel ?? row.label'
+							></span>
+							<span class='ui-radial-slot-meta' x-show='row.kind === "category" || !row.enabled' aria-hidden='true'>
 								<iconify-icon x-show='row.kind === "category"' icon='lucide:chevron-right'></iconify-icon>
 								<iconify-icon x-show='!row.enabled' icon='lucide:lock-keyhole'></iconify-icon>
 							</span>
@@ -52,13 +67,15 @@
 			<section class='ui-radial-hub' aria-label='Поточний вибір'>
 				<p class='ui-radial-category' :title='session.title' x-text='session.title'></p>
 				<div class='ui-radial-heading'>
-					<iconify-icon
-						class='ui-radial-main-icon'
-						:icon='session.selected?.icon ?? "lucide:circle-dashed"'
-						aria-hidden='true'
-					></iconify-icon>
+
 					<h2 x-text='session.selected?.label ?? "Немає доступних дій"'></h2>
 				</div>
+				<p
+					class='ui-radial-description'
+					:title='session.selected?.description'
+					:aria-hidden='!session.selected?.description'
+					x-text='session.selected?.description ?? ""'
+				></p>
 				<span class='ui-radial-unavailable' x-show='session.selected && !session.selected.enabled'>Недоступно</span>
 				<div class='ui-radial-controls'>
 					<button type='button' data-ui-focus-outline='none' x-show='session.depth > 1' x-on:click='back()' aria-label='Назад'>
@@ -126,7 +143,7 @@
 				</nav>
 			</section>
 		</div>
-		<footer class='ui-context-footer'>
+		<footer class='ui-context-footer ui-context-hints'>
 			<span>
 				<kbd x-text='keyLabel(keys.previousSlot)'></kbd>
 				<kbd x-text='keyLabel(keys.nextSlot)'></kbd>

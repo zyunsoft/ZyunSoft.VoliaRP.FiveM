@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../../src/ZyunSoft.VoliaRP.FiveM.Service/ZyunSoft.VoliaRP.FiveM.Service.csproj" /><ProjectReference Include="../../../src/ZyunSoft.VoliaRP.FiveM.Migrator/ZyunSoft.VoliaRP.FiveM.Migrator.csproj" /></ItemGroup>
 </Project>

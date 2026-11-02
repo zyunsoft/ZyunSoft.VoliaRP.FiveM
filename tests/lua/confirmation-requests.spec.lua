@@ -62,6 +62,12 @@ assert(cleared,'Context loss must clear the delivered prompt immediately')
 
 e.GetEntityHealth=function()return 100 end
 r.advance(3000)
+local actorRequest=assert(create(1,2))
+requests.cancelForPlayer(3)
+assert(call('confirmation-snapshot',2,{}).state.prompt.id==actorRequest,'An unrelated actor cannot cancel the active participant request')
+requests.cancelForPlayer(2)
+assert(not call('confirmation-snapshot',2,{}).state.prompt,'The domain can cancel all requests for its interrupted actor')
+r.advance(3000)
 local failureRequest=assert(create(1,2))
 local completedBefore=#results
 e.TriggerClientEvent=function()error('delivery failure')end

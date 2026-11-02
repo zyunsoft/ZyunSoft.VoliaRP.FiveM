@@ -1,9 +1,9 @@
 <div class='ui-menu-strip-host' x-data='contextMenuStrip' x-init='mount($el)' x-show='session.context !== null' x-cloak>
 	<template x-if='session.context'>
-		<section class='ui-menu-strip ui-hud-glass-panel' aria-label='Контекстне меню'>
+		<section class='ui-menu-strip' aria-label='Контекстне меню'>
 			<header>
+				<iconify-icon icon='lucide:car-front' aria-hidden='true'></iconify-icon>
 				<strong x-text='session.title'></strong>
-				<small x-text='session.selected?.description'></small>
 				<span
 					class='ui-context-page'
 					x-show='session.pageCount > 1'
@@ -16,20 +16,48 @@
 				</span>
 			</header>
 			<div class='ui-menu-strip-items' role='menu'>
-				<template x-for='row in session.visibleRows' :key='row.key'>
+				<template x-for='(row, index) in session.visibleRows' :key='row.key'>
 					<div
+						class='ui-menu-arc-slot'
 						role='menuitem'
+						:aria-label='row.label'
 						:aria-disabled='!row.enabled'
+						:aria-haspopup='row.kind === "category" ? "menu" : null'
 						:aria-current='session.selected?.key===row.key'
 						:data-active='session.selected?.key===row.key'
 						:data-disabled='!row.enabled'
 					>
-						<iconify-icon :icon='row.icon'></iconify-icon>
-						<span x-text='row.label'></span>
+						<svg viewBox='0 0 640 160' preserveAspectRatio='none' aria-hidden='true'>
+							<path :d='layout[index]?.path'></path>
+						</svg>
+						<div class='ui-menu-arc-content' :style='layout[index]?.contentStyle'>
+							<span class='ui-menu-arc-symbol'>
+								<iconify-icon :icon='row.icon' aria-hidden='true'></iconify-icon>
+								<span
+									class='ui-menu-arc-label'
+									:data-numeric='/^[0-9]+$/.test(row.shortLabel ?? "")'
+									x-show='/^[0-9]+$/.test(row.shortLabel ?? "")'
+									x-text='row.shortLabel'
+									aria-hidden='true'
+								></span>
+								<iconify-icon class='ui-menu-arc-star' x-show='row.favorite' icon='lucide:star' aria-hidden='true'></iconify-icon>
+								<iconify-icon
+									class='ui-menu-arc-submenu'
+									x-show='row.kind === "category"'
+									icon='lucide:chevron-right'
+									aria-hidden='true'
+								></iconify-icon>
+							</span>
+							<span class='ui-menu-arc-caption' x-show='!/^[0-9]+$/.test(row.shortLabel ?? "")' x-text='row.shortLabel || row.label'></span>
+						</div>
 					</div>
 				</template>
 			</div>
-			<footer>
+			<div class='ui-menu-arc-selection' role='status'>
+				<strong x-text='session.selected?.label || "Немає доступних дій"'></strong>
+				<p class='ui-menu-arc-description' x-text='session.selected?.description || (session.visibleRows.length ? "Оберіть дію" : "")'></p>
+			</div>
+			<footer class='ui-context-hints'>
 				<span>Колесо Вибір</span>
 				<span>
 					<kbd x-text='activateKey'></kbd>

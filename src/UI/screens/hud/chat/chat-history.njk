@@ -6,7 +6,8 @@
 		pt-[var(--ui-hud-edge-inset)]
 		focus:outline-none
 	'
-	:class='$store.chat.composerOpen ? "chat-history--open" : ""'
+	:class='{ "chat-history--open": $store.chat.composerOpen, "chat-history--suspended": $store.chat.transientMode }'
+	:aria-hidden='$store.chat.transientMode ? "true" : "false"'
 	:data-follow-latest='$store.chat.followLatest ? "true" : "false"'
 	:data-chat-context-ready='$store.chat.canSend ? "true" : "false"'
 	:data-new-message-count='$store.chat.newMessages'

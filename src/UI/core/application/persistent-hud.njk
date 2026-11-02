@@ -47,7 +47,7 @@
 
 		<div
 			class='ui-hud-glass-panel ui-persistent-info-panel flex shrink-0 items-center gap-x-5 gap-y-3 rounded-xl px-3 py-2'
-			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
+			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !$store.uiLoading.active && !screenActionPending && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
 		>
 			<div class='grid h-16 shrink-0 content-center justify-items-center gap-1.5'>
 				<div class='flex items-center gap-2'>

@@ -8,8 +8,8 @@ local exitBlocks = 0
 local exitPressed, lastWarning = false, nil
 local deferredCallback, deferResponse, pendingChecks = nil, false, 0
 local flyFlags = {[1]=false, [2]=true}
-local prepared=0
- e.Volia.Vehicle = {Impact={prepareOccupant=function(p)assert(p==ped);prepared=prepared+1 end},tryAction=function() return true end}
+local prepared, exitRequests=0,0
+ e.Volia.Vehicle = {Impact={update=function()end,isEjecting=function()return false end,prepareOccupant=function(p)assert(p==ped);prepared=prepared+1 end},tryAction=function() return true end}
 e.Volia.Cooldowns = {tryAction=function() return true end, checkAction=function() pendingChecks=pendingChecks+1; return false end, try=function(key)
 	if key ~= 'vehicle:seatbelt:exit-warning' then return true end
 	if lastWarning and r.now-lastWarning < 3000 then return false end
@@ -20,6 +20,7 @@ e.Volia.UI.isScreenActive = function() return active end
 e.Volia.UI.isGameplayInputAvailable = function() return active end
 e.Volia.UI.send = function(message) r.sent[#r.sent+1] = message end
 e.Volia.UI.requestServer = function(name, data, callback)
+	if name=='vehicle-exit-attempt' then exitRequests=exitRequests+1;return callback({ok=true,exited=false}) end
 	assert(name == 'vehicle-seatbelt-toggle')
 	if deferResponse then deferredCallback=callback; return end
 	callback({ok=true,fastened=not data.fastened})
@@ -36,6 +37,7 @@ e.DisableControlAction = function(group, control, disabled)
 	assert(group == 0 and control == 75 and disabled)
 	exitBlocks = exitBlocks + 1
 end
+e.IsControlJustPressed=function() local pressed=exitPressed;exitPressed=false;return pressed end
 e.IsDisabledControlJustPressed = function(_, control)
 	assert(control == 75)
 	local result=exitPressed; exitPressed=false; return result
@@ -45,7 +47,7 @@ local seatbelt = e.Volia.Vehicle.Seatbelt
 r.emit('volia:ui:screen:applied', 0, { id = 'game' })
 assert(seatbelt.state(ped, vehicle) == false)
 assert(prepared==1,'Entry prepares native physics once')
-assert(flyFlags[1] == true, 'Без паска увімкнено стандартний виліт через скло')
+assert(flyFlags[1] == false, 'Штатний виліт вимкнений: скрипт обробляє всіх пасажирів')
 deferResponse=true
 r.emit('volia:vehicle:seatbelt:toggle', 0)
 r.emit('volia:vehicle:seatbelt:toggle', 0)
@@ -62,14 +64,14 @@ assert(seatbelt.state(2, vehicle) == nil and seatbelt.state(ped, vehicle) == tru
 r.advance(100)
 assert(exitBlocks > 1, 'Вихід блокується в кожному кадрі, коли ремінь пристебнутий')
 exitPressed=true; r.advance(1)
-assert(#r.sent==1 and r.sent[1].payload.type=='warning', 'Спроба вийти показує тост')
+assert(exitRequests==1 and #r.sent==0, 'Спроба виходу передається серверу для RP чату без тоста')
 exitPressed=true; r.advance(1)
-assert(#r.sent==1, 'Повторні спроби не створюють потік тостів')
+assert(exitRequests==1, 'Повторні спроби не створюють потік повідомлень')
 r.advance(3000); exitPressed=true; r.advance(1)
-assert(#r.sent==2, 'Після затримки сповіщення доступне знову')
+assert(exitRequests==2, 'Після затримки спроба доступна знову')
 r.emit('volia:vehicle:seatbelt:toggle', 0)
 r.advance(2)
-assert(flyFlags[1] == true, 'Після відстібання стандартний виліт знову доступний')
+assert(flyFlags[1] == false, 'Після відстібання штатний виліт не конкурує зі скриптом')
 local blocksAfterUnbuckle = exitBlocks
 r.advance(100)
 assert(exitBlocks == blocksAfterUnbuckle, 'Після відстібання вихід знову доступний')
@@ -103,3 +105,22 @@ r.emit('volia:vehicle:seatbelt:toggle',0)
 assert(seatbelt.state(ped,vehicle)==true)
 model=101
 assert(seatbelt.state(ped,vehicle)==false, 'A reused vehicle handle cannot inherit a fastened belt')
+
+r.emit('volia:vehicle:seatbelt:toggle',0)
+assert(seatbelt.state(ped,vehicle)==true)
+deferResponse=true
+r.emit('volia:vehicle:seatbelt:toggle',0)
+r.emit('volia:player:character:loading',0)
+assert(seatbelt.state(ped,vehicle)==false,'Character loading resets the belt even if the ped and vehicle handles stay the same')
+deferredCallback({ok=true,fastened=true})
+assert(seatbelt.state(ped,vehicle)==false,'A response belonging to the previous character cannot fasten the new character belt')
+
+-- A delayed terminal reply still belongs to this occupied vehicle. Do not invent a new operation.
+deferResponse=true
+r.emit('volia:vehicle:seatbelt:toggle',0)
+r.advance(12000)
+r.emit('volia:vehicle:seatbelt:toggle',0)
+local before=pendingChecks
+assert(before>=2,'A slow operation remains pending through the shared transport')
+deferredCallback({ok=true,fastened=true})
+assert(seatbelt.state(ped,vehicle)==true,'A response after ten seconds must reconcile the local belt')

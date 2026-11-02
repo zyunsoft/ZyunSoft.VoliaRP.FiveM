@@ -24,6 +24,7 @@ e.GetControlInstructionalButton=function()return 't_M' end
 e.Volia.Player.Spawn={isSpawning=function()return false end}
 e.json={encode=function()return 'context' end}
 r.load('shared/player/vehicle.lua');r.load('shared/player/vehicle-presentation.lua')
+r.load('client/core/ui/control-labels.lua')
 r.load('client/core/ui/page-scope.lua');r.load('client/core/ui/screens.lua');r.load('client/core/ui/key-bindings.lua')
 r.load('client/core/context-menu/registry.lua');r.load('client/features/context-menu/personal.lua')
 r.load('client/features/vehicle/seats.lua');r.load('client/features/vehicle/presentation.lua');r.load('client/features/vehicle/seat-transfers.lua')

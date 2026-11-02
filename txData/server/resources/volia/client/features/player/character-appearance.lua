@@ -71,14 +71,19 @@ local faceApplyRevisions = {}
 local appearanceStatus = {}
 local pendingReapply = {}
 local Spawn = Volia.Player.Spawn
+local CharacterSession = Volia.Player.CharacterSession
 local observedState = {}
 local nilState = {}
 local appearancePreviewDrafts = {}
 local appearancePreviewFieldRequests = {}
 local appearancePreviewRequestId = 0
 local ownerVisualRevision
+local ownerVisualAuthority = false
 local ownerVisualSnapshot
 local pendingFullVisualRefresh
+local ownerNeedsNewPed = false
+local externalPreviews = {}
+local ownerNativeDirty = false
 local applyCharacter
 local applyOwnerSnapshotChanges
 
@@ -111,8 +116,14 @@ end
 
 local function getAppearanceState(playerServerId, key)
 	if playerServerId == GetPlayerServerId(PlayerId()) then
-		local base = ownerVisualSnapshot ~= nil and ownerVisualSnapshot.values[key] or State.getPlayer(playerServerId, key)
+		local base
+		if ownerVisualSnapshot ~= nil then base = ownerVisualSnapshot.values[key]
+		else base = State.getPlayer(playerServerId, key) end
 		return mergeAppearance(base, appearancePreviewDrafts[key])
+	end
+	local cached = observedState[tostring(playerServerId)]
+	if cached and cached[key] ~= nil then
+		return cached[key] ~= nilState and cached[key] or nil
 	end
 	return State.getPlayer(playerServerId, key)
 end
@@ -134,21 +145,6 @@ local function observedValue(value)
 	local copy = {}
 	for field, item in pairs(value) do copy[field] = item end
 	return copy
-end
-
--- State callbacks replace this cache. Stable colour checks do not deserialize
--- the same replicated state bags again for every nearby player every second.
-local function readRemoteOverlay(playerServerId, group)
-	local playerKey = tostring(playerServerId)
-	local values = observedState[playerKey]
-	if not values then values = {}; observedState[playerKey] = values end
-	local key = 'player:character:appearance:' .. group
-	local value = values[key]
-	if value == nil then
-		value = observedValue(State.getPlayer(playerServerId, key))
-		values[key] = value
-	end
-	if value ~= nilState then return value end
 end
 
 local function loadLocalModel(modelName, generation, visualCore)
@@ -176,12 +172,16 @@ local function loadLocalModel(modelName, generation, visualCore)
 	end
 
 	local modelChanged = GetEntityModel(PlayerPedId()) ~= model
-	if modelChanged then
+	local replacePed = modelChanged or ownerNeedsNewPed
+	if replacePed then
+		-- A different character gets a fresh native ped even when gender/model match.
+		-- This also releases unowned GTA tasks, weapons and per-ped flags.
 		SetPlayerModel(PlayerId(), model)
+		ownerNeedsNewPed = false
 	end
-	Appearance.captureDefaultHair(modelName, PlayerPedId(), modelChanged)
+	Appearance.captureDefaultHair(modelName, PlayerPedId(), replacePed)
 	SetModelAsNoLongerNeeded(model)
-	Volia.Logger.info(('Застосовано модель персонажа %s.'):format(modelName))
+	Volia.Logger.debug(('Застосовано модель персонажа %s.'):format(modelName))
 	return true
 end
 
@@ -297,7 +297,7 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 		if snapshot ~= nil then
 			return snapshot[key]
 		end
-		return State.getPlayer(playerServerId, key)
+		return getAppearanceState(playerServerId, key)
 	end
 	visualCore = type(visualCore) == 'table' and visualCore or State.getPlayer(playerServerId, stateKeys.visualCore)
 	local modelName = type(visualCore) == 'table' and visualCore.model or State.getPlayer(playerServerId, stateKeys.model)
@@ -305,11 +305,14 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 	if gender == nil then
 		return
 	end
+	local isLocalPlayer = playerServerId == GetPlayerServerId(PlayerId())
+	if isLocalPlayer then
+		if CharacterSession.begin(visualCore.characterId) then preserveSpawnState = false end
+	end
 
 	local generation = (generations[playerKey] or 0) + 1
 	generations[playerKey] = generation
 	appearanceStatus[playerKey] = 'loading'
-	local isLocalPlayer = playerServerId == GetPlayerServerId(PlayerId())
 	local preservedRuntimeState
 	if isLocalPlayer and preserveSpawnState == true then
 		local ped = PlayerPedId()
@@ -325,7 +328,7 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 		Spawn.appearanceLoading()
 	end
 	if isLocalPlayer and preserveSpawnState ~= true then
-		TriggerEvent('volia:player:character:loading')
+		CharacterSession.loading()
 	end
 
 	CreateThread(function()
@@ -402,6 +405,7 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 			end
 			appearanceStatus[playerKey] = 'ready'
 			if isLocalPlayer then
+				if next(externalPreviews) == nil then ownerNativeDirty = false end
 				Spawn.appearanceReady(preserveSpawnState ~= true)
 			end
 		end, debug.traceback)
@@ -419,31 +423,44 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 	end)
 end
 
+AddEventHandler('volia:player:character:reset', function(_, nextId)
+	ownerNeedsNewPed = nextId ~= nil
+	externalPreviews = {}
+	ownerNativeDirty = false
+	pendingFullVisualRefresh = nil
+	ownerVisualRevision = nil
+	ownerVisualSnapshot = nil
+	appearancePreviewDrafts = {}
+	appearancePreviewFieldRequests = {}
+	Clothing.setPreview(nil)
+	local key = tostring(GetPlayerServerId(PlayerId()))
+	generations[key] = (generations[key] or 0) + 1
+	appearanceStatus[key] = nil
+	pendingReapply[key] = nil
+	faceApplyRevisions[key] = nil
+	observedState[key] = nil
+end)
+
 RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
 	if core == nil and snapshot == nil then
-		pendingFullVisualRefresh = nil
-		ownerVisualRevision = nil
-		ownerVisualSnapshot = nil
-		appearancePreviewDrafts = {}
-		appearancePreviewFieldRequests = {}
-		local key = tostring(GetPlayerServerId(PlayerId()))
-		generations[key] = (generations[key] or 0) + 1
-		appearanceStatus[key] = nil
-		pendingReapply[key] = nil
-		Spawn.reset()
+		ownerVisualAuthority = true
+		CharacterSession.clear()
 		return
 	end
-	if type(core) ~= 'table' or type(snapshot) ~= 'table' or type(core.revision) ~= 'number' or getExpectedModel(core.model) == nil then
+	if type(core) ~= 'table' or type(snapshot) ~= 'table' or type(core.revision) ~= 'number'
+		or type(core.characterId) ~= 'string' or core.characterId == '' or getExpectedModel(core.model) == nil then
 		Volia.Logger.error('Отримано некоректну ревізію зовнішності персонажа.')
 		return
 	end
+	ownerVisualAuthority = true
 	if ownerVisualRevision ~= nil and core.revision <= ownerVisualRevision then
 		return
 	end
+	CharacterSession.begin(core.characterId)
 	local previousSnapshot = ownerVisualSnapshot
 	ownerVisualRevision = core.revision
 	ownerVisualSnapshot = { core = core, values = snapshot }
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Отримано повну зовнішність: ревізія=%s, модель=%s.'):format(tostring(core.revision), core.model)
 	)
 	local playerServerId = GetPlayerServerId(PlayerId())
@@ -451,7 +468,8 @@ RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
 		and previousSnapshot ~= nil
 		and (core.change == 'full' or appearanceStatus[tostring(playerServerId)] == 'loading')
 	local isGameScreenActive = Volia.UI.isScreenActive('game')
-	if Spawn.hasSpawned() and not isGameScreenActive and (pendingFullVisualRefresh ~= nil or preserveSpawnState) then
+	local isPreviewScreen = Volia.UI.isScreenActive('character-selection') or Volia.UI.isScreenActive('character-creation')
+	if Spawn.hasSpawned() and not isGameScreenActive and not isPreviewScreen and (pendingFullVisualRefresh ~= nil or preserveSpawnState) then
 		pendingFullVisualRefresh = {core=core, values=snapshot,
 			previous=pendingFullVisualRefresh and pendingFullVisualRefresh.previous or previousSnapshot}
 		return
@@ -460,6 +478,7 @@ RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
 		previousSnapshot ~= nil
 		and previousSnapshot.core.model == core.model
 		and appearanceStatus[tostring(GetPlayerServerId(PlayerId()))] == 'ready'
+		and not ownerNativeDirty
 		and applyOwnerSnapshotChanges ~= nil
 	then
 		applyOwnerSnapshotChanges(previousSnapshot, ownerVisualSnapshot)
@@ -472,12 +491,13 @@ end)
 
 AddEventHandler('volia:ui:screen:applied', function(screen)
 	local snapshot = pendingFullVisualRefresh
+	if snapshot == nil and ownerNativeDirty and next(externalPreviews) == nil then snapshot = ownerVisualSnapshot end
 	if snapshot == nil or type(screen) ~= 'table' or screen.id ~= 'game' or not Spawn.hasSpawned() then
 		return
 	end
 	pendingFullVisualRefresh = nil
 	local playerServerId=GetPlayerServerId(PlayerId())
-	if snapshot.previous and snapshot.previous.core.model==snapshot.core.model
+	if not ownerNativeDirty and snapshot.previous and snapshot.previous.core.model==snapshot.core.model
 		and appearanceStatus[tostring(playerServerId)]=='ready' then
 		applyOwnerSnapshotChanges(snapshot.previous,snapshot)
 	else
@@ -495,7 +515,7 @@ local function applyChangedState(playerServerId, kind, group, changedField, appe
 		pendingReapply[playerKey] = true
 		return
 	end
-	local visualCore = ownerSnapshot ~= nil and ownerSnapshot.core or State.getPlayer(playerServerId, stateKeys.visualCore)
+	local visualCore = ownerSnapshot ~= nil and ownerSnapshot.core or getAppearanceState(playerServerId, stateKeys.visualCore)
 	local modelName = type(visualCore) == 'table' and visualCore.model or State.getPlayer(playerServerId, stateKeys.model)
 	local gender = getGender(modelName)
 	local ped = getPed(playerServerId)
@@ -513,22 +533,30 @@ local function applyChangedState(playerServerId, kind, group, changedField, appe
 		end
 		faceApplyRevisions[playerKey] = (faceApplyRevisions[playerKey] or 0) + 1
 		local faceApplyRevision = faceApplyRevisions[playerKey]
-		Appearance.applyFace(appearanceOverride or State.getPlayer(playerServerId, stateKeys.face), ped, changedField, function()
+		local function isCurrent()
 			return isPedCurrent(playerServerId, ped, modelName, generation) and faceApplyRevisions[playerKey] == faceApplyRevision
-		end)
+		end
+		local applied = Appearance.applyFace(appearanceOverride or getAppearanceState(playerServerId, stateKeys.face), ped, changedField, isCurrent)
+		if applied and isCurrent() then
+			-- Head blending can replace overlay colours after other state callbacks.
+			-- Finish this face revision with the latest layers, without periodic repairs.
+			for _, overlay in ipairs(overlayGroups) do
+				Appearance.applyOverlay(overlay, getAppearanceState(playerServerId, ('player:character:appearance:%s'):format(overlay)), gender, ped)
+			end
+		end
 	elseif kind == 'hair' then
-		Appearance.applyHair(appearanceOverride or State.getPlayer(playerServerId, stateKeys.hair), modelName, ped, changedField)
+		Appearance.applyHair(appearanceOverride or getAppearanceState(playerServerId, stateKeys.hair), modelName, ped, changedField)
 	elseif kind == 'overlay' then
 		Appearance.applyOverlay(
 			group,
-			appearanceOverride or State.getPlayer(playerServerId, ('player:character:appearance:%s'):format(group)),
+			appearanceOverride or getAppearanceState(playerServerId, ('player:character:appearance:%s'):format(group)),
 			gender,
 			ped
 		)
 	elseif kind == 'tattoos' then
-		Appearance.applyTattoos(State.getPlayer(playerServerId, stateKeys.tattoos), ped)
+		Appearance.applyTattoos(getAppearanceState(playerServerId, stateKeys.tattoos), ped)
 	elseif kind == 'clothing' then
-		local clothingCode = appearanceOverride or State.getPlayer(playerServerId, ('player:character:clothing:%s'):format(group))
+		local clothingCode = appearanceOverride or getAppearanceState(playerServerId, ('player:character:clothing:%s'):format(group))
 		Clothing.applySlot(group, clothingCode, modelName, ped)
 	end
 end
@@ -710,6 +738,15 @@ local function applyLocalAppearancePreview(field, value)
 end
 
 Volia.Player.CharacterAppearance = Volia.Player.CharacterAppearance or {}
+-- Native-only tools must declare their preview: comparing saved snapshots cannot
+-- detect changes which a tool applied directly to an otherwise unchanged model.
+Volia.Player.CharacterAppearance.beginExternalPreview = function(owner)
+	assert(type(owner) == 'string' and owner ~= '', 'Visual preview needs an owner')
+	externalPreviews[owner], ownerNativeDirty = true, true
+end
+Volia.Player.CharacterAppearance.endExternalPreview = function(owner)
+	externalPreviews[owner] = nil
+end
 Volia.Player.CharacterAppearance.setOutfitPreview = function(outfit, expectedModel)
 	Clothing.setPreview(outfit, expectedModel)
 	local playerServerId = GetPlayerServerId(PlayerId())
@@ -778,7 +815,7 @@ local function subscribe(key, handler)
 end
 
 subscribe(stateKeys.visualCore, function(playerServerId, value)
-	if playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualRevision ~= nil then
+	if playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualAuthority then
 		return
 	end
 	if playerServerId == GetPlayerServerId(PlayerId()) then
@@ -842,10 +879,6 @@ CreateThread(function()
 						visible[id] = {ped=ped, model=expected}
 						if not previous or previous.ped~=ped or previous.model~=expected then
 							applyCharacter(id)
-						elseif appearanceStatus[tostring(id)]=='ready' then
-							Appearance.reconcileOverlayColors(ped, getGender(modelName), function(group)
-								return readRemoteOverlay(id, group)
-							end)
 						end
 					end
 				end
@@ -864,6 +897,7 @@ CreateThread(function()
 end)
 
 AddEventHandler('volia:player:character:appearance-required', function()
+	if ownerVisualAuthority and ownerVisualSnapshot == nil then return end
 	local id = GetPlayerServerId(PlayerId())
 	if appearanceStatus[tostring(id)] ~= 'loading' and getExpectedModel(State.getPlayer(id, stateKeys.model)) ~= nil then
 		applyCharacter(id)

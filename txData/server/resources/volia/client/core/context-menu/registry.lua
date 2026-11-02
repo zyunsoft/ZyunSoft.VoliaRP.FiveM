@@ -1,6 +1,12 @@
 Volia.ContextMenus = {}
 local Menus = Volia.ContextMenus
 local definitions = {}
+local contextProviders = {}
+function Menus.registerContextProvider(id, provider)
+	assert(type(id)=='string' and type(provider)=='function' and not contextProviders[id], 'Duplicate context provider')
+	contextProviders[id]=provider
+	return function() if contextProviders[id]==provider then contextProviders[id]=nil end end
+end
 local activeMenuId
 local stripMenuId, releaseControls, stripSessionKey
 local function yes(value) return value == true or value == 1 end
@@ -17,15 +23,6 @@ end
 local activationBinding
 for _, binding in ipairs(Volia.UI.Contracts.keyBindings) do
 	if binding.event == 'volia:context-menu:target:toggle' then activationBinding = binding; break end
-end
-
-local function controlKey(control, fallback)
-	if control and Volia.UI.controlKey then return Volia.UI.controlKey(control,fallback) end
-	if control and type(GetControlInstructionalButton) == 'function' then
-		local label = GetControlInstructionalButton(0, control, true)
-		return type(label) == 'string' and label:match('^t_(.+)$') or fallback
-	end
-	return fallback
 end
 
 local function finite(value)
@@ -102,8 +99,8 @@ end
 local function state(id)
 	local definition = definitions[id]
 	local available = allowed(id)
-	local key = controlKey(definition and definition.control, 'M')
-	local activateKey = controlKey(activationBinding and activationBinding.control, 'E')
+	local key = Volia.UI.controlKey(definition and definition.control, 'M')
+	local activateKey = Volia.UI.controlKey(activationBinding and activationBinding.control, 'E')
 	local context = {}
 	if available and type(definition.context) == 'function' then
 		local ok, value = pcall(definition.context)
@@ -111,6 +108,10 @@ local function state(id)
 			available = false
 			Volia.Logger.error(('Не вдалося отримати контекст меню %s: %s'):format(id,tostring(value)))
 		end
+	end
+	for key, provider in pairs(contextProviders) do
+		local ok,value=pcall(provider,id)
+		if ok then context[key]=value else Volia.Logger.error(('Context provider %s failed: %s'):format(key,tostring(value))) end
 	end
 	return { menuId = id, presentation = definition and definition.presentation, allowed = available, toggleKey = key, activateKey = definition and definition.presentation=='strip' and 'ЛКМ' or activateKey, context = context,
 		backKey = definition and definition.presentation=='strip' and 'ПКМ' or 'S',
@@ -170,6 +171,14 @@ closeStrip = function()
 	Volia.UI.consumeGameplayControls(mouseBack,0,true)
 	Volia.UI.send({type='ui:context-menu',payload={menuId=id,presentation='strip',allowed=false}})
 end
+-- Release either presentation before handing input to a different interaction.
+function Menus.close()
+	if stripMenuId then return closeStrip() end
+	local id = activeMenuId
+	activeMenuId = nil
+	if id then Volia.UI.send({type='ui:context-menu',payload={menuId=id,allowed=false}}) end
+end
+AddEventHandler('volia:player:character:loading', Menus.close)
 function Menus.refresh(id)
 	if stripMenuId~=id then return end
 	local snapshot=state(id);snapshot.open=true
@@ -186,7 +195,7 @@ startStripInput = function()
 	local lastCheck=0
 	while stripMenuId and releaseControls==lease do
 		if stripMenuId then
-			if not Volia.UI.isGameplayInputAvailable() or (GetGameTimer()-lastCheck)%4294967296>=200 then
+			if not Volia.UI.isGameplayInputAvailable() or Volia.Clock.elapsed(lastCheck)>=200 then
 				lastCheck=GetGameTimer()
 				if not Volia.UI.isGameplayInputAvailable() or not allowed(stripMenuId) then closeStrip() end
 			end

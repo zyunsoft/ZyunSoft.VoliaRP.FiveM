@@ -17,7 +17,7 @@ e.Volia.Player.Protection={acquire=function()
  s.protections=s.protections+1;local released=false
  return function()if not released then released=true;s.protections=s.protections-1 end end
 end,isActive=function()return s.foreignProtected==true end}
-e.Volia.Player.Stance={force=function()s.forced=s.forced+1;local released=false;return function()if not released then released=true;s.forced=s.forced-1 end end end}
+e.Volia.Player.Stance={force=function()s.forced=s.forced+1;local released=false;return function(nextMode)if not released then released=true;s.forced=s.forced-1;if nextMode=='standing'then s.rises=(s.rises or 0)+1 end end end end}
 e.Volia.Logger={warn=function(message)s.warning=message end}
 e.Volia.Minigames={cancel=function()end};e.Volia.Animations={stopAll=function()end}
 e.Volia.UI={serverCallback=function()end,blockGameplayControlsWithCamera=function()s.fullBlock=(s.fullBlock or 0)+1 end,consumeGameplayControl=function(key)assert(key==51);s.consumed=true;s.contextHeld=false end,callback=function()end,controlKey=function()return'E'end,isScreenActive=yes,
@@ -167,3 +167,61 @@ local unrelated=s.requests[#s.requests]
 assert(unrelated.data.category=='unknown'and not unrelated.data.weaponHash,'Driving alone or an expired impact cannot classify an unrelated HP change')
 assert(collisionReads>0)
 print('PASS: occupant collision fallback, precise weapon priority and no fabricated source/expired crash attribution')
+
+e.IsPedInAnyVehicle=no
+local rises=s.rises or 0
+I.receive({active=true,characterId='care-test',version=1,episodeId='care',phase='knocked'})
+I.receive({active=true,characterId='care-test',version=2,episodeId='care',phase='recovering',recovery={id='care:recover',version=2,mode='firstAid',healthPercent=10}})
+assert(s.forced==1 and (s.rises or 0)==rises,'First aid retains the lying pose until authoritative recovery confirmation')
+s.ack({ok=false,retryable=true,code='recovery_replication_pending'})
+assert(s.forced==1 and (s.rises or 0)==rises,'A pending acknowledgement cannot stand the victim prematurely')
+I.receive({active=false,characterId='care-test',version=3,healthPercent=10})
+assert(s.forced==0 and s.rises==rises+1,'Confirmed first aid requests the normal standing transition')
+I.receive({active=false,characterId='care-test',version=3,healthPercent=10})
+assert(s.rises==rises+1,'Duplicate recovery snapshots cannot replay rising')
+I.receive({active=true,characterId='care-test',version=4,episodeId='failed-care',phase='knocked'})
+assert(s.forced==1 and s.rises==rises+1,'An unsuccessful first aid attempt leaves the victim prone')
+I.receive({active=true,characterId='care-test',version=5,episodeId='failed-care',phase='recovering',recovery={id='late-care',version=5,mode='firstAid',healthPercent=10}})
+local lateCare=s.ack
+r.emit('volia:player:character:loading',0)
+lateCare({ok=true,state={active=false,characterId='care-test',version=6,healthPercent=10}})
+assert(s.forced==0 and s.rises==rises+1,'Character loading clears the pose without starting a delayed recovery animation')
+print('PASS: first aid rises only on confirmed success, preserves pending/failure poses, deduplicates and rejects stale character results')
+
+local kickReports={}
+e.Volia.UI.requestServer=function(name,data)
+ if name=='injury-report'then kickReports[#kickReports+1]=data end
+end
+e.Volia.World={Zones={isLocalGhost=function()return s.ghost==true end}}
+e.NetworkGetEntityIsNetworked=function()return true end
+e.NetworkGetNetworkIdFromEntity=function(ped)return ped+100 end
+local previousHash=e.GetHashKey
+e.GetHashKey=function(name)return name=='WEAPON_UNARMED'and 1001 or previousHash(name)end
+local applied=0
+e.ApplyDamageToPed=function(ped,amount,armourFirst)
+ assert(ped==s.ped and amount==10 and armourFirst)
+ s.health=s.health-amount;applied=applied+1
+end
+r.advance(2100)
+I.receive({active=true,characterId='kick-test',version=1,episodeId='kick',phase='knocked'})
+assert(I.applyGroundKick(10,99))
+local kick=kickReports[#kickReports]
+assert(applied==1 and kick.beforeHealth==200 and kick.health==190 and kick.category=='melee'
+ and kick.weaponHash==1001 and kick.sourceNetId==199 and s.health==200,
+ 'Ground kicks observe real native loss with source attribution, while knock restores only technical HP')
+s.ghost=true;assert(not I.applyGroundKick(10,99));s.ghost=false
+s.foreignProtected=true;assert(not I.applyGroundKick(10,99));s.foreignProtected=false
+assert(applied==1,'Green zones and foreign protection reject ground-kick damage')
+I.receive({active=true,characterId='kick-test',version=2,episodeId='kick',phase='recovering',recovery={id='kick:recovery',version=2,mode='firstAid',healthPercent=10}})
+assert(not I.applyGroundKick(10,99)and applied==1,'Medical recovery cannot be damaged by a delayed ground kick')
+I.receive({active=false,characterId='kick-test',version=3,healthPercent=100})
+r.advance(2100)
+assert(I.applyGroundKick(10,99)and applied==2 and s.health==190,'A healthy prone victim uses ordinary native damage')
+print('PASS: ground kicks use actual native damage, ordinary injury reporting, attacker attribution, secondary knock HP and protection policies')
+
+e.IsEntityOnFire=function()return true end
+local captured
+e.Volia.UI.requestServer=function(name,data)if name=='injury-report'and data.healthDelta~=0 then captured=data end end
+r.advance(300);s.health=s.health-5;r.advance(2)
+assert(captured and captured.category=='fire','Burning without typed weapon evidence uses the real entity fire native')
+print('PASS: environmental fire fallback attribution')

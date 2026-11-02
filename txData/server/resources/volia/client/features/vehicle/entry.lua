@@ -12,7 +12,7 @@ local failedEntry
 local entryTask
 local configuredPed = 0
 local function yes(value) return value == true or value == 1 end
-local function elapsed(now, started) return (now - started) % 4294967296 end
+local function elapsed(now, started) return Volia.Clock.elapsed(started,now) end
 local function notify(message)
 	Volia.UI.send({type='ui:notification', payload={type='error', title='Транспорт', message=message}})
 end
@@ -23,18 +23,6 @@ local function nearVehicle(ped, vehicle)
 	return Volia.ContextMenus.isTargetInRange(vehicle, range, 'bounds', ped)
 end
 
-local function preferredSeat(ped, vehicle)
-	local seats = Vehicle.Seats.available(vehicle)
-	if #seats == 0 then return nil end
-	local position = GetEntityCoords(ped)
-	local offset = GetOffsetFromEntityGivenWorldCoords(vehicle, position.x, position.y, position.z)
-	local preferred = offset and offset.x > 0 and 0 or -1
-	for _, seat in ipairs(seats) do if seat == preferred then return seat end end
-	local alternate = preferred == -1 and 0 or -1
-	for _, seat in ipairs(seats) do if seat == alternate then return seat end end
-	return seats[1]
-end
-
 -- Keep task ownership until GTA confirms seating or we explicitly cancel it.
 -- GTA can retain an enter-vehicle task even after its own timeout expires.
 local function stopEntryTask()
@@ -43,7 +31,13 @@ local function stopEntryTask()
 	if task and yes(DoesEntityExist(task.ped)) then
 		local occupied = GetVehiclePedIsIn(task.ped, false)
 		if (occupied == 0 or occupied == task.vehicle) and not Vehicle.Seats.isSeated(task.ped, task.vehicle, task.seat) then
-			ClearPedTasksImmediately(task.ped)
+			if task.allowed then
+				ClearPedTasksImmediately(task.ped)
+			elseif GetVehiclePedIsTryingToEnter(task.ped) == task.vehicle or yes(IsPedGettingIntoAVehicle(task.ped)) then
+				-- Let the locked-door gesture blend out. Hard-resetting an already
+				-- finished refusal can expose the ped's reference pose for a frame.
+				ClearPedTasks(task.ped)
+			end
 		end
 	end
 end
@@ -326,7 +320,7 @@ CreateThread(function()
 					elseif IsDisabledControlJustReleased(0, entryControl) then
 						local openingVehicle = aimedVehicle
 						clearPress()
-						local seat = preferredSeat(ped, openingVehicle)
+						local seat = Vehicle.Seats.nearest(ped, openingVehicle)
 						if seat == nil then notify('У транспорті немає вільних місць.')
 						else requestSeat(openingVehicle, seat) end
 					end
@@ -341,6 +335,7 @@ AddEventHandler('volia:ui:screen:applied', function(screen)
 	if screen and screen.id == 'game' then return end
 	resetEntry()
 end)
+AddEventHandler('volia:player:character:loading', function() resetEntry() end)
 
 AddEventHandler('onClientResourceStop', function(resource)
 	if resource == GetCurrentResourceName() then resetEntry() end

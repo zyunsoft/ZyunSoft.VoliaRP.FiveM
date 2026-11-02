@@ -17,7 +17,7 @@
 		"test:contracts": "node tools/tests/ui-contracts.cjs",
 		"test:lua": "node tools/tests/run-lua.mjs",
 		"test:browser": "playwright test",
-		"test:controllers": "node tools/tests/character-creation.cjs && node tools/tests/photo-studio.cjs"
+		"test:controllers": "node tools/tests/character-creation.cjs && node tools/tests/character-selection.cjs && node tools/tests/photo-studio.cjs && node tools/tests/injuries.cjs"
 	},
 	"dependencies": {
 		"@alpinejs/mask": "^3.17.4",

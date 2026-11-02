@@ -4,7 +4,7 @@ const menuId = 'target-vehicle-seats';
 const accessPolicy = `${menuId}.access`;
 
 const seats = [
-	{ seat: -1, id: 'driver', label: 'Водійське місце', icon: 'lucide:car-front', order: 10 },
+	{ seat: -1, id: 'driver', label: 'Водійське місце', icon: 'mdi:steering', order: 10 },
 	{ seat: 0, id: 'front-passenger', label: 'Пасажирське місце 1', icon: 'lucide:armchair', order: 20 },
 	...Array.from({ length: 15 }, (_, index) => ({
 		seat: index + 1,
@@ -32,6 +32,8 @@ export const targetVehicleSeatsMenuModule: UiModule = {
 				id: `target.vehicle.seat.${item.id}`,
 				menuId,
 				label: item.label,
+				shortLabel: item.seat === -1 ? '' : String(item.seat + 1),
+				description: item.seat === -1 ? 'Сісти за кермо транспорту.' : 'Сісти на це місце в транспорті.',
 				icon: item.icon,
 				order: item.order,
 				policy: accessPolicy,

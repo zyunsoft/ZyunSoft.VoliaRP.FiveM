@@ -11,7 +11,9 @@ for (const [width, height] of [
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.addInitScript(() => Object.assign(window, { GetParentResourceName: () => 'volia-injuries' }));
-		await page.route('https://volia-injuries/**', (route) => route.fulfill({ json: { ok: true, state: { active: false } } }));
+		await page.route('https://volia-injuries/**', (route) =>
+			route.fulfill({ json: { ok: true, epochMs: Date.now(), state: { active: false } } }),
+		);
 		await page.goto('/');
 		await page.waitForSelector('#hud-layer', { state: 'attached' });
 		await page.evaluate(() => {
@@ -148,7 +150,7 @@ test('injury history scrolls without moving the panel and survives new snapshots
 			await route.fulfill({
 				json: { ok: true, id: data.id, items: history.slice(offset, end), offset, nextOffset: end, total: history.length },
 			});
-		} else await route.fulfill({ json: { ok: true, state: { active: false } } });
+		} else await route.fulfill({ json: { ok: true, epochMs: Date.now(), state: { active: false } } });
 	});
 	await page.goto('/');
 	await page.waitForSelector('#hud-layer', { state: 'attached' });
@@ -263,7 +265,7 @@ test('recovery summary keeps full history and requires confirmed dismissal', asy
 		} else if (url.endsWith('/injury-recovery-dismiss')) {
 			dismissals++;
 			await route.fulfill({ json: dismissals === 1 ? { ok: false, error: 'Тимчасова помилка' } : { ok: true, state: { active: false } } });
-		} else await route.fulfill({ json: { ok: true, state: { active: false } } });
+		} else await route.fulfill({ json: { ok: true, epochMs: Date.now(), state: { active: false } } });
 	});
 	await page.goto('/');
 	await page.waitForSelector('#hud-layer', { state: 'attached' });

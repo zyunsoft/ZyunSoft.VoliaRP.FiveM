@@ -1,3 +1,4 @@
+local Feedback = Volia.Player.ActionFeedback
 local Chat = Volia.Player.Chat
 assert(type(Chat) == 'table' and type(Chat.Contract) == 'table', 'Не завантажено спільний контракт чату')
 
@@ -544,26 +545,35 @@ local function validIdentifier(value, maximumLength, allowColon)
 	local pattern = allowColon and '^[%w:_%-]+$' or '^[%w_%-]+$'
 	return value:match(pattern) ~= nil
 end
-local function playing(player)
+local function selectedCharacter(player)
 	local connection = Connection.get(player)
-	local screen = Volia.UI.Screens.get(player)
-	if not connection or not screen or screen.id ~= 'game' then return nil end
+	if not connection then return nil end
 	local selected = State.getSelectedCharacterId(player)
 	for _, character in ipairs(connection.characters) do
 		if character.id == selected and tonumber(character.status)==2 then return character end
 	end
 end
+local function playing(player)
+	local screen = Volia.UI.Screens.get(player)
+	if not screen or screen.id ~= 'game' then return nil end
+	return selectedCharacter(player)
+end
+
+local function ownAuthor(player, character)
+	if not character then return nil end
+	return {playerId=tonumber(player),displayName=Chat.displayName(character.id,character.firstName,character.lastName,character.gender,character.id)}
+end
 
 local function sendContext(player)
 	local character = playing(player)
-	TriggerClientEvent(contract.serverSession.event, player, character and tostring(character.id) or '', serverSessionId)
+	TriggerClientEvent(contract.serverSession.event, player, character and tostring(character.id) or '', serverSessionId, ownAuthor(player, character))
 end
 
 AddEventHandler('volia:player:character:playing', function(player, characterId)
-	if tonumber(player) then TriggerClientEvent(contract.serverSession.event, tonumber(player), tostring(characterId), serverSessionId) end
+	if tonumber(player) then TriggerClientEvent(contract.serverSession.event, tonumber(player), tostring(characterId), serverSessionId, ownAuthor(player, selectedCharacter(player))) end
 end)
 AddEventHandler('volia:player:character:chat-context', function(player, characterId)
-	if tonumber(player) then TriggerClientEvent(contract.serverSession.event, tonumber(player), characterId and tostring(characterId) or '', serverSessionId) end
+	if tonumber(player) then TriggerClientEvent(contract.serverSession.event, tonumber(player), characterId and tostring(characterId) or '', serverSessionId, characterId and ownAuthor(player, selectedCharacter(player)) or nil) end
 end)
 AddEventHandler('onResourceStart', function(resource)
 	if resource ~= GetCurrentResourceName() then return end
@@ -576,7 +586,7 @@ end)
 
 Volia.UI.Requests.register('chat-context', function(player, _, done)
 	local character = playing(player)
-	done({ok=true,characterId=character and tostring(character.id) or '',serverSessionId=serverSessionId})
+	done({ok=true,characterId=character and tostring(character.id) or '',serverSessionId=serverSessionId,author=ownAuthor(player,character)})
 end)
 
 Volia.UI.Requests.register('chat-rollback', function(player, data, done, metadata)
@@ -743,6 +753,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 		authorPlayerId=player,
 		metadata=type(json.object) == 'function' and json.object() or {},
 	}
+	if trustedOutcome ~= nil then canonical.serverRoleplay = true end
 	if not Chat.hasOnlyModelFields(canonical, 'serverCanonicalMessage')
 		or not Chat.hasRequiredModelFields(canonical, 'serverCanonicalMessage') then
 		return done({ok=false,error='Некоректна серверна модель повідомлення.'})
@@ -782,6 +793,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 					text=canonical.text,
 					author={playerId=canonical.authorPlayerId,displayName=displayName},
 					metadata=canonical.metadata,
+					serverRoleplay=canonical.serverRoleplay,
 					canRollback=allowRollback and recipientCharacterId == canonical.authorCharacterId,
 					rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
 					rollbackStatus='active',
@@ -810,7 +822,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 	if not authorMessage then
 		local displayName=canonical.authorFirstName..' '..canonical.authorLastName
 		authorMessage={messageId=canonical.messageId,sequence=canonical.sequence,serverTime=canonical.serverTime,type=canonical.type,
-			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata,
+			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata,serverRoleplay=canonical.serverRoleplay,
 			canRollback=allowRollback,
 			rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
 			rollbackStatus='active'}
@@ -850,24 +862,28 @@ end
 -- A feature can provide a stable event ID to make retried server actions idempotent.
 -- Both values are accepted only through this server API, never from chat NUI input.
 function Chat.publishAction(player, kind, text, outcome, options)
-	if kind ~= 'me' and kind ~= 'try' then return false end
+	if kind ~= 'me' and kind ~= 'try' and kind ~= 'do' then return false end
 	if kind == 'try' and outcome ~= 'success' and outcome ~= 'failure' then return false end
-	if kind == 'me' and outcome ~= nil then return false end
+	if kind ~= 'try' and outcome ~= nil then return false end
 	local character = playing(player)
 	if not character then return false end
 	local actionKey
 	if options ~= nil then
-		if type(options) ~= 'table' or not validIdentifier(options.source, 32, true)
-			or not validIdentifier(options.id, 64, true) then return false end
-		actionKey = ('%d:%s:%d:%s:%s'):format(#options.source, options.source, #options.id, options.id, tostring(character.id))
-		pruneInternalActions(GetGameTimer())
-		local previous = internalActions[actionKey]
-		if previous then return previous.kind == kind and previous.text == text and previous.outcome == outcome end
+		if type(options) ~= 'table' then return false end
+		if options.feedback ~= nil and options.feedback ~= false and not Feedback.validate(options.feedback) then return false end
+		if options.source ~= nil or options.id ~= nil then
+			if not validIdentifier(options.source, 32, true) or not validIdentifier(options.id, 64, true) then return false end
+			actionKey = ('%d:%s:%d:%s:%s'):format(#options.source, options.source, #options.id, options.id, tostring(character.id))
+			pruneInternalActions(GetGameTimer())
+			local previous = internalActions[actionKey]
+			if previous then return previous.kind == kind and previous.text == text and previous.outcome == outcome end
+		end
 	end
-	local acknowledged = false
+	local acknowledged, feedbackId = false, nil
 	local requestId = ('internal:%x:%x'):format(GetGameTimer(), sequence + 1)
 	sendMessage(player, { type=kind, text=text, characterId=tostring(character.id), serverSessionId=serverSessionId }, function(response)
 		acknowledged = response.ok == true
+		feedbackId = acknowledged and response.message.messageId or nil
 	end, {id=requestId}, kind == 'try' and outcome or 'internal')
 	if acknowledged and actionKey then
 		local entry = {key=actionKey, createdAt=GetGameTimer(), kind=kind, text=text, outcome=outcome}
@@ -875,5 +891,29 @@ function Chat.publishAction(player, kind, text, outcome, options)
 		internalOrder[#internalOrder+1] = entry
 		pruneInternalActions(GetGameTimer())
 	end
+	if acknowledged then
+		local feedback = options and options.feedback
+		if feedback == nil and kind == 'try' and outcome == 'failure' then
+			feedback = {type='error',title='Невдала дія',message=text}
+		end
+		if feedback then Feedback.publishIfHidden(player,tostring(character.id),feedbackId,feedback) end
+	end
 	return acknowledged
+end
+
+function Chat.notice(player, text, title, personalAction)
+	-- Personal service notices also belong to the selected character while an operator tool is open.
+	local character=selectedCharacter(player)
+	if not character or type(text)~='string' or #text==0 then return false end
+	sequence=sequence+1
+	-- A zone notice may precede the gameplay-ready event during spawn or resource restart.
+	TriggerClientEvent(contract.serverSession.event, player, tostring(character.id), serverSessionId, ownAuthor(player, character))
+	TriggerClientEvent(contract.messageEvent,player,{
+		recipientCharacterId=tostring(character.id),serverSessionId=serverSessionId,
+		message={messageId=('system:%s:%s'):format(serverSessionId,sequence),sequence=sequence,
+			serverTime=os.date('%H:%M:%S'),type='system',text=text,
+			author=personalAction and ownAuthor(player,character) or {playerId=0,displayName=title or 'Система'},metadata=type(json.object)=='function' and json.object() or {},
+			canRollback=false,rollbackRemainingMs=0,rollbackStatus='active'},
+	})
+	return true
 end

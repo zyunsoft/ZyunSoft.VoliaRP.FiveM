@@ -30,6 +30,7 @@ local env = setmetatable({
 }, { __index = _G })
 assert(loadfile('txData/server/resources/volia/shared/world/water-surfaces.lua', 't', env))()
 assert(loadfile('txData/server/resources/volia/server/core/player/spawn-position.lua', 't', env))()
+assert(loadfile('txData/server/resources/volia/server/core/player/ownership.lua', 't', env))()
 assert(loadfile('txData/server/resources/volia/server/features/player/connection.lua', 't', env))()
 dofile('tools/tests/ui-contracts.lua')(env)
 assert(loadfile('txData/server/resources/volia/server/features/player/character-selection.lua', 't', env))()
@@ -96,6 +97,7 @@ local session = { phase = 'selection', previewPending = true, previewRequestId =
 sessions['1'] = session
 env.source = 1
 env.Volia.Logger.info = function() end
+env.Volia.Logger.debug = function() end
 local timers = {}
 env.SetTimeout = function(_, callback)
 	timers[#timers + 1] = callback

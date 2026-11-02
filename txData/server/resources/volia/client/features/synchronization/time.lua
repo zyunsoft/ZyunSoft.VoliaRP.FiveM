@@ -31,7 +31,7 @@ function Volia.World.Time.setPresentationOverride(owner, hour, minute, second)
 
 	presentationOverride = { owner = owner, hour = hour, minute = minute, second = second }
 	applyPresentationClock(hour, minute, second)
-	Volia.Logger.info(('Увімкнено локальний час для екрана %s: %02d:%02d:%02d.'):format(
+	Volia.Logger.debug(('Увімкнено локальний час для екрана %s: %02d:%02d:%02d.'):format(
 		owner, hour, minute, second))
 	return true
 end
@@ -39,7 +39,7 @@ end
 function Volia.World.Time.clearPresentationOverride(owner)
 	if presentationOverride == nil or presentationOverride.owner ~= owner then return false end
 	presentationOverride = nil
-	Volia.Logger.info(('Вимкнено локальний час екрана %s.'):format(owner))
+	Volia.Logger.debug(('Вимкнено локальний час екрана %s.'):format(owner))
 	return true
 end
 
@@ -71,7 +71,7 @@ local function setTime(value)
 	if minuteKey ~= lastLoggedMinute then
 		lastLoggedMinute = minuteKey
 		if currentTime ~= nil then
-			Volia.Logger.info(('Ігровий час синхронізовано: %04d-%02d-%02d %02d:%02d:%02d.%03d (Europe/Kyiv)'):format(
+			Volia.Logger.debug(('Ігровий час синхронізовано: %04d-%02d-%02d %02d:%02d:%02d.%03d (Europe/Kyiv)'):format(
 				currentTime.year,
 				currentTime.month,
 				currentTime.day,
@@ -88,7 +88,7 @@ function Volia.World.Time.getCurrentDateTime()
 		return nil
 	end
 
-	local elapsedMilliseconds = (GetGameTimer() - receivedAt) % 4294967296
+	local elapsedMilliseconds = Volia.Clock.elapsed(receivedAt)
 	local unixTimeMilliseconds = synchronizedTime.unixTimeMilliseconds + elapsedMilliseconds
 	local unixTimeSeconds = math.floor(unixTimeMilliseconds / 1000)
 	local utcOffsetMinutes = synchronizedTime.utcOffsetMinutes

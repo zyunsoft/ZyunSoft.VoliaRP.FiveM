@@ -1,7 +1,7 @@
 local UI = Volia.UI
 local prompt, outgoing, held, started, armed = nil, {}, false, nil, true
 local revision, pending, holdRevision = 0, false, 0
-local function elapsed(time) return (GetGameTimer()-time)%4294967296 end
+local function elapsed(time) return Volia.Clock.elapsed(time) end
 local function state()
 	local value
 	if prompt then
@@ -87,3 +87,9 @@ CreateThread(function()
 end)
 
 AddEventHandler('volia:ui:ready',function() release();armed=not held end)
+AddEventHandler('volia:player:character:loading', function()
+	release()
+	revision = revision + 1
+	prompt, outgoing, held, armed = nil, {}, false, true
+	publish()
+end)

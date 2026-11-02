@@ -23,6 +23,9 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+DomainExceptionChecks.Run();
+await DamageHistoryChecks.RunAsync();
+if(args.Contains("--schema-database-check"))await SchemaChecks.RunAsync();
 RouteBindingChecks.Run();
 await SynchronizationChecks.RunAsync();
 await PositionChecks.RunAsync(args.Contains("--position-database-check"));
@@ -95,6 +98,18 @@ var issuedIds = character.GetOutfit().GetItems().Select(item => item.Id).ToArray
 await completeCreation.ExecuteAsync(user, character.Id, Guid.NewGuid(), CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), character.DateOfBirth.Value);
 Check(character.GetOutfit().GetItems().Select(item => item.Id).SequenceEqual(issuedIds), "Editing or repeating completion must not issue duplicate items");
 Check(clothingRepository.Items.Count == 5, "Repeated completion must not create additional clothing");
+// Reopening a clothed character for creation must preserve inventory and skip the preset entirely.
+var reopenCreation = new ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ReopenCreation.CharacterCreationReopenUseCase(repository, new Transaction(), TimeProvider.System);
+var reopenId = Guid.NewGuid();
+try { await reopenCreation.ExecuteAsync(user, Guid.NewGuid(), Guid.NewGuid()); throw new InvalidOperationException("Foreign recreation accepted"); }
+catch (UserAccessDeniedException) { }
+await reopenCreation.ExecuteAsync(user, character.Id, reopenId);
+await completeCreation.ExecuteAsync(user, character.Id, Guid.NewGuid(), CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), character.DateOfBirth.Value, "invalid-preset-must-be-ignored");
+Check(character.Status == CharacterStatus.Ready && character.GetOutfit().GetItems().Select(item => item.Id).SequenceEqual(issuedIds), "A recreated clothed character preserves all item instances");
+Check(clothingRepository.Items.Count == 5, "Existing clothing prevents starter grants");
+int savesAfterRecreation=repository.Saves;
+await reopenCreation.ExecuteAsync(user,character.Id,reopenId);
+Check(character.Status==CharacterStatus.Ready && repository.Saves==savesAfterRecreation,"A delayed reopen replay cannot undo completed creation");
 var commandId = Guid.NewGuid();
 await completeCreation.ExecuteAsync(user, character.Id, commandId, CharacterGender.Female, appearance, new CharacterName("Марія", "Коваленко"), character.DateOfBirth.Value);
 character.Rename(new CharacterName("Леся", "Українка"), now);
@@ -122,7 +137,7 @@ var model = (CharacterModel)fromDomain.Invoke(null, [character])!;
 var mapped = (CharacterAppearances)typeof(CharacterAppearanceModel).GetMethod("ToAppearances", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(model, null)!;
 Check(mapped.HeadShapeFirstId == appearance.HeadShapeFirstId && mapped.Hair == appearance.Hair && mapped.EyeColor == appearance.EyeColor,
     "The shared appearance model must preserve saved values");
-Check(repository.Saves == 6, "Rejected requests must not be saved");
+Check(repository.Saves == 8, "Rejected requests must not be saved");
 Console.WriteLine("PASS: HTTP route binding, service ownership, appearance mapping, name isolation, same-gender preservation, gender reset, stale-gender rejection, completion");
 
 sealed class Transaction : IUnitOfWork

@@ -27,6 +27,7 @@ export const targetVehicleMenuModule: UiModule = {
 				id: `target.vehicle.${kind}`,
 				menuId,
 				label,
+				description: kind === 'flip' ? 'Спробувати поставити транспорт на колеса.' : 'Почати штовхання транспорту вручну.',
 				icon,
 				order,
 				policy: accessPolicy,

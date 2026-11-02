@@ -40,13 +40,6 @@ local function finishCapture(capture, result)
 	capture.callback(result)
 end
 
-RegisterNetEvent('volia:photo-studio:notice', function(message)
-	Volia.Logger.warn(tostring(message))
-	Volia.UI.send({
-		type = 'ui:notification',
-		payload = { type = 'error', title = 'Зйомка сценаріїв', message = tostring(message) },
-	})
-end)
 
 local function showPlayer(visible)
 	return pageScope ~= nil and pageScope:setVisible(visible)
@@ -94,6 +87,7 @@ local function close()
 	shotMetadata = nil
 	pageScope = nil
 	Volia.Player.CharacterAppearance.clearAppearancePreview()
+	Volia.Player.CharacterAppearance.endExternalPreview(owner)
 	catalogs, model, sessionId = nil, nil, nil
 	presentationFocus, presentationAllowBlink = nil, nil
 end
@@ -106,6 +100,7 @@ Volia.UI.registerScreen(owner, {
 		end
 		pageScope = scope
 		active = true
+		Volia.Player.CharacterAppearance.beginExternalPreview(owner)
 		generation = generation + 1
 		sessionId = screen.data.sessionId
 		gender = 1

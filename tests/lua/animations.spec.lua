@@ -2,6 +2,13 @@ local Runtime = dofile('tests/lua/runtime.lua')
 local r = Runtime.new()
 local e = r.env
 local loaded, requests, removals, stopped = false, {}, {}, 0
+local ragdoll, falling, airborne = false, false, false
+e.IsPedRagdoll=function()return ragdoll end
+e.IsPedFalling=function()return falling end
+e.IsEntityInAir=function()return airborne end
+local onFoot,jumping=true,false
+e.IsPedOnFoot=function()return onFoot end
+e.IsPedJumping=function()return jumping end
 e.DoesEntityExist = function() return true end
 e.RequestAnimDict = function(name) requests[name]=(requests[name] or 0)+1 end
 e.RequestAnimSet = e.RequestAnimDict
@@ -41,10 +48,47 @@ assert(calls==1, 'Ambient policy is applied once per active owner, not every fra
 assert(idleCalls==2, 'Frame-scoped idle suppression is renewed on every update')
 assert(not replacement:load('dict','cancelled',function() return false end) and not requests.cancelled)
 assert(not replacement:play('missing','idle'), 'Playback requires a loaded owned asset')
+assert(replacement:load('dict','clips',function() return true end))
+local clipDuration,playCalls=0,0
+e.GetAnimDuration=function() return clipDuration end
+e.TaskPlayAnim=function() playCalls=playCalls+1 end
+e.SetEntityAnimSpeed=function() end
+e.StopAnimTask=function() end
+for _,duration in ipairs({0,-1,0/0,math.huge}) do
+ clipDuration=duration
+ assert(not replacement:play('clips','invalid') and playCalls==0 and not replacement.animation,
+  'Unavailable clips must not become owned tasks or be treated as 100ms animations')
+end
+clipDuration=1
+assert(replacement:play('clips','valid')==1000 and playCalls==1,'Valid clips use the shared native playback path')
+local animPlaying=false
+e.IsEntityPlayingAnim=function()return animPlaying end
+assert(not replacement:isAnimationPlaying())
+animPlaying=true;assert(replacement:isAnimationPlaying(),'The owner observes the native task, not just its logical animation')
+assert(not previous:isAnimationPlaying(),'A superseded scope cannot report playback')
+local phaseApplied
+e.SetEntityAnimCurrentTime=function(_,_,_,phase)phaseApplied=phase end
+replacement:setPlaybackRate(0.0)
+replacement:setAnimationProgress(0.35)
+assert(phaseApplied==0.35 and replacement.animation.phase==0.35,'An owned standing pose can be held at a chosen phase')
+assert(not pcall(function()replacement:setAnimationProgress(1.1)end),'Animation phases are bounded')
 loaded=false
 r.call(function() replacement:load('dict','timeout',function() return true end) end)
 r.advance(5001)
 assert(not replacement:isActive() and removals.timeout==1, 'Asset timeout cancels the owner and releases requests')
+loaded=true
+for _, reason in ipairs({'ragdoll','fall'}) do
+ local physical=animations.acquire(1,'physical-interruption')
+ assert(physical:load('dict','physical-clip',function()return true end))
+ assert(physical:play('physical-clip','idle'))
+ local count=playCalls
+ r.advance(300)
+ if reason=='ragdoll'then ragdoll=true else falling=true;airborne=true end
+ physical:maintainAnimation()
+ assert(not physical:isActive()and playCalls==count,'Shared pose recovery yields to '..reason..' instead of replaying its task')
+ ragdoll,falling,airborne=false,false,false
+end
+loaded=false
 local pending = animations.acquire(1, 'pending')
 r.call(function() pending:load('dict','pending',function() return true end) end)
 r.emit('volia:player:character:loading',0)
@@ -87,3 +131,39 @@ r.emit('onClientResourceStop',0,'volia'); assert(not final:isActive())
 assert(not animations.acquire(1, 'after-stop'), 'Resource shutdown permanently rejects new animation owners')
 assert(next(r.timers)==nil)
 io.write('PASS: central animation ownership, shared assets, cancellation, timeout, stale owners and lifecycle cleanup\n')
+
+-- Wading permission is opt-in; swimming and deeply submerged actors still interrupt.
+e.PlayerPedId=function()return 1 end
+e.IsPedHuman=function()return true end
+e.IsEntityDead=function()return false end
+e.IsPedClimbing=function()return false end
+e.IsPedInMeleeCombat=function()return false end
+e.IsPedInAnyVehicle=function()return false end
+e.IsPedGettingIntoAVehicle=function()return false end
+e.IsPlayerSwitchInProgress=function()return false end
+e.IsEntityInWater=function()return true end
+local swimming,immersion=false,0.1
+e.IsPedSwimming=function()return swimming end
+e.IsPedSwimmingUnderWater=function()return false end
+e.GetEntitySubmergedLevel=function()return immersion end
+assert(not animations.isAvailable(1),'Other actions retain their existing water restriction')
+assert(animations.isAvailable(1,{allowShallowWater=true}),'A grounded actor wading in shallow water may flip a shoreline car')
+swimming=true;assert(not animations.isAvailable(1,{allowShallowWater=true}))
+swimming=false;immersion=0.6;assert(not animations.isAvailable(1,{allowShallowWater=true}))
+print('PASS: opt-in shallow-water animations preserve swimming and immersion interruptions')
+e.IsEntityInWater=function()return false end
+falling=true
+assert(animations.isAvailable(1),'Transient Falling on the ground must not interrupt scripted transitions')
+assert(not animations.isAvailable(1,{requireGrounded=true}),'Starting a ground pose still rejects transient Falling')
+falling=false;jumping=true
+assert(not animations.isAvailable(1,{requireGrounded=true}),'A ground pose cannot start while jumping')
+jumping=false;onFoot=false
+assert(not animations.isAvailable(1,{requireGrounded=true}),'A ground pose requires an actor on foot')
+onFoot=true;falling=true
+airborne=true
+assert(not animations.isAvailable(1),'Actual airborne falls interrupt ground actions')
+assert(not animations.isAvailable(1,{allowRagdoll=true}),'Preparing a knock pose does not permit airborne falls')
+falling=false;ragdoll=true
+assert(not animations.isAvailable(1))
+assert(animations.isAvailable(1,{allowRagdoll=true}),'Preparing ground assets may wait through ragdoll')
+print('PASS: central fall detection distinguishes animation flags from physical falls')

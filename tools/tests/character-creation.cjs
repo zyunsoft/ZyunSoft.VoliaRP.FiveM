@@ -319,6 +319,16 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 	);
 	assert.equal(controller.appearance.appearanceEyebrowsCode, 'native:255');
 	controller.destroy();
+	const clothed = createController();
+	clothed.applyState({ mode: 'create', hasClothing: true, character: { gender: 1 } });
+	assert.equal(clothed.canChooseOutfit, false);
+	assert(!clothed.categories.some((category) => category.id === 'outfits'), 'A clothed character has no starter-outfit tab');
+	clothed.activeCategoryId = 'identity';
+	clothed.previewOutfit();
+	assert.equal(sent.at(-1)[1].useEquipped, true, 'The existing outfit remains visible');
+	clothed.selectOutfit(clothed.starterOutfits[1].code);
+	assert.equal(clothed.selectedOutfitCode, '', 'Hidden outfit selection cannot change the preset');
+	clothed.destroy();
 	console.log('PASS: modal exclusivity, linked inheritance, numeric validation, explicit opacity, stale snapshot and screen cleanup');
 })().catch((error) => {
 	controller.destroy();

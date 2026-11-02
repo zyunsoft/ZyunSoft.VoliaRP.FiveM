@@ -66,22 +66,23 @@ local function decodeImage(dataUrl)
 end
 
 local function allowed(playerSource)
-	return playerSource > 0 and IsPlayerAceAllowed(playerSource, 'command.photostudio')
+	return playerSource > 0 and Volia.Admin.Operator.allowed(playerSource)
 end
 
 local function replyError(playerSource, message)
-	TriggerClientEvent('volia:photo-studio:notice', playerSource, message)
+	Volia.Admin.Operator.notice(playerSource, message)
 end
 
 local function returnToCharacter(playerSource, session, expectedScreenId)
 	return Volia.Player.CharacterSelection.resume(playerSource, session.characterId, expectedScreenId)
 end
 
-RegisterCommand('photostudio', function(playerSource)
+Volia.Admin.Operator.register('photo-studio', function(playerSource)
 	if not allowed(playerSource) then
 		return
 	end
 	if sessions[playerSource] ~= nil then
+		Volia.Admin.Operator.notice(playerSource, 'Фотостудія вже відкрита.')
 		return
 	end
 	local connection = Connection.get(playerSource)
@@ -116,7 +117,6 @@ RegisterCommand('photostudio', function(playerSource)
 		characterId = characterId,
 		origin = origin,
 		capture = nil,
-		lastCaptureAt = nil,
 		batchManifests = {},
 		batchInitialized = {},
 	}
@@ -125,8 +125,10 @@ RegisterCommand('photostudio', function(playerSource)
 		sessions[playerSource] = nil
 		TriggerEvent('volia:player:character:playing', playerSource, characterId)
 		replyError(playerSource, 'Не вдалося відкрити сторінку зйомки сценаріїв.')
+	else
+		Volia.Admin.Operator.notice(playerSource, 'Фотостудію відкрито.')
 	end
-end, true)
+end)
 
 Volia.UI.Requests.register('photo-studio-request', function(playerSource, request, done)
 	sequence = sequence + 1
@@ -202,9 +204,8 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 		result(playerSource, requestId, { ok = false, error = 'Невідома дія.' })
 		return
 	end
-	local now = GetGameTimer()
 	local minimumCaptureInterval = type(data) == 'table' and data.batchScenarioId ~= nil and 250 or 1500
-	if session.capture ~= nil or (session.lastCaptureAt ~= nil and Volia.Clock.elapsed(session.lastCaptureAt,now) < minimumCaptureInterval) then
+	if session.capture ~= nil or Volia.Cooldowns.remaining('photo-studio:capture', playerSource) > 0 then
 		result(playerSource, requestId, { ok = false, error = 'Зачекайте перед наступним кадром.' })
 		return
 	end
@@ -232,7 +233,10 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 		result(playerSource, requestId, { ok = false, error = 'Сервіс знімків не запущений.' })
 		return
 	end
-	session.lastCaptureAt = now
+	if not Volia.Cooldowns.try('photo-studio:capture', minimumCaptureInterval, playerSource) then
+		result(playerSource, requestId, { ok = false, error = 'Зачекайте перед наступним кадром.' })
+		return
+	end
 	session.capture = requestId
 	sequence = sequence + 1
 	local genderName = data.gender == 1 and 'male' or 'female'

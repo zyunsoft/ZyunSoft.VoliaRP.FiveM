@@ -19,6 +19,14 @@ local function fixture()
  r.load('shared/player/vehicle.lua');r.load('shared/player/vehicle-presentation.lua');r.load('client/features/vehicle/presentation.lua')
  e.Volia.Vehicle.Seats={limit=function()return 2 end,isSeated=function(_,_,seat)return state.vehicle==10 and state.seat==seat end}
  e.Volia.Vehicle.Seatbelt={state=function()return state.belt end}
+ e.Volia.Vehicle.Engine={captureEntry=function(vehicle,seat)
+  if seat==-1 then assert(state.seat~=-1,'The engine snapshot must precede native driver placement')end
+  state.captured={vehicle=vehicle,seat=seat}
+ end}
+ e.IsVehicleSeatFree=function(_,seat)return state.seat~=seat end
+ e.SetPedIntoVehicle=function(_,_,seat)
+  assert(state.captured and state.captured.seat==seat);state.seat=seat
+ end
  e.Volia.Minigames={start=function(kind,config,complete)
   assert(kind=='button-mash' and config.control==51 and config.increment>0 and config.decay>0)
   state.starts=state.starts+1;state.complete=complete;return 'game-'..state.starts
@@ -41,3 +49,6 @@ r,e,s=fixture();s.begin();r.emit('volia:vehicle:seat-transfer:end',65535,{id='op
 assert(s.cancels==1 and #s.requests==0,'Server cleanup cancels owned game without sending a stale result')
 r,e,s=fixture();s.begin();r.emit('onClientResourceStop',0,'volia');assert(s.cancels==1 and #s.requests==0)
 print('PASS: transfer minigame ownership, dedup, trusted source, success, death, speed, server end and restart')
+r,e,s=fixture();s.seat=0
+r.emit('volia:vehicle:seat-transfer:step',65535,{id='step',sequence=1,networkId=44,model=123,from=0,target=-1})
+assert(s.seat==-1 and s.captured.vehicle==10,'A passenger-to-driver step captures engine state before native placement')

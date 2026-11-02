@@ -35,13 +35,62 @@ local function evidence(actor,report)
  end
  if category=='unknown'then category=source.category or report and report.category or'unknown'end
  local matchingIntent=intent and (not hash or sameHash(hash,intent.weapon))
- return {category=category,weaponHash=hash,bone=report and report.bone,sourceLabel=source.sourceLabel,
+ return {category=category,weaponHash=hash,bone=report and report.bone,sourceLabel=source.sourceLabel,vehicleModel=source.vehicleModel,vehicleNetworkId=source.vehicleNetworkId,
   attacker=matchingIntent and intent.attacker or source.attacker,
   attribution=matchingIntent and 'weapon-request'or source.attribution}
 end
 local function episodeId(actor)
  local e=I.record(actor).episode
  return e and e.id
+end
+local function rememberContributor(window,cause)
+ local actor=cause and cause.attacker
+ if not actor then return end
+ local key=actor.characterId..':'..tostring(cause.weaponHash)
+ if window.sources[key]then return end
+ local p=actor.position
+ window.sources[key]={characterId=actor.characterId,playerId=actor.publicId,sessionId=actor.sessionId,
+  weaponHash=cause.weaponHash and cause.weaponHash%4294967296~=0 and cause.weaponHash%4294967296 or nil,
+  at=I.now(),x=p and p.x,y=p and p.y,z=p and p.z}
+end
+local function finishWindow(window,detached)
+ if window.finished then return end
+ window.finished=true
+ local actor=window.actor
+ if windows[actor.player]~=window then return end
+   windows[actor.player]=nil
+ if (not detached and not I.current(actor))or window.episodeId~=episodeId(actor)then return end
+ local damage={};for key,value in pairs(window.cause or{category='unknown'})do damage[key]=value end
+   damage.position=window.position;damage.at=window.at
+   damage.healthDelta=math.max(window.serverHealth,window.ownerHealth)
+   damage.armourDelta=math.max(window.serverArmour,window.ownerArmour)
+   damage.confidence=window.serverHealth>=window.ownerHealth and window.serverArmour>=window.ownerArmour and 'server-observed'or'owner-observed'
+ local contributors={};for _,item in pairs(window.sources)do contributors[#contributors+1]=item end
+ if #contributors>1 then
+  table.sort(contributors,function(a,b)return a.characterId==b.characterId and tostring(a.weaponHash)<tostring(b.weaponHash)or a.characterId<b.characterId end)
+  damage.contributors=contributors
+  for _,item in ipairs(contributors)do
+   if damage.attacker and item.characterId~=damage.attacker.characterId then damage.attacker=nil;damage.attribution='unknown';damage.confidence='unknown' end
+   if damage.weaponHash and item.weaponHash~=damage.weaponHash%4294967296 then damage.weaponHash=nil end
+  end
+ end
+ if detached then
+  local item=I.addDamage(actor,damage,window.episodeId~=nil)
+  local record=I.record(actor)
+  if item and record.episode and record.episode.phase=='knocked'then
+   local episode=record.episode
+   episode.knockHealth=math.max(0,(episode.knockHealth or C.knockHealth)-damage.healthDelta)
+   if episode.knockHealth<=0 then episode.terminationCause=item end
+   record.version=record.version+1
+  elseif window.lethal then record.recoveredHealth=0 end
+  I.persist();return
+ end
+   if window.episodeId then
+    if damage.healthDelta>0 or damage.armourDelta>0 then I.applyKnockDamage(actor,damage)end
+   else
+    local item=I.addDamage(actor,damage)
+    if window.lethal then I.knock(actor,item)end
+   end
 end
 -- Server sampling and the owner's post-hit report observe the same damage.
 -- Coalesce them in one short window; taking the larger measured total avoids
@@ -51,30 +100,24 @@ local function observeDamage(actor,healthDelta,armourDelta,lethal,stream,cause)
  if episode and episode.phase~='knocked'then return end
  local window=windows[actor.player]
  if healthDelta<=0 and armourDelta<=0 and not lethal then
-  if stream=='owner'and window and I.current(window.actor)and window.episodeId==episodeId(actor)and cause and cause.category~='unknown'then window.cause=cause end
+  if stream=='owner'and window and I.current(window.actor)and window.episodeId==episodeId(actor)and cause and cause.category~='unknown'then window.cause=cause;rememberContributor(window,cause)end
   return
  end
  if not window or not I.current(window.actor)or window.episodeId~=episodeId(actor)then
-  window={actor=actor,episodeId=episodeId(actor),serverHealth=0,serverArmour=0,ownerHealth=0,ownerArmour=0}
+  local p=GetEntityCoords(actor.ped)
+  window={actor=actor,position={x=p.x,y=p.y,z=p.z},at=I.now(),sources={},episodeId=episodeId(actor),serverHealth=0,serverArmour=0,ownerHealth=0,ownerArmour=0}
   windows[actor.player]=window
-  SetTimeout(C.damageAttributionWindowMs,function()
-   if windows[actor.player]~=window then return end
-   windows[actor.player]=nil
-   if not I.current(actor)or window.episodeId~=episodeId(actor)then return end
-   local damage=window.cause or{category='unknown'}
-   damage.healthDelta=math.max(window.serverHealth,window.ownerHealth)
-   damage.armourDelta=math.max(window.serverArmour,window.ownerArmour)
-   damage.confidence=window.serverHealth>=window.ownerHealth and window.serverArmour>=window.ownerArmour and 'server-observed'or'owner-observed'
-   if window.episodeId then
-    if damage.healthDelta>0 or damage.armourDelta>0 then I.applyKnockDamage(actor,damage)end
-   else
-    local item=I.addDamage(actor,damage)
-    if window.lethal then I.knock(actor,item)end
-   end
-  end)
+  SetTimeout(C.damageAttributionWindowMs,function()finishWindow(window)end)
  end
  window[stream..'Health']=window[stream..'Health']+healthDelta
  window[stream..'Armour']=window[stream..'Armour']+armourDelta
+ rememberContributor(window,cause)
+ local intent=intents[actor.player]
+ if fresh(actor,intent)then
+  for _,source in pairs(intent.sources or{})do
+   if Volia.Clock.elapsed(source.at)<=C.damageAttributionWindowMs then rememberContributor(window,source)end
+  end
+ end
  window.lethal=window.lethal or lethal
  if cause and (cause.category~='unknown'or not window.cause)then window.cause=cause end
 end
@@ -143,14 +186,21 @@ AddEventHandler('weaponDamageEvent',function(sender,data)
      if e and e.phase~='knocked'then CancelEvent();return end
      local zones=Volia.World.Zones
      if zones.policy(zones.get(actor.player)).ghost or(attacker and not zones.policy(zones.get(attacker.player)).canAttack)then return end
-     intents[actor.player]={characterId=actor.characterId,ped=actor.ped,at=GetGameTimer(),weapon=data.weaponType,attacker=attacker and Volia.Player.Identity.capture(attacker.player,attacker.character)}
+     local previous=intents[actor.player]
+     local sources=fresh(actor,previous)and previous.sources or{}
+     for key,entry in pairs(sources)do if Volia.Clock.elapsed(entry.at)>C.damageAttributionWindowMs then sources[key]=nil end end
+     local identity=attacker and I.History.captureAttacker(attacker.player,attacker.character)
+     if identity then sources[identity.characterId..':'..tostring(data.weaponType)]={at=GetGameTimer(),attacker=identity,weaponHash=data.weaponType}end
+     intents[actor.player]={characterId=actor.characterId,ped=actor.ped,at=GetGameTimer(),weapon=data.weaponType,attacker=identity,sources=sources}
+     if windows[actor.player]and identity then rememberContributor(windows[actor.player],{attacker=identity,weaponHash=data.weaponType})end
      -- A knocked player receives real damage against the secondary health pool.
      -- Only the first lethal override is intercepted to enter the knock state.
      if not e and data.overrideDefaultDamage==true and value(data.weaponDamage)
       and data.weaponDamage>=math.max(1,GetEntityHealth(actor.ped)-100)+GetPedArmour(actor.ped)then
       CancelEvent()
-      I.knock(actor,{id='request:'..tostring(data.damageTime or I.now()),order=I.record(actor).sequence,at=I.now(),category=I.cause(data.weaponType),weaponHash=data.weaponType,
+      local item=I.addDamage(actor,{category=I.cause(data.weaponType),weaponHash=data.weaponType,healthDelta=math.max(0,GetEntityHealth(actor.ped)-100),armourDelta=GetPedArmour(actor.ped),
        attribution='weapon-request',confidence='prevented-lethal-request',attacker=intents[actor.player].attacker})
+      I.knock(actor,item)
      end
     end
    end
@@ -165,5 +215,16 @@ CreateThread(function()
   Wait(100)
  end
 end)
+Volia.UI.Screens.onChange(function(player)
+ local window=windows[player]
+ if window and not I.current(window.actor)then finishWindow(window,true)end
+end)
 AddEventHandler('volia:injuries:recovered',function(player)local actor=I.actor(player);if actor then I.resetDamageSample(actor)end end)
-AddEventHandler('playerDropped',function()samples[source]=nil;intents[source]=nil;reports[source]=nil;damageReports[source]=nil;windows[source]=nil;I.contexts[source]=nil end)
+AddEventHandler('playerDropped',function()if windows[source]then finishWindow(windows[source],true)end;samples[source]=nil;intents[source]=nil;reports[source]=nil;damageReports[source]=nil;windows[source]=nil;I.contexts[source]=nil end)
+
+AddEventHandler('onResourceStop',function(resource)
+ if resource~=GetCurrentResourceName()then return end
+ local pending={};for _,window in pairs(windows)do pending[#pending+1]=window end
+ for _,window in ipairs(pending)do finishWindow(window,true)end
+ Volia.ServiceClient.Core.Outbox.checkpoint()
+end)

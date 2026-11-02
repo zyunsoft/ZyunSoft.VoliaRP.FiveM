@@ -6,32 +6,50 @@
 	x-cloak
 >
 	<template x-if='state?.prompt'>
-		<section class='ui-request ui-hud-glass-panel' role='status' aria-live='polite'>
-			<strong x-text='state.prompt.title'></strong>
+		<section class='ui-request ui-hud-glass-panel' role='status' aria-live='polite' :data-holding='state.prompt.hold > 0'>
+			<div class='ui-request-heading'>
+				<div
+					class='ui-request-symbol'
+					:style="{'--hold-progress': Math.min(1, Math.max(0, state.prompt.hold || 0)) + 'turn'}"
+					aria-hidden='true'
+				>
+					<iconify-icon icon='lucide:handshake'></iconify-icon>
+				</div>
+				<div class='ui-request-copy'>
+					<span class='ui-interaction-eyebrow'>Запит на взаємодію</span>
+					<strong x-text='state.prompt.title'></strong>
+				</div>
+				<span class='ui-request-countdown' aria-label='Час для відповіді'>
+					<iconify-icon icon='lucide:clock-3' aria-hidden='true'></iconify-icon>
+					<small x-text="Math.max(0, Math.ceil(state.prompt.remainingMs / 1000)) + ' с'"></small>
+				</span>
+			</div>
 			<p x-text='state.prompt.message'></p>
-			<div class='ui-request-time'>
-				<span :style="{width: Math.max(0,state.prompt.remainingMs/state.prompt.durationMs*100)+'%'}"></span>
-			</div>
 			<div class='ui-request-controls'>
-				<span>
+				<span class='ui-request-accept'>
 					<kbd x-text='state.prompt.acceptKey'></kbd>
-					Утримати для згоди
+					<span>Утримати для згоди</span>
 				</span>
-				<span>
+				<span class='ui-request-decline'>
 					<kbd x-text='state.prompt.declineKey'></kbd>
-					Відхилити
+					<span>Відхилити</span>
 				</span>
-				<small x-text="Math.ceil(state.prompt.remainingMs/1000)+' с'"></small>
 			</div>
-			<div class='ui-request-hold'>
-				<span :style="{width: state.prompt.hold*100+'%'}"></span>
+			<div class='ui-request-time' aria-hidden='true'>
+				<span
+					:style="{width: Math.min(100, Math.max(0, state.prompt.remainingMs / Math.max(1, state.prompt.durationMs) * 100)) + '%'}"
+				></span>
 			</div>
 		</section>
 	</template>
 	<template x-if='state?.outgoing > 0'>
-		<div class='ui-request-outgoing'>
-			<kbd x-text='state.cancelKey'></kbd>
-			Скасувати надісланий запит
+		<div class='ui-request-outgoing' role='status'>
+			<iconify-icon icon='lucide:send' aria-hidden='true'></iconify-icon>
+			<span>Очікуємо відповіді</span>
+			<span class='ui-request-outgoing-cancel'>
+				<kbd x-text='state.cancelKey'></kbd>
+				Скасувати запит
+			</span>
 		</div>
 	</template>
 </div>

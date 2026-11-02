@@ -19,6 +19,17 @@ function Requests.register(name, handler, options)
 	lifecycles[name]=options
 end
 
+-- Read-only bootstrap: operation timestamps use the same authority as expiry.
+RegisterNetEvent(policy.clockRequestEvent, function(id)
+ local player = source
+ if type(id) ~= 'string' or #id == 0 or #id > 96 then return end
+ if not Volia.ServiceClient.Server.PlayerConnection.get(player) then
+  return TriggerClientEvent(policy.clockResultEvent, player, id, {ok=false})
+ end
+ if not Volia.Cooldowns.take('ui:clock', 3, 1, player) then return end
+ TriggerClientEvent(policy.clockResultEvent, player, id, {ok=true, epochMs=os.time()*1000})
+end)
+
 RegisterNetEvent(policy.requestEvent, function(packet)
 	local player = source
 	local connection = Volia.ServiceClient.Server.PlayerConnection.get(player)
@@ -52,7 +63,7 @@ RegisterNetEvent(policy.requestEvent, function(packet)
 	end
 	local epoch = os.time()*1000
 	if type(packet.createdAt) ~= 'number' or packet.createdAt ~= packet.createdAt or math.abs(epoch-packet.createdAt) > policy.retentionMs then
-		return reply({ok=false, unknown=true, error='Термін отримання результату минув; сервер уже не може безпечно визначити підсумок. Перевірте чат перед повтором.'})
+		return reply({ok=false, unknown=true, error='Термін отримання результату минув; сервер уже не може безпечно визначити підсумок. Перевірте стан дії перед повтором.'})
 	end
 	local count, pending = 0, 0
 	for id, operation in pairs(session.operations) do

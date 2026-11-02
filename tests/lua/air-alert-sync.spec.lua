@@ -361,6 +361,41 @@ test('Приватний TOTP зберігається лише після пі�
 	assert(saved == false and first.settings.twoFactor == secret)
 end)
 
+test('Налаштування: тимчасовий чат зберігає режим і перевіряє цілий час показу 3–60 секунд', function()
+ local runtime, _, _, requests = createRuntime()
+ for _,setting in ipairs({
+  {name='chatTransientEnabled',value=true},
+  {name='chatTransientDurationSeconds',value=3},
+  {name='chatTransientDurationSeconds',value=10},
+  {name='chatTransientDurationSeconds',value=60},
+ }) do
+  local before=#requests
+  runtime.update({settingName=setting.name,value=setting.value})
+  assert(#requests==before+1)
+  requests[#requests].callback({[setting.name]=setting.value},nil)
+  assert(runtime.result.ok and runtime.connections[42].settings[setting.name]==setting.value)
+  assert(runtime.env.Volia.Player.Settings.clientSnapshot(runtime.connections[42].settings)[setting.name]==setting.value)
+ end
+ local before=#requests
+ for _,invalid in ipairs({0,2,61,3.5,'10',true}) do
+  runtime.update({settingName='chatTransientDurationSeconds',value=invalid})
+  assert(not runtime.result.ok and #requests==before,'Invalid duration never reaches the persistence service')
+ end
+ runtime.update({settingName='chatTransientEnabled',value='true'})
+ assert(not runtime.result.ok and #requests==before)
+end)
+
+test('Налаштування: видимість серверних відігровок перевіряється і зберігається в акаунті', function()
+ local runtime, _, _, requests=createRuntime()
+ runtime.update({settingName='chatServerRoleplayEnabled',value=false})
+ assert(#requests==1)
+ requests[1].callback({chatServerRoleplayEnabled=false},nil)
+ assert(runtime.result.ok and runtime.connections[42].settings.chatServerRoleplayEnabled==false)
+ assert(runtime.env.Volia.Player.Settings.clientSnapshot(runtime.connections[42].settings).chatServerRoleplayEnabled==false)
+ runtime.update({settingName='chatServerRoleplayEnabled',value='false'})
+ assert(not runtime.result.ok and #requests==1)
+end)
+
 print(('Успішно: %s перевірок'):format(count))
 
 local runtime=createRuntime()

@@ -28,7 +28,7 @@ local function fixture()
    return 2,hit,{x=p.x,y=p.y,z=groundZ},{x=0,y=0,z=s.normalZ or 1}
   end
   if p.flags==2 then return 2,s.dropVehicle or false end
-  return 2,s.blockAll or (s.blockRadius and p.x*p.x+p.y*p.y<s.blockRadius*s.blockRadius) or false
+  return 2,s.blockAll or (s.blockAt and s.blockAt(p.x,p.y)) or (s.blockRadius and p.x*p.x+p.y*p.y<s.blockRadius*s.blockRadius) or false
  end
  r.load('shared/player/vehicle.lua');r.load('client/features/vehicle/placement.lua')
  function s.search()
@@ -92,3 +92,26 @@ s.terrainHeight=function(x,y)return x*x+y*y>14*14 and 10 or 0 end
 s.search();r.advance(6000)
 assert(s.done and s.target and s.target.z>10,'A realistic asynchronous 60 FPS search reaches elevated terrain before its shared deadline')
 print('PASS: off-road recovery fits the bounded real-frame asynchronous search budget')
+
+
+-- Nearby support must not disappear just because it is above the old ray origin.
+r,e,s=fixture();s.blockAt=function(x,y)return x<3.5 end;s.nodes={{x=20,y=0,z=4,heading=0}}
+s.terrainHeight=function(x,y)return x>2.5 and 4 or 0 end
+s.search();r.advance(1000)
+assert(s.target and math.abs(s.target.x-4)<0.001 and math.abs(s.target.y)<0.001,
+ 'A shelf four metres away is preferred over a far rescue road even when it is above the overturned car')
+
+r,e,s=fixture();s.terrainHeight=function(x,y)return 3+0.4*x end
+s.search();r.advance(1000)
+assert(s.target and s.target.x==0 and s.target.y==0,
+ 'A continuous mountain incline with higher footprint corners can be flipped in place')
+
+r,e,s=fixture();s.blockRadius=8.5;s.async=true
+e.Wait=function(ms)return coroutine.yield(ms==0 and 16 or ms)end
+s.terrainHeight=function(x,y)return x*x+y*y>8.5*8.5 and 4 or 0 end
+s.nodes={{x=20,y=0,z=4,heading=0}}
+s.search();r.advance(6000)
+assert(s.done and s.target and s.target.x*s.target.x+s.target.y*s.target.y<=10.01^2,
+ 'At real-frame probe latency the search still checks nearby shelves before jumping past the former local-phase deadline')
+assert(r.now>=e.Volia.Vehicle.flipPlacementSearchMilliseconds,'Test advances past the complete bounded search window')
+print('PASS: nearby elevated mountain shelves, in-place inclines and distance ordering at realistic probe latency')

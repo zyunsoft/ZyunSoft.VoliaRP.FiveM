@@ -2,10 +2,37 @@ Volia = Volia or {}
 Volia.Player = Volia.Player or {}
 local ServiceClient = Volia.ServiceClient
 local State = Volia.Player.State
+local Ownership = Volia.Player.Ownership
 local PlayerConnection = {}
-local connections, pendingConnections, refreshRequests = {}, {}, {}
+local connections, pendingConnections, refreshRequests, users = {}, {}, {}, {}
 local connectionUpdatedEvent = 'volia:player:connection:updated'
 PlayerConnection.UpdatedEvent = connectionUpdatedEvent
+PlayerConnection.CharacterUpdatedEvent = 'volia:player:connection:character-updated'
+local function cacheConnection(key, response)
+	local previous=connections[key]
+	if previous and users[previous.userId] then
+		users[previous.userId][key]=nil
+		if not next(users[previous.userId]) then users[previous.userId]=nil end
+	end
+	connections[key]=response
+	if response then
+		users[response.userId]=users[response.userId] or {}
+		users[response.userId][key]=response
+	end
+end
+-- Update only this account's live sessions; no scan of other players and no extra HTTP request.
+function PlayerConnection.updateCharacter(userId, snapshot, clearFields)
+	for key,connection in pairs(users[userId] or {}) do
+		for _,character in ipairs(connection.characters or {}) do
+			if character.id==snapshot.id then
+				for _,field in ipairs(clearFields or {}) do character[field]=snapshot[field] end
+				for field,value in pairs(snapshot) do character[field]=value end
+				TriggerEvent(PlayerConnection.CharacterUpdatedEvent,tonumber(key),character.id)
+				break
+			end
+		end
+	end
+end
 
 ---@class VoliaPlayerIdentifiers
 ---@field fivem string|nil
@@ -161,6 +188,7 @@ function PlayerConnection.bind(playerSource, oldPlayerSource)
 	local identifiers = readIdentifiers(playerSource)
 	if getLicense(identifiers) ~= pending.license then
 		pendingConnections[oldKey] = nil
+		Ownership.releaseConnection(pending.lease)
 		Volia.Logger.warn(
 			('Ідентифікатор ліцензії гравця %s не відповідає підготовленій сесії.'):format(
 				tostring(playerSource)
@@ -169,11 +197,13 @@ function PlayerConnection.bind(playerSource, oldPlayerSource)
 		return false
 	end
 
-	if not State.setUserId(playerSource, pending.response.userId) then
+	if not Ownership.bindConnection(pending.lease,playerSource) or not State.setUserId(playerSource, pending.response.userId) then
+		pendingConnections[oldKey]=nil
+		Ownership.releaseConnection(pending.lease)
 		return false
 	end
 
-	connections[tostring(playerSource)] = pending.response
+	cacheConnection(tostring(playerSource), pending.response)
 	pendingConnections[oldKey] = nil
 	TriggerEvent(connectionUpdatedEvent, playerSource, pending.response)
 	return true
@@ -213,6 +243,11 @@ function PlayerConnection.refresh(playerSource, callback)
 	end
 
 	local key = tostring(normalizedPlayerSource)
+	local lease=Ownership.reserveConnection(normalizedPlayerSource,getLicense(identifiers))
+	if not lease then
+		if callback then callback(false,ServiceClient.Core.Errors.create('user_already_connected',Ownership.connectionInUseMessage)) end
+		return false
+	end
 	local token = {}
 	refreshRequests[key] = token
 	PlayerConnection.resolve(identifiers, function(response, connectionError)
@@ -227,12 +262,17 @@ function PlayerConnection.refresh(playerSource, callback)
 			and haveCharacterSettings(response.characters)
 			and GetPlayerName(normalizedPlayerSource) ~= nil
 
+		if success and not Ownership.attachUser(lease,response.userId) then
+			success=false
+			connectionError=ServiceClient.Core.Errors.create('user_already_connected',Ownership.connectionInUseMessage)
+		end
 		if success and response ~= nil and State.setUserId(normalizedPlayerSource, response.userId) then
-			connections[tostring(normalizedPlayerSource)] = response
+			cacheConnection(tostring(normalizedPlayerSource), response)
 			TriggerEvent(connectionUpdatedEvent, normalizedPlayerSource, response)
 		elseif success then
 			success = false
 		end
+		if not success and connections[key]==nil then Ownership.releaseConnection(lease) end
 
 		if callback ~= nil then
 			callback(success, connectionError)
@@ -256,11 +296,17 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 		)
 	end
 
-	local pending = { license = license }
+	local previous=pendingConnections[key]
+	if previous then Ownership.releaseConnection(previous.lease) end
+	local lease=Ownership.reserveConnection(playerSource,license)
+	if not lease then return deferrals.done(Ownership.connectionInUseMessage) end
+	local pending = { license = license,lease=lease }
 	pendingConnections[key] = pending
 	SetTimeout(300000, function()
 		if pendingConnections[key] == pending then
 			pendingConnections[key] = nil
+			Ownership.releaseConnection(pending.lease)
+			if not pending.finished then pending.finished=true;deferrals.done('Час підключення вичерпано. Спробуйте ще раз.') end
 		end
 	end)
 
@@ -271,6 +317,8 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 
 		if connectionError ~= nil then
 			pendingConnections[key] = nil
+			Ownership.releaseConnection(pending.lease)
+			pending.finished=true
 			return deferrals.done(
 				ServiceClient.Core.Client.getErrorMessage(
 					connectionError,
@@ -279,12 +327,19 @@ AddEventHandler('playerConnecting', function(_, _, deferrals)
 			)
 		end
 
+		if not Ownership.attachUser(pending.lease,response.userId) then
+			pendingConnections[key]=nil;Ownership.releaseConnection(pending.lease);pending.finished=true
+			return deferrals.done(Ownership.connectionInUseMessage)
+		end
 		pending.response = response
+		pending.finished=true
 		deferrals.done()
 	end)
 end)
 
 AddEventHandler('playerDropped', function()
 	local key = tostring(source)
-	connections[key], pendingConnections[key], refreshRequests[key] = nil, nil, nil
+	if pendingConnections[key] then Ownership.releaseConnection(pendingConnections[key].lease) end
+	cacheConnection(key,nil)
+	pendingConnections[key], refreshRequests[key] = nil, nil
 end)

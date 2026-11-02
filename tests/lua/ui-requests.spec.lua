@@ -1,5 +1,7 @@
 local Runtime = dofile('tests/lua/runtime.lua')
 local server, client = Runtime.new(), Runtime.new()
+-- Fengari integers are 32-bit; model the production server's 64-bit epoch.
+server.env.os=setmetatable({time=function()return os.time()+0.0 end},{__index=os})
 local function clone(value)
 	if type(value) ~= 'table' then
 		return value
@@ -36,7 +38,7 @@ server.env.exports = { volia = {
 server.load('shared/core/cooldowns.lua')
 server.load('server/core/cooldowns.lua')
 server.load('server/core/ui/requests.lua')
-client.env.GetCloudTimeAsInt = os.time
+client.env.GetCloudTimeAsInt = function()return os.time()+86400 end
 client.load('client/core/ui/transport.lua')
 local policy = client.env.Volia.UI.Contracts.transport
 local dropTerminal = false
@@ -47,7 +49,7 @@ server.env.TriggerClientEvent = function(event, player, ...)
 		return
 	end
 	if player == 1 then
-		client.emit(event, 0, table.unpack(clone(args)))
+		client.emit(event, 65535, table.unpack(clone(args)))
 	end
 end
 client.env.TriggerServerEvent = function(event, packet)
@@ -69,8 +71,11 @@ server.env.Volia.UI.Requests.register('character-selection-play', function(_, _,
 end)
 client.env.Volia.UI.serverCallback('character-selection-play')
 local function invoke(name, id, payload, createdAt)
+	local calibrated
+	client.callbacks['ui-operation-clock']({},function(value)calibrated=value end)
+	assert(calibrated and calibrated.ok and math.abs(calibrated.epochMs-os.time()*1000.0)<31000,'Server clock is independent of the dev client cloud clock')
 	payload = clone(payload or {})
-	payload.__operation = { id = id, createdAt = createdAt or os.time() * 1000 }
+	payload.__operation = { id = id, createdAt = createdAt or os.time() * 1000.0 }
 	local response
 	client.callbacks[name](payload, function(value)
 		response = value
@@ -90,7 +95,7 @@ assert(invoke('character-selection-play', 'slow', { characterId = 'one' }).ok an
 assert(invoke('character-selection-play', 'rejected', { characterId = 'one' }).pending)
 done({ ok = false, error = 'Сервер відхилив дію.' })
 assert(invoke('character-selection-play', 'rejected', { characterId = 'one' }).error == 'Сервер відхилив дію.')
-assert(invoke('character-selection-play', 'expired', {}, os.time() * 1000 - policy.retentionMs - 1000).ok == false)
+assert(invoke('character-selection-play', 'expired', {}, os.time() * 1000.0 - policy.retentionMs - 1000).ok == false)
 assert(calls == 2, 'An expired request cannot execute again')
 -- Pending ownership outlives a UI wait, but never leaks results to a reused player source.
 assert(invoke('character-selection-play', 'old-session', {}).pending)

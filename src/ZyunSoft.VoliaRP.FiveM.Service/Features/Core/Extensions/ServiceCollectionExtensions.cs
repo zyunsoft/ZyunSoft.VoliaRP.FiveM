@@ -1,6 +1,7 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Events.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.IpQuery.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.WorldTime.Extensions;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Extensions;
@@ -21,6 +22,7 @@ internal static class ServiceCollectionExtensions
 			.AddWorldTime(configuration)
 			.AddEvents(configuration)
 			.AddInventories()
+			.AddSynchronization()
 			.AddIpQuery(configuration);
 	}
 }

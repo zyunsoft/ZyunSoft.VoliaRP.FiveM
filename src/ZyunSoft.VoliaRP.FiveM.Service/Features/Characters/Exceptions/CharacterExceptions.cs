@@ -140,3 +140,38 @@ public sealed class CharacterCreationCommandInvalidException()
 		"Некоректний або повторно використаний ідентифікатор збереження.", 409)
 {
 }
+
+public sealed class CharacterHealthInvalidException()
+	: CharacterException("character_health_invalid", "CharacterHealthInvalid", "Здоров’я персонажа має бути від 0 до 100%, а в ноці — не більше 1%.")
+{
+}
+
+public sealed class CharacterInjuryStateInvalidException()
+	: CharacterException("character_injury_state_invalid", "CharacterInjuryStateInvalid", "Поточний стан ушкоджень персонажа некоректний.")
+{
+}
+
+public sealed class CharacterRecoveryPositionInvalidException()
+	: CharacterException("character_recovery_position_invalid", "CharacterRecoveryPositionInvalid", "Позиція відновлення персонажа некоректна.")
+{
+}
+
+public sealed class CharacterKnockStateInvalidException()
+	: CharacterException("character_knock_state_invalid", "CharacterKnockStateInvalid", "Параметри ноку персонажа некоректні.")
+{
+}
+
+public sealed class CharacterRecoveryStateInvalidException()
+	: CharacterException("character_recovery_state_invalid", "CharacterRecoveryStateInvalid", "Параметри відновлення персонажа некоректні.")
+{
+}
+
+public sealed class CharacterSessionInvalidException()
+	: CharacterException("character_session_invalid", "CharacterSessionInvalid", "Ідентифікатор або інтервал сесії персонажа некоректний.")
+{
+}
+
+public sealed class CharacterSessionConflictException()
+	: CharacterException("character_session_conflict", "CharacterSessionConflict", "Ідентифікатор ігрової сесії вже використано для іншого персонажа або інтервалу.", 409)
+{
+}

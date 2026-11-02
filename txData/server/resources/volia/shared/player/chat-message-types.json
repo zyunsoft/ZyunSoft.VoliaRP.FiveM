@@ -29,7 +29,9 @@
 		"event": "volia:chat:rolled-back",
 		"status": "rolledBack"
 	},
-	"try": { "successChance": 50 },
+	"try": {
+		"successChance": 50
+	},
 	"serverSession": {
 		"event": "volia:chat:context"
 	},
@@ -53,7 +55,8 @@
 			"authorLastName",
 			"authorGender",
 			"authorPlayerId",
-			"metadata"
+			"metadata",
+			"serverRoleplay"
 		],
 		"recipientAuthorSignature": ["playerId", "displayName"],
 		"recipientMessage": [
@@ -66,7 +69,8 @@
 			"metadata",
 			"canRollback",
 			"rollbackRemainingMs",
-			"rollbackStatus"
+			"rollbackStatus",
+			"serverRoleplay"
 		],
 		"recipientEnvelope": ["recipientCharacterId", "serverSessionId", "requestId", "message", "messages", "history"],
 		"rollbackRequest": ["messageId", "characterId", "serverSessionId"],
@@ -102,7 +106,8 @@
 			"canRollback",
 			"rollbackDeadline",
 			"rollbackStatus",
-			"rolledBackAt"
+			"rolledBackAt",
+			"serverRoleplay"
 		],
 		"uiDeliveryStates": ["pending", "accepted", "failed", "unknown"]
 	},
@@ -164,10 +169,15 @@
 			"send": true,
 			"routing": "proximity",
 			"personalization": "acquaintance",
-			"formatting": { "case": "preserve", "ending": "preserve" },
+			"formatting": {
+				"case": "preserve",
+				"ending": "preserve"
+			},
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "ic" },
+			"presentation": {
+				"theme": "ic"
+			},
 			"allowRollback": true,
 			"rollbackDelivery": "global"
 		},
@@ -179,10 +189,15 @@
 			"send": true,
 			"routing": "proximity",
 			"personalization": "acquaintance",
-			"formatting": { "case": "lower-first", "ending": "period" },
+			"formatting": {
+				"case": "lower-first",
+				"ending": "period"
+			},
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "me" },
+			"presentation": {
+				"theme": "me"
+			},
 			"allowRollback": true,
 			"rollbackDelivery": "global"
 		},
@@ -194,10 +209,15 @@
 			"send": true,
 			"routing": "proximity",
 			"personalization": "acquaintance",
-			"formatting": { "case": "upper-first", "ending": "period" },
+			"formatting": {
+				"case": "upper-first",
+				"ending": "period"
+			},
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "do" },
+			"presentation": {
+				"theme": "do"
+			},
 			"allowRollback": true,
 			"rollbackDelivery": "global"
 		},
@@ -209,10 +229,17 @@
 			"send": true,
 			"routing": "proximity",
 			"personalization": "acquaintance",
-			"formatting": { "case": "lower-first", "ending": "period" },
+			"formatting": {
+				"case": "lower-first",
+				"ending": "period"
+			},
 			"serverProcessing": "try-outcome",
-			"metadata": { "result": ["success", "failure"] },
-			"presentation": { "theme": "try" },
+			"metadata": {
+				"result": ["success", "failure"]
+			},
+			"presentation": {
+				"theme": "try"
+			},
 			"allowRollback": true,
 			"rollbackDelivery": "global"
 		},
@@ -224,10 +251,15 @@
 			"send": true,
 			"routing": "proximity",
 			"personalization": "acquaintance",
-			"formatting": { "case": "preserve", "ending": "preserve" },
+			"formatting": {
+				"case": "preserve",
+				"ending": "preserve"
+			},
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "ooc" },
+			"presentation": {
+				"theme": "ooc"
+			},
 			"allowRollback": true,
 			"rollbackDelivery": "global"
 		},
@@ -239,10 +271,15 @@
 			"send": false,
 			"routing": "proximity",
 			"personalization": "acquaintance",
-			"formatting": { "case": "preserve", "ending": "preserve" },
+			"formatting": {
+				"case": "preserve",
+				"ending": "preserve"
+			},
 			"serverProcessing": null,
 			"metadata": {},
-			"presentation": { "theme": "system" },
+			"presentation": {
+				"theme": "system"
+			},
 			"allowRollback": false,
 			"rollbackDelivery": "disabled"
 		}

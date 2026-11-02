@@ -8,11 +8,11 @@ end
 local function available(session)
  local target=targetPed(session.target)
  local state=GlobalState['volia:injury:'..session.target]
- return PlayerPedId()==session.ped and Volia.Animations.isAvailable(session.ped)
+ return Volia.Animations.isAvailable(session.ped)
   and not I.getLocal().active and type(state)=='table'and state.episodeId==session.episodeId and state.phase=='knocked'
   and I.groundContext(session.ped)and I.groundContext(target)
   and Volia.ContextMenus.isTargetInRange(target,C.interactionRange,'entity',session.ped)
-  and yes(HasEntityClearLosToEntity(session.ped,target,17))
+  and Volia.Targeting.hasClearPath(session.ped,target)
 end
 local finish
 finish=function(session,status,notifyServer)
@@ -81,11 +81,11 @@ Volia.UI.callback('injury-interaction-start',function(data,done)
     finish(session,'cancelled',true);return notify('Анімація взаємодії недоступна.')
    end
    if not session.scope:load('dict',animation.dictionary,function()return active==session and available(session)end)then return finish(session,'cancelled',true)end
-   if not yes(DoesAnimExist(animation.dictionary,animation.name))then finish(session,'cancelled',true);return notify('Анімація взаємодії недоступна.')end
-
    local target=targetPed(session.target);local a,b=GetEntityCoords(session.ped),GetEntityCoords(target)
    SetEntityHeading(session.ped,GetHeadingFromVector_2d(b.x-a.x,b.y-a.y))
-   session.scope:play(animation.dictionary,animation.name,nil,{flags=1,blendIn=4.0,blendOut=4.0})
+   if not session.scope:play(animation.dictionary,animation.name,nil,{flags=1,blendIn=4.0,blendOut=4.0})then
+    finish(session,'cancelled',true);return notify('Анімація взаємодії недоступна.')
+   end
    local game=C.minigames[session.action]
    session.game=Volia.Minigames.start('button-mash',{control=51,title='Перша медична допомога',
     description='Швидко натискайте',increment=game.increment,decay=game.decay,timeout=game.timeout,minimumDurationMs=C.minimumInteractionMs,inputOwner=session.token},function(outcome)

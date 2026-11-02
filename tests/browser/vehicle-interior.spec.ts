@@ -14,6 +14,7 @@ for (const [width, height] of [
 		await page.addInitScript(() => Object.assign(window, { GetParentResourceName: () => 'volia-seats' }));
 		await page.route('https://volia-seats/**', async (route) => {
 			const endpoint = route.request().url().split('/').at(-1);
+			if (endpoint === 'ui-operation-clock') return route.fulfill({ json: { ok: true, epochMs: Date.now() } });
 			if (endpoint === 'ui-interaction-state') focus.push(route.request().postDataJSON().focus);
 			await route.fulfill({ json: endpoint === 'context-menu-validate' ? { ok: true, allowed: true } : { ok: true } });
 		});
@@ -95,11 +96,14 @@ for (const [width, height] of [
 		expect(count).toBeLessThanOrEqual(5);
 		expect(count).toBeGreaterThan(0);
 		await expect(strip.locator('header strong')).toHaveText('Пересісти');
+		await expect(strip.locator('.ui-menu-arc-selection strong')).toHaveText('Пасажирське місце 1');
+		await expect(strip.locator('.ui-menu-arc-description')).toHaveText('Вільне');
+		await expect(strip.locator('[data-active=true] .ui-menu-arc-label')).toHaveText('1');
 		const panelBefore = await strip.boundingBox();
 		const originalPanel = await strip.elementHandle();
-		const first = await strip.locator('[data-active=true] span').innerText();
+		const first = await strip.locator('[data-active=true] .ui-menu-arc-label').innerText();
 		await input('previous');
-		await expect(strip.locator('[data-active=true] span')).toHaveText(first);
+		await expect(strip.locator('[data-active=true] .ui-menu-arc-label')).toHaveText(first);
 		for (let i = 0; i < count; i++) await input('next');
 		await expect(strip.locator('.ui-context-page')).toBeVisible();
 		await expect.poll(async () => Math.abs((await strip.boundingBox())!.height - panelBefore!.height)).toBeLessThan(1);
@@ -160,7 +164,8 @@ for (const [width, height] of [
 		if (rail && rail.height > 0 && a!.y + a!.height > rail.y) expect(a!.x).toBeGreaterThanOrEqual(rail.x + rail.width);
 		if (vehicle && vehicle.height > 0 && a!.y + a!.height > vehicle.y) expect(a!.x + a!.width).toBeLessThanOrEqual(vehicle.x);
 		await expect(prompt).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-		await expect(strip).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await expect(strip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await expect(strip.locator('[data-active=true] > svg > path')).not.toHaveCSS('fill', 'rgba(0, 0, 0, 0)');
 		for (const panel of [strip, prompt]) expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
 		await page.screenshot({ path: `/tmp/volia-seats-${width}.png` });
 		await page.evaluate(() =>
@@ -212,6 +217,7 @@ test('a rejected seat transfer produces one centralized error toast', async ({ p
 	const message = 'Спочатку відстебніть пасок безпеки.';
 	await page.route('https://volia-seats/**', async (route) => {
 		const endpoint = route.request().url().split('/').at(-1);
+		if (endpoint === 'ui-operation-clock') return route.fulfill({ json: { ok: true, epochMs: Date.now() } });
 		if (endpoint === 'vehicle-seat-transfer') requests++;
 		await route.fulfill({
 			json:

@@ -1,6 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
+import { registerContextMenuFixture } from './fixtures/context-menu';
 
-async function fixture(page: Page) {
+async function fixture(page: Page, includeDemo = true) {
+	if (includeDemo)
+		await page.route('**/main.ts', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({
+				response,
+				body: `${await response.text()}
+;(${registerContextMenuFixture.toString()})(application);`,
+			});
+		});
 	const settings: Record<string, unknown> = { hudPanelBackgroundEnabled: true, chatAutoCloseAfterSend: false, contextMenuFavorites: [] };
 	let fail = false;
 	let targetAvailable = true;
@@ -18,6 +28,10 @@ async function fixture(page: Page) {
 	await page.route('https://volia-context/**', async (route) => {
 		const endpoint = route.request().url().split('/').at(-1);
 		const payload = route.request().postDataJSON();
+		if (endpoint === 'ui-operation-clock') {
+			await route.fulfill({ json: { ok: true, epochMs: Date.now() } });
+			return;
+		}
 		if (endpoint === 'ui-interaction-state') interactions.push(payload);
 		if (endpoint === 'context-menu-validate') {
 			if (delayValidation) await new Promise<void>((resolve) => (resolveValidation = resolve));
@@ -82,9 +96,168 @@ async function open(page: Page, toggleKey = 'M', activateKey = 'E') {
 }
 const action = (page: Page, label: string) => page.locator('.ui-context-menu').getByRole('menuitem', { name: label, exact: true });
 
+test('production menus contain no demo actions and ignore stale favorites', async ({ page }) => {
+	const f = await fixture(page, false);
+	await page.evaluate(() =>
+		window.postMessage({ type: 'ui:user-settings', payload: { contextMenuFavorites: ['documents.identity.show'] } }, '*'),
+	);
+	await page.evaluate(() =>
+		window.postMessage(
+			{ type: 'ui:context-menu', payload: { menuId: 'personal', allowed: true, context: { operator: { allowed: true } } } },
+			'*',
+		),
+	);
+	await expect(action(page, 'Оператор')).toBeVisible();
+	await expect(page.getByRole('menuitem')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await page.evaluate(() =>
+		window.postMessage(
+			{ type: 'ui:context-menu', payload: { menuId: 'target-player', allowed: true, context: { kind: 'player', playerServerId: 42 } } },
+			'*',
+		),
+	);
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await expect(page.getByRole('menuitem')).toHaveCount(0);
+	expect(f.errors).toEqual([]);
+});
+
+test('operator and photography feedback goes to personal system chat without duplicate toasts', async ({ page }) => {
+	const f = await fixture(page, false);
+	await page.evaluate(() => {
+		window.postMessage(
+			{
+				type: 'chat:context',
+				payload: { characterId: 'one', serverSessionId: 'test-session', author: { playerId: 1, displayName: 'Ігор Буревій' } },
+			},
+			'*',
+		);
+		window.postMessage(
+			{ type: 'ui:notification', payload: { type: 'success', title: 'Зйомка сценаріїв', message: 'Знімок збережено: captures/test.webp' } },
+			'*',
+		);
+		window.postMessage(
+			{ type: 'ui:notification', payload: { type: 'info', title: 'Оператор', message: 'Відображення меж зон увімкнено.' } },
+			'*',
+		);
+	});
+	await expect(page.locator('[data-chat-type="system"]').filter({ hasText: 'Знімок збережено' })).toBeVisible();
+	await expect(page.locator('[data-chat-type="system"]').filter({ hasText: 'Відображення меж зон увімкнено.' })).toBeVisible();
+	await expect(page.locator('.ui-notification-stack')).not.toContainText('Знімок збережено');
+	await expect(page.locator('[data-chat-type="system"] .chat-message-author')).toHaveText(['Ігор Буревій', 'Ігор Буревій']);
+	await expect(page.locator('[data-chat-type="system"] .chat-message-sender-id')).toHaveText(['#1', '#1']);
+	expect(f.errors).toEqual([]);
+});
+
+test('OOC return uses the shared confirmation above the menu and Escape cancels only the dialog', async ({ page }) => {
+	const f = await fixture(page, false);
+	let requests = 0;
+	await page.route('https://volia-context/character-selection-return', async (route) => {
+		requests++;
+		await route.fulfill({ json: { ok: true } });
+	});
+	await page.evaluate(() => window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*'));
+	const button = page.getByRole('button', { name: 'Вибір персонажа', exact: true });
+	await button.click();
+	const dialog = page.getByRole('dialog', { name: 'Повернутися до вибору персонажа?', exact: true });
+	await expect(dialog).toBeVisible();
+	await expect(page.locator('.ui-game-menu')).toBeVisible();
+	await expect(page.locator('[data-ui-focus="ui-confirmation"]')).toHaveCSS('z-index', '1');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator('.ui-game-menu')).toBeVisible();
+	expect(requests).toBe(0);
+	await button.click();
+	await dialog.getByRole('button', { name: 'Залишитися', exact: true }).click();
+	expect(requests).toBe(0);
+	await button.click();
+	await dialog.getByRole('button', { name: 'Повернутися', exact: true }).click();
+	await expect(page.locator('.ui-game-menu')).toHaveCount(0);
+	expect(requests).toBe(1);
+	expect(f.errors).toEqual([]);
+});
+
+test('shared confirmation keeps readable accents without color-mix support', async ({ page }) => {
+	await fixture(page, false);
+	await page.evaluate(() => window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*'));
+	await page.getByRole('button', { name: 'Вибір персонажа', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Повернутися до вибору персонажа?', exact: true });
+	await expect(dialog).toBeVisible();
+	// Drop unsupported declarations as an older CEF would, exposing generated fallback rules.
+	await page.evaluate(() => {
+		const strip = (rules: CSSRuleList) => {
+			for (const rule of rules) {
+				if (rule instanceof CSSStyleRule)
+					for (const name of Array.from(rule.style)) {
+						if (/color-mix\(|color\(|(?:rgb|rgba|hsl|hsla)\(from\s/.test(rule.style.getPropertyValue(name)))
+							rule.style.removeProperty(name);
+					}
+				if ('cssRules' in rule) strip((rule as CSSGroupingRule).cssRules);
+			}
+		};
+		for (const sheet of Array.from(document.styleSheets)) strip(sheet.cssRules);
+	});
+	for (const [tone, rgb] of [
+		['default', '94, 233, 181'],
+		['danger', '245, 166, 166'],
+	] as const) {
+		await dialog.evaluate((element, tone) => element.setAttribute('data-tone', tone), tone);
+		const symbol = dialog.locator('.ui-confirmation-symbol');
+		const accept = dialog.locator('.ui-confirmation-accept');
+		await expect(symbol).toHaveCSS('color', `rgb(${rgb})`);
+		await expect(symbol).toHaveCSS('background-color', `rgba(${rgb}, 0.08)`);
+		await expect(accept).toHaveCSS('color', `rgb(${rgb})`);
+		await expect(accept).toHaveCSS('background-color', `rgba(${rgb}, 0.1)`);
+		await accept.hover();
+		await expect(accept).toHaveCSS('background-color', `rgba(${rgb}, 0.18)`);
+		await symbol.hover();
+		await expect(accept.locator('span')).toHaveText('Повернутися');
+	}
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator('.ui-game-menu')).toBeVisible();
+});
+
+test('chat author uses available message width before truncating', async ({ page }) => {
+	await fixture(page, false);
+	await page.evaluate(() => {
+		window.postMessage({ type: 'chat:context', payload: { characterId: 'one', serverSessionId: 'test-session' } }, '*');
+		window.postMessage(
+			{
+				type: 'chat:message',
+				payload: {
+					recipientCharacterId: 'one',
+					serverSessionId: 'test-session',
+					message: {
+						messageId: 'test-session:1',
+						sequence: 1,
+						serverTime: '05:02:45',
+						type: 'me',
+						text: 'зазнав тяжких ушкоджень і впав.',
+						author: { playerId: 1, displayName: 'Владислав Буревій' },
+						metadata: {},
+						canRollback: false,
+						rollbackRemainingMs: 0,
+						rollbackStatus: 'active',
+					},
+				},
+			},
+			'*',
+		);
+	});
+	const author = page.locator('.chat-message-author');
+	await expect(author).toHaveText('Владислав Буревій');
+	await expect.poll(() => author.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
 test('a completed Context Action tap opens each target menu and keeps it open without holding', async ({ page }) => {
 	const f = await fixture(page);
-	for (const [menuId, context, label] of [['target-player', { kind: 'player', playerServerId: 42 }, 'Познайомитися']] as const) {
+	for (const [menuId, context, label] of [
+		[
+			'target-player',
+			{ kind: 'player', playerServerId: 42, injury: { phase: 'knocked', firstAid: true, episodeId: 'episode' } },
+			'Надати ПМД',
+		],
+	] as const) {
 		await page.keyboard.press('E');
 		await page.evaluate(
 			({ menuId, context }) =>
@@ -92,13 +265,13 @@ test('a completed Context Action tap opens each target menu and keeps it open wi
 			{ menuId, context },
 		);
 		await expect(action(page, label)).toBeFocused();
-		await expect(page.getByRole('menuitem')).toHaveCount(3);
+		await expect(page.getByRole('menuitem')).toHaveCount(1);
 		await expect.poll(() => f.interactions.at(-1)?.focus).toBe(true);
 		await page.keyboard.press('2');
 		await expect(page.locator('.ui-context-menu')).toBeVisible();
 		await expect(page.locator('.ui-radial-confirm')).toContainText('E');
 		await page.keyboard.press('E');
-		await expect(page.getByText('Ця взаємодія поки недоступна.', { exact: true }).last()).toBeVisible();
+		await expect(page.getByText('Ця взаємодія поки недоступна.', { exact: true })).toHaveCount(0);
 		await expect(page.locator('.ui-context-menu')).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.ui-context-menu')).toHaveCount(0);
@@ -155,7 +328,7 @@ test('mouse, keyboard, nested favorites, original action and reconnect use the s
 	await open(page);
 	await expect(action(page, 'Документи')).toBeFocused();
 	await expect(page.locator('.ui-radial-hub h2')).toHaveText('Документи');
-	await expect(page.locator('.ui-radial-description')).toHaveCount(0);
+	await expect(page.locator('.ui-radial-description')).toHaveText('Особисті документи, посвідчення та ліцензії.');
 	await expect(page.locator('.ui-radial-pagination')).toBeHidden();
 	await page.keyboard.press('2');
 	await expect(page.locator('.ui-radial-category')).toHaveText('Персональне меню');
@@ -168,7 +341,8 @@ test('mouse, keyboard, nested favorites, original action and reconnect use the s
 	await expect(page.locator('.ui-context-page-dot[data-active="true"]')).toHaveCount(1);
 	await expect(page.locator('.ui-context-page')).toHaveText(/1\s*\/\s*2/);
 	await expect(page.locator('.ui-radial-category')).toHaveText('Анімації');
-	await expect(page.locator('.ui-radial-heading .ui-radial-main-icon')).toBeVisible();
+	await expect(page.locator('.ui-radial-heading .ui-radial-main-icon')).toHaveCount(0);
+	await expect(page.locator('.ui-radial-heading h2')).not.toBeEmpty();
 	await expect(page.locator('.ui-radial-hub')).not.toContainText('Рівень 3');
 	for (let index = 0; index < 9; index++) await page.keyboard.press('D');
 	await expect(page.locator('[data-context-selected="true"] .ui-radial-slot-label')).toHaveText('Схрестити руки');
@@ -363,6 +537,14 @@ test('radial slots, hub and controls fit every viewport while keyboard navigatio
 		}));
 		expect(typeSizes.slot).toBeGreaterThanOrEqual(14);
 		expect(typeSizes.title).toBeGreaterThanOrEqual(22);
+		const hubFits = await page.locator('.ui-radial-hub').evaluate((hub) => {
+			const bounds = hub.getBoundingClientRect();
+			return Array.from(hub.children).every((child) => {
+				const item = child.getBoundingClientRect();
+				return item.height === 0 || (item.y >= bounds.y - 1 && item.bottom <= bounds.bottom + 1);
+			});
+		});
+		expect(hubFits, 'The selected title, description and controls stay within the hub').toBe(true);
 		const shapes = await page.locator('.ui-radial-slot').evaluateAll((slots) =>
 			slots.map((slot) => {
 				const bounds = slot.getBoundingClientRect(),
@@ -490,4 +672,75 @@ test('vehicle maneuver actions follow live vehicle conditions and execute throug
 	await expect.poll(() => selected).toBe('push');
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
 	expect(f.errors).toEqual([]);
+});
+
+test('compass visibility uses saved user settings and keeps cardinal directions branded', async ({ page }) => {
+	const f = await fixture(page, false);
+	await expect(page.getByRole('group', { name: 'Компас', exact: true })).toBeVisible();
+	await expect(
+		page
+			.locator('.ui-compass-tick-cardinal span')
+			.filter({ hasText: /^(Пн|Сх|Пд|Зх)$/ })
+			.first(),
+	).toHaveCSS('color', 'rgb(94, 233, 181)');
+	await page.evaluate(() => window.postMessage({ type: 'ui:overlay-toggle', payload: { id: 'game-menu' } }, '*'));
+	await page.getByRole('tab', { name: 'Налаштування', exact: true }).click();
+	const toggle = page.getByRole('switch', { name: 'Показувати компас', exact: true });
+	await expect(toggle).toBeChecked();
+	await toggle.click();
+	await expect(toggle).not.toBeChecked();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('group', { name: 'Компас', exact: true })).toBeHidden();
+	expect(f.errors).toEqual([]);
+});
+
+test('vehicle operator cards have equal surfaces and keep labels inside each card', async ({ page }) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await fixture(page, false);
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:context-menu',
+				payload: {
+					menuId: 'vehicle-interior',
+					presentation: 'strip',
+					allowed: true,
+					open: true,
+					context: { vehicleLabel: 'Автомобіль', networkId: 10, seats: [], operator: { allowed: true } },
+				},
+			},
+			'*',
+		),
+	);
+	const strip = page.locator('.ui-menu-strip');
+	await expect(strip).toBeVisible();
+	const input = async (action: string) =>
+		page.evaluate(
+			(action) => window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action } }, '*'),
+			action,
+		);
+	for (let i = 0; i < 10 && (await strip.locator('[aria-current=true]').getAttribute('aria-label')) !== 'Оператор'; i++)
+		await input('next');
+	await expect(strip.locator('[aria-current=true]')).toHaveAttribute('aria-label', 'Оператор');
+	await input('activate');
+	await expect(strip.locator('[role=menuitem]')).toHaveCount(5);
+	const dimensions = await strip.locator('.ui-menu-arc-slot').evaluateAll((slots) =>
+		slots.map((slot) => {
+			const path = slot.querySelector<SVGPathElement>('path')!;
+			const content = slot.querySelector<HTMLElement>('.ui-menu-arc-content')!;
+			const box = path.getBoundingClientRect(),
+				bounds = content.getBoundingClientRect();
+			return {
+				width: box.width,
+				height: box.height,
+				inside: bounds.left >= box.left && bounds.right <= box.right && bounds.top >= box.top && bounds.bottom <= box.bottom,
+			};
+		}),
+	);
+	for (const item of dimensions) {
+		expect(item.width).toBeCloseTo(dimensions[2]!.width, 1);
+		expect(item.height).toBeCloseTo(dimensions[2]!.height, 1);
+		expect(item.inside).toBe(true);
+	}
+	await page.screenshot({ path: '/tmp/volia-operator-composed.png' });
 });

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './screens/context-menu/context-menu.css';
+@import './core/application/interactions.css';
 @import './screens/hud/chat/chat.css';
 @source './screens/hud/map-status/map-status.njk';
 
@@ -31,16 +32,23 @@
 	--ui-status-width: clamp(52px, 3vw, 56px);
 	--ui-radius: clamp(10px, 0.85vw, 16px);
 	--ui-surface-rgb: 8 15 27;
-	--ui-hud-glass-background: rgb(var(--ui-surface-rgb) / 38%);
+	--ui-screen-gradient:
+		radial-gradient(ellipse at 15% 20%, rgb(94 233 181 / 12%), transparent 48%),
+		linear-gradient(135deg, rgb(var(--ui-surface-rgb) / 28%), rgb(var(--ui-surface-rgb) / 12%));
+	--ui-panel-opacity: 50%;
+	--ui-panel-background: rgb(var(--ui-surface-rgb) / var(--ui-panel-opacity));
+	--ui-hud-glass-opacity: var(--ui-panel-opacity);
+	--ui-hud-glass-background: var(--ui-panel-background);
+	--ui-required-panel-background: var(--ui-panel-background);
 	--ui-interaction-text: clamp(16px, 1.6vh, 23px);
 	--ui-interaction-title: clamp(20px, 2vh, 28px);
 	--ui-interaction-hint: clamp(13px, 1.3vh, 18px);
 	--ui-interaction-icon: clamp(30px, 3.1vh, 44px);
 	--ui-interaction-padding: clamp(12px, 1.4vh, 20px);
-	--ui-editor-panel-background: rgb(var(--ui-surface-rgb) / 90%);
-	--ui-editor-dialog-background: rgb(var(--ui-surface-rgb) / 98%);
-	--ui-editor-control-background: rgb(var(--ui-surface-rgb) / 75%);
-	--ui-editor-inset-background: rgb(var(--ui-surface-rgb) / 40%);
+	--ui-editor-panel-background: rgb(var(--ui-surface-rgb));
+	--ui-editor-dialog-background: var(--ui-panel-background);
+	--ui-editor-control-background: var(--ui-panel-background);
+	--ui-editor-inset-background: var(--ui-panel-background);
 	--ui-editor-border: var(--ui-hud-glass-border);
 	--ui-editor-border-strong: rgb(148 163 184 / 28%);
 	--ui-hud-glass-border: rgb(148 163 184 / 16%);
@@ -101,7 +109,7 @@ kbd {
 }
 
 .ui-notification-surface {
-	background-color: var(--ui-notification-background, rgb(var(--ui-surface-rgb) / 88%));
+	background-color: var(--ui-notification-background, var(--ui-panel-background));
 	border-radius: var(--ui-radius);
 	box-shadow: none;
 	text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
@@ -109,6 +117,46 @@ kbd {
 
 .ui-notification-surface iconify-icon {
 	filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+}
+
+.ui-modal-surface {
+	background-color: var(--ui-editor-dialog-background);
+	border: 0;
+	box-shadow: none;
+}
+
+.ui-screen-gradient {
+	background-image: var(--ui-screen-gradient);
+}
+
+.ui-screen-loading {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: grid;
+	place-items: center;
+	background-color: rgb(var(--ui-surface-rgb));
+	background-image: var(--ui-screen-gradient);
+	pointer-events: auto;
+}
+
+.ui-screen-loading .ui-loading-spinner {
+	width: clamp(48px, 6vh, 72px);
+	height: clamp(48px, 6vh, 72px);
+}
+
+/* Required surfaces retain the shared style when optional HUD panels are off. */
+.ui-panel-surface,
+.ui-panel-backdrop {
+	background-color: var(--ui-panel-background);
+}
+.ui-context-menu,
+.ui-menu-strip,
+.ui-request,
+.ui-button-mash,
+.ui-injury,
+[data-chat-type] {
+	--ui-hud-glass-background: var(--ui-required-panel-background);
 }
 
 .ui-hud-glass-panel {
@@ -146,7 +194,7 @@ kbd {
 .ui-bodycam-panel {
 	--ui-bodycam-accent: 248 113 113;
 	border: 0;
-	background-color: rgb(65 16 25 / 90%);
+	background-color: rgb(65 16 25 / var(--ui-panel-opacity));
 }
 
 .ui-bodycam-panel[data-panel-background-enabled='false'] {
@@ -338,11 +386,11 @@ body {
 }
 
 .ui-address-panel[data-zone='yellow'] {
-	--ui-hud-glass-background: rgb(69 48 8 / 38%);
+	--ui-hud-glass-background: rgb(69 48 8 / var(--ui-hud-glass-opacity));
 	--ui-address-accent: var(--color-amber-200);
 }
 .ui-address-panel[data-zone='green'] {
-	--ui-hud-glass-background: rgb(8 52 39 / 38%);
+	--ui-hud-glass-background: rgb(8 52 39 / var(--ui-hud-glass-opacity));
 	--ui-address-accent: var(--color-volia);
 }
 .ui-address-panel[data-zone='yellow'] .ui-address-icon {
@@ -446,6 +494,10 @@ body {
 	transform: translateX(-50%);
 	background: var(--color-volia);
 }
+.ui-compass-tick-cardinal span {
+	color: var(--color-volia);
+}
+
 .ui-compass-heading {
 	position: absolute;
 	bottom: 5px;
@@ -915,190 +967,7 @@ body {
 	width: 100%;
 }
 
-/* Interaction panels share HUD typography, surface, spacing and key hints. */
-.ui-menu-strip-host,
-.ui-request-host {
-	font-size: var(--ui-interaction-text);
-}
-.ui-menu-strip.ui-hud-glass-panel,
-.ui-request.ui-hud-glass-panel {
-	height: auto;
-	background: var(--ui-hud-glass-background);
-	border: 0;
-	border-radius: var(--ui-radius);
-	padding: var(--ui-interaction-padding);
-	color: #f1f5f9;
-	text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
-}
-.ui-menu-strip header,
-.ui-menu-strip footer,
-.ui-request-controls {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-.ui-menu-strip header {
-	justify-content: space-between;
-	flex-wrap: wrap;
-	margin-bottom: var(--ui-layout-gap);
-}
-.ui-menu-strip header strong {
-	font-size: var(--ui-interaction-title);
-	font-weight: 700;
-	line-height: 1.2;
-}
-.ui-menu-strip header small {
-	font-size: var(--ui-interaction-hint);
-	color: #d0dae3;
-}
-.ui-menu-strip footer {
-	font-size: var(--ui-interaction-hint);
-	color: #d0dae3;
-	margin-top: var(--ui-layout-gap);
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 8px 18px;
-}
-.ui-menu-strip footer > span {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-}
-.ui-menu-strip-items {
-	display: flex;
-	gap: var(--ui-layout-gap);
-}
-.ui-menu-strip-items > div {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	padding: 12px 8px;
-	border-radius: var(--ui-radius);
-	font-size: inherit;
-	font-weight: 600;
-	line-height: 1.25;
-	text-align: center;
-	overflow-wrap: normal;
-	background: rgb(255 255 255 / 4%);
-}
-.ui-menu-strip-items iconify-icon {
-	font-size: var(--ui-interaction-icon);
-	flex-shrink: 0;
-}
-.ui-menu-strip-items [data-active='true'] {
-	background: rgb(94 233 181 / 19%);
-	box-shadow: inset 0 -3px 0 var(--color-volia);
-	color: var(--color-volia);
-}
-.ui-menu-strip-items [data-disabled='true'] {
-	color: #aab8c4;
-	background: rgb(255 255 255 / 2%);
-}
-.ui-menu-strip-items [data-disabled='true'][data-active='true'] {
-	box-shadow: inset 0 -3px 0 #aab8c4;
-}
-.ui-request {
-	max-width: 680px;
-	margin: 0 auto;
-}
-.ui-request strong {
-	font-size: var(--ui-interaction-title);
-	line-height: 1.25;
-	font-weight: 700;
-}
-.ui-request p {
-	font-size: var(--ui-interaction-text);
-	line-height: 1.45;
-	margin: 10px 0 14px;
-	overflow-wrap: anywhere;
-}
-.ui-request-controls {
-	font-size: var(--ui-interaction-hint);
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 10px 14px;
-}
-.ui-request-controls > span {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-}
-.ui-request-controls small {
-	font-size: inherit;
-	color: #d0dae3;
-	font-variant-numeric: tabular-nums;
-}
-.ui-request-time,
-.ui-request-hold {
-	height: 4px;
-	background: rgb(255 255 255 / 18%);
-	overflow: hidden;
-	border-radius: 6px;
-	margin: 10px 0;
-}
-.ui-request-hold {
-	height: 7px;
-	margin-bottom: 0;
-}
-.ui-request-time span,
-.ui-request-hold span {
-	display: block;
-	height: 100%;
-	background: var(--color-volia);
-	transition: width 0.05s linear;
-}
-.ui-request-time span {
-	background: #e2e8f0;
-}
-.ui-request-outgoing {
-	width: fit-content;
-	max-width: 100%;
-	margin: 6px auto 0;
-	padding: 10px 14px;
-	background: var(--ui-hud-glass-background);
-	border-radius: var(--ui-radius);
-	font-size: var(--ui-interaction-hint);
-	color: #f1f5f9;
-}
-.ui-request-controls kbd,
-.ui-request-outgoing kbd,
-.ui-menu-strip kbd {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 28px;
-	min-width: 28px;
-	padding: 3px 7px;
-	border-radius: 7px;
-	background: rgb(255 255 255 / 12%);
-	font-family: inherit;
-	font-size: inherit;
-	font-weight: 700;
-	color: #f1f5f9;
-}
-.ui-menu-strip .ui-context-page {
-	gap: 7px;
-	max-width: 160px;
-}
-[data-lower-hud-mode='compact'] .ui-menu-strip.ui-hud-glass-panel,
-[data-lower-hud-mode='compact'] .ui-request.ui-hud-glass-panel {
-	padding: 12px;
-}
-[data-lower-hud-mode='compact'] .ui-menu-strip-items > div {
-	padding: 8px 6px;
-	gap: 6px;
-}
-[data-lower-hud-mode='compact'] .ui-menu-strip-items iconify-icon {
-	font-size: 30px;
-}
-[data-lower-hud-mode='compact'] .ui-request p {
-	margin: 6px 0 8px;
-}
-
+/* On short screens, the shared HUD layout places requests beside the menu. */
 [data-lower-hud-columns='true'] .ui-hud-region[data-hud-region='bottom-center'] {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1110,53 +979,7 @@ body {
 [data-lower-hud-columns='true'] .ui-request-host {
 	order: 1;
 }
-[data-lower-hud-columns='true'] .ui-menu-strip header {
-	margin-bottom: 8px;
-}
-[data-lower-hud-columns='true'] .ui-menu-strip header small {
-	display: none;
-}
-[data-lower-hud-columns='true'] .ui-menu-strip footer {
-	margin-top: 8px;
-	gap: 6px 12px;
-}
 
-[data-lower-hud-columns='true'] .ui-menu-strip-items > div {
-	flex-direction: row;
-}
-[data-lower-hud-columns='true'] .ui-menu-strip-items iconify-icon {
-	font-size: 24px;
-}
-[data-lower-hud-columns='true'] .ui-request-controls {
-	gap: 6px;
-}
-[data-lower-hud-columns='true'] .ui-request-time {
-	margin: 6px 0;
-}
-[data-lower-hud-columns='true'] .ui-request-hold {
-	margin: 6px 0 0;
-}
-
-/* Keep navigation and live seat updates from changing the panel geometry. */
-.ui-menu-strip header {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
-}
-.ui-menu-strip header small {
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	text-align: center;
-}
-.ui-menu-strip-items > div > span {
-	min-height: 2.5em;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-[data-lower-hud-columns='true'] .ui-menu-strip-items > div > span {
-	min-height: 1.25em;
-}
 .ui-radial-heading h2 {
 	min-height: 2.4em;
 }
@@ -1409,9 +1232,7 @@ body {
 	flex-direction: column;
 	height: 100dvh;
 	overflow: hidden;
-	background:
-		radial-gradient(ellipse at 15% 20%, rgb(255 107 125 / 12%), transparent 48%),
-		linear-gradient(135deg, rgb(8 15 27 / 94%), rgb(8 15 27 / 84%));
+	background: radial-gradient(ellipse at 15% 20%, rgb(255 107 125 / 12%), transparent 48%), var(--ui-panel-background);
 }
 .ui-injury-recovery-content {
 	width: min(900px, 100%);

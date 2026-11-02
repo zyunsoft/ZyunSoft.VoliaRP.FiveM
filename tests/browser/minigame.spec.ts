@@ -4,6 +4,7 @@ test('button mash HUD is centered, responsive and follows background setting', a
 	await page.addInitScript(() => Object.assign(window, { GetParentResourceName: () => 'volia-test' }));
 	await page.route('https://volia-test/**', async (route) => {
 		const endpoint = route.request().url().split('/').at(-1);
+		if (endpoint === 'ui-operation-clock') return route.fulfill({ json: { ok: true, epochMs: Date.now() } });
 		await route.fulfill({ json: endpoint === 'minigame-state' ? { ok: true, minigame: { visible: false } } : { ok: true } });
 	});
 	await page.goto('/');

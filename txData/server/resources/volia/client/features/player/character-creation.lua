@@ -85,7 +85,7 @@ local function openCreation(screen, scope)
 		ClearPedTasksImmediately(ped)
 	end
 	updatePreview()
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Відкрито створення персонажа гравця %s.'):format(tostring(GetPlayerServerId(PlayerId())))
 	)
 end
@@ -102,13 +102,13 @@ Volia.UI.callback('character-creation-outfit-preview', function(data, callback)
 		callback({ ok = false })
 		return
 	end
-	if data.visible ~= true then
-		Volia.Player.CharacterAppearance.setOutfitPreview({})
+	if data.useEquipped == true then
+		Volia.Player.CharacterAppearance.setOutfitPreview(nil)
 		callback({ ok = true })
 		return
 	end
-	if data.useEquipped == true then
-		Volia.Player.CharacterAppearance.setOutfitPreview(nil)
+	if data.visible ~= true then
+		Volia.Player.CharacterAppearance.setOutfitPreview({})
 		callback({ ok = true })
 		return
 	end

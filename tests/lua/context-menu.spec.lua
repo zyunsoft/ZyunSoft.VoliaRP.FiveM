@@ -22,6 +22,7 @@ end
 e.Volia.Player.Spawn = { isSpawning = function() return false end }
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
+r.load('client/core/ui/control-labels.lua')
 r.load('client/core/context-menu/registry.lua')
 r.load('client/features/context-menu/personal.lua')
 r.callbacks['ui-ready']({version=e.Volia.UI.Contracts.version,sessionId='menu',screenIds={'game','character-selection','character-creation','photo-studio'}}, function(result) assert(result.ok) end)

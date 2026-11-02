@@ -4,14 +4,28 @@ local journal='synchronization:outbox:v1'
 local pending,inFlight,providers,versions={},{},{},{}
 local busy,stopped,dirty=false,false,false
 local interval=60000
+Volia.Logger.info(('Запущено спільний синхронізатор: інтервал %s с, до 4096 змін у пакеті.'):format(interval/1000))
 local nextAttempt=os.time()*1000+interval
 local providerFailures={}
+local byKind={}
+local function index(item)
+ local kind=byKind[item.kind]or{};byKind[item.kind]=kind
+ local character=kind[item.characterId]or{};kind[item.characterId]=character
+ character[item.key]=item
+end
+local function unindex(item)
+ local kind=byKind[item.kind];local character=kind and kind[item.characterId]
+ if not character or character[item.key]~=item then return end
+ character[item.key]=nil
+ if not next(character)then kind[item.characterId]=nil end
+ if not next(kind)then byKind[item.kind]=nil end
+end
 local lastFailure
 local clock,tick=os.time()*1000,GetGameTimer()
 function Outbox.now()
- local now=GetGameTimer();clock=math.max(clock+(now-tick)%4294967296,os.time()*1000);tick=now;return clock
+ local now=GetGameTimer();clock=math.max(clock+Volia.Clock.elapsed(tick,now),os.time()*1000);tick=now;return clock
 end
-local function copy(value)return json.decode(json.encode(value))end
+local function copy(value)return json.decode(json.encode(value),1,json.null)end
 function Outbox.checkpoint()
  local changes={}
  for key,item in pairs(inFlight or{})do changes[key]=item end
@@ -21,11 +35,11 @@ function Outbox.checkpoint()
 end
 local saved=GetResourceKvpString(journal)
 if saved then
- local ok,value=pcall(json.decode,saved)
+ local ok,value=pcall(json.decode,saved,1,json.null)
  if ok and type(value)=='table'and type(value.changes)=='table'then
   for key,item in pairs(value.changes)do
    if type(key)=='string'and type(item)=='table'and item.key==key and type(item.observedAtUnixMilliseconds)=='number'and type(item.kind)=='string'and type(item.characterId)=='string'and type(item.data)=='table'then
-    pending[key]=item;versions[key]=item.observedAtUnixMilliseconds
+    pending[key]=item;versions[key]=item.observedAtUnixMilliseconds;index(item)
    end
   end
   nextAttempt=math.max(nextAttempt,tonumber(value.nextAttempt)or 0)
@@ -40,22 +54,38 @@ function Outbox.finalizeSessions()
  end
 end
 function Outbox.peek(key)return pending[key]or inFlight and inFlight[key]end
-function Outbox.stage(kind,key,characterId,data,observedAt)
+-- Immutable event features can read their undelivered facts without owning another queue.
+function Outbox.forEach(kind,characterId,callback)
+ local characters=byKind[kind]
+ for _,item in pairs(characters and characters[characterId]or{})do callback(copy(item))end
+end
+function Outbox.stage(kind,key,characterId,data,observedAt,immutable)
  assert(type(kind)=='string'and type(key)=='string'and #key<=192 and type(characterId)=='string'and type(data)=='table')
  local version=observedAt or math.max(Outbox.now(),(versions[key]or 0)+1)
  assert(type(version)=='number'and version>0 and version==version and version<math.huge)
  versions[key]=math.max(versions[key]or 0,version)
- local entry={key=key,kind=kind,characterId=characterId,observedAtUnixMilliseconds=version,data=copy(data)}
- pending[key]=entry;dirty=true;return version
+ local entry={key=key,kind=kind,characterId=characterId,observedAtUnixMilliseconds=version,data=copy(data),immutable=immutable or nil}
+ local previous=Outbox.peek(key);if previous then unindex(previous)end
+ pending[key]=entry;index(entry);dirty=true;return version
+end
+-- Append-only facts never replace another event; retries keep the original ID/time.
+function Outbox.append(kind,key,characterId,data,observedAt)
+ local previous=Outbox.peek(key)
+ if previous then
+  assert(previous.immutable and previous.kind==kind and previous.characterId==characterId
+   and previous.observedAtUnixMilliseconds==observedAt and json.encode(previous.data)==json.encode(data),'Conflicting immutable synchronization fact')
+  return observedAt
+ end
+ return Outbox.stage(kind,key,characterId,data,observedAt,true)
 end
 function Outbox.register(owner,sample)
  assert(type(owner)=='string'and not providers[owner]and type(sample)=='function','Duplicate synchronization provider')
- providers[owner]=sample
- return function()providers[owner]=nil end
+ local registration={sample=sample};providers[owner]=registration
+ return function()if providers[owner]==registration then providers[owner]=nil;providerFailures[owner]=nil end end
 end
 function Outbox.collect()
- for owner,sample in pairs(providers)do
-  local ok,message=pcall(sample)
+ for owner,registration in pairs(providers)do
+  local ok,message=pcall(registration.sample)
   if not ok and providerFailures[owner]~=tostring(message)then Volia.Logger.error(('Помилка джерела синхронізації %s: %s'):format(owner,tostring(message)))end
   providerFailures[owner]=not ok and tostring(message)or nil
  end
@@ -97,6 +127,9 @@ function Outbox.flush()
   else
    if lastFailure then Volia.Logger.info('Збереження змін персонажів відновлено.')end
    lastFailure=nil
+  end
+  if valid then
+   for key,item in pairs(batch)do if not pending[key]then unindex(item);if item.immutable then versions[key]=nil end end end
   end
   inFlight=nil;busy=false;Outbox.checkpoint()
  end)

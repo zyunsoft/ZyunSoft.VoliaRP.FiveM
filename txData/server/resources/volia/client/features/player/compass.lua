@@ -1,4 +1,5 @@
 -- Локальна камера: жодних серверних подій і повторного надсилання всього HUD.
+local Settings = Volia.Player.Settings
 local enabled = Volia.UI.Contracts.hud.compass.enabled == true
 local running, stopped, lastHeading = false, false, nil
 local northBlip, northAlpha
@@ -17,7 +18,7 @@ local function syncNorth()
 	SetBlipAlpha(blip, 0)
 end
 local function active()
-	return enabled and not stopped and Volia.UI.isScreenActive('game') and Volia.UI.isGameplayHudVisible()
+	return enabled and Settings.get('compassEnabled') ~= false and not stopped and Volia.UI.isScreenActive('game') and Volia.UI.isGameplayHudVisible()
 end
 local function start()
 	if running or not active() then return end
@@ -40,6 +41,10 @@ local function start()
 		restoreNorth()
 	end)
 end
+AddEventHandler(Settings.ChangedEvent, function()
+	lastHeading = nil
+	if active() then start() else restoreNorth() end
+end)
 AddEventHandler('volia:ui:gameplay-hud-visible', function(visible)
 	if visible then start() else lastHeading = nil; restoreNorth() end
 end)

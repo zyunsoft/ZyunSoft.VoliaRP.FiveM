@@ -1,7 +1,7 @@
 local Runtime=dofile('tests/lua/runtime.lua')
 local r=Runtime.new()
 local e=r.env
-local handlers,events,attempts={},{},{}
+local handlers,events,attempts,starts={},{},{},{}
 local currentType,rotation,driver,vehicleExists,distance,velocity='automobile',{x=0,y=180,z=30},0,true,1,0
 local vertical,fallingPlacement=0,false
 local connections={[1]={characters={{id='a',status=2,gender=1}}},[2]={characters={{id='b',status=2,gender=2}}}}
@@ -31,16 +31,18 @@ e.GetAllVehicles=function() return {20} end
 r.load('shared/player/vehicle.lua')
 e.Volia.Vehicle.resolve=function(entity) return {entity=entity,class=0,source='external'} end
 e.Volia.Vehicle.publishCompleted=function(player,action,character,vehicle,id)
- assert(action=='flip','Only completed flipping emits ME')
+ if action~='flip' then starts[#starts+1]={action=action,id=id};return true end
  events[#events+1]={player=player,kind=action,character=character,vehicle=vehicle,id=id,messageType='me'}
  return true
 end
 e.Volia.Vehicle.publishAttempt=function(player,action,character,vehicle,outcome,_,id)
- assert(action~='flip','Flipping never emits TRY')
+ if action=='flip' then assert(not outcome,'Failed flip only uses a failed TRY');return true end
  attempts[#attempts+1]={action=action,outcome=outcome}
  if outcome then events[#events+1]={player=player,kind=action,character=character,vehicle=vehicle,id=id} end
  return true
 end
+e.Volia.Vehicle.publishReason=function()return true end
+e.Volia.Vehicle.publishCancelled=function()return true end
 r.load('server/features/vehicle/maneuvers.lua')
 local send=e.TriggerClientEvent
 local placementCalls=0
@@ -98,14 +100,17 @@ request(1,'end',{sessionId=cancelled.sessionId});r.advance(3000)
 assert(cancelledResult and not cancelledResult.ok and rotation.y==180,'Cancellation during the wait prevents rotation')
 rotation={x=0,y=0,z=30}
 currentType='boat';assert(not request(1,'begin',{networkId=10,action='push'}).ok)
-currentType='automobile';driver=8;assert(not request(1,'begin',{networkId=10,action='push'}).ok);driver=0
+currentType='automobile';driver=8;local occupiedPush=request(1,'begin',{networkId=10,action='push'});assert(occupiedPush.ok);request(1,'end',{sessionId=occupiedPush.sessionId});driver=0
 local pushing=request(1,'begin',{networkId=10,action='push'})
 assert(pushing.ok)
-assert(request(1,'push-ready',{sessionId=pushing.sessionId}).ok and #events==2 and events[2].kind=='push')
+assert(request(1,'push-ready',{sessionId=pushing.sessionId}).ok and #events==1 and starts[#starts].action=='push','ME begins effort without claiming movement')
+distance=distance+0.8;r.advance(100)
+assert(#events==2 and events[2].kind=='push','TRY success follows actual replicated movement')
+r.advance(100);assert(#events==2,'Movement is narrated once')
 assert(not request(1,'push-ready',{sessionId=pushing.sessionId}).ok and #events==2,'Repeated push start cannot duplicate ME')
 assert(request(1,'check',{sessionId=pushing.sessionId}).ok)
 velocity=7.2;assert(request(1,'check',{sessionId=pushing.sessionId}).ok,'The sprint pushing speed retains the session');velocity=0
-driver=8;assert(not request(1,'check',{sessionId=pushing.sessionId}).ok and not e.Volia.Vehicle.ManeuversServer.isBusy(20))
+driver=8;assert(request(1,'check',{sessionId=pushing.sessionId}).ok and e.Volia.Vehicle.ManeuversServer.isBusy(20));request(1,'end',{sessionId=pushing.sessionId})
 driver=0;distance=20;assert(not request(1,'begin',{networkId=10,action='push'}).ok)
 distance=1;velocity=2;assert(not request(1,'begin',{networkId=10,action='push'}).ok)
 velocity=0;e.Volia.Vehicle.setManeuverPolicy(function() return false end)
@@ -149,11 +154,17 @@ print('PASS: server maneuver validation, exclusivity, one-time flip, chat and le
 e.Volia.Vehicle.setManeuverOutcomePolicy(function() return true end)
 rotation={x=0,y=0,z=0}
 local joining=request(1,'begin',{networkId=10,action='push'});assert(joining.ok)
+assert(e.Volia.Vehicle.ManeuversServer.getPusher(20)==nil,'Beginning a push does not yet establish a pusher')
+assert(request(1,'push-ready',{sessionId=joining.sessionId}).ok)
+local pusher,pusherCharacter=e.Volia.Vehicle.ManeuversServer.getPusher(20)
+assert(pusher==1 and pusherCharacter.id=='a','Damage attribution uses the validated active pushing character')
+assert(e.Volia.Vehicle.ManeuversServer.getPusher(99)==nil,'Another vehicle does not inherit the active pusher')
 assert(e.Volia.Vehicle.ManeuversServer.canEnter(20),'Passengers and drivers may request entry during pushing')
 e.Volia.Vehicle.ManeuversServer.onEntryAllowed(20,0)
 assert(e.Volia.Vehicle.ManeuversServer.isBusy(20),'A passenger does not cancel pushing')
 e.Volia.Vehicle.ManeuversServer.onEntryAllowed(20,-1)
-assert(not e.Volia.Vehicle.ManeuversServer.isBusy(20),'Authorized driver entry releases the push lease immediately')
+assert(e.Volia.Vehicle.ManeuversServer.isBusy(20),'Authorized driver entry preserves pushing');request(1,'end',{sessionId=joining.sessionId})
+assert(e.Volia.Vehicle.ManeuversServer.getPusher(20)==nil,'Ending the lease removes the attribution source')
 local flipping=request(1,'begin',{networkId=10,action='flip'});assert(flipping.ok)
 assert(not e.Volia.Vehicle.ManeuversServer.canEnter(20),'Entry cannot race with flip placement')
 request(1,'end',{sessionId=flipping.sessionId})
@@ -194,3 +205,55 @@ result=nil
 handlers['vehicle-maneuver-flip'](1,{sessionId=excessive.sessionId},function(value)result=value end)
 r.advance(3400)
 assert(result and not result.ok and not e.Volia.Vehicle.ManeuversServer.isBusy(20),'A relocation outside the permitted radius is not accepted')
+
+
+-- Only the actual driver, with a running engine, can end a push via takeover.
+rotation={x=0,y=0,z=0};velocity=0;vertical=0;driver=0;distance=1
+local takeover=request(1,'begin',{networkId=10,action='push'});assert(takeover.ok)
+local running=false
+e.GetIsVehicleEngineRunning=function()return running end
+driver=2
+r.emit('volia:vehicle:maneuver:driver-takeover',1,10,takeover.sessionId)
+assert(e.Volia.Vehicle.ManeuversServer.isBusy(20),'A non-driver cannot cancel via the driver signal')
+r.emit('volia:vehicle:maneuver:driver-takeover',2,10,takeover.sessionId)
+assert(e.Volia.Vehicle.ManeuversServer.isBusy(20),'Driver gas with the engine off preserves the push')
+running=true
+r.emit('volia:vehicle:maneuver:driver-takeover',2,10,'old-session')
+assert(e.Volia.Vehicle.ManeuversServer.isBusy(20),'An old driver signal cannot cancel a new lease')
+r.emit('volia:vehicle:maneuver:driver-takeover',2,10,takeover.sessionId)
+assert(not e.Volia.Vehicle.ManeuversServer.isBusy(20),'Running-engine driver takeover cancels the push')
+
+running=false;driver=0
+local relay=request(1,'begin',{networkId=10,action='push'});assert(relay.ok)
+assert(request(1,'push-ready',{sessionId=relay.sessionId}).ok)
+e.NetworkGetEntityOwner=function()return 2 end
+local before=#r.sent
+local input={direction=1,steering=0,sprinting=false,reverse=false}
+r.emit('volia:vehicle:maneuver:push-input',2,relay.sessionId,input)
+assert(#r.sent==before,'A different player cannot inject pushing controls')
+r.emit('volia:vehicle:maneuver:push-input',1,relay.sessionId,{direction=100,steering=0,sprinting=false,reverse=false})
+assert(#r.sent==before,'Invalid movement is not forwarded')
+r.emit('volia:vehicle:maneuver:push-input',1,relay.sessionId,input)
+assert(#r.sent==before+1 and r.sent[#r.sent].player==2 and r.sent[#r.sent].args[1].id==relay.sessionId,
+ 'Bounded input from the active pusher goes only to the current owner')
+r.emit('volia:vehicle:maneuver:push-input',1,relay.sessionId,input)
+assert(#r.sent==before+1,'Input relay is rate limited')
+request(1,'end',{sessionId=relay.sessionId});r.advance(60)
+r.emit('volia:vehicle:maneuver:push-input',1,relay.sessionId,input)
+assert(#r.sent==before+1,'Closed leases cannot send more pushing controls')
+print('PASS: occupied pushing, authenticated driver takeover, engine gate and bounded owner input relay')
+
+
+driver=2
+local braking=request(1,'begin',{networkId=10,action='push'});assert(braking.ok)
+r.emit('volia:vehicle:maneuver:driver-handbrake',1,10,braking.sessionId,true)
+assert(state['volia:vehicle:maneuver'].handbrakeDriver==nil,'The pusher cannot impersonate the driver handbrake')
+r.emit('volia:vehicle:maneuver:driver-handbrake',2,10,braking.sessionId,true)
+assert(state['volia:vehicle:maneuver'].handbrakeDriver.held and e.Volia.Vehicle.ManeuversServer.isBusy(20),
+ 'Handbrake holds the vehicle without terminating the push and needs no running engine')
+r.emit('volia:vehicle:maneuver:driver-handbrake',2,10,braking.sessionId,false)
+assert(not state['volia:vehicle:maneuver'].handbrakeDriver.held,'Driver handbrake release is replicated')
+r.emit('volia:vehicle:maneuver:driver-handbrake',2,10,'stale',true)
+assert(not state['volia:vehicle:maneuver'].handbrakeDriver.held,'Old handbrake packets cannot change the current push')
+request(1,'end',{sessionId=braking.sessionId})
+assert(state['volia:vehicle:maneuver']==nil,'Closing the push also releases its handbrake report')

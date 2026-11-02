@@ -236,7 +236,7 @@ local function publishVisualCore(playerSource, player, core)
 		capture(('player:character:clothing:%s'):format(slot))
 	end
 	TriggerClientEvent('volia:player:character:visuals', playerSource, core, values)
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Надіслано зовнішність гравця %s: ревізія=%s, модель=%s.'):format(
 			tostring(playerSource),
 			tostring(core.revision),
@@ -249,7 +249,7 @@ end
 ---@param character table
 ---@return boolean
 function VisualState.setCharacterVisuals(playerSource, character)
-	if type(character) ~= 'table' then
+	if type(character) ~= 'table' or type(character.id) ~= 'string' or character.id == '' then
 		Volia.Logger.error(
 			('Некоректні дані зовнішності персонажа гравця %s.'):format(tostring(playerSource))
 		)
@@ -307,6 +307,7 @@ function VisualState.setCharacterVisuals(playerSource, character)
 	end
 	publishVisualCore(playerSource, player, {
 		revision = (type(previousVisualCore) == 'table' and tonumber(previousVisualCore.revision) or 0) + 1,
+		characterId = character.id,
 		change = 'full',
 		model = model,
 		face = faceValues,
@@ -478,6 +479,7 @@ function VisualState.setCharacterAppearanceFields(playerSource, values, requestI
 		end
 		publishVisualCore(playerSource, player, {
 			revision = (tonumber(visualCore.revision) or 0) + 1,
+			characterId = visualCore.characterId,
 			change = face ~= nil and 'face' or 'appearance',
 			appearanceRequestId = requestId,
 			model = visualCore.model,
@@ -526,6 +528,7 @@ function VisualState.setCharacterClothingSlot(playerSource, slot, code)
 	if type(core) == 'table' then
 		publishVisualCore(playerSource, player, {
 			revision = (tonumber(core.revision) or 0) + 1,
+			characterId = core.characterId,
 			change = 'clothing',
 			model = core.model,
 			face = core.face,

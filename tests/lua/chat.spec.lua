@@ -48,6 +48,7 @@ assert(stableResolver.isAcquainted('a','b')==stableResolver.isAcquainted('b','a'
 assert(stableResolver.isAcquainted('a','b')==stableResolver.isAcquainted('a','b'),'Рішення про знайомство стабільне протягом сесії')
 e.Volia.Player.ChatAcquaintanceResolver={isAcquainted=function(_,recipientCharacterId) return recipientCharacterId=='char2' end}
 r.load('server/core/player/identity.lua')
+r.load('server/core/player/action-feedback.lua')
 r.load('server/features/player/chat.lua')
 
 local ui=e.Volia.UI.Contracts
@@ -90,6 +91,15 @@ assert(trustedMe and trustedMe.canRollback == false, 'Серверне ME не �
 assert(trustedMeKnown and trustedMeKnown.author.displayName=='Тарас Шевченко'
 	and trustedMeUnknown and trustedMeUnknown.author.displayName=='Незнайомець',
 	'Автоматичні серверні дії персоналізуються для кожного отримувача через спільний чат')
+local beforeDo=#r.sent
+assert(chat.publishAction(1,'do','Пасок утримує персонажа в сидінні.'))
+local trustedDo
+for index=beforeDo+1,#r.sent do
+ local entry=r.sent[index]
+ if entry.event==chatContract.messageEvent and entry.player==1 then trustedDo=entry.args[1].message end
+end
+assert(trustedDo and trustedDo.type=='do' and not trustedDo.canRollback,'Server DO uses normal chat delivery without player rollback')
+assert(not chat.publishAction(1,'do','тест','failure'),'Only TRY accepts an outcome')
 local actionId = {source='vehicle', id='operation:123'}
 assert(chat.publishAction(1, 'me', 'штовхає автомобіль', nil, actionId))
 local afterAction=#r.sent
@@ -275,3 +285,78 @@ assert(resultFor('not-playing').ok==false)
 for i=1,5 do send('burst'..i,'text',nil,nil,nil,true) end
 assert(resultFor('burst5').ok==false,'Обмеження частоти надсилання централізовано застосовується на сервері')
 print('УСПІХ: спільний контракт чату, перевірка дозволених типів, визначення знайомства, приватність імені, конверти отримувачам, контекст персонажа, ідемпотентність у межах сесії, форматування Unicode, ізоляція за радіусом і виміром, обмеження частоти')
+local beforeNotice=#r.sent
+assert(e.Volia.Player.Chat.notice(1,'Каталог збережено.','Оператор'))
+assert(#r.sent==beforeNotice+2 and r.sent[beforeNotice+1].event==e.Volia.Player.Chat.Contract.serverSession.event,'Context is confirmed before a personal notice')
+local notice=r.sent[#r.sent]
+assert(notice.player==1 and notice.args[1].message.type=='system' and notice.args[1].message.author.displayName=='Оператор')
+assert(notice.args[1].message.canRollback==false and notice.args[1].recipientCharacterId=='char1')
+assert(sharedChatContract.hasOnlyModelFields(notice.args[1],'recipientEnvelope') and sharedChatContract.hasRequiredModelFields(notice.args[1].message,'recipientMessage'))
+print('PASS: centralized personal system notices use the normal chat envelope and cannot be rolled back')
+
+assert(context.author.playerId==1 and context.author.displayName=='Тарас Шевченко')
+assert(chat.notice(1,'Фотостудію відкрито.','Оператор',true))
+local personal=r.sent[#r.sent].args[1].message
+assert(personal.author.playerId==1 and personal.author.displayName=='Тарас Шевченко' and not personal.canRollback,'Personal actions reuse canonical own identity, system sources remain supported')
+
+
+assert(not sharedChatContract.hasOnlyModelFields({text='x',type='me',serverRoleplay=true},'request'),
+ 'A player request cannot forge the automatic RP marker')
+
+-- All automatic RP is delivered and tagged for display; private feedback follows recipient preference.
+connections[1].settings={chatServerRoleplayEnabled=false}
+connections[2].settings={chatServerRoleplayEnabled=true}
+connections[6].settings={chatServerRoleplayEnabled=false}
+local function deliveriesSince(start,event,player)
+ local found={}
+ for i=start+1,#r.sent do
+  local value=r.sent[i]
+  if value.event==event and (player==nil or value.player==player)then found[#found+1]=value end
+ end
+ return found
+end
+local feedbackEvent=e.Volia.UI.Contracts.actionFeedback.event
+local start=#r.sent
+assert(chat.publishAction(1,'me','оглядає транспорт.',nil,{source='test',id='hidden-me'}))
+assert(#deliveriesSince(start,chatContract.messageEvent,1)==1)
+assert(#deliveriesSince(start,chatContract.messageEvent,6)==1)
+assert(#deliveriesSince(start,chatContract.messageEvent,2)==1)
+assert(#deliveriesSince(start,feedbackEvent)==0,'Hidden successful RP does not create meaningless toasts')
+assert(deliveriesSince(start,chatContract.messageEvent,1)[1].args[1].message.serverRoleplay==true,
+ 'Automatic origin is marked by the server and preserved even for recipients hiding RP')
+
+for _,kind in ipairs({'me','do','try'})do
+ start=#r.sent
+ local manual=accepted('hidden-manual-'..kind,'відігровка гравця',kind)
+ assert(manual and #deliveriesSince(start,chatContract.messageEvent,1)==1
+  and #deliveriesSince(start,chatContract.messageEvent,6)==1,
+  'Recipient settings never hide player-written RP')
+ assert(manual.serverRoleplay==nil,'Players cannot label their messages as automatic')
+end
+
+r.load('shared/player/vehicle.lua')
+r.load('shared/player/vehicle-presentation.lua')
+r.load('server/features/vehicle/chat.lua')
+start=#r.sent
+assert(e.Volia.Vehicle.publishAttempt(1,'enter',connections[1].characters[1],{class=0,type='automobile'},false,nil,'hidden-entry',{seat=-1,locked=true}))
+local feedback=deliveriesSince(start,feedbackEvent)
+assert(#feedback==1 and feedback[1].player==1,'Only the executor gets one private failure, never nearby observers')
+assert(feedback[1].args[1].type=='error' and feedback[1].args[1].message:find('замкнені',1,true),'Toast carries the actual reason from the terminal outcome')
+assert(#deliveriesSince(start,chatContract.messageEvent,1)==2 and #deliveriesSince(start,chatContract.messageEvent,6)==2,'Hidden RP remains available in full history')
+assert(#deliveriesSince(start,chatContract.messageEvent,2)==2,'Enabled observers still see TRY and DO')
+local after=#r.sent
+assert(e.Volia.Vehicle.publishAttempt(1,'enter',connections[1].characters[1],{class=0,type='automobile'},false,nil,'hidden-entry',{seat=-1,locked=true}))
+assert(#r.sent==after,'Retrying an operation cannot duplicate narration or a private toast')
+
+connections[1].settings.chatServerRoleplayEnabled=true
+start=#r.sent
+assert(chat.publishAction(1,'try','спробувати дію.','failure',{source='test',id='visible-failure'}))
+assert(#deliveriesSince(start,chatContract.messageEvent,1)==1 and #deliveriesSince(start,feedbackEvent)==0,
+ 'Visible RP already conveys the result and must not duplicate it in a toast')
+connections[1].settings.chatServerRoleplayEnabled=false
+start=#r.sent
+assert(chat.publishAction(1,'try','надати допомогу.','failure',{source='test',id='generic-failure'}))
+assert(#deliveriesSince(start,feedbackEvent,1)==1,'Future features get a centralized fallback for failed TRY')
+assert(not chat.publishAction(1,'do','Результат.',nil,{feedback={type='invalid',title='x',message='x'}}))
+assert(chat.notice(1,'Системне повідомлення.','Система'),'System notices remain available with server RP hidden')
+print('PASS: complete tagged RP delivery, manual RP, private reason, no observer toasts, duplicate safety and default fallback')

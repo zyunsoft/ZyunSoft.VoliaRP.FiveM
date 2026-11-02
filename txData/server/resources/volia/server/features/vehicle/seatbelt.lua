@@ -1,13 +1,13 @@
 local Vehicle = Volia.Vehicle
 local Connection = Volia.ServiceClient.Server.PlayerConnection
 local State = Volia.Player.State
-local sessions = {}
+local sessions,exits = {},{}
 local Seatbelt = {}
 Vehicle.SeatbeltServer = Seatbelt
 local unsupported = {bike=true,boat=true,heli=true,plane=true,train=true,submarine=true,trailer=true}
 
--- This FiveM setting is disabled by default and must be replicated to clients.
-SetConvarReplicated('game_enableFlyThroughWindscreen', 'true')
+-- Ejection is owned by each occupant's client; avoid the competing native path.
+SetConvarReplicated('game_enableFlyThroughWindscreen', 'false')
 
 function Seatbelt.isFastened(player, vehicle)
  local state=sessions[player]
@@ -16,7 +16,17 @@ function Seatbelt.isFastened(player, vehicle)
   and DoesEntityExist(vehicle) and state.model==GetEntityModel(vehicle)
   and NetworkGetEntityFromNetworkId(state.networkId)==vehicle and GetVehiclePedIsIn(GetPlayerPed(player),false)==vehicle
 end
-function Seatbelt.reset(player) sessions[player] = nil end
+function Seatbelt.cancelExit(player)
+ local attempt=exits[player];exits[player]=nil
+ if not attempt then return end
+ if attempt.connection==Connection.get(player) and attempt.character.id==State.getSelectedCharacterId(player)
+  and GetPlayerPed(player)==attempt.ped and DoesEntityExist(attempt.entity) and GetEntityModel(attempt.entity)==attempt.model
+  and NetworkGetEntityFromNetworkId(attempt.networkId)==attempt.entity and GetVehiclePedIsIn(attempt.ped,false)==attempt.entity
+  and GetPlayerRoutingBucket(player)==attempt.bucket and GetEntityRoutingBucket(attempt.entity)==attempt.bucket then
+  Vehicle.publishCancelled(player,'exit',attempt.character,attempt.vehicle,attempt.token)
+ end
+end
+function Seatbelt.reset(player) sessions[player] = nil;exits[player]=nil end
 
 Volia.UI.Screens.onChange(function(player, screen)
 	if not screen or screen.id ~= 'game' then Seatbelt.reset(player) end
@@ -52,8 +62,11 @@ Volia.UI.Requests.register('vehicle-seatbelt-toggle', function(player, data, don
 	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds, player) then
 		return done({ok=true,cooldown=true,fastened=state.fastened})
 	end
-	state.fastened = not state.fastened
-	Vehicle.publishCompleted(player, state.fastened and 'seatbeltOn' or 'seatbeltOff', character, vehicle)
+	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
+	local target=not state.fastened
+	local success=Vehicle.checkPolicy('seatbelt',character,vehicle,{fastened=target,currentFastened=state.fastened})
+	if success then state.fastened=target end
+	Vehicle.publishAttempt(player, target and 'seatbeltOn' or 'seatbeltOff', character, vehicle, success)
 	done({ok=true,fastened=state.fastened})
 end)
 
@@ -74,3 +87,53 @@ CreateThread(function()
 		Wait(next(sessions) and 250 or 1000)
 	end
 end)
+
+-- An exit TRY reports a verified result, never a random chance of defeating a belt.
+Volia.UI.Requests.register('vehicle-exit-attempt', function(player, data, done, metadata)
+ local connection, screen = Connection.get(player), Volia.UI.Screens.get(player)
+ if not connection or not screen or screen.id~='game' or type(data)~='table'
+  or type(data.networkId)~='number' or data.networkId<1 or data.networkId%1~=0 then return done({ok=false}) end
+ local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(data.networkId)
+ if ped==0 or entity==0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+  or GetVehiclePedIsIn(ped,false)~=entity or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(entity)
+  or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0) then return done({ok=false}) end
+ local character
+ for _,item in ipairs(connection.characters or {}) do
+  if item.id==State.getSelectedCharacterId(player) and tonumber(item.status)==2 then character=item;break end
+ end
+ local vehicle=Vehicle.resolve(entity)
+ if not character or not vehicle or exits[player]
+  or not Volia.Cooldowns.try('vehicle:exit:attempt',3000,player) then return done({ok=false}) end
+ if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
+ local token=type(metadata)=='table' and metadata.id or nil
+ if Seatbelt.isFastened(player,entity) then
+  Vehicle.publishAttempt(player,'exit',character,vehicle,false,nil,token,{belt=true})
+  return done({ok=true,exited=false})
+ end
+ local attempt={connection=connection,character=character,ped=ped,entity=entity,model=GetEntityModel(entity),networkId=data.networkId,
+  bucket=GetPlayerRoutingBucket(player),vehicle=vehicle,token=token}
+ exits[player]=attempt
+ local model,bucket,started=GetEntityModel(entity),GetPlayerRoutingBucket(player),GetGameTimer()
+ local function check()
+  if exits[player]~=attempt then return done({ok=false}) end
+  local active=Volia.UI.Screens.get(player)
+  if Connection.get(player)~=connection or State.getSelectedCharacterId(player)~=character.id
+   or GetPlayerPed(player)~=ped or not active or active.id~='game' or not DoesEntityExist(ped)
+   or not DoesEntityExist(entity) or GetEntityModel(entity)~=model or NetworkGetEntityFromNetworkId(data.networkId)~=entity
+   or GetPlayerRoutingBucket(player)~=bucket or GetEntityRoutingBucket(entity)~=bucket
+   or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0) then
+   exits[player]=nil;return done({ok=false})
+  end
+  local occupied=GetVehiclePedIsIn(ped,false)
+  if occupied==entity and Volia.Clock.elapsed(started)<6000 then return SetTimeout(100,check) end
+  exits[player]=nil
+  -- Moving directly into another vehicle is not a completed exit onto the street.
+  if occupied~=0 and occupied~=entity then return done({ok=false}) end
+  local exited=occupied==0
+  Vehicle.publishAttempt(player,'exit',character,vehicle,exited,nil,token)
+
+  done({ok=true,exited=exited})
+ end
+ SetTimeout(100,check)
+end)
+AddEventHandler('playerDropped',function() exits[source]=nil end)

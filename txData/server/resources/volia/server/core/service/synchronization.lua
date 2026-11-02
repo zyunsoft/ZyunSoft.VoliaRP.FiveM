@@ -6,6 +6,7 @@ Service.Core.Synchronization = Synchronization
 -- Features own extraction, validation and publication of their domain state.
 function Synchronization.register(options)
 	local receivedEvent, pending, stopped = false, false, false
+	local retryTimer, startupTimer
 	local lastFailure
 	local retryDelay = 5000
 	local request
@@ -22,7 +23,8 @@ function Synchronization.register(options)
 			Volia.Logger.error(('Не вдалося синхронізувати %s: %s'):format(options.description, message))
 		end
 	end
-	Service.Server.Events.register(options.eventType, function(event, done)
+	local unregister = Service.Server.Events.register(options.eventType, function(event, done)
+		if stopped then return done(Service.Core.Errors.create(options.errorCode, 'Синхронізатор зупинено.', nil, nil)) end
 		local payload = type(event) == 'table' and event.payload or nil
 		local data = type(payload) == 'table' and payload[options.payloadField] or nil
 		local applied, message = apply(data)
@@ -32,6 +34,7 @@ function Synchronization.register(options)
 			)
 		end
 		receivedEvent = true
+		if retryTimer then ClearTimeout(retryTimer); retryTimer = nil end
 		done(nil)
 	end)
 	request = function()
@@ -52,7 +55,7 @@ function Synchronization.register(options)
 				end
 				if error ~= nil or not applied then
 					fail(error ~= nil and tostring(error.message) or tostring(message or 'Некоректна відповідь сервісу.'))
-					SetTimeout(retryDelay, request)
+					retryTimer = SetTimeout(retryDelay, function() retryTimer = nil; request() end)
 					retryDelay = math.min(retryDelay * 2, 30000)
 				else
 					lastFailure = nil
@@ -61,13 +64,18 @@ function Synchronization.register(options)
 			end
 		)
 	end
-	CreateThread(function()
-		Wait(1000)
-		request()
-	end)
+	startupTimer = SetTimeout(1000, function() startupTimer = nil; request() end)
+	local function dispose()
+		if stopped then return end
+		stopped = true
+		if startupTimer then ClearTimeout(startupTimer); startupTimer = nil end
+		if retryTimer then ClearTimeout(retryTimer); retryTimer = nil end
+		if unregister then unregister() end
+	end
 	AddEventHandler('onResourceStop', function(resource)
 		if resource == GetCurrentResourceName() then
-			stopped = true
+			dispose()
 		end
 	end)
+	return dispose
 end

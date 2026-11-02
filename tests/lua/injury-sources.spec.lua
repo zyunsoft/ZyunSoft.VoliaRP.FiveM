@@ -6,6 +6,7 @@ e.Volia.Player.Identity={capture=function(player,character)return{characterId=ch
 e.Volia.Vehicle={typeText=function()return{label='Автомобіль'}end}
 r.load('shared/player/damage-sources.lua');r.load('shared/player/injuries.lua');local I=e.Volia.Player.Injuries
 I.actor=function(player)return actors[player]end
+I.History={captureAttacker=e.Volia.Player.Identity.capture}
 e.DoesEntityExist=function()return exists end
 e.GetVehiclePedIsIn=function(ped)return ped==driver and 500 or 0 end
 e.GetPedInVehicleSeat=function()return driver end
@@ -33,3 +34,13 @@ assert(I.damageSource(actors[2],-1)==nil)
 actors[2].bucket=10
 assert(I.damageSource(actors[2],42)==nil,'Evidence from another routing bucket is rejected')
 print('PASS: damage source attribution retains recent driver identity, replaces actual drivers, rejects reuse, expired and cross-bucket evidence')
+
+actors[2].bucket=0
+e.Volia.Vehicle.ManeuversServer={getPusher=function(entity)
+ assert(entity==500);return 1,actors[1].character
+end}
+cause=I.damageSource(actors[2],42)
+assert(cause.attacker.characterId=='source-reused'and cause.attribution=='vehicle-pusher',
+ 'A verified pusher supplies attribution for a vehicle with no current driver')
+e.Volia.Vehicle.ManeuversServer.getPusher=function()end
+assert(I.damageSource(actors[2],42).attacker==nil,'A closed push cannot blame the former pusher')

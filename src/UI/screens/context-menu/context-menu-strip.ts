@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import type { UiModuleContext } from '../../core/ui-module';
 import { ContextMenuSession } from '../../core/context-menu/session';
 import template from './context-menu-strip.njk?template';
+import { vehicleArcLayout } from './radial-layout';
 interface Snapshot {
 	menuId: string;
 	allowed: boolean;
@@ -33,6 +34,9 @@ export function registerContextMenuStrip(context: UiModuleContext) {
 		let destroyed = false;
 		return {
 			session,
+			get layout() {
+				return vehicleArcLayout(session.visibleRows.length);
+			},
 			activateKey: 'ЛКМ',
 			favoriteKey: 'F4',
 			backKey: 'ПКМ',
@@ -55,10 +59,7 @@ export function registerContextMenuStrip(context: UiModuleContext) {
 			mount(element: HTMLElement) {
 				root = element;
 				const resize = () => {
-					session.pageSize = Math.max(
-						1,
-						Math.min(5, Math.floor((root.clientWidth - 32) / ((parseFloat(getComputedStyle(root).fontSize) || 16) * 8.5))),
-					);
+					session.pageSize = Math.max(1, Math.min(5, Math.floor(root.clientWidth / 140)));
 					session.refresh();
 				};
 				observer = new ResizeObserver(() => {

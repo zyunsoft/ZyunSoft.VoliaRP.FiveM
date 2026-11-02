@@ -3,8 +3,8 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Countries.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.DamageHistory.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Lenses.Extensions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Synchronization.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Weather.Extensions;
 
@@ -29,7 +29,7 @@ internal static class ServiceCollectionExtensions
 			.AddClothing()
 			.AddLenses()
 			.AddCharacters()
-	 .AddSynchronization()
+			.AddDamageHistory()
 			.AddUsers()
 			.AddWeather(configuration)
 			.AddAirAlerts(configuration);

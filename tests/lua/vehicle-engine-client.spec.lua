@@ -139,3 +139,18 @@ for _,occupiedVehicle in ipairs({10,0}) do
  driver=false;vehicle=occupiedVehicle;r.advance(300)
  assert(changes==beforeDriverLoss and engine,'Forced driver removal or passenger relocation must not stop the engine')
 end
+
+-- SetPedIntoVehicle can auto-start a stopped car when changing from passenger
+-- to driver. The engine feature must receive the pre-transfer state.
+context=false;driver=false;vehicle=10;engine=false;r.advance(100)
+e.Volia.Vehicle.Engine.captureEntry(10,-1)
+driver=true;engine=true
+e.Volia.UI.isGameplayControlConsumed=function()return true end
+hornBefore=disabled[86]or 0;r.advance(60)
+assert(not engine and (disabled[86]or 0)>hornBefore,
+ 'Passenger-to-driver transfer restores the stopped engine and blocks the horn even while the transfer key is consumed')
+e.Volia.UI.isGameplayControlConsumed=function()return false end
+denyStart=false;context=true;r.advance(10)
+assert(engine,'The next distinct context press starts the engine after a seat transfer')
+hornBefore=disabled[86]or 0;r.advance(20)
+assert((disabled[86]or 0)>hornBefore,'Starting after a seat transfer keeps the horn blocked until key release')

@@ -35,7 +35,7 @@ local function loadIgnitionBank()
 	audioLoading = true
 	CreateThread(function()
 		local started = GetGameTimer()
-		while not audioStopped and (GetGameTimer()-started) % 4294967296 < 1500 do
+		while not audioStopped and Volia.Clock.elapsed(started) < 1500 do
 			audioRequested = true
 			if yes(RequestScriptAudioBank(ignitionBank, false)) then
 				audioReady, audioWarned = true, false
@@ -55,7 +55,7 @@ local function playIgnitionAttempt(ped, vehicle)
 	loadIgnitionBank()
 	CreateThread(function()
 		local started = GetGameTimer()
-		while not audioReady and not audioStopped and (GetGameTimer()-started) % 4294967296 < 1500 do
+		while not audioReady and not audioStopped and Volia.Clock.elapsed(started) < 1500 do
 			loadIgnitionBank()
 			Wait(50)
 		end
@@ -91,6 +91,17 @@ local function reset()
 	pending, hornLatch = false, false
 	Vehicle.Hold.reset(stopHold)
 end
+AddEventHandler('volia:player:character:loading', function()
+	reset()
+	current, currentPed = 0, nil
+	entryVehicle, entryEngine, entryCapturedAt = 0, nil, nil
+	configured, entrySnapshot, desiredOff = false, nil, false
+	for soundId in pairs(ignitionSounds) do
+		StopSound(soundId)
+		ReleaseSoundId(soundId)
+		ignitionSounds[soundId] = nil
+	end
+end)
 local function attempt(ped, vehicle, target)
 	if pending then Volia.Cooldowns.checkAction(Vehicle.actionCooldownKey); return end
 	if not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds) then return end
@@ -113,6 +124,7 @@ local function attempt(ped, vehicle, target)
 		ClearTimeout(timeout)
 		if version == generation then pending = false end
 	end
+	-- This bounds the native ignition task, not delivery of a durable setting.
 	timeout = SetTimeout(12000, function()
 		if version == generation and pending then
 			restoreOffIfNeeded()
@@ -129,7 +141,7 @@ local function attempt(ped, vehicle, target)
 		end
 		CreateThread(function()
 			local started = GetGameTimer()
-			while valid() and not yes(NetworkHasControlOfEntity(vehicle)) and (GetGameTimer()-started) % 4294967296 < 1000 do
+			while valid() and not yes(NetworkHasControlOfEntity(vehicle)) and Volia.Clock.elapsed(started) < 1000 do
 				NetworkRequestControlOfEntity(vehicle)
 				Wait(0)
 			end
@@ -166,7 +178,7 @@ CreateThread(function()
 				local candidate = GetVehiclePedIsTryingToEnter(ped)
 				if candidate and candidate ~= 0 and DoesEntityExist(candidate) and GetSeatPedIsTryingToEnter(ped) == -1 then
 					if candidate ~= entryVehicle then Vehicle.Engine.captureEntry(candidate, -1) end
-				elseif entryCapturedAt and (GetGameTimer()-entryCapturedAt) % 4294967296 > 15000 then
+				elseif entryCapturedAt and Volia.Clock.elapsed(entryCapturedAt) > 15000 then
 					entryVehicle, entryEngine, entryCapturedAt = 0, nil, nil
 				end
 			else entryVehicle, entryEngine, entryCapturedAt = 0, nil, nil end
@@ -188,8 +200,8 @@ CreateThread(function()
 				SetVehicleEngineOn(vehicle, initial, true, true)
 				SetVehicleKeepEngineOnWhenAbandoned(vehicle, true)
 				configured, entrySnapshot = true, nil
-			elseif not configured and (GetGameTimer()-ownershipStarted) % 4294967296 < 2000
-				and (lastOwnershipRequest == nil or (GetGameTimer()-lastOwnershipRequest) % 4294967296 >= 250) then
+			elseif not configured and Volia.Clock.elapsed(ownershipStarted) < 2000
+				and (lastOwnershipRequest == nil or Volia.Clock.elapsed(lastOwnershipRequest) >= 250) then
 				lastOwnershipRequest = GetGameTimer()
 				NetworkRequestControlOfEntity(vehicle)
 			end
@@ -204,12 +216,14 @@ CreateThread(function()
 				DisableControlAction(0, 71, true)
 				DisableControlAction(0, 87, true)
 			end
+			local contextPressed = yes(IsControlPressed(0, controls.context)) or yes(IsDisabledControlPressed(0, controls.context))
+			-- The same physical key can activate context and the native horn.
+			-- Keep suppression through minigame/input ownership changes as well.
+			if not engineOn or hornLatch then DisableControlAction(0, controls.horn, true) end
+			if hornLatch and not contextPressed and not yes(IsDisabledControlPressed(0, controls.horn)) then hornLatch = false end
 			if enabled and not Volia.UI.isGameplayControlConsumed(controls.context) then
 				DisableControlAction(0, controls.radioWheel, true)
-				local contextPressed = yes(IsControlPressed(0, controls.context)) or yes(IsDisabledControlPressed(0, controls.context))
 				local radioPressed = yes(IsDisabledControlPressed(0, controls.radioWheel))
-				if not engineOn or hornLatch then DisableControlAction(0, controls.horn, true) end
-				if hornLatch and not contextPressed and not yes(IsDisabledControlPressed(0, controls.horn)) then hornLatch = false end
 				local start = yes(IsControlJustPressed(0, controls.context)) or yes(IsDisabledControlJustPressed(0, controls.context))
 				local stop = Vehicle.Hold.update(stopHold, radioPressed, GetGameTimer())
 				if (not engineOn and start) or (engineOn and stop) then

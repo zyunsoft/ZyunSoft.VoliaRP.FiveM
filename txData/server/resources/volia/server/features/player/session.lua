@@ -46,7 +46,11 @@ AddEventHandler('onResourceStart', function(resourceName)
 					)
 				)
 			else
-				PlayerConnection.refresh(normalizedPlayerSource, function(success)
+				PlayerConnection.refresh(normalizedPlayerSource, function(success,error)
+					if error and error.code=='user_already_connected' then
+						DropPlayer(normalizedPlayerSource,error.message)
+						return
+					end
 					local connection = success and PlayerConnection.get(normalizedPlayerSource) or nil
 					if connection ~= nil then
 						Volia.Player.CharacterStatePersistence.restoreConnection(connection)

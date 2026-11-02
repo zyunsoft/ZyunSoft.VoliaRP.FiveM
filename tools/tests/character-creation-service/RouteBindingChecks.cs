@@ -18,6 +18,7 @@ internal static class RouteBindingChecks
         var allActions = provider.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
         if (allActions.Count(action => action.AttributeRouteInfo?.Template == "api/fivem/server/synchronization") != 1)
             throw new InvalidOperationException("The unified synchronization route must be discovered");
+        if(allActions.Count(action=>action.AttributeRouteInfo?.Template=="api/fivem/server/damage-history/search")!=1)throw new InvalidOperationException("Damage history server route is missing");
         if (allActions.Any(action => action.AttributeRouteInfo?.Template == "api/fivem/server/characters/positions")) throw new InvalidOperationException("Legacy position endpoint must be removed");
         foreach (string route in new[] {
             "api/fivem/users/{userId:guid}/settings/{settingName}",
@@ -31,7 +32,7 @@ internal static class RouteBindingChecks
         }
         var actions = allActions
             .Where(action => action.AttributeRouteInfo?.Template?.Contains("/creation/", StringComparison.Ordinal) == true).ToArray();
-        if (actions.Length != 3) throw new InvalidOperationException("All three creation routes must be discovered");
+        if (actions.Length != 4) throw new InvalidOperationException("All four creation routes must be discovered");
         foreach (var action in actions)
         {
             foreach (string name in new[] {"userId", "characterId"})

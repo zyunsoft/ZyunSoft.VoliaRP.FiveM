@@ -12,6 +12,7 @@ test('setup and login use the shared authenticator dialog', async ({ page }) => 
 			const url = String(input);
 			if (!url.startsWith('https://volia-test/')) return original(input, options);
 			const endpoint = url.split('/').at(-1)!;
+			if (endpoint === 'ui-operation-clock') return Response.json({ ok: true, epochMs: Date.now() });
 			state.requests.push(endpoint);
 			let body: object = { ok: true };
 			if (endpoint === 'two-factor-status') body = { ok: true, enabled: state.enabled, verified: state.verified, available: true };
@@ -37,6 +38,8 @@ test('setup and login use the shared authenticator dialog', async ({ page }) => 
 	await expect(enable).toBeEnabled();
 	await enable.click();
 	const dialog = page.getByRole('dialog', { name: 'Двофакторна автентифікація' });
+	await expect(dialog).toHaveCSS('border-top-width', '0px');
+	await expect(dialog).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.5)');
 	await expect(dialog.locator('img')).toBeVisible();
 	await expect(dialog.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
 	await expect(dialog.getByText('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')).toBeVisible();
@@ -100,6 +103,7 @@ test('manual setup remains available when QR encoding fails', async ({ page }) =
 			const url = String(input);
 			if (!url.startsWith('https://volia-test/')) return original(input, options);
 			const endpoint = url.split('/').at(-1);
+			if (endpoint === 'ui-operation-clock') return Response.json({ ok: true, epochMs: Date.now() });
 			let body: object = { ok: true };
 			if (endpoint === 'two-factor-status') body = { ok: true, enabled: false, verified: true, available: true };
 			if (endpoint === 'two-factor-enroll')

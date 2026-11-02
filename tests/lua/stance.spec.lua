@@ -19,6 +19,7 @@ local function fixture()
 	e.IsPedHuman, e.IsPedOnFoot = flag('human', true), flag('onFoot', true)
 	e.IsPauseMenuActive, e.IsEntityDead = flag('paused', false), flag('dead', false)
 	e.IsPedRagdoll, e.IsPedFalling = flag('ragdoll', false), flag('falling', false)
+	e.IsEntityInAir = flag('airborne', false)
 	e.IsPedJumping, e.IsPedClimbing = flag('jumping', false), flag('climbing', false)
 	e.IsEntityInWater, e.IsPedInMeleeCombat = flag('water', false), flag('melee', false)
 	e.IsPedInAnyVehicle, e.IsPedGettingIntoAVehicle = flag('vehicle', false), flag('enteringVehicle', false)
@@ -192,6 +193,18 @@ for _, reason in ipairs({'vehicle','enteringVehicle','dead','ragdoll','climbing'
 	s[reason]=false; s.tap(); assert(s.stance.isActive())
 	s[reason]=1; r.advance(1)
 	assert(not s.stance.isActive() and s.resets[1]==1, reason..' releases the owned stance')
+end
+for _, mode in ipairs({'crouched','prone'}) do
+	for _, reason in ipairs({'fall','ragdoll'}) do
+		local r,_,s=fixture()
+		assert(s.stance.set(mode));r.advance(110)
+		local count=#s.animations
+		if reason=='fall' then s.falling=true;s.airborne=true else s.ragdoll=true end
+		r.advance(1)
+		assert(not s.stance.isActive(),mode..' yields to '..reason)
+		r.advance(300)
+		assert(#s.animations==count,'Physics cannot restart the interrupted pose')
+	end
 end
 do
 	local r,e,s=fixture()
@@ -479,9 +492,34 @@ do
  s.ragdoll=false;s.gettingUp=true;r.advance(1)
  assert(s.cancelledGetUp==1,'Forced crawl cancels the native get-up task before it can stand the character')
  assert(s.stance.get()=='prone'and #s.animations>0)
+ local count=#s.animations
+ s.falling=true;s.airborne=true;r.advance(350)
+ assert(not s.stance.isActive()and #s.animations==count,'Forced crawl cannot resume during a fall')
+ s.ragdoll=true;s.falling=false;r.advance(150)
+ assert(#s.animations==count,'Landing ragdoll finishes before forced crawl resumes')
+ s.ragdoll=false;s.airborne=false;r.advance(150)
+ assert(s.stance.get()=='prone'and #s.animations>count,'Knock retains its forced reason through fall and landing')
  for _,animation in ipairs(s.animations)do assert(animation.dictionary=='move_crawl','Knock never replays the voluntary lying-down intro')end
  s.water=true;r.advance(150);assert(not s.stance.isActive(),'Water retains its natural movement context')
  s.water=false;r.advance(150);assert(s.stance.get()=='prone','Leaving water restores forced crawl without clearing the knock reason')
  release();assert(not s.stance.isActive())
  print('PASS: ragdoll-to-crawl without lying-down animation and water-to-ground continuity')
+end
+
+do
+ local r,e,s=fixture()
+ local first=s.stance.force('injuries',{skipEnter=true})
+ local second=s.stance.force('other',{skipEnter=true})
+ r.advance(150)
+ first('standing');assert(s.stance.get()=='prone','Another forced owner must still prevent standing')
+ second('standing');r.advance(2300)
+ local knees,standing=false,false
+ for _,animation in ipairs(s.animations)do
+  if animation.dictionary=='get_up@directional@transition@prone_to_knees@crawl'then knees=true end
+  if animation.name=='getup_l_0'then standing=true end
+ end
+ assert(knees and standing and not s.stance.isActive(),'Medical release uses the same prone-to-knees and standing clips as Space')
+ local count=#s.animations;second('standing');r.advance(100)
+ assert(#s.animations==count,'Repeated release cannot replay a standing animation')
+ print('PASS: forced stance can rise through the normal Space transition after its final owner releases')
 end

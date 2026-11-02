@@ -149,7 +149,8 @@ local function overlayColors(definition, appearance)
 		return value
 	end
 	local primary = color(type(appearance)=='table' and appearance[definition.color], 0)
-	return primary, color(type(appearance)=='table' and appearance[definition.secondary], primary)
+	local secondary = color(type(appearance)=='table' and appearance[definition.secondary], primary)
+	return primary, secondary
 end
 
 local faceFeatureFields = {
@@ -373,7 +374,7 @@ function Appearance.applyFace(appearance, ped, changedField, isCurrent)
 	if changedField == nil or changedField == 'appearanceEyeColorCode' then
 		SetPedEyeColor(ped, appearance.appearanceEyeColorCode)
 	end
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Застосовано риси обличчя: ped=%s, дані=%s.'):format(
 			tostring(ped),
 			json.encode(changedField ~= nil and { [changedField] = appearance[changedField] } or appearance)
@@ -459,7 +460,7 @@ function Appearance.applyHair(appearance, model, ped, changedField)
 		local secondary = appearance.appearanceHairHighlightColorCode or primary
 		SetPedHairColor(ped, primary, secondary)
 	end
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Застосовано зачіску: модель=%s, ped=%s, дані=%s.'):format(
 			model,
 			tostring(ped),
@@ -495,7 +496,7 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 				return false
 			end
 			SetPedHeadOverlay(ped, overlaySlots[definition.overlay], 255, 0)
-			Volia.Logger.info(
+			Volia.Logger.debug(
 				('Приховано шар зовнішності %s для жіночої моделі: ped=%s.'):format(group, tostring(ped))
 			)
 			return true
@@ -539,7 +540,7 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 		local primary, secondary = overlayColors(definition, appearanceData)
 		SetPedHeadOverlayColor(ped, overlayId, definition.colorType, primary, secondary)
 	end
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Застосовано шар зовнішності %s: ped=%s, дані=%s.'):format(
 			group,
 			tostring(ped),
@@ -547,26 +548,6 @@ function Appearance.applyOverlay(group, appearance, gender, ped)
 		)
 	)
 	return true
-end
-
--- Repair only native colour differences on streamed remote peds. Replication
--- may overwrite the local palette after the initial full appearance applied.
-function Appearance.reconcileOverlayColors(ped, gender, read)
-	if type(GetPedHeadOverlayData) ~= 'function' then return end
-	for _, definition in ipairs(overlayDefinitions) do
-		if definition.colorType and not (gender==2 and (definition.group=='beard' or definition.group=='chestHair')) then
-			local data = read(definition.group)
-			if type(data)=='table' and data[definition.code]~=nil then
-				local ok, hasOverlay, style, palette, primary, secondary = pcall(GetPedHeadOverlayData, ped, overlaySlots[definition.overlay])
-				if ok and (hasOverlay==true or hasOverlay==1) and style~=255 then
-					local expectedPrimary, expectedSecondary = overlayColors(definition, data)
-					if palette~=definition.colorType or primary~=expectedPrimary or secondary~=expectedSecondary then
-						SetPedHeadOverlayColor(ped, overlaySlots[definition.overlay], definition.colorType, expectedPrimary, expectedSecondary)
-					end
-				end
-			end
-		end
-	end
 end
 
 ---@param codes table|nil
@@ -590,11 +571,32 @@ function Appearance.applyTattoos(codes, ped)
 		local tattoo = tattooCodes[code]
 		AddPedDecorationFromHashes(ped, GetHashKey(tattoo.collection), GetHashKey(tattoo.overlay))
 	end
-	Volia.Logger.info(('Застосовано татуювання: ped=%s, коди=%s.'):format(tostring(ped), json.encode(codes or {})))
+	Volia.Logger.debug(('Застосовано татуювання: ped=%s, коди=%s.'):format(tostring(ped), json.encode(codes or {})))
 	return true
 end
 
--- Спільне для створення персонажа й майбутніх редакторів у перукарнях; кількості беремо з поточної збірки гри.
+-- Read-only comparison of replicated selections with the native appearance.
+function Appearance.inspectOverlays(ped, read)
+	local result = {}
+	for _, definition in ipairs(overlayDefinitions) do
+		local id = overlaySlots[definition.overlay]
+		local appearance = read(('player:character:appearance:%s'):format(definition.group))
+		local code = type(appearance) == 'table' and appearance[definition.code]
+		local primary, secondary
+		if definition.colorType then primary, secondary = overlayColors(definition, appearance) end
+		local row = {group=definition.group, id=id,
+			expected={code=code or 'native:255', palette=definition.colorType, primary=primary, secondary=secondary,
+				opacity=type(appearance)=='table' and appearance[definition.opacity]}}
+		if type(GetPedHeadOverlayData) == 'function' then
+			local ok, found, style, palette, first, second, opacity = pcall(GetPedHeadOverlayData, ped, id)
+			row.actual = {available=ok and (found==true or found==1), style=style, palette=palette, primary=first, secondary=second, opacity=opacity}
+		else row.actual = {available=false} end
+		result[#result+1] = row
+	end
+	return result
+end
+
+-- Спільне для створення персонажа й майбутніх редакторів; кількості беремо з поточної збірки гри.
 function Appearance.getStandardCatalogs(model, ped, gender)
 	if GetEntityModel(ped) ~= GetHashKey(model) then
 		return nil
@@ -678,7 +680,7 @@ function Appearance.getStandardCatalogs(model, ped, gender)
 		end
 		catalogs[definition.group] = options
 	end
-	Volia.Logger.info(
+	Volia.Logger.debug(
 		('Сформовано стандартні каталоги зовнішності: модель=%s, зачісок=%s, палітр волосся=%s, макіяжу=%s.'):format(
 			model,
 			tostring(#catalogs.hair - 1),

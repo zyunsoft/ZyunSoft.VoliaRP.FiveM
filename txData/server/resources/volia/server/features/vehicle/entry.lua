@@ -53,7 +53,7 @@ Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done,
 	local allowed = Vehicle.checkPolicy('enter', character, vehicle, {seat=data.seat,locked=status >= 2})
 	if allowed and Vehicle.ManeuversServer then Vehicle.ManeuversServer.onEntryAllowed(entity,data.seat) end
 	if not allowed then
-		Vehicle.publishAttempt(player, 'enter', character, vehicle, false, nil, metadata.id, {seat=data.seat})
+		Vehicle.publishAttempt(player, 'enter', character, vehicle, false, nil, metadata.id, {seat=data.seat,locked=status>=2})
 		return done({ok=true, allowed=false})
 	end
 	local grant = {token=metadata.id, connection=connection, characterId=character.id,
@@ -86,9 +86,14 @@ Volia.UI.Requests.register('vehicle-enter-confirm', function(player,data,done)
 			or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(grant.entity) then
 			return finish({ok=false,error='Контекст посадки змінився.'})
 		end
+		if grant.reported then return finish({ok=true,seated=true,reported=true}) end
 		local seated=GetVehiclePedIsIn(ped,false)==grant.entity and GetPedInVehicleSeat(grant.entity,grant.seat)==ped
 		if not seated and data.seated then
-			if (GetGameTimer()-started)%4294967296 < 1000 then SetTimeout(100,check);return end
+			if Volia.Clock.elapsed(started) < 1000 then SetTimeout(100,check);return end
+			local vehicle=Vehicle.resolve(grant.entity)
+			local character
+			for _,item in ipairs(connection.characters or {})do if item.id==grant.characterId and tonumber(item.status)==2 then character=item;break end end
+			if character and vehicle then Vehicle.publishAttempt(player,'enter',character,vehicle,false,nil,grant.token,{seat=grant.seat,unconfirmed=true}) end
 			return finish({ok=false,error='Не вдалося підтвердити посадку.'})
 		end
 		local vehicle=Vehicle.resolve(grant.entity)
@@ -103,3 +108,21 @@ Volia.UI.Requests.register('vehicle-enter-confirm', function(player,data,done)
 	check()
 end)
 AddEventHandler('playerDropped',function() grants[source]=nil end)
+
+function Vehicle.EntryServer.flush(player)
+ local grant=grants[player]
+ if not grant or grant.reported then return end
+ local screen=Volia.UI.Screens.get(player)
+ local ped=GetPlayerPed(player)
+ if Connection.get(player)~=grant.connection or State.getSelectedCharacterId(player)~=grant.characterId
+  or not screen or screen.id~='game' or ped~=grant.ped or not DoesEntityExist(ped)
+  or not DoesEntityExist(grant.entity) or GetEntityModel(grant.entity)~=grant.model
+  or NetworkGetEntityFromNetworkId(grant.networkId)~=grant.entity
+  or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(grant.entity)
+  or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
+  or GetVehiclePedIsIn(ped,false)~=grant.entity or GetPedInVehicleSeat(grant.entity,grant.seat)~=ped then return end
+ local character
+ for _,item in ipairs(grant.connection.characters or {})do if item.id==grant.characterId and tonumber(item.status)==2 then character=item;break end end
+ local vehicle=Vehicle.resolve(grant.entity)
+ if character and vehicle then grant.reported=Vehicle.publishAttempt(player,'enter',character,vehicle,true,nil,grant.token,{seat=grant.seat})==true end
+end

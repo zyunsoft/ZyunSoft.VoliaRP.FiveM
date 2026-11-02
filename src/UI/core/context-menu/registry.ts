@@ -9,6 +9,7 @@ interface Entry {
 	menuId: string;
 	parentId?: string;
 	label: string;
+	shortLabel?: string;
 	description?: string | ((context: ContextMenuContext) => string);
 	icon?: string;
 	groupId?: string;
@@ -42,6 +43,7 @@ export interface ContextMenuRow {
 	id: string;
 	kind: ContextEntry['kind'];
 	label: string;
+	shortLabel?: string;
 	description?: string;
 	groupLabel?: string;
 	icon: string;
@@ -210,6 +212,7 @@ export class ContextMenuRegistry {
 				id,
 				kind: entry.kind,
 				label: favorite && entry.kind === 'action' ? (entry.favoriteLabel ?? entry.label) : entry.label,
+				shortLabel: entry.shortLabel,
 				description: this.description(entry, context),
 				groupLabel: favorite ? 'Обране' : entry.groupId ? this.entries.get(entry.groupId)?.label : undefined,
 				icon: entry.icon ?? (entry.kind === 'category' ? 'lucide:folder' : 'lucide:circle'),

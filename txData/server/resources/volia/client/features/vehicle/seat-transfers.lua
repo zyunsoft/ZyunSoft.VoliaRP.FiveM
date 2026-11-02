@@ -99,7 +99,7 @@ RegisterNetEvent('volia:vehicle:seat-transfer:step',function(data)
 	end)
 	local received=GetGameTimer()
 	local function valid()
-		return activeSteps[data.id]==marker and (GetGameTimer()-received)%4294967296<UI.Contracts.vehicleSeats.stepTimeoutMs
+		return activeSteps[data.id]==marker and Volia.Clock.elapsed(received)<UI.Contracts.vehicleSeats.stepTimeoutMs
 			and PlayerPedId()==ped and UI.isScreenActive('game') and not yes(IsEntityDead(ped))
 			and yes(DoesEntityExist(vehicle)) and GetEntityModel(vehicle)==data.model
 			and GetEntitySpeed(vehicle)<=UI.Contracts.vehicleSeats.maximumTransferSpeed
@@ -111,6 +111,7 @@ RegisterNetEvent('volia:vehicle:seat-transfer:step',function(data)
 	UI.requestServer('vehicle-seat-transfer-step',{id=data.id,sequence=data.sequence},function(result)
 		if not result or not result.ok or not valid() then return end
 		-- Both endpoints are actual seats in the occupied vehicle. Never eject or move outside.
+		Vehicle.Engine.captureEntry(vehicle,data.target)
 		SetPedIntoVehicle(ped,vehicle,data.target)
 		Menus.refresh(menuId)
 	end)
@@ -119,11 +120,6 @@ RegisterNetEvent('volia:vehicle:seat-transfer:end',function(data)
 	if source==65535 and type(data)=='table' then
 		activeSteps[data.id]=nil
 		if challenge and challenge.id==data.id then cancelChallenge() end
-	end
-end)
-RegisterNetEvent('volia:vehicle:seat-transfer:feedback',function(data)
-	if source==65535 and type(data)=='table' and type(data.message)=='string' then
-		UI.send({type='ui:notification',payload={type='warning',title='Пересадка',message=data.message}})
 	end
 end)
 CreateThread(function()

@@ -74,6 +74,8 @@ local characters = {[1]='one',[2]='two'}
 local screens = {[1]='game',[2]='game'}
 local screenHandler, dimensionHandler, command
 local cancelled, changes = false, 0
+local notices = {}
+e.Volia.Player.Chat = { notice=function(player, text, title) notices[#notices+1]={player=player,text=text,title=title} end }
 r.players[1],r.players[2] = 'one','two'
 e.GlobalState = {}
 e.Volia.Player.Dimension = {StateKey='dimension'}
@@ -97,14 +99,18 @@ e.GetConvarInt = function() return 0 end
 e.IsPlayerAceAllowed = function() return true end
 Zones.Provider = {list=function() return definitions end}
 e.AddEventHandler('volia:zones:changed',function() changes=changes+1 end)
+e.Volia.Admin={Operator={register=function(_,run)command=run end}}
 r.load('server/features/zones/state.lua')
+r.load('server/features/zones/notices.lua')
 r.load('server/features/zones/damage.lua')
 r.advance(1)
 assert(Zones.get(1).type == 'green' and not Zones.canEquipWeapon(1,'weapon',{}))
 assert(Zones.canEquipWeapon(2,'weapon',{}))
+assert(#notices==1 and notices[1].player==1 and notices[1].title=='Зони' and notices[1].text:find('зеленій'), 'Initial special-zone presence is personal and visible')
 local count=changes
 r.advance(500)
 assert(changes==count, 'Незмінний стан не реплікується повторно')
+assert(#notices==1, 'Polling never repeats zone notices')
 -- Підроблений опублікований стан не змінює авторитетну політику сервера.
 e.GlobalState[Zones.StatePrefix..1]={type='normal'}
 assert(Zones.get(1).type=='green')
@@ -122,8 +128,10 @@ event('explosionEvent',2,{posX=200,posY=0,posZ=0},false)
 event('fireEvent',2,{{posX=0,posY=0,posZ=0}},true)
 positions[101]={x=50,y=0,z=0}
 assert(Zones.get(1).type=='yellow' and Zones.canEquipWeapon(1,'weapon',{}))
+assert(#notices==2 and notices[2].text:find('жовтій'), 'Green to yellow announces the new state once')
 positions[101]={x=200,y=0,z=0}
 assert(Zones.get(1).type=='normal')
+assert(#notices==3 and notices[3].text:find('залишили жовту'), 'Leaving a zone is visible')
 positions[101]={x=0,y=0,z=0}; buckets[1]=10
 dimensionHandler(1);r.advance(1)
 assert(Zones.get(1).type=='normal', 'Приватний вимір не успадковує зони загального світу')
@@ -131,11 +139,13 @@ buckets[1]=0
 assert(Zones.get(1).type=='green')
 characters[1]='replacement'
 assert(Zones.get(1).characterId=='replacement')
+local noticeCount=#notices
 screens[1]='character-selection';screenHandler(1)
+assert(#notices==noticeCount, 'Leaving gameplay is not a physical zone exit')
 assert(Zones.get(1)==nil and not Zones.canEquipWeapon(1,'weapon',{}))
 assert(e.GlobalState[Zones.StatePrefix..1]==nil)
 command(1)
-assert(#r.sent==0, 'Візуалізація вимкнена поза dev-режимом')
+assert(r.sent[#r.sent].event=='volia:zones:debug', 'Межі зон доступні через авторизовану дію оператора')
 screens[1]='game'; Zones.get(1)
 r.emit('playerDropped',1)
 assert(e.GlobalState[Zones.StatePrefix..1]==nil)

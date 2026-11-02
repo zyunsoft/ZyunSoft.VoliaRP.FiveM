@@ -4,7 +4,7 @@ local spawnCommands = {}
 local function noop() end
 local errors = {}
 local log = {
-	info = noop,
+	debug = function() end, info = noop,
 	warn = noop,
 	error = function(message)
 		errors[#errors + 1] = message
@@ -49,7 +49,7 @@ assert(
 )
 local character = appearance.createPreview({ id = 'test', gender = 1 }, nil, 2)
 assert(appearance.apply(1, character))
-assert(#events == 1 and events[1].core.model == 'mp_f_freemode_01')
+assert(#events == 1 and events[1].core.model == 'mp_f_freemode_01' and events[1].core.characterId == 'test')
 assert(events[1].values['player:character:appearance:face'].appearanceHeadShapeFirstId == 21)
 assert(character.appearanceHeadShapeMix == 0.5, 'Female default head blend must start balanced')
 assert(events[1].values['player:character:clothing:top'] == nil)
@@ -125,8 +125,9 @@ local localEventHandlers = {}
 local overlayApplications, tattooApplications = 0, 0
 local damageCleanupCalls = {}
 local emitted, serverEmitted = {}, {}
-TriggerEvent = function(name)
+TriggerEvent = function(name, ...)
 	emitted[#emitted + 1] = name
+	for _, callback in ipairs(localEventHandlers[name] or {}) do callback(...) end
 end
 TriggerServerEvent = function(name)
 	serverEmitted[#serverEmitted + 1] = name
@@ -410,6 +411,7 @@ dofile(root .. 'client/features/player/appearance.lua')
 for name, value in pairs(appearanceOverrides) do
 	Volia.Player.Appearance[name] = value
 end
+dofile(root .. 'client/core/player/character-session.lua')
 dofile(root .. 'client/features/player/spawn.lua')
 dofile(root .. 'client/core/player/protection.lua')
 dofile(root .. 'client/features/player/character-appearance.lua')
@@ -483,14 +485,14 @@ local applyHair = Volia.Player.Appearance.applyHair
 Volia.Player.Appearance.applyHair = function()
 	error('Injected native/catalog failure')
 end
-local broken = { core = { revision = 2, model = 'mp_m_freemode_01', face = { 21 } }, values = events[1].values }
+local broken = { core = { characterId = 'test', revision = 2, model = 'mp_m_freemode_01', face = { 21 } }, values = events[1].values }
 deliver(broken)
 assert(emitted[#emitted] == 'volia:player:character:failed', 'Native failure must terminate loading explicitly')
 local position = { x = 1, y = 2, z = 3, heading = 0, spawnId = 'failed', previewRequestId = 1, previewCharacterId = 'test' }
 handlers['volia:player:character:spawn'](position)
 assert(serverEmitted[#serverEmitted] == 'volia:player:character:preview-failed', 'Spawn arriving after visual failure must be rejected')
 Volia.Player.Appearance.applyHair = applyHair
-local recovered = { core = { revision = 3, model = 'mp_f_freemode_01', face = { 21 } }, values = events[1].values }
+local recovered = { core = { characterId = 'test', revision = 3, model = 'mp_f_freemode_01', face = { 21 } }, values = events[1].values }
 deliver(recovered)
 local beforeSpawn = #applied
 local damageCleanupCallsBeforeSpawn = #damageCleanupCalls
@@ -761,7 +763,7 @@ local obsoleteSpawn = { x = 1, y = 2, z = 3, heading = 0, spawnId = 'cancelled',
 handlers['volia:player:character:spawn'](obsoleteSpawn)
 assert(#spawnCallbacks == 1, 'The first queued spawn must start')
 handlers['volia:player:character:visuals'](nil, nil)
-local replacementSpawn = { x = 4, y = 5, z = 6, heading = 0, spawnId = 'replacement', previewRequestId = 21, previewCharacterId = 'new' }
+local replacementSpawn = { x = 4, y = 5, z = 6, heading = 0, spawnId = 'replacement', previewRequestId = 21, previewCharacterId = prior.core.characterId }
 handlers['volia:player:character:spawn'](replacementSpawn)
 deliver(prior)
 assert(#spawnCallbacks == 1, 'A replacement spawn must wait for the active spawnmanager callback')

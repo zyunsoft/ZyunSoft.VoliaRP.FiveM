@@ -4,11 +4,12 @@ import { NuiBridge } from '../../src/UI/core/nui-bridge';
 import { uiContracts } from '../../src/UI/core/ui-contracts';
 
 const flush = async (): Promise<void> => {
-	for (let i = 0; i < 15; i++) await Promise.resolve();
+	for (let i = 0; i < 60; i++) await Promise.resolve();
 };
 const setup = (t: TestContext) => {
 	t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000000 });
 	t.mock.method(globalThis, 'fetch');
+	t.mock.method(performance, 'now', () => Date.now());
 	Object.assign(globalThis, { window: new EventTarget(), GetParentResourceName: () => 'volia' });
 	const bridge = new NuiBridge();
 	t.after(() => {
@@ -23,6 +24,7 @@ test('рейтліміт завершує очікування одразу пі
 	let id = '';
 	let attempts = 0;
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		id = JSON.parse(String(options?.body)).__operation.id;
 		attempts++;
 		return Response.json({ pending: true });
@@ -49,6 +51,7 @@ test('подія рейтліміту завершує запит із зави�
 	let id = '';
 	let fetchSignal: AbortSignal | undefined;
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		id = JSON.parse(String(options?.body)).__operation.id;
 		fetchSignal = options?.signal as AbortSignal;
 		return new Promise<Response>((_resolve, reject) => {
@@ -75,6 +78,7 @@ test('повільна серверна дія опитує той самий з
 	const bridge = setup(t);
 	const ids = new Set<string>();
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		const body = JSON.parse(String(options?.body));
 		ids.add(body.__operation.id);
 		return Response.json(Date.now() < 1035000 ? { pending: true } : { ok: true });
@@ -104,6 +108,7 @@ test('після завершення очікування UI зберігає �
 	const ids = new Set<string>();
 	let complete = false;
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		ids.add(JSON.parse(String(options?.body)).__operation.id);
 		return Response.json(complete ? { ok: false, error: 'Сервер відхилив дію.' } : { pending: true });
 	});
@@ -125,6 +130,7 @@ test('невідомий результат чату зберігає ідент
 	const bridge = setup(t);
 	const calls = new Map<string, string[]>();
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		const body = JSON.parse(String(options?.body));
 		const text = body.text as string;
 		const ids = calls.get(text) ?? [];
@@ -156,6 +162,7 @@ test('повтор після втрати відповіді не дублює 
 	let id = '';
 	let attempts = 0;
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		id = JSON.parse(String(options?.body)).__operation.id;
 		if (++attempts === 1) throw new Error('Відповідь не отримано');
 		return Response.json({ pending: true });
@@ -183,6 +190,7 @@ test('повтор надсилає початкову команду, наві�
 	const bridge = setup(t);
 	const bodies: { appearance: { width: number } }[] = [];
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		bodies.push(JSON.parse(String(options?.body)));
 		return Response.json(bodies.length < 2 ? { pending: true } : { ok: true });
 	});
@@ -203,6 +211,7 @@ test('застарілий контекст чату звільняє свою �
 	const bridge = setup(t);
 	const ids: string[] = [];
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		const body = JSON.parse(String(options?.body));
 		ids.push(body.__operation.id);
 		return Response.json(ids.length === 1 ? { pending: true } : { ok: true, message: {} });
@@ -224,6 +233,7 @@ test('контекст сторінки впорядкований, а повт�
 	assert.deepEqual(bridge.pageContext, { id: 'character-creation', revision: 5 });
 	const bodies: { __page: { id: string; revision: number } }[] = [];
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		bodies.push(JSON.parse(String(options?.body)));
 		return Response.json(bodies.length < 2 ? { pending: true } : { ok: true });
 	});
@@ -244,6 +254,7 @@ test('невизначений результат зберігає дію до �
 	let id = '';
 	let calls = 0;
 	t.mock.method(globalThis, 'fetch', async (_url, options) => {
+		if (String(_url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
 		id = JSON.parse(String(options?.body)).__operation.id;
 		calls++;
 		return Response.json({ pending: true });
@@ -260,4 +271,37 @@ test('невизначений результат зберігає дію до �
 	bridge.dispatch({ type: 'ui:operation-result', payload: { id, name: 'character-selection-play', result: { ok: true } } });
 	assert.equal((await bridge.post('character-selection-play', { characterId: 'one' })).ok, true);
 	assert.equal(calls, 1);
+});
+
+test('час запитів походить від гри незалежно від годинника клієнта', async (t) => {
+	const bridge = setup(t);
+	let stamped = 0,
+		clockCalls = 0;
+	t.mock.method(globalThis, 'fetch', async (url, options) => {
+		if (String(url).endsWith('/ui-operation-clock')) {
+			clockCalls++;
+			return Response.json({ ok: true, epochMs: 9000000000 });
+		}
+		stamped = JSON.parse(String(options?.body)).__operation.createdAt;
+		return Response.json({ ok: true });
+	});
+	assert.equal((await bridge.post('character-selection-play', { characterId: 'a' })).ok, true);
+	assert.equal(stamped, 9000000000);
+	t.mock.timers.tick(500);
+	await bridge.post('character-selection-play', { characterId: 'b' });
+	assert.equal(stamped, 9000000500);
+	assert.equal(clockCalls, 1, 'A shared clock is sampled once per NUI session');
+});
+
+test('скасоване підтвердження не блокує наступне підтвердження', async (t) => {
+	const bridge = setup(t);
+	const ids: string[] = [];
+	t.mock.method(globalThis, 'fetch', async (url, options) => {
+		if (String(url).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: 1000000 });
+		ids.push(JSON.parse(String(options?.body)).__operation.id);
+		return Response.json(ids.length === 1 ? { ok: false, cancelled: true } : { ok: true });
+	});
+	assert.equal((await bridge.post('operator-recreate-confirm')).cancelled, true);
+	assert.equal((await bridge.post('operator-recreate-confirm')).ok, true);
+	assert.notEqual(ids[0], ids[1]);
 });

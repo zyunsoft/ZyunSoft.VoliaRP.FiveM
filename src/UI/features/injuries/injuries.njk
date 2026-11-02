@@ -1,3 +1,4 @@
+{% from 'components/loading-spinner.njk' import loadingSpinner %}
 <div class='ui-injury-host' x-data='injuryHud' x-init='mount()' x-show='state?.active' x-cloak>
 	<section class='ui-injury ui-hud-glass-panel' role='status' aria-live='polite'>
 		<header>
@@ -87,13 +88,7 @@
 			</small>
 		</footer>
 
-		<span class='ui-injury-status' x-show="state?.phase==='recovering'">
-			<svg class='ui-loading-spinner' x-show="state?.phase==='recovering'" viewBox='0 0 48 48' aria-hidden='true'>
-				<circle class='ui-loading-track' cx='24' cy='24' r='18'></circle>
-				<circle class='ui-loading-ring' cx='24' cy='24' r='18'></circle>
-			</svg>
-			<span x-text="'Відновлення…'"></span>
-		</span>
+		<span class='ui-injury-status' x-show="state?.phase==='recovering'">{{ loadingSpinner() }} <span x-text="'Відновлення…'"></span></span>
 		<div class='ui-injury-hold' x-show='state?.hold>0'>
 			<span :style="{width:(state?.hold??0)*100+'%'}"></span>
 		</div>

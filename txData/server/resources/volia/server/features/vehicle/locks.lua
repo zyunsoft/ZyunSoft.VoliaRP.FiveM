@@ -59,6 +59,7 @@ function Locks.change(player, data, options, done)
 		if not ok then return done({ok=false,error='Не вдалося перевірити доступ до замка.'}) end
 		allowed = decision == true
 	else allowed = Vehicle.checkPolicy('toggleLocks', character, vehicle, context) end
+	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
 	local details = {character=character,vehicle=vehicle,targetLocked=target}
 	if not allowed then
 		return done({ok=true,allowed=false}, details)
@@ -94,8 +95,8 @@ function Locks.change(player, data, options, done)
 			busy[entity]=nil
 			return done({ok=true,allowed=true,locked=target}, details)
 		end
-		if (GetGameTimer()-started) % 4294967296 >= 2000 then
-			busy[entity]=nil; return done({ok=false,error='Не вдалося підтвердити стан замків.'})
+		if Volia.Clock.elapsed(started) >= 2000 then
+			busy[entity]=nil; return done({ok=false,unconfirmed=true,error='Не вдалося підтвердити стан замків.'},details)
 		end
 		SetTimeout(100, check)
 	end
@@ -104,8 +105,8 @@ end
 
 Volia.UI.Requests.register('vehicle-locks-toggle', function(player, data, done)
 	Locks.change(player, data, nil, function(result, details)
-		if details and result.ok and type(result.allowed) == 'boolean' then
-			Vehicle.publishAttempt(player, 'toggleLocks', details.character, details.vehicle, result.allowed, details.targetLocked)
+		if details and ((result.ok and type(result.allowed) == 'boolean') or result.unconfirmed) then
+			Vehicle.publishAttempt(player, 'toggleLocks', details.character, details.vehicle, result.allowed==true, details.targetLocked,nil,{unconfirmed=result.unconfirmed})
 		end
 		done(result)
 	end)

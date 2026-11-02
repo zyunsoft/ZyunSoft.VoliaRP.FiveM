@@ -19,12 +19,11 @@ function I.groundContext(target)
   and not yes(IsEntityInWater(target))and not yes(IsEntityInAir(target))and not yes(IsPedRagdoll(target))
   and not yes(IsPedFalling(target))
 end
-local function clearOwn()
- if releaseForced then releaseForced();releaseForced=nil end
+local function clearOwn(stand)
+ if releaseForced then releaseForced(stand and 'standing' or nil);releaseForced=nil end
  if releaseProtection then releaseProtection();releaseProtection=nil end
  if pendingProtection then pendingProtection();pendingProtection=nil end
  pendingLethal=false;pendingReportId=nil;hold=nil;holding=false;resistCount=0;resistHeld=false;
- TriggerEvent('volia:map:health-override','volia:injuries',nil);
  recovering=nil;recoveryFailure=nil;notifiedRecovery=nil;recoveryPrepared=nil
 end
 local function health(value)
@@ -83,7 +82,7 @@ local function recovery(value)
   if releaseForced then releaseForced();releaseForced=nil end
   Volia.Player.Spawn.recover(value.position,value.healthPercent,current,complete)
  else
-  if releaseForced then releaseForced();releaseForced=nil end
+  if releaseForced and value.mode~='firstAid' then releaseForced();releaseForced=nil end
   restoreDead();health(value.healthPercent);complete(true)
  end
 end
@@ -91,6 +90,8 @@ receive=function(value)
  if type(value)~='table'or type(value.active)~='boolean'then return end
  if value.characterId and characterId==value.characterId and type(value.version)=='number'and value.version<revision then return end
  local changed=characterId~=value.characterId
+ local standAfterCare=not changed and not value.active and state.active and state.phase=='recovering'
+  and state.recovery and state.recovery.mode=='firstAid'
  if changed then lifecycle=lifecycle+1;clearOwn();revision=-1;appliedHealthVersion=nil end
  state=value;characterId=value.characterId;revision=value.version or revision;received=GetGameTimer()
  if value.active then
@@ -98,7 +99,6 @@ receive=function(value)
   if I.lastEpisode~=value.episodeId then
    I.lastEpisode=value.episodeId;Volia.Minigames.cancel();Volia.Animations.stopAll()
   end
-  TriggerEvent('volia:map:health-override','volia:injuries',1)
   if pendingProtection then pendingProtection();pendingProtection=nil end
   pendingLethal=false
   if value.phase=='knocked'then
@@ -113,7 +113,7 @@ receive=function(value)
    recovery(value.recovery)
   end
  else
-  clearOwn()
+  clearOwn(standAfterCare)
   if type(value.healthPercent)=='number'and appliedHealthVersion~=revision then
    health(value.healthPercent);appliedHealthVersion=revision
    local release=Volia.Player.Protection.acquire('injuries:transition')
@@ -148,7 +148,7 @@ local function damageContext(current)
   and type(GetPlayerUnderwaterTimeRemaining)=='function'and GetPlayerUnderwaterTimeRemaining(PlayerId())<=0 then
   return 'water',nil,GetHashKey('WEAPON_DROWNING')
  end
- if type(IsPedOnFire)=='function'and yes(IsPedOnFire(current))then return 'fire',nil,GetHashKey('WEAPON_FIRE')end
+ if type(IsEntityOnFire)=='function'and yes(IsEntityOnFire(current))then return 'fire',nil,GetHashKey('WEAPON_FIRE')end
  if type(IsPedBeingStunned)=='function'and yes(IsPedBeingStunned(current,0))then return 'electric',nil,GetHashKey('WEAPON_STUNGUN')end
  if fallingAt and Volia.Clock.elapsed(fallingAt)<500 and not yes(IsEntityInWater(current))then
   return 'fall',nil,GetHashKey('WEAPON_FALL')
@@ -186,7 +186,6 @@ local function report(category,sourceEntity,weaponHash)
  local lethal=raw<=100
  if lethal and not state.active and not pendingLethal then
   pendingLethal=true;pendingReportId=reportId;pendingProtection=Volia.Player.Protection.acquire('injuries:pending')
-  TriggerEvent('volia:map:health-override','volia:injuries',1)
   -- Emergency path only: preserve this location; the server still owns the episode.
   restoreDead()
  elseif state.active and state.phase=='knocked'and raw<C.technicalHealth then
@@ -199,6 +198,19 @@ local function report(category,sourceEntity,weaponHash)
   if result.ok and result.state then receive(result.state)
   elseif not result.ok and pendingLethal then clearOwn();notify(result.error or'Не вдалося підтвердити тяжке поранення.')end
  end)
+end
+-- Scripted ground kicks still pass through actual native HP/armour damage and
+-- the same observation/deduplication pipeline as ordinary melee.
+function I.applyGroundKick(amount,attacker)
+ if not characterId or state.active and state.phase~='knocked'or pendingLethal
+  or transitionUntil~=0 and Volia.Clock.elapsed(transitionUntil)<C.transitionProtectionMs
+  or Volia.World.Zones.isLocalGhost()or Volia.Player.Protection.isActive(ownProtection)then return false end
+ report() -- Flush any preceding damage before attributing this separate blow.
+ if pendingLethal or state.active and state.phase~='knocked'then return false end
+ local current=PlayerPedId()
+ ApplyDamageToPed(current,amount,true)
+ report('melee',attacker,GetHashKey('WEAPON_UNARMED'))
+ return true
 end
 -- FiveM provides a typed local damage event; it works before native death and
 -- does not depend on CEventNetworkEntityDamage's build-specific array layout.

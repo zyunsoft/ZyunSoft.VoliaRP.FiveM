@@ -6,7 +6,7 @@ local State = Volia.Player.State
 local config = Volia.UI.Contracts.confirmations
 local types, pending, incoming = {}, {}, {}
 local sequence, stopped = 0, false
-local function elapsed(from) return (GetGameTimer()-from)%4294967296 end
+local function elapsed(from) return Volia.Clock.elapsed(from) end
 local function actor(player)
 	local connection=Connection.get(player)
 	local id=State.getSelectedCharacterId(player)
@@ -99,6 +99,14 @@ end
 function Requests.cancel(id)
 	return pending[id] and finish(pending[id],'cancelled') or false
 end
+-- The caller's domain decides why an actor can no longer participate.
+function Requests.cancelForPlayer(player)
+	local selected={}
+	for _,request in pairs(pending) do
+		if request.initiator.player==player or request.recipient.player==player then selected[#selected+1]=request end
+	end
+	for _,request in ipairs(selected) do finish(request,'cancelled') end
+end
 Volia.UI.Requests.register('confirmation-snapshot',function(player,_,done) done({ok=true,state=snapshot(player)}) end)
 Volia.UI.Requests.register('confirmation-hold',function(player,data,done)
 	local request=incoming[player]
@@ -141,21 +149,11 @@ CreateThread(function()
 	end
 end)
 AddEventHandler('playerDropped',function()
-	local selected={}
-	for _,request in pairs(pending) do
-		if request.initiator.player==source or request.recipient.player==source then selected[#selected+1]=request end
-	end
-	for _,request in ipairs(selected) do finish(request,'cancelled') end
+	Requests.cancelForPlayer(source)
 end)
 AddEventHandler('onResourceStop',function(resource)
 	if resource~=GetCurrentResourceName() then return end
 	stopped=true
 	local selected={};for _,request in pairs(pending) do selected[#selected+1]=request end
 	for _,request in ipairs(selected) do finish(request,'cancelled') end
-end)
-
-AddEventHandler('volia:injuries:knocked',function(player)
- local selected={}
- for _,request in pairs(pending)do if request.initiator.player==player or request.recipient.player==player then selected[#selected+1]=request end end
- for _,request in ipairs(selected)do finish(request,'cancelled')end
 end)

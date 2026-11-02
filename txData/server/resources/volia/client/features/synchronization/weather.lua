@@ -65,7 +65,7 @@ local function applyWeather(current, force)
 		tostring(forceVehicleTrails))
 	if profile ~= lastLoggedProfile then
 		lastLoggedProfile = profile
-		Volia.Logger.info(('Застосовано погоду %s: температура %.1f °C, відчувається як %.1f °C, дощ %.2f, сніг %.2f, хмарність %.2f, вітер %.2f м/с (сила %.2f), напрямок %.3f рад, океан %.2f, сліди: пішки=%s транспорт=%s.'):format(
+		Volia.Logger.debug(('Застосовано погоду %s: температура %.1f °C, відчувається як %.1f °C, дощ %.2f, сніг %.2f, хмарність %.2f, вітер %.2f м/с (сила %.2f), напрямок %.3f рад, океан %.2f, сліди: пішки=%s транспорт=%s.'):format(
 			weatherType,
 			current.temperatureCelsius,
 			current.feelsLikeCelsius,
@@ -96,7 +96,7 @@ function Volia.World.Weather.setPresentationOverride(owner, weatherType)
 	end
 	presentationOverride = { owner = owner, weatherType = weatherType }
 	lastLoggedProfile = nil
-	Volia.Logger.info(('Увімкнено локальну погоду %s для екрана %s.'):format(weatherType, owner))
+	Volia.Logger.debug(('Увімкнено локальну погоду %s для екрана %s.'):format(weatherType, owner))
 	applyWeather(GlobalState[stateKey], true)
 	return true
 end
@@ -106,7 +106,7 @@ function Volia.World.Weather.clearPresentationOverride(owner)
 	presentationOverride = nil
 	currentWeatherType = nil
 	lastLoggedProfile = nil
-	Volia.Logger.info(('Вимкнено локальну погоду екрана %s.'):format(owner))
+	Volia.Logger.debug(('Вимкнено локальну погоду екрана %s.'):format(owner))
 	applyWeather(GlobalState[stateKey], true)
 	return true
 end

@@ -4,9 +4,17 @@ Vehicle.Maneuvers = Maneuvers
 local active, releasing, stopped, lastOptions = nil, nil, false, ''
 local dictionary, animation = 'missfinale_c2ig_11', 'pushcar_offcliff_m'
 local function yes(value) return value == true or value == 1 end
-local function elapsed(now, before) return (now-before) % 4294967296 end
+local function elapsed(now, before) return Volia.Clock.elapsed(before,now) end
 local function held(control)
 	return yes(IsControlPressed(0,control)) or yes(IsDisabledControlPressed(0,control))
+end
+local function flipWaterAllowed(vehicle)
+ if not yes(IsEntityInWater(vehicle)) then return true end
+ local ok,level=pcall(GetEntitySubmergedLevel,vehicle)
+ return ok and type(level)=='number' and level==level and level>=0 and level<=Vehicle.flipMaximumSubmergedLevel
+end
+local function actorAvailable(ped,action)
+ return Volia.Animations.isAvailable(ped,{allowShallowWater=action=='flip'})
 end
 local function flipNeeded(vehicle, upright)
 	local ok, contact=pcall(IsVehicleOnAllWheels,vehicle)
@@ -28,7 +36,7 @@ RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,mod
 	local function current()
 		if stopped or not yes(DoesEntityExist(vehicle)) or not yes(IsEntityAVehicle(vehicle))
 			or NetworkGetNetworkIdFromEntity(vehicle)~=networkId or GetEntityModel(vehicle)~=model
-			or not yes(NetworkHasControlOfEntity(vehicle)) or yes(IsEntityInWater(vehicle))
+			or not yes(NetworkHasControlOfEntity(vehicle)) or not flipWaterAllowed(vehicle)
 			or GetEntitySpeed(vehicle)>1.5 then return false end
 		local state=Entity(vehicle).state['volia:vehicle:maneuver']
 		if type(state)~='table' or state.id~=sessionId or state.action~='flip' then return false end
@@ -82,14 +90,14 @@ end
 local function available(vehicle, action, ped, ignoreActive)
 	ped = ped or PlayerPedId()
 	if stopped or releasing or (active and not ignoreActive) or not vehicle or vehicle==0 or not yes(DoesEntityExist(vehicle))
-		or not yes(IsEntityAVehicle(vehicle)) or not Volia.Animations.isAvailable(ped)
+		or not yes(IsEntityAVehicle(vehicle)) or not actorAvailable(ped,action)
 		or (Volia.Player.Stance and Volia.Player.Stance.isActive())
-		or GetEntitySpeed(vehicle)>1.5 or (action=='push' and GetPedInVehicleSeat(vehicle,-1)~=0)
+		or GetEntitySpeed(vehicle)>1.5 or (action=='push' and Vehicle.PushPhysics.driverTakingOver(vehicle))
 		or not Menus.isTargetInRange(vehicle, Volia.UI.Contracts.reticles.interaction.maxDistance, 'bounds', ped)
 		or not yes(HasEntityClearLosToEntity(ped, vehicle, 17)) then return false end
 	if action=='flip' then
 		local up=GetEntityUprightValue(vehicle)
-		if type(up)~='number' or yes(IsEntityInWater(vehicle)) then return false end
+		if type(up)~='number' or not flipWaterAllowed(vehicle) then return false end
 		local minimum,maximum=GetModelDimensions(GetEntityModel(vehicle))
 		local height=GetEntityHeightAboveGround(vehicle)
 		if not minimum or not maximum or type(height)~='number' or height~=height
@@ -132,11 +140,11 @@ end
 local function sendEnd(session)
 	if session.serverId then Volia.UI.requestServer('vehicle-maneuver-end',{sessionId=session.serverId},function() end) end
 end
--- Releasing a collision-free attached ped requires both body clearance and a
+-- Releasing an attached ped requires both body clearance and a
 -- clear path back to the car: a point beyond a thin wall is not a safe exit.
 local function settlePed(session)
 	local ped=session.ped
-	if not (session.attached or session.relocated) or PlayerPedId()~=ped or not Volia.Animations.isAvailable(ped) then return end
+	if not (session.attached or session.relocated) or PlayerPedId()~=ped or not actorAvailable(ped,session.action) then return end
 	local origin=GetEntityCoords(ped)
 	local candidates=session.relocated and {} or {origin}
 	local reference
@@ -156,7 +164,7 @@ local function settlePed(session)
 	local started=GetGameTimer()
 	local shuttingDown=stopped or (type(GetResourceState)=='function' and GetResourceState(GetCurrentResourceName())=='stopping')
 	local function current()
-		return PlayerPedId()==ped and yes(DoesEntityExist(ped)) and Volia.Animations.isAvailable(ped)
+		return PlayerPedId()==ped and yes(DoesEntityExist(ped)) and actorAvailable(ped,session.action)
 			and Volia.UI.isScreenActive('game')
             and (not session.relocated or not Volia.Player.Actions or Volia.Player.Actions.allows('operation:vehicle-maneuver-begin'))
 			and (not session.relocated or not stopped and yes(DoesEntityExist(session.vehicle))
@@ -167,6 +175,7 @@ local function settlePed(session)
 		local waiting=GetGameTimer()
 		repeat
 			if not current() then return end
+			if session.attached then SetEntityNoCollisionEntity(ped,session.vehicle,true) end
 			local status,hit,point,normal=GetShapeTestResult(handle)
 			if status==2 then return yes(hit),point,normal end
 			if status==0 or shuttingDown then return end
@@ -215,10 +224,10 @@ local function finish(session, message)
 	cleanup(function()
 		if session.attached and yes(DoesEntityExist(session.vehicle))
 			and NetworkGetNetworkIdFromEntity(session.vehicle)==session.networkId and GetEntityModel(session.vehicle)==session.model
-			and yes(NetworkHasControlOfEntity(session.vehicle)) and GetPedInVehicleSeat(session.vehicle,-1)==0 then
+			and yes(NetworkHasControlOfEntity(session.vehicle)) and not Vehicle.PushPhysics.driverTakingOver(session.vehicle) then
 			SetVehicleSteerBias(session.vehicle,0.0)
 			SetVehicleSteeringAngle(session.vehicle,0.0)
-			if session.handbrake and GetEntitySpeed(session.vehicle)<0.2 then SetVehicleHandbrake(session.vehicle,true) end
+			if session.handbrake and GetPedInVehicleSeat(session.vehicle,-1)==0 and GetEntitySpeed(session.vehicle)<0.2 then SetVehicleHandbrake(session.vehicle,true) end
 		end
 	end)
 	cleanup(function() if session.scope then session.scope:release() end end)
@@ -230,7 +239,7 @@ local function finish(session, message)
 	end)
 	cleanup(function()
 		local position=session.releasePosition
-		if position and PlayerPedId()==session.ped and Volia.Animations.isAvailable(session.ped) then
+		if position and PlayerPedId()==session.ped and actorAvailable(session.ped,session.action) then
 			SetEntityCoordsNoOffset(session.ped,position.x,position.y,position.z,true,true,true)
 			SetEntityVelocity(session.ped,0.0,0.0,0.0)
 		end
@@ -253,7 +262,7 @@ local function valid(session)
 	return active==session and PlayerPedId()==session.ped and Volia.UI.isScreenActive('game')
 		and yes(DoesEntityExist(session.vehicle)) and NetworkGetNetworkIdFromEntity(session.vehicle)==session.networkId
 		and GetEntityModel(session.vehicle)==session.model
-		and Volia.Animations.isAvailable(session.ped) and (not session.scope or session.scope:isActive())
+		and actorAvailable(session.ped,session.action) and (not session.scope or session.scope:isActive())
 end
 local function control(session)
 	local started=GetGameTimer()
@@ -365,7 +374,7 @@ local function pushOffset(session, minimum, maximum)
 	return surface-side*0.8
 end
 local function startPush(session)
-	if not control(session) then return finish(session,'Не вдалося отримати керування транспортом.') end
+	if GetPedInVehicleSeat(session.vehicle,-1)==0 and not control(session) then return finish(session,'Не вдалося отримати керування транспортом.') end
 	local minimum,maximum=GetModelDimensions(GetEntityModel(session.vehicle))
 	if not minimum or not maximum or maximum.y-minimum.y>14 or maximum.x-minimum.x>5 then return finish(session,'Цей транспорт неможливо безпечно штовхати.') end
 	local token={}
@@ -401,22 +410,24 @@ local function startPush(session)
 			return finish(session,'Не вдалося підійти до транспорту.')
 		end
 	end
-	if not available(session.vehicle,'push',session.ped,true) or not control(session) then return finish(session,'Транспорт більше недоступний.') end
+	if not available(session.vehicle,'push',session.ped,true) or (GetPedInVehicleSeat(session.vehicle,-1)==0 and not control(session)) then return finish(session,'Транспорт більше недоступний.') end
 	local collisionStateOk, collisionDisabled = pcall(GetEntityCollisionDisabled, session.ped)
 	session.collisionDisabledBefore = collisionStateOk and yes(collisionDisabled) or false
-	AttachEntityToEntity(session.ped,session.vehicle,0,0.0,offset,minimum.z+1.0,0.0,0.0,facing,false,false,false,true,2,true)
+	AttachEntityToEntity(session.ped,session.vehicle,0,0.0,offset,minimum.z+1.0,0.0,0.0,facing,false,false,true,true,2,true)
 	session.attached=true
-	SetEntityCollision(session.ped,false,false)
-	if not session.scope:play(dictionary,animation,nil,{flags=1,blendIn=2.0,blendOut=3.0}) then return finish(session,'Анімація недоступна.') end
+	SetEntityCollision(session.ped,not session.collisionDisabledBefore,false)
+	SetEntityNoCollisionEntity(session.ped,session.vehicle,true)
+	if not session.scope:play(session.pushDictionary,session.pushAnimation,nil,{flags=1,blendIn=2.0,blendOut=3.0}) then return finish(session,'Анімація недоступна.') end
 	local animationStarted=GetGameTimer()
 	while valid(session) and Volia.UI.isGameplayInputAvailable(token)
-		and not yes(IsEntityPlayingAnim(session.ped,dictionary,animation,3)) and elapsed(GetGameTimer(),animationStarted)<1500 do
+		and not yes(IsEntityPlayingAnim(session.ped,session.pushDictionary,session.pushAnimation,3)) and elapsed(GetGameTimer(),animationStarted)<1500 do
+		SetEntityNoCollisionEntity(session.ped,session.vehicle,true)
 		Volia.UI.blockGameplayControlsWithCamera()
 		if cancelPushRequested(session) then return finish(session) end
 		Wait(0)
 	end
 	if not valid(session) or not Volia.UI.isGameplayInputAvailable(token) or not yes(IsEntityAttachedToEntity(session.ped,session.vehicle))
-		or not yes(IsEntityPlayingAnim(session.ped,dictionary,animation,3)) then return finish(session,'Не вдалося почати штовхання.') end
+		or not yes(IsEntityPlayingAnim(session.ped,session.pushDictionary,session.pushAnimation,3)) then return finish(session,'Не вдалося почати штовхання.') end
 	Volia.UI.requestServer('vehicle-maneuver-push-ready',{sessionId=session.serverId},function(response)
 		if active~=session then return end
 		if type(response)~='table' or not response.ok then return finish(session,type(response)=='table' and response.error or 'Штовхання недоступне.') end
@@ -424,15 +435,20 @@ local function startPush(session)
 		session.ready=true
 	end)
 	session.handbrake=yes(GetVehicleHandbrake(session.vehicle))
-	local commandedSpeed=GetEntitySpeedVector(session.vehicle,true).y
-	local previous,checkAt,waiting,moving,steering=GetGameTimer(),GetGameTimer(),false,nil,0.0
-	local wasColliding,previousDirection=false,0
-	session.scope:setPlaybackRate(0.05)
+	local physics=Vehicle.PushPhysics.new(session.vehicle)
+	local checkAt,waiting,lastInput=GetGameTimer(),false,nil
+	local pose={phase=0.35,at=GetGameTimer()}
+	local wasOwner=yes(NetworkHasControlOfEntity(session.vehicle))
+	session.scope:setPlaybackRate(0.0)
+	session.scope:setAnimationProgress(pose.phase)
 	while valid(session) and session.releaseInput and Volia.UI.isGameplayInputAvailable(session.inputToken)
-		and yes(NetworkHasControlOfEntity(session.vehicle)) and yes(IsEntityAttachedToEntity(session.ped,session.vehicle)) do
+		and yes(IsEntityAttachedToEntity(session.ped,session.vehicle)) do
+		-- Ignore only the car being pushed; walls and other vehicles retain collision.
+		SetEntityNoCollisionEntity(session.ped,session.vehicle,true)
 		Volia.UI.blockGameplayControlsWithCamera()
 		if cancelPushRequested(session) then return finish(session) end
-		if GetPedInVehicleSeat(session.vehicle,-1)~=0 or GetEntityUprightValue(session.vehicle)<0.75
+		if (not yes(NetworkHasControlOfEntity(session.vehicle)) and GetPedInVehicleSeat(session.vehicle,-1)==0)
+			or Vehicle.PushPhysics.driverTakingOver(session.vehicle) or GetEntityUprightValue(session.vehicle)<0.75
 			or yes(IsEntityInWater(session.vehicle)) or GetEntitySpeed(session.vehicle)>Vehicle.pushSprintSpeed+1.2
 			or (yes(IsEntityInAir(session.vehicle)) and GetEntityHeightAboveGround(session.vehicle)>1.5) then return finish(session) end
 		local velocity=GetEntityVelocity(session.vehicle)
@@ -457,59 +473,20 @@ local function startPush(session)
 		local direction=movement*session.pushDirection
 		local advancing=direction~=0
 		local sprinting=advancing and held(21) and Volia.Player.Sprint.canSprint(session.ped)
-		local animationRate=advancing and (sprinting and 1.3 or 1.0) or 0.05
-		if animationRate ~= moving then session.scope:setPlaybackRate(animationRate);moving=animationRate end
-		session.scope:maintainAnimation()
-		local frame=math.min(0.1,elapsed(now,previous)/1000)
-		local target=session.ready and ((held(34) and 1 or 0)
-			- (held(35) and 1 or 0))*session.pushDirection or 0
-		local step=frame*Vehicle.pushSteeringRate
-		steering=steering+math.max(-step,math.min(step,target-steering))
+		Vehicle.PushPhysics.updatePose(pose,session.scope,session.vehicle,session.pushDirection,now)
+		local steering=session.ready and ((held(34) and 1 or 0)-(held(35) and 1 or 0))*session.pushDirection or 0
+		local input={direction=direction,steering=steering,sprinting=sprinting,reverse=movement<0}
 		if session.ready then
-			SetVehicleSteerBias(session.vehicle,steering)
-			SetVehicleSteeringAngle(session.vehicle,steering*Vehicle.pushSteeringAngle)
-		end
-		local speed=GetEntitySpeed(session.vehicle)
-		if advancing and not yes(IsEntityInAir(session.vehicle)) then
-			SetVehicleHandbrake(session.vehicle,false)
-			local targetSpeed=(sprinting and Vehicle.pushSprintSpeed or Vehicle.pushSpeed)*direction
-			if movement<0 then targetSpeed=targetSpeed*0.5 end
-			local acceleration=sprinting and Vehicle.pushSprintAcceleration or Vehicle.pushAcceleration
-			-- Integrate the requested speed, not the speed after each physics tick's
-			-- drag. Contact blocks acceleration only toward the obstacle;
-			-- moving away must still overcome static friction.
-			local forwardSpeed=GetEntitySpeedVector(session.vehicle,true).y
-			local reset=colliding and not wasColliding
-			if colliding then
-				local ok,normal=pcall(GetCollisionNormalOfLastHitForEntity,session.vehicle)
-				if ok and normal and type(normal.x)=='number' and type(normal.y)=='number'
-					and type(normal.z)=='number' and math.abs(normal.z)<0.5 then
-					local heading=math.rad(GetEntityHeading(session.vehicle))
-					local contact=(-math.sin(heading)*normal.x+math.cos(heading)*normal.y)*direction
-					reset=reset or contact < -0.1
-				end
+			if yes(NetworkHasControlOfEntity(session.vehicle)) then
+				if not wasOwner then physics=Vehicle.PushPhysics.new(session.vehicle) end
+				wasOwner=true
+				if not Vehicle.PushPhysics.step(physics,input,now) then return finish(session) end
+			elseif not lastInput or elapsed(now,lastInput)>=50 then
+				wasOwner=false
+				lastInput=now
+				TriggerServerEvent('volia:vehicle:maneuver:push-input',session.serverId,input)
 			end
-			if reset or direction~=previousDirection then commandedSpeed=forwardSpeed end
-			commandedSpeed=commandedSpeed+math.max(-acceleration*frame,
-				math.min(acceleration*frame,targetSpeed-commandedSpeed))
-			-- Steering follows distance travelled: no pivoting against an obstacle.
-			if math.abs(steering)>0.01 and speed>0.1 then
-				local wheelbase=math.max(2.0,(maximum.y-minimum.y)*0.6)
-				local turn=math.deg(forwardSpeed/wheelbase*math.tan(math.rad(steering*Vehicle.pushSteeringAngle)))*frame
-				local maxTurn=Vehicle.pushTurnRate*frame
-				local rotation=GetEntityRotation(session.vehicle,2)
-				SetEntityRotation(session.vehicle,rotation.x,rotation.y,rotation.z+math.max(-maxTurn,math.min(maxTurn,turn)),2,true)
-			end
-			-- Preserve vertical velocity from gravity and terrain contacts.
-			local velocity=GetEntityVelocity(session.vehicle)
-			local heading=math.rad(GetEntityHeading(session.vehicle))
-			SetEntityVelocity(session.vehicle,-math.sin(heading)*commandedSpeed,math.cos(heading)*commandedSpeed,velocity.z)
-		else
-			-- Releasing W leaves momentum to physics and drops stored acceleration.
-			commandedSpeed=GetEntitySpeedVector(session.vehicle,true).y
 		end
-		wasColliding,previousDirection=colliding,direction
-		previous=now
 		Wait(0)
 	end
 	if active==session then finish(session,'Штовхання припинено.') end
@@ -519,11 +496,15 @@ local function run(session)
 	while active==session and not Volia.UI.isGameplayInputAvailable() and elapsed(GetGameTimer(),started)<3000 do Wait(0) end
 	if not valid(session) or not Volia.UI.isGameplayInputAvailable() or not available(session.vehicle,session.action,session.ped,true) then return finish(session) end
 	if type(DoesAnimDictExist)=='function' and not yes(DoesAnimDictExist(dictionary)) then return finish(session,'Анімація недоступна.') end
-	if type(DoesAnimExist)=='function' and not yes(DoesAnimExist(dictionary,animation)) then return finish(session,'Анімація недоступна.') end
 	session.scope=Volia.Animations.acquire(session.ped,'vehicle-maneuver',function() if active==session then finish(session) end end)
 	if not session.scope then return finish(session,'Інша дія персонажа ще триває.') end
 	if not session.scope:load('dict',dictionary,function() return valid(session) end) then return finish(session,'Анімацію не завантажено.') end
-	if session.action=='flip' then startFlip(session) else startPush(session) end
+	if session.action=='flip' then startFlip(session) else
+		session.pushDictionary,session.pushAnimation='missheistpaletoscore1','push_car_loop_player'
+		if not yes(DoesAnimDictExist(session.pushDictionary)) then session.pushDictionary,session.pushAnimation=dictionary,animation end
+		if session.pushDictionary~=dictionary and not session.scope:load('dict',session.pushDictionary,function()return valid(session)end) then return finish(session,'Анімацію штовхання не завантажено.') end
+		startPush(session)
+	end
 end
 
 Volia.UI.callback('vehicle-maneuver-start',function(data,done)

@@ -35,6 +35,8 @@ function Protection.isActive(excludedOwners)
  end
  return false
 end
+-- CanPedRagdoll can be false while seated even without a protection lease.
+function Protection.isRagdollSuppressed() return suppressesRagdoll() end
 function Protection.setCanRagdoll(ped, enabled)
     -- A model change can replace the ped before the next protection refresh.
     -- Resolve the active lease against the current ped before applying requests.

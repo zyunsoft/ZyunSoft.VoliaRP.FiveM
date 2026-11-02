@@ -234,7 +234,7 @@ local function applyPendingSpawn()
 				Volia.Player.Appearance.clearVisibleDamage(ped)
 			end
 			local spawnedPosition = DoesEntityExist(ped) and GetEntityCoords(ped) or { x = x, y = y, z = z }
-			Volia.Logger.info(
+			Volia.Logger.debug(
 				('Персонаж заспавнений: x=%.3f, y=%.3f, z=%.3f, напрямок=%.3f, позицію стабілізовано=%s.'):format(
 					spawnedPosition.x,
 					spawnedPosition.y,
@@ -260,7 +260,7 @@ local function applyPendingSpawn()
 				and type(previewRequestId) == 'number'
 				and type(previewCharacterId) == 'string'
 			then
-				Volia.Logger.info(
+				Volia.Logger.debug(
 					('Спавн для попереднього перегляду персонажа %s завершено.'):format(
 						previewCharacterId
 					)
@@ -328,6 +328,13 @@ function Spawn.reset()
 		isSpawning = false
 	end
 end
+AddEventHandler('volia:player:character:reset', function(previousId, nextId)
+	-- The spawn message may precede the first visual snapshot after NUI/resource recovery.
+	local queued = pendingSpawn
+	Spawn.reset()
+	if nextId ~= nil and queued ~= nil and (queued.previewCharacterId == nextId
+		or (previousId == nil and queued.previewCharacterId == nil)) then pendingSpawn = queued end
+end)
 local function receiveSpawn(position)
 	if type(position) ~= 'table' then
 		return

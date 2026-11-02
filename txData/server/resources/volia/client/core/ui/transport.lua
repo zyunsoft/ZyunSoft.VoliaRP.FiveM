@@ -9,20 +9,6 @@ for _, name in ipairs(contracts.messages) do
 end
 local registered = {}
 
-local function normalizeChatMessageMetadata(message)
-	if type(message) == 'table' and type(message.metadata) == 'table' and next(message.metadata) == nil and type(json.object) == 'function' then
-		message.metadata = json.object()
-	end
-	return message
-end
-
-local function normalizeChatAcknowledgement(name, result)
-	if name == 'chat-send' and type(result) == 'table' and result.ok == true then
-		normalizeChatMessageMetadata(result.message)
-	end
-	return result
-end
-
 function UI.send(message)
 	assert(type(message) == 'table' and messages[message.type], 'Невідоме повідомлення NUI')
 	if
@@ -35,17 +21,48 @@ function UI.send(message)
 		-- Інакше FiveM серіалізує порожню таблицю Lua як масив JSON.
 		message.payload.data = json.object()
 	end
-	if message.type == 'chat:message' and type(message.payload) == 'table' then
-		normalizeChatMessageMetadata(message.payload.message)
-	elseif message.type == 'ui:operation-result' and type(message.payload) == 'table' then
-		normalizeChatAcknowledgement(message.payload.name, message.payload.result)
-	end
 	SendNUIMessage(message)
 end
 
 local policy = contracts.transport
 local operations, requests = {}, {}
 local sequence = 0
+local clock, clockRequest
+local function operationEpoch()
+ return clock and clock.epoch + Volia.Clock.elapsed(clock.tick) or nil
+end
+local function finishClock(result)
+ local request = clockRequest
+ if not request then return end
+ clockRequest = nil
+ if request.timer then ClearTimeout(request.timer) end
+ for _, callback in ipairs(request.callbacks) do
+  local ok,failure=xpcall(function()callback(result)end,debug.traceback)
+  if not ok then Volia.Logger.error('Помилка отримувача часу UI: '..tostring(failure)) end
+ end
+end
+local function withServerClock(callback)
+ if clock and Volia.Clock.elapsed(clock.tick) < 30000 then
+  return callback({ok=true, epochMs=operationEpoch()})
+ end
+ if clockRequest then clockRequest.callbacks[#clockRequest.callbacks+1]=callback;return end
+ sequence=sequence+1
+ local request={id=('clock:%s:%s'):format(GetGameTimer(),sequence),tick=GetGameTimer(),callbacks={callback}}
+ clockRequest=request
+ request.timer=SetTimeout(policy.callbackTimeoutMs,function()
+  if clockRequest==request then finishClock({ok=false,error='Не вдалося синхронізувати час дій із сервером.'}) end
+ end)
+ TriggerServerEvent(policy.clockRequestEvent,request.id)
+end
+RegisterNetEvent(policy.clockResultEvent,function(id,result)
+ if source~=65535 or not clockRequest or clockRequest.id~=id or type(result)~='table' then return end
+ if result.ok==true and type(result.epochMs)=='number' and result.epochMs==result.epochMs
+  and result.epochMs>0 and result.epochMs<9007199254740991 then
+  clock={epoch=result.epochMs+Volia.Clock.elapsed(clockRequest.tick)/2,tick=GetGameTimer()}
+  finishClock({ok=true,epochMs=operationEpoch()})
+ else finishClock({ok=false,error='Ігрова сесія ще не готова. Повторіть дію.'}) end
+end)
+
 local function publishResult(id, name, result)
 	UI.send({ type = 'ui:operation-result', payload = { id = id, name = name, result = result } })
 end
@@ -68,7 +85,7 @@ function UI.requestServer(name, data, callback, metadata)
 	assert(definition and definition.target ~= 'client', 'Невідома серверна операція: ' .. name)
 	if not metadata then
 		sequence = sequence + 1
-		metadata = { id = ('lua:%s:%s'):format(GetGameTimer(), sequence), createdAt = GetCloudTimeAsInt() * 1000 }
+		metadata = { id = ('lua:%s:%s'):format(GetGameTimer(), sequence), createdAt = nil }
 	end
 	local id = metadata.id
 	local request = requests[id]
@@ -96,7 +113,15 @@ function UI.requestServer(name, data, callback, metadata)
 		end
 		request.timer = SetTimeout(policy.retryIntervalMs, send)
 	end
-	send()
+	withServerClock(function(result)
+		if not result.ok then
+			requests[id]=nil
+			for _, waiting in ipairs(request.callbacks) do waiting(result) end
+			return
+		end
+		metadata.createdAt=metadata.createdAt or result.epochMs
+		send()
+	end)
 end
 RegisterNetEvent(policy.resultEvent, function(id, result)
 	local request = requests[id]
@@ -180,11 +205,12 @@ function UI.callback(name, handler)
 			if page and (not UI.isScreenContextCurrent or not UI.isScreenContextCurrent(page)) then
 				return callback({ ok = false, cancelled = true })
 			end
-			if metadata.createdAt ~= metadata.createdAt or math.abs(GetCloudTimeAsInt() * 1000 - metadata.createdAt) > policy.retentionMs then
+			if not operationEpoch() then return callback({ok=false,cancelled=true,error='Спочатку синхронізуйте час дії із сервером.'}) end
+			if metadata.createdAt ~= metadata.createdAt or math.abs(operationEpoch() - metadata.createdAt) > policy.retentionMs then
 				return callback({
 					ok = false,
 					unknown = true,
-					error = 'Термін отримання результату минув; підсумок дії невідомий. Перевірте чат перед повтором.',
+					error = 'Термін отримання результату минув; підсумок дії невідомий. Перевірте стан дії перед повтором.',
 				})
 			end
 			if not trim(operations) then
@@ -205,7 +231,7 @@ function UI.callback(name, handler)
 			if timeout then
 				ClearTimeout(timeout)
 			end
-			result = normalizeChatAcknowledgement(name, result or { ok = true })
+			result = result or { ok = true }
 			if operation then
 				operation.result, operation.finishedAt = result, GetGameTimer()
 				publishResult(metadata.id, name, result)
@@ -242,6 +268,7 @@ AddEventHandler('onClientResourceStop', function(resource)
 	if resource ~= GetCurrentResourceName() then
 		return
 	end
+	finishClock({ok=false,cancelled=true})
 	for _, request in pairs(requests) do
 		if request.timer then
 			ClearTimeout(request.timer)
@@ -250,4 +277,9 @@ AddEventHandler('onClientResourceStop', function(resource)
 			callback({ ok = false, cancelled = true, error = 'Очікування припинено через зупинку ресурсу.' })
 		end
 	end
+end)
+
+-- Browser and GTA cloud clocks are not authoritative, particularly in dev clients.
+Volia.UI.callback('ui-operation-clock', function(_, done)
+	withServerClock(done)
 end)

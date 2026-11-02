@@ -1,5 +1,11 @@
 # ZyunSoft.VoliaRP.FiveM
 
+## Архітектура ресурсів
+
+[Карта ресурсів, API ядра, межі фіч і покажчик модулів](docs/resources/README.md).
+Перед додаванням gameplay-функціоналу перевіряйте існуючі спільні механізми та
+правила їхнього життєвого циклу.
+
 ## Збереження даних FiveM
 
 Під час оновлення артефакту FiveM директорія `fivem/current` замінюється
@@ -11,9 +17,15 @@ txAdmin, база гравців і журнали не залежать від 
 вкажіть `/txData/server` у полі **Data Location**, щоб використовувати наявні
 ресурси та `server.cfg`.
 
-Для голосової системи FiveM Enhanced додайте до `server.cfg` після мережевих
-endpoint і перед `ensure volia` рядок `exec resources/volia/voice.cfg`.
-Спільна конфігурація вмикає голосовий чат і вбудований голосовий сервер.
+Для голосової системи FiveM Enhanced налаштуйте `server.cfg` після мережевих
+endpoint і перед `ensure volia`:
+
+```cfg
+set sv_voiceChat true
+voice_internal
+set volia_voice_proximity_distance 20
+```
+
 Після її зміни потрібен повний перезапуск FXServer через txAdmin.
 Команда `restart volia` не перечитує `server.cfg`.
 

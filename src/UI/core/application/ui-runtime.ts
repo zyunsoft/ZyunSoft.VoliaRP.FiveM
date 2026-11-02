@@ -126,7 +126,7 @@ export class UiRuntime {
 				},
 			});
 		}
-		const layout = new UiHudLayout(host, application.hud, application.overlays);
+		const layout = new UiHudLayout(host, application.hud);
 		this.scope.own(() => layout.destroy());
 		this.syncVisibility();
 	}

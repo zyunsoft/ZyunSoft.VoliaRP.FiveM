@@ -133,6 +133,9 @@ public sealed class Character : Inventory
 	/// </summary>
 	public DateTimeOffset UpdatedAt { get; private set; }
 
+	/// <summary>Чи містить активний аутфіт реальні предмети одягу.</summary>
+	public bool HasClothing => GetItem(OutfitSlot) is ClothingOutfit outfit && outfit.GetItems().Count > 0;
+
 	/// <summary>Повертає аутфіт, який обов’язково вдягнений на персонажа.</summary>
 	public ClothingOutfit GetOutfit()
 	{
@@ -373,6 +376,11 @@ public sealed class Character : Inventory
 			return;
 		}
 
+		if (!GetOutfit().Gender.IsCompatibleWith(gender))
+		{
+			throw new CharacterOutfitGenderInvalidException();
+		}
+
 		Gender = gender;
 		Name = CharacterName.DefaultFor(gender);
 		Appearances = CharacterAppearances.DefaultFor(gender);
@@ -442,8 +450,20 @@ public sealed class Character : Inventory
 	}
 
 	/// <summary>
-	/// Завершує початкове створення персонажа.
+	/// Повертає персонажа до редактора без зміни його речей і стану.
 	/// </summary>
+	public void ReopenCreation(DateTimeOffset now)
+	{
+		if (Status == CharacterStatus.Creating)
+		{
+			return;
+		}
+
+		Status = CharacterStatus.Creating;
+		UpdatedAt = now;
+	}
+
+	/// <summary>Завершує початкове створення персонажа.</summary>
 	public void CompleteCreation(DateTimeOffset now)
 	{
 		if (Status == CharacterStatus.Ready)

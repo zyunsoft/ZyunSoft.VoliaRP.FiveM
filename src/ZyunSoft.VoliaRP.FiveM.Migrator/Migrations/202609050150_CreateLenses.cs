@@ -1,3 +1,5 @@
+using System.Data;
+
 using FluentMigrator;
 
 using ZyunSoft.VoliaRP.FiveM.Migrator.Migrations.Tables;
@@ -13,24 +15,33 @@ public sealed class CreateLensesMigration : DatabaseMigration
 	/// <inheritdoc />
 	public override void Up()
 	{
-		ExecuteSql($"""
-			CREATE TABLE {LensTableNames.ItemTemplates} (
-				code varchar(128) PRIMARY KEY,
-				eye_color_code smallint NOT NULL,
-				CONSTRAINT ck_lens_item_templates_eye_color CHECK (eye_color_code BETWEEN 0 AND 31),
-				CONSTRAINT fk_lens_item_templates_inventory_template FOREIGN KEY (code)
-					REFERENCES {InventoryTableNames.ItemTemplates} (code) ON DELETE CASCADE
-			);
+		_ = Create.Table(LensTableNames.ItemTemplates)
+			.WithColumn("code").AsString(128).NotNullable().PrimaryKey()
+			.WithColumn("eye_color_code").AsInt16().NotNullable();
 
-			CREATE TABLE {LensTableNames.Lenses} (
-				item_id uuid PRIMARY KEY,
-				code varchar(128) NOT NULL,
-				expires_at timestamptz NOT NULL,
-				CONSTRAINT fk_lenses_template FOREIGN KEY (code)
-					REFERENCES {LensTableNames.ItemTemplates} (code),
-				CONSTRAINT fk_lenses_inventory_item FOREIGN KEY (item_id)
-					REFERENCES {InventoryTableNames.Items} (id) ON DELETE CASCADE
-			);
+		_ = Create.ForeignKey("fk_lens_item_templates_inventory_template")
+			.FromTable(LensTableNames.ItemTemplates).ForeignColumns("code")
+			.ToTable(InventoryTableNames.ItemTemplates).PrimaryColumns("code").OnDelete(Rule.Cascade);
+
+		ExecuteSql($"""
+			ALTER TABLE {LensTableNames.ItemTemplates}
+			ADD CONSTRAINT ck_lens_item_templates_eye_color CHECK (eye_color_code BETWEEN 0 AND 31);
+			""");
+
+		_ = Create.Table(LensTableNames.Lenses)
+			.WithColumn("item_id").AsGuid().NotNullable().PrimaryKey()
+			.WithColumn("code").AsString(128).NotNullable()
+			.WithColumn("expires_at").AsDateTimeOffset().NotNullable();
+
+		_ = Create.ForeignKey("fk_lenses_template")
+			.FromTable(LensTableNames.Lenses).ForeignColumns("code")
+			.ToTable(LensTableNames.ItemTemplates).PrimaryColumns("code");
+
+		_ = Create.ForeignKey("fk_lenses_inventory_item")
+			.FromTable(LensTableNames.Lenses).ForeignColumns("item_id")
+			.ToTable(InventoryTableNames.Items).PrimaryColumns("id").OnDelete(Rule.Cascade);
+
+		ExecuteSql($"""
 
 			WITH lens_colors AS (
 				SELECT generate_series(0, 31)::smallint AS eye_color_code

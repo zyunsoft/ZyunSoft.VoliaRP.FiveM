@@ -1,18 +1,15 @@
 <section
 	class='
+		ui-modal-surface
 		grid
 		w-[min(480px,calc(100vw-2rem))]
 		max-h-[calc(100vh-3rem)]
 		gap-5
 		overflow-y-auto
 		rounded-2xl
-		border
-		border-white/12
-		bg-[#081321]/96
 		p-5
 		sm:p-6
 		text-white
-		shadow-2xl
 	'
 	role='dialog'
 	aria-modal='true'
@@ -28,7 +25,7 @@
 		x-text='$store.twoFactor.mode === "setup" ? "Відскануйте QR-код у застосунку автентифікатора та введіть код." : $store.twoFactor.mode === "disable" ? "Введіть поточний код, щоб вимкнути захист." : "Введіть код із застосунку автентифікатора."'
 	></p>
 	<template x-if='$store.twoFactor.mode === "setup" && $store.twoFactor.secret'>
-		<div class='grid justify-items-center gap-4 rounded-xl border border-white/10 bg-slate-950/40 p-4'>
+		<div class='grid justify-items-center gap-4 rounded-xl border border-white/10 bg-(--ui-panel-background) p-4'>
 			<img
 				class='h-44 w-44 max-w-full rounded-xl bg-white p-2 sm:h-48 sm:w-48'
 				:src='$store.twoFactor.qr'
@@ -38,7 +35,7 @@
 			<div class='grid w-full min-w-0 gap-2 text-center'>
 				<span class='text-sm text-slate-300'>Або введіть ключ вручну</span>
 				<span
-					class='select-all break-all rounded-lg bg-slate-950/60 px-3 py-3 font-mono text-base leading-relaxed tracking-wide text-white'
+					class='select-all break-all rounded-lg bg-(--ui-panel-background) px-3 py-3 font-mono text-base leading-relaxed tracking-wide text-white'
 					x-text='$store.twoFactor.secret'
 				></span>
 			</div>
@@ -48,7 +45,7 @@
 		<label class='text-sm font-semibold text-slate-200' for='two-factor-code'>Код підтвердження</label>
 		<input
 			id='two-factor-code'
-			class='w-full rounded-lg border border-white/20 bg-slate-950/70 px-4 py-3 font-mono text-xl tracking-widest text-white'
+			class='w-full rounded-lg border border-white/20 bg-(--ui-panel-background) px-4 py-3 font-mono text-xl tracking-widest text-white'
 			type='text'
 			inputmode='numeric'
 			autocomplete='one-time-code'

@@ -20,6 +20,7 @@ end
 local function reset()
 	lastVehicle, smoothed, lastTime, shownSpeed = 0, nil, nil, nil
 end
+AddEventHandler('volia:player:character:loading', function() reset(); publish({visible=false}) end)
 AddEventHandler('volia:ui:ready', function() force = true end)
 AddEventHandler('onClientResourceStop', function(resource)
 	if resource ~= GetCurrentResourceName() then return end

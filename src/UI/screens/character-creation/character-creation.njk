@@ -12,8 +12,8 @@
 		pointer-events-auto
 		overflow-hidden
 		bg-linear-to-r
-		from-[rgb(var(--ui-surface-rgb)/0.85)]
-		via-[rgb(var(--ui-surface-rgb)/0.35)]
+		from-[rgb(var(--ui-surface-rgb)/0.15)]
+		via-transparent
 		to-transparent
 		[--creation-panel-left:var(--ui-layout-edge)]
 		[--creation-panel-width:min(440px,38vw)]
@@ -58,7 +58,7 @@
 		<section class='ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-4' aria-live='polite'>
 			<div x-show='activeCategoryId === "heritage"'>{{ heritageEditor() }}</div>
 			<div class='space-y-4' x-show='activeCategoryId === "outfits"'>
-				<p class='text-base leading-relaxed text-slate-400'>Оберіть одяг, у якому почнете гру.</p>
+				<p class='text-base leading-relaxed text-slate-200'>Оберіть одяг, у якому почнете гру.</p>
 				<template x-for='outfit in starterOutfits' :key='outfit.code'>
 					<button
 						class='flex w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors'
@@ -72,7 +72,7 @@
 						</span>
 						<span class='min-w-0 flex-1 space-y-1'>
 							<span class='block text-base font-bold text-slate-100' x-text='outfit.label'></span>
-							<span class='block text-sm leading-relaxed text-slate-400' x-text='outfit.description'></span>
+							<span class='block text-sm leading-relaxed text-slate-200' x-text='outfit.description'></span>
 						</span>
 						<iconify-icon
 							class='shrink-0 text-volia'
@@ -420,7 +420,7 @@
 			<h3 class='m-0 text-base font-bold text-white'>Керування ракурсом</h3>
 			<div class='grid grid-cols-2 gap-4 max-[800px]:grid-cols-1'>
 				<section class='grid min-w-0 content-start gap-2'>
-					<h4 class='m-0 text-xs font-bold uppercase tracking-wider text-slate-400'>Миша</h4>
+					<h4 class='m-0 text-xs font-bold uppercase tracking-wider text-slate-200'>Миша</h4>
 					<div class='grid gap-2'>
 						<div
 							class='flex min-h-10 items-center justify-between gap-3 rounded-lg border border-(--ui-editor-border) bg-white/[.03] px-3 py-2'
@@ -457,7 +457,7 @@
 						max-[800px]:pt-3
 					'
 				>
-					<h4 class='m-0 text-xs font-bold uppercase tracking-wider text-slate-400'>Клавіатура</h4>
+					<h4 class='m-0 text-xs font-bold uppercase tracking-wider text-slate-200'>Клавіатура</h4>
 					<div class='grid grid-cols-2 gap-x-3 gap-y-2 max-[600px]:grid-cols-1'>
 						<div class='flex items-center gap-1.5'>
 							<span class='flex gap-1'>
@@ -529,9 +529,7 @@
 				flex-col
 				overflow-hidden
 				rounded-(--ui-radius)
-				border
-				border-(--ui-editor-border)
-				bg-(--ui-editor-dialog-background)
+				ui-modal-surface
 				shadow-none
 				max-[600px]:w-full
 			'

@@ -4,6 +4,7 @@ using Npgsql;
 
 using ZyunSoft.VoliaRP.FiveM.Service.Common.Settings;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Data;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Exceptions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.Models;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Backpacks;
@@ -45,7 +46,27 @@ internal sealed class CharacterPersistence(
 
 	private const string SelectFields = """
 		item_id AS Id,
-		health_percent AS HealthPercent, is_knocked AS IsKnocked, injury_state::text AS InjuryStateJson, state_observed_at AS StateObservedAt,
+		health_percent AS HealthPercent, state_observed_at AS StateObservedAt,
+		injury_version AS InjuryVersion,
+		injury_sequence AS InjurySequence,
+		injury_phase AS InjuryPhase,
+		injury_last_damage_id AS InjuryLastDamageId,
+		injury_last_damage_at AS InjuryLastDamageAt,
+		injury_episode_id AS InjuryEpisodeId,
+		injury_started_at AS InjuryStartedAt,
+		injury_deadline AS InjuryDeadline,
+		injury_history_from AS InjuryHistoryFrom,
+		injury_consciousness AS InjuryConsciousness,
+		injury_initial_damage_id AS InjuryInitialDamageId,
+		injury_terminal_damage_id AS InjuryTerminalDamageId,
+		injury_completed_at AS InjuryCompletedAt,
+		injury_care_retry_at AS InjuryCareRetryAt,
+		injury_recovery_mode AS InjuryRecoveryMode,
+		injury_recovery_health_percent AS InjuryRecoveryHealthPercent,
+		injury_recovery_x AS InjuryRecoveryX,
+		injury_recovery_y AS InjuryRecoveryY,
+		injury_recovery_z AS InjuryRecoveryZ,
+		injury_recovery_heading AS InjuryRecoveryHeading,
 		first_name AS FirstName,
 		last_name AS LastName,
 		date_of_birth AS DateOfBirth,
@@ -722,34 +743,115 @@ internal sealed class CharacterPersistence(
 			},
 			cancellationToken);
 	}
- public async Task SaveVitalsAsync(IReadOnlyList<CharacterVitalsUpdate> updates, CancellationToken cancellationToken)
- {
-  var rows = JsonSerializer.Serialize(updates.Select(update => new { id=update.CharacterId, observed_at=update.ObservedAt,
-   health=update.State.HealthPercent, knocked=update.State.IsKnocked, injury=update.State.InjuryState }));
-  // Deleted/non-playing characters are obsolete observations, acknowledged as no-ops.
-  _ = await ExecuteAsync("""
-   WITH incoming AS (SELECT * FROM jsonb_to_recordset(@Rows::jsonb) AS r(id uuid, observed_at bigint, health double precision, knocked boolean, injury jsonb))
-   UPDATE characters c SET health_percent=r.health, is_knocked=r.knocked, injury_state=r.injury,
-    state_observed_at=r.observed_at, updated_at=GREATEST(c.updated_at, CURRENT_TIMESTAMP)
-   FROM incoming r WHERE c.item_id=r.id AND c.status=2 AND c.state_observed_at<r.observed_at;
-   """, new {Rows=rows}, cancellationToken);
- }
- public async Task SaveSessionsAsync(IReadOnlyList<CharacterSessionUpdate> updates, CancellationToken cancellationToken)
- {
-  var rows=JsonSerializer.Serialize(updates.Select(update=>new {character_id=update.CharacterId,session_id=update.SessionId,
-   server_id=update.ServerId,player_id=update.PlayerId,started_at=update.StartedAt,last_seen_at=update.LastSeenAt,ended_at=update.EndedAt}));
-  IReadOnlyList<string> conflicts=await QueryManyAsync<string>("""
-   WITH incoming AS (SELECT r.* FROM jsonb_to_recordset(@Rows::jsonb) AS r(session_id text,character_id uuid,server_id text,player_id integer,started_at bigint,last_seen_at bigint,ended_at bigint)
+	public async Task SaveVitalsAsync(IReadOnlyList<CharacterVitalsUpdate> updates, CancellationToken cancellationToken)
+	{
+		var rows = JsonSerializer.Serialize(updates.Select(update => new
+		{
+			id = update.CharacterId,
+			observed_at = update.ObservedAt,
+			health = update.State.HealthPercent,
+			version = update.State.InjuryState.Version,
+			sequence = update.State.InjuryState.Sequence,
+			phase = (short)update.State.InjuryState.Phase,
+			last_damage_id = update.State.InjuryState.LastDamageId,
+			last_damage_at = update.State.InjuryState.LastDamageAt,
+			episode_id = update.State.InjuryState.EpisodeId,
+			started_at = update.State.InjuryState.StartedAt,
+			deadline = update.State.InjuryState.Deadline,
+			history_from = update.State.InjuryState.HistoryFrom,
+			consciousness = update.State.InjuryState.Consciousness,
+			initial_damage_id = update.State.InjuryState.InitialDamageId,
+			terminal_damage_id = update.State.InjuryState.TerminalDamageId,
+			completed_at = update.State.InjuryState.CompletedAt,
+			care_retry_at = update.State.InjuryState.CareRetryAt,
+			recovery_mode = (short)update.State.InjuryState.RecoveryMode,
+			recovery_health_percent = update.State.InjuryState.RecoveryHealthPercent,
+			recovery_x = update.State.InjuryState.RecoveryX,
+			recovery_y = update.State.InjuryState.RecoveryY,
+			recovery_z = update.State.InjuryState.RecoveryZ,
+			recovery_heading = update.State.InjuryState.RecoveryHeading
+		}));
+		// Deleted/non-playing characters are obsolete observations, acknowledged as no-ops.
+		_ = await ExecuteAsync("""
+			WITH incoming AS (
+				SELECT * FROM jsonb_to_recordset(@Rows::jsonb) AS r(
+					id uuid, observed_at bigint, health double precision,
+					version bigint,
+					sequence bigint,
+					phase smallint,
+					last_damage_id uuid,
+					last_damage_at bigint,
+					episode_id varchar(96),
+					started_at bigint,
+					deadline bigint,
+					history_from bigint,
+					consciousness real,
+					initial_damage_id uuid,
+					terminal_damage_id uuid,
+					completed_at bigint,
+					care_retry_at bigint,
+					recovery_mode smallint,
+					recovery_health_percent double precision,
+					recovery_x double precision,
+					recovery_y double precision,
+					recovery_z double precision,
+					recovery_heading double precision
+				)
+			)
+			UPDATE characters c SET
+				health_percent = r.health,
+				injury_version = r.version,
+				injury_sequence = r.sequence,
+				injury_phase = r.phase,
+				injury_last_damage_id = r.last_damage_id,
+				injury_last_damage_at = r.last_damage_at,
+				injury_episode_id = r.episode_id,
+				injury_started_at = r.started_at,
+				injury_deadline = r.deadline,
+				injury_history_from = r.history_from,
+				injury_consciousness = r.consciousness,
+				injury_initial_damage_id = r.initial_damage_id,
+				injury_terminal_damage_id = r.terminal_damage_id,
+				injury_completed_at = r.completed_at,
+				injury_care_retry_at = r.care_retry_at,
+				injury_recovery_mode = r.recovery_mode,
+				injury_recovery_health_percent = r.recovery_health_percent,
+				injury_recovery_x = r.recovery_x,
+				injury_recovery_y = r.recovery_y,
+				injury_recovery_z = r.recovery_z,
+				injury_recovery_heading = r.recovery_heading,
+				state_observed_at = r.observed_at,
+				updated_at = GREATEST(c.updated_at, CURRENT_TIMESTAMP)
+			FROM incoming r
+			WHERE c.item_id = r.id AND c.status = 2 AND c.state_observed_at < r.observed_at;
+			""", new { Rows = rows }, cancellationToken);
+	}
+	public async Task SaveSessionsAsync(IReadOnlyList<CharacterSessionUpdate> updates, CancellationToken cancellationToken)
+	{
+		var rows = JsonSerializer.Serialize(updates.Select(update => new
+		{
+			character_id = update.CharacterId,
+			session_id = update.SessionId,
+			player_id = update.PlayerId,
+			started_at = update.StartedAt,
+			last_seen_at = update.LastSeenAt,
+			ended_at = update.EndedAt
+		}));
+		IReadOnlyList<string> conflicts = await QueryManyAsync<string>("""
+   WITH incoming AS (SELECT r.* FROM jsonb_to_recordset(@Rows::jsonb) AS r(session_id text,character_id uuid,player_id integer,started_at bigint,last_seen_at bigint,ended_at bigint)
     JOIN characters c ON c.item_id=r.character_id AND c.status=2),
-   written AS (INSERT INTO character_sessions AS current (session_id,character_id,server_id,player_id,started_at,last_seen_at,ended_at)
-    SELECT session_id,character_id,server_id,player_id,started_at,last_seen_at,ended_at FROM incoming ORDER BY session_id
+   written AS (INSERT INTO character_sessions AS current (session_id,character_id,player_id,started_at,last_seen_at,ended_at)
+    SELECT session_id,character_id,player_id,started_at,last_seen_at,ended_at FROM incoming ORDER BY session_id
     ON CONFLICT (session_id) DO UPDATE SET last_seen_at=GREATEST(current.last_seen_at,EXCLUDED.last_seen_at),
      ended_at=COALESCE(current.ended_at,EXCLUDED.ended_at)
-    WHERE current.character_id=EXCLUDED.character_id AND current.server_id=EXCLUDED.server_id
+    WHERE current.character_id=EXCLUDED.character_id
      AND current.player_id=EXCLUDED.player_id AND current.started_at=EXCLUDED.started_at
     RETURNING session_id)
    SELECT incoming.session_id FROM incoming LEFT JOIN written USING(session_id) WHERE written.session_id IS NULL;
-   """, new {Rows=rows},cancellationToken);
-  if(conflicts.Count!=0)throw new InvalidOperationException("Конфлікт ідентифікатора ігрової сесії.");
- }
+   """, new { Rows = rows }, cancellationToken);
+		if (conflicts.Count != 0)
+		{
+			throw new CharacterSessionConflictException();
+		}
+	}
 }

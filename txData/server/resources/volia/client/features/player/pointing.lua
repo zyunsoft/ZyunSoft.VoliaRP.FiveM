@@ -6,7 +6,7 @@ local function available(ped)
 	return not stopped and Volia.Animations.isAvailable(ped)
 		and (Volia.Player.Stance == nil or not Volia.Player.Stance.isActive())
 		and Volia.UI.isGameplayInputAvailable() and not IsPauseMenuActive()
-		and not IsPedFalling(ped) and not IsPedArmed(ped, 7)
+		and not IsPedArmed(ped, 7)
 		and not IsPlayerFreeAiming(PlayerId())
 end
 
@@ -59,7 +59,7 @@ local function toggle()
 				SetTaskMoveNetworkSignalFloat(ped, 'Heading', 1.0 - (heading + 180.0) / 360.0)
 				SetTaskMoveNetworkSignalBool(ped, 'isBlocked', false)
 				SetTaskMoveNetworkSignalBool(ped, 'isFirstPerson', GetFollowPedCamViewMode() == 4)
-			elseif taskStarted or (GetGameTimer() - startedAt) % 4294967296 >= 1000 then
+			elseif taskStarted or Volia.Clock.elapsed(startedAt) >= 1000 then
 				stop()
 				return
 			end
@@ -69,6 +69,7 @@ local function toggle()
 end
 
 AddEventHandler('volia:player:pointing:toggle', toggle)
+AddEventHandler('volia:player:character:loading', stop)
 AddEventHandler('volia:player:stance:changed', function()
 	if session and not available(session.ped) then stop() end
 end)

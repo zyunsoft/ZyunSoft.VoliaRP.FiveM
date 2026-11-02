@@ -36,6 +36,7 @@ export class UiConfirmationManager {
 			id: confirmationOverlayId,
 			template,
 			presentation: 'dialog',
+			allowOverExclusive: true,
 			focus: true,
 			hudVisibility: 'all',
 			closeOnBackdrop: true,

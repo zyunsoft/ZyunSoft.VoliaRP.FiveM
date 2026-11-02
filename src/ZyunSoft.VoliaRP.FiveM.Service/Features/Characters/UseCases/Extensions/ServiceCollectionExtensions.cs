@@ -1,5 +1,6 @@
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ChangeGender.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.CompleteCreation.Extensions;
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.ReopenCreation.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.SaveAppearance.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.Synchronization.Extensions;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Characters.UseCases.UpdateSetting.Extensions;
@@ -12,9 +13,10 @@ internal static class ServiceCollectionExtensions
 	{
 		return services
 			.AddSynchronization()
-	 .AddSaveAppearance()
+			.AddSaveAppearance()
 			.AddUpdateSetting()
 			.AddChangeGender()
-			.AddCompleteCreation();
+			.AddCompleteCreation()
+			.AddReopenCreation();
 	}
 }

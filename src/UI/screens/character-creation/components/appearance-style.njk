@@ -10,7 +10,7 @@
 		'
 	>
 		<div
-			class='flex items-center gap-5'
+			class='flex items-center gap-3'
 			:class='section.styleGroup.compact && section.styleGroup.colors.length > 0 ? "w-full min-w-0" : ""'
 		>
 			<div class='flex shrink-0 items-center gap-2'>
@@ -124,7 +124,7 @@
 			</div>
 			<div
 				class='flex min-w-0 flex-1 flex-wrap items-center justify-center gap-4'
-				:class='section.styleGroup.compact ? "flex-nowrap justify-end gap-2" : ""'
+				:class='section.styleGroup.compact ? "flex-nowrap items-start justify-end gap-2" : ""'
 				x-show='section.styleGroup.colors.length > 0'
 			>
 				<template x-for='color in section.styleGroup.colors' :key='color.field'>
@@ -149,7 +149,7 @@
 							focus-visible:outline-offset-4
 							focus-visible:outline-volia
 						'
-						:class='section.styleGroup.compact ? "max-w-20 gap-1 text-xs" : "text-base"'
+						:class='section.styleGroup.compact ? "w-14 shrink-0 gap-1 text-xs leading-4" : "text-base"'
 						type='button'
 						:disabled='!colorPalettes[color.colorPalette].length'
 						:aria-label='color.label'
@@ -163,7 +163,11 @@
 							:style='colorSwatchStyle(color.field)'
 							aria-hidden='true'
 						></span>
-						<span class='max-w-20' x-text='color.shortLabel || color.label'></span>
+						<span
+							class='max-w-20'
+							:class='section.styleGroup.compact ? "whitespace-nowrap" : ""'
+							x-text='color.shortLabel || color.label'
+						></span>
 					</button>
 				</template>
 			</div>

@@ -1,3 +1,4 @@
+import { UiLoadingState, UiLoadingOverlayController } from '../ui-loading-state';
 import { ContextMenuRegistry } from '../context-menu/registry';
 import { createPlayerSettingsStore, type PlayerSettingsStore } from '../ui-player-settings';
 import Alpine from 'alpinejs';
@@ -24,24 +25,35 @@ interface NotificationPalette {
 }
 
 const notificationPalettes: Record<string, NotificationPalette> = {
-	info: { surface: 'rgb(12 31 47 / 88%)', accent: '#7dd3fc', background: 'rgba(56, 189, 248, 0.15)', border: 'rgba(125, 211, 252, 0.5)' },
+	info: {
+		surface: 'rgb(12 31 47 / var(--ui-panel-opacity))',
+		accent: '#7dd3fc',
+		background: 'rgba(56, 189, 248, 0.15)',
+		border: 'rgba(125, 211, 252, 0.5)',
+	},
 	success: {
-		surface: 'rgb(10 39 30 / 88%)',
+		surface: 'rgb(10 39 30 / var(--ui-panel-opacity))',
 		accent: '#6ee7b7',
 		background: 'rgba(52, 211, 153, 0.16)',
 		border: 'rgba(110, 231, 183, 0.5)',
 	},
 	warning: {
-		surface: 'rgb(48 34 10 / 90%)',
+		surface: 'rgb(48 34 10 / var(--ui-panel-opacity))',
 		accent: '#fbbf24',
 		background: 'rgba(251, 191, 36, 0.16)',
 		border: 'rgba(251, 191, 36, 0.55)',
 	},
-	error: { surface: 'rgb(49 15 25 / 92%)', accent: '#fb7185', background: 'rgba(251, 113, 133, 0.17)', border: 'rgba(251, 113, 133, 0.6)' },
+	error: {
+		surface: 'rgb(49 15 25 / var(--ui-panel-opacity))',
+		accent: '#fb7185',
+		background: 'rgba(251, 113, 133, 0.17)',
+		border: 'rgba(251, 113, 133, 0.6)',
+	},
 };
 
 export class UiApplication {
 	readonly contextMenus = new ContextMenuRegistry();
+	readonly loading = new UiLoadingState();
 	readonly settings: PlayerSettingsStore;
 	private readonly unsubscribeSettings: () => void;
 	readonly screens = new UiScreenManager();
@@ -78,13 +90,14 @@ export class UiApplication {
 			this.feedback.add(key);
 			if (this.feedback.size > 1024) this.feedback.delete(this.feedback.values().next().value!);
 		}
+		const title = (uiContracts.feedbackTitles as Record<string, string>)[endpoint];
 		if (response.ok === false) {
 			const message = response.error ?? 'Не вдалося виконати дію. Спробуйте ще раз.';
-			if (response.pending) this.notifications.warning(message);
-			else this.notifications.error(message, { title: 'Помилка' });
+			if (response.pending) this.notifications.warning(message, { title });
+			else this.notifications.error(message, { title: title ?? 'Помилка' });
 		} else if (response.ok === true) {
 			const message = (uiContracts.feedback as Record<string, string>)[endpoint];
-			if (message) this.notifications.success(message);
+			if (message) this.notifications.success(message, { title });
 		}
 	}
 
@@ -292,6 +305,7 @@ export class UiApplication {
 		this.keyboard.destroy();
 		this.confirmations.destroy();
 		this.notifications.clear();
+		this.loading.clear();
 	}
 
 	createController(): UiApplicationController {
@@ -457,6 +471,8 @@ class UiHudRegionController {
 
 export function registerUiApplication(application: UiApplication): void {
 	Alpine.store('playerSettings', application.settings);
+	Alpine.store('uiLoading', application.loading);
+	Alpine.data('uiLoadingOverlay', () => new UiLoadingOverlayController(Alpine.store('uiLoading') as UiLoadingState));
 	Alpine.data('uiApplication', () => application.createController());
 	Alpine.data('uiHudRegion', (region: string) => new UiHudRegionController(application.hudComponents, region));
 }

@@ -44,6 +44,8 @@ local activeDisplayModeIndex = 1
 local cachedRadarGeometry
 local cachedRadarGeometryKey
 local lastRadarLayoutSignature
+local radarRefreshPending = true
+local refreshingRadar = false
 
 
 local profiles = {}
@@ -58,6 +60,8 @@ local inactiveRadarWaitMilliseconds = 250
 local radarLayoutCheckIntervalMilliseconds = 100
 
 local function getActiveDisplayMode()
+	-- A one-frame native refresh must not become the user's selected Z mode.
+	if refreshingRadar then return displayModes[activeDisplayModeIndex].id end
 	if type(IsBigmapActive) ~= 'function' then
 		return displayModes[activeDisplayModeIndex].id
 	end
@@ -190,6 +194,7 @@ function Map.getDisplayMode()
 end
 
 function Map.cycleDisplayMode()
+	if not running then return getActiveDisplayMode() end
 	activeDisplayModeIndex = getDisplayModeIndex(getActiveDisplayMode()) % #displayModes + 1
 	local mode = displayModes[activeDisplayModeIndex]
 	SetBigmapActive(mode.expanded, mode.fullMap)
@@ -205,8 +210,37 @@ AddEventHandler('volia:map:cycle-display-mode', function()
 	Map.cycleDisplayMode()
 end)
 
+local function requestRadarRefresh()
+	if running then radarRefreshPending = true end
+end
+AddEventHandler('playerSpawned', requestRadarRefresh)
+AddEventHandler('volia:player:character:spawned', requestRadarRefresh)
+
+local function refreshRadarPresentation()
+	if not radarRefreshPending or refreshingRadar or not isRadarVisible() then return end
+	activeDisplayModeIndex = getDisplayModeIndex(getActiveDisplayMode())
+	radarRefreshPending = false
+	refreshingRadar = true
+	-- GTA can retain an uninitialised minimap after spawn/character preview even
+	-- though IsRadarHidden is false. Rebuild it as Z does, then restore the mode.
+	SetBigmapActive(not displayModes[activeDisplayModeIndex].expanded, false)
+	CreateThread(function()
+		Wait(0)
+		if not running then return end
+		local mode = displayModes[activeDisplayModeIndex]
+		SetBigmapActive(mode.expanded, mode.fullMap)
+		refreshingRadar = false
+		publishRadarLayout(true)
+	end)
+end
+
+local function finiteNumber(value)
+	local number = tonumber(value)
+	if number and number == number and number ~= math.huge and number ~= -math.huge then return number end
+end
+
 local function normalizeRadius(value, fallback)
-	local radius = tonumber(value)
+	local radius = finiteNumber(value)
 	if radius == nil or radius <= 0 then
 		return fallback
 	end
@@ -215,7 +249,7 @@ local function normalizeRadius(value, fallback)
 end
 
 local function normalizePriority(value)
-	local priority = tonumber(value)
+	local priority = finiteNumber(value)
 	if priority == nil then
 		return 0
 	end
@@ -228,11 +262,13 @@ local function prepareProfile(profile)
 		or type(profile.name) ~= 'string'
 		or profile.name == ''
 		or (profile.kind ~= Map.Kind.ISLAND and profile.kind ~= Map.Kind.RADAR)
-		or type(profile.center) ~= 'vector3' then
+		or type(profile.center) ~= 'vector3'
+		or not finiteNumber(profile.center.x) or not finiteNumber(profile.center.y) or not finiteNumber(profile.center.z) then
 		return nil
 	end
 
-	if profile.radarOrigin ~= nil and type(profile.radarOrigin) ~= 'vector2' then
+	if profile.radarOrigin ~= nil and (type(profile.radarOrigin) ~= 'vector2'
+		or not finiteNumber(profile.radarOrigin.x) or not finiteNumber(profile.radarOrigin.y)) then
 		return nil
 	end
 
@@ -247,10 +283,10 @@ local function prepareProfile(profile)
 		getRadarOrigin = profile.getRadarOrigin,
 		interior = profile.interior,
 		radarOrigin = profile.radarOrigin or vec2(profile.center.x, profile.center.y),
-		minHeight = tonumber(profile.minHeight),
-		maxHeight = tonumber(profile.maxHeight),
-		heading = math.floor(tonumber(profile.heading) or 0) % 360,
-		zoom = math.floor(tonumber(profile.zoom) or 0),
+		minHeight = finiteNumber(profile.minHeight),
+		maxHeight = finiteNumber(profile.maxHeight),
+		heading = math.floor(finiteNumber(profile.heading) or 0) % 360,
+		zoom = math.floor(finiteNumber(profile.zoom) or 0),
 	}
 
 	if preparedProfile.minHeight ~= nil
@@ -289,6 +325,7 @@ end
 ---@param profile table
 ---@return boolean
 function Map.register(profile)
+	if not running then return false end
 	local preparedProfile = prepareProfile(profile)
 	if preparedProfile == nil then
 		return false
@@ -377,7 +414,7 @@ local function resolveZoom(profile, playerCoords, playerPed)
 		return profile.zoom
 	end
 
-	return math.floor(tonumber(zoom) or profile.zoom)
+	return math.floor(finiteNumber(zoom) or profile.zoom)
 end
 
 local function resolveRadarOrigin(profile, playerCoords, playerPed, zoom)
@@ -386,7 +423,8 @@ local function resolveRadarOrigin(profile, playerCoords, playerPed, zoom)
 	end
 
 	local success, radarOrigin = pcall(profile.getRadarOrigin, playerCoords, playerPed, zoom)
-	if not success or type(radarOrigin) ~= 'vector2' then
+	if not success or type(radarOrigin) ~= 'vector2'
+		or not finiteNumber(radarOrigin.x) or not finiteNumber(radarOrigin.y) then
 		return profile.radarOrigin
 	end
 
@@ -407,6 +445,7 @@ end
 local function refreshProfile()
 	local playerCoords, playerPed = getPlayerCoords()
 	if playerCoords == nil then
+		applyProfile(nil, 0, nil)
 		return
 	end
 
@@ -438,14 +477,14 @@ CreateThread(function()
 
 	while running do
 		Wait(profileCheckIntervalMilliseconds)
-		refreshProfile()
+		if running then refreshProfile() end
 	end
 end)
 
 CreateThread(function()
 	while running do
 		local profile = activeProfile
-		if profile ~= nil and profile.kind == Map.Kind.RADAR then
+		if profile ~= nil and profile.kind == Map.Kind.RADAR and isRadarVisible() then
 			renderRadarProfile(profile)
 			Wait(0)
 		else
@@ -456,6 +495,7 @@ end)
 
 CreateThread(function()
 	while running do
+		refreshRadarPresentation()
 		publishRadarLayout()
 		Wait(radarLayoutCheckIntervalMilliseconds)
 	end
@@ -467,6 +507,8 @@ AddEventHandler('onClientResourceStop', function(resourceName)
 	end
 
 	running = false
+	radarRefreshPending = false
+	refreshingRadar = false
 	activeProfile = nil
 	activeZoom = 0
 	SetBigmapActive(false, false)

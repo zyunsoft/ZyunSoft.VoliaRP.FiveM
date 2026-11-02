@@ -14,6 +14,7 @@ interface CharacterCreationPayload {
 	character?: Record<string, unknown>;
 	characterId?: string;
 	mode?: 'create' | 'edit';
+	hasClothing?: boolean;
 }
 
 interface AppearanceCatalogOption {
@@ -126,6 +127,17 @@ const colorLayerControls = (
 	{
 		field: `${prefix}ColorCode`,
 		label: 'Колір',
+		min: 0,
+		max: 63,
+		step: 1,
+		colorPalette,
+		section,
+		maleOnly,
+	},
+	{
+		field: `${prefix}SecondaryColorCode`,
+		label: 'Другий колір',
+		shortLabel: 'Другий',
 		min: 0,
 		max: 63,
 		step: 1,
@@ -267,7 +279,11 @@ class CharacterCreationController {
 	}
 
 	get categories(): AppearanceCategory[] {
-		return categories.filter((category) => category.id !== 'outfits' || this.mode === 'create');
+		return categories.filter((category) => category.id !== 'outfits' || this.canChooseOutfit);
+	}
+	hasClothing = false;
+	get canChooseOutfit(): boolean {
+		return this.mode === 'create' && !this.hasClothing;
 	}
 	selectedOutfitCode = '';
 	get starterOutfits() {
@@ -277,7 +293,7 @@ class CharacterCreationController {
 		return this.starterOutfits.find((outfit) => outfit.code === this.selectedOutfitCode) ?? this.starterOutfits[0]!;
 	}
 	selectOutfit(code: string): void {
-		if (this.finishing || !this.starterOutfits.some((outfit) => outfit.code === code)) return;
+		if (!this.canChooseOutfit || this.finishing || !this.starterOutfits.some((outfit) => outfit.code === code)) return;
 		this.selectedOutfitCode = code;
 		this.previewOutfit();
 	}
@@ -286,7 +302,7 @@ class CharacterCreationController {
 		void this.post('character-creation-outfit-preview', {
 			visible: this.activeCategoryId === 'outfits' || this.activeCategoryId === 'identity',
 			code: this.selectedOutfit.code,
-			useEquipped: this.mode === 'edit',
+			useEquipped: !this.canChooseOutfit,
 			frame: frame && this.activeCategoryId === 'outfits',
 		});
 	}
@@ -508,6 +524,7 @@ class CharacterCreationController {
 		const previousCategoryId = this.activeCategoryId;
 		const character = payload.character ?? {};
 		this.mode = payload.mode === 'edit' ? 'edit' : 'create';
+		this.hasClothing = payload.hasClothing === true;
 		const gender = character.gender === 2 ? 2 : 1;
 		if (gender !== this.gender) this.selectedOutfitCode = '';
 		if (this.mode === 'create' && gender !== this.gender) {
@@ -1145,7 +1162,7 @@ class CharacterCreationController {
 				firstName: this.firstName.trim(),
 				lastName: this.lastName.trim(),
 				dateOfBirth: this.dateOfBirth,
-				starterOutfitCode: this.mode === 'create' ? this.selectedOutfit.code : undefined,
+				starterOutfitCode: this.canChooseOutfit ? this.selectedOutfit.code : undefined,
 				values: Object.fromEntries(
 					this.categories
 						.flatMap((category) => category.controls)
