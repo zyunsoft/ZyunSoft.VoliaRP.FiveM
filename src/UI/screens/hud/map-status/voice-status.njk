@@ -1,0 +1,22 @@
+<div
+	class='ui-communication-panel'
+	x-show='gameplayHud && hud.visible && hudVisibility === "all"'
+	role='group'
+	aria-label='Голосовий чат'
+	x-data='voiceStatus'
+>
+	<div
+		class='ui-communication-state'
+		:data-state="microphone(hud.voice).muted ? 'muted' : !microphone(hud.voice).connected ? 'disconnected' : microphone(hud.voice).transmitting ? 'transmitting' : 'idle'"
+		:aria-label='voiceLabel(hud.voice)'
+		role='img'
+		:title='voiceLabel(hud.voice)'
+	>
+		<iconify-icon
+			:icon="microphone(hud.voice).transmitting ? 'lucide:mic' : 'lucide:mic-off'"
+			width='20'
+			height='20'
+			aria-hidden='true'
+		></iconify-icon>
+	</div>
+</div>

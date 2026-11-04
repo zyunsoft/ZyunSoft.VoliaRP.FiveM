@@ -14,7 +14,7 @@ function I.reportCareCompletion(completion)
  I.chat(op.actor.player,'try','надати першу медичну допомогу пораненому персонажу.','success',op.id)
  I.chat(op.actor.player,'do','Першу допомогу надано, стан пораненого стабілізовано.',nil,op.id..':state')
 end
-local chanceProvider=function()return 50 end
+local chanceProvider=function()return 100 end
 local permission=function()return true end
 function I.setFirstAidChanceProvider(provider)assert(type(provider)=='function');chanceProvider=provider end
 function I.setInteractionPolicy(provider)assert(type(provider)=='function');permission=provider end
@@ -109,8 +109,8 @@ Volia.UI.Requests.register('injury-interaction-result',function(player,data,done
  if op.action=='firstAid' then
   local ok,chance=pcall(chanceProvider,op.actor,op.target,{episodeId=op.episodeId})
   if not ok or type(chance)~='number'or chance~=chance or chance<0 or chance>100 then stop(op,'cancelled');return done({ok=false,error='Не вдалося визначити результат ПМД.'})end
-  -- Single, server-owned roll; cancellation and technical failures never reach this branch.
-  op.success=math.random()*100<chance
+  -- Default aid succeeds after validation. Only an explicit chance policy rolls.
+  op.success=chance==100 or (chance>0 and math.random()*100<chance)
   if not op.success then
    stop(op,'failure')
    I.chat(player,'try','надати першу медичну допомогу пораненому персонажу.','failure',op.id,false)
@@ -175,6 +175,6 @@ Volia.UI.Requests.register('injury-resist',function(player,data,done)
  for _=1,count do if Volia.Cooldowns.take('injuries:resist',C.resistRate,C.resistRate,player)then accepted=accepted+1 end end
  local previous=e.knockHealth or C.knockHealth
  e.knockHealth=math.min(C.knockHealth,previous+accepted*C.resistGain)
- if e.knockHealth~=previous then record.version=record.version+1;I.markDirty();I.publish(player)end
+ if e.knockHealth~=previous then record.version=record.version+1;I.markDirty(actor);I.publish(player)end
  done({ok=true,state=I.snapshot(player)})
 end)

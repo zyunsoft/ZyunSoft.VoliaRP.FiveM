@@ -14,21 +14,15 @@ function Vehicle.EntryServer.isSeatPending(vehicle,seat)
 end
 
 Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done, metadata)
-	local connection = Connection.get(player)
-	local screen = Volia.UI.Screens.get(player)
-	if not connection or not screen or screen.id ~= 'game' or type(data) ~= 'table'
+	local character, connection = Volia.Player.Context.getPlaying(player)
+	if not character or type(data) ~= 'table'
 		or type(data.networkId) ~= 'number' or data.networkId < 1 or data.networkId % 1 ~= 0
 		or type(data.seat) ~= 'number' or data.seat % 1 ~= 0 or data.seat < -1 or data.seat > 15 then
 		return done({ok=false, error='Посадка недоступна.'})
 	end
-	local selected = State.getSelectedCharacterId(player)
-	local character
-	for _, item in ipairs(connection.characters or {}) do
-		if item.id == selected and tonumber(item.status) == 2 then character = item; break end
-	end
 	local ped = GetPlayerPed(player)
 	local entity = NetworkGetEntityFromNetworkId(data.networkId)
-	if not character or not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+	if not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
 		or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity)
 		or GetVehiclePedIsIn(ped, false) ~= 0 then
@@ -50,10 +44,11 @@ Volia.UI.Requests.register('vehicle-enter-request', function(player, data, done,
 	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds, player) then return done({ok=true, allowed=false, cooldown=true}) end
 	local status = GetVehicleDoorLockStatus(entity)
 	if type(status) ~= 'number' then return done({ok=false, error='Не вдалося перевірити замки.'}) end
-	local allowed = Vehicle.checkPolicy('enter', character, vehicle, {seat=data.seat,locked=status >= 2})
+	local blocked=status>=2 and not Vehicle.State.isDoorMissing(entity,data.seat)
+	local allowed = Vehicle.checkPolicy('enter', character, vehicle, {seat=data.seat,locked=blocked})
 	if allowed and Vehicle.ManeuversServer then Vehicle.ManeuversServer.onEntryAllowed(entity,data.seat) end
 	if not allowed then
-		Vehicle.publishAttempt(player, 'enter', character, vehicle, false, nil, metadata.id, {seat=data.seat,locked=status>=2})
+		Vehicle.publishAttempt(player, 'enter', character, vehicle, false, nil, metadata.id, {seat=data.seat,locked=blocked})
 		return done({ok=true, allowed=false})
 	end
 	local grant = {token=metadata.id, connection=connection, characterId=character.id,

@@ -21,6 +21,11 @@ r.advance(1)
 assert(not disabled[71] and not disabled[72] and not disabled[1] and not disabled[2],'Driving and camera controls remain free')
 pressed[24]=true;r.advance(1)
 assert(r.sent[#r.sent].type=='ui:context-menu-input' and r.sent[#r.sent].payload.action=='activate')
+for slot,control in ipairs({157,158,160,164,165})do
+ assert(disabled[control]);pressed={[control]=true};r.advance(1)
+ assert(r.sent[#r.sent].payload.action=='select' and r.sent[#r.sent].payload.index==slot)
+end
+pressed={}
 local result;r.callbacks['context-menu-validate']({menuId='strip'},function(value)result=value end);assert(result.allowed)
 session='vehicle-20';assert(not m.canAct('strip'),'A changed vehicle invalidates the original session immediately');r.advance(250)
 assert(not leased and consumed[24] and consumed[25] and not consumed[51] and not consumed[86],'Close consumes mouse clicks only')

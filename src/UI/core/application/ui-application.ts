@@ -90,6 +90,10 @@ export class UiApplication {
 			this.feedback.add(key);
 			if (this.feedback.size > 1024) this.feedback.delete(this.feedback.values().next().value!);
 		}
+		if (response.cooldown && response.ok === false) {
+			this.notifications.warning('Зачекайте перед наступною дією.', { title: 'Дія недоступна' });
+			return;
+		}
 		const title = (uiContracts.feedbackTitles as Record<string, string>)[endpoint];
 		if (response.ok === false) {
 			const message = response.error ?? 'Не вдалося виконати дію. Спробуйте ще раз.';
@@ -164,6 +168,7 @@ export class UiApplication {
 					state: (id, context) => this.contextMenus.state(id, context),
 					rows: (context, parentId, favorites) => this.contextMenus.rows(context, parentId, favorites),
 					canFavorite: (id, context) => this.contextMenus.canFavorite(id, context),
+					label: (id, context) => this.contextMenus.label(id, context),
 					execute: (id, context) => this.contextMenus.execute(id, context),
 				},
 				hudComponents: { register: (definition) => own(this.hudComponents.register(definition)) },
@@ -186,6 +191,7 @@ export class UiApplication {
 					open: (id, data) => this.overlays.open(id, data),
 					toggle: (id, data) => this.overlays.toggle(id, data),
 					closeByDefinition: (id) => this.overlays.closeByDefinition(id),
+					setPresentation: (id, presentation) => this.overlays.setPresentation(id, presentation),
 					get current() {
 						return application.overlays.current;
 					},
@@ -347,6 +353,11 @@ export class UiApplicationController {
 		this.hudVisibility = application.overlays.runtimeState.hudVisibility;
 		this.notifications = [...application.notifications.snapshot()];
 		this.pendingNotificationCount = application.notifications.pendingCount();
+	}
+
+	mountOverlay(element: HTMLElement, template: string): void {
+		element.innerHTML = template;
+		Alpine.initTree(element);
 	}
 
 	init(): void {

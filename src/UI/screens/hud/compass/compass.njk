@@ -6,6 +6,7 @@
 	x-show='enabled && $store.playerSettings.compassEnabled'
 	role='group'
 	aria-label='Компас'
+	:data-zone='hud.zone.type'
 	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
 >
 	<svg class='ui-compass-backdrop' aria-hidden='true'>
@@ -26,5 +27,19 @@
 		</div>
 	</div>
 	<span class='ui-compass-pointer' aria-hidden='true'></span>
-	<strong class='ui-compass-heading' data-compass-heading aria-label='Напрямок камери'>—</strong>
+	<div class='ui-compass-location'>
+		<strong class='ui-compass-heading' data-compass-heading aria-label='Напрямок камери'>—</strong>
+		<span
+			class='ui-compass-address ui-compass-address-district'
+			x-show='$store.playerSettings.compassAddressEnabled'
+			:title='hud.address.district'
+			x-ticker='hud.address.district'
+		></span>
+		<span
+			class='ui-compass-address ui-compass-address-street'
+			x-show='$store.playerSettings.compassAddressEnabled'
+			:title='hud.address.crossing ? `${hud.address.street} / ${hud.address.crossing}` : hud.address.street'
+			x-ticker='hud.address.crossing ? `${hud.address.street} / ${hud.address.crossing}` : hud.address.street'
+		></span>
+	</div>
 </aside>

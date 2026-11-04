@@ -25,7 +25,7 @@ e.Volia.Animations={isAvailable=function() return s.alive~=false end,acquire=fun
   maintainAnimation=noop,setPlaybackRate=function(_,rate)s.poseRate=rate end,setAnimationProgress=function(_,phase)s.posePhase=phase end,release=function() if s.releaseFails then error('cleanup test') end;onStop() end}
  return scope
 end}
-e.Volia.Minigames={start=function(_,_,done) s.complete=done;s.minigame='game:1';return s.minigame end,
+e.Volia.Minigames={start=function(kind,config,done) assert(kind=='button-mash' and config.control==nil);s.complete=done;s.minigame='game:1';return s.minigame end,
  cancel=function() s.minigame=nil end}
 e.Volia.Cooldowns={notifyBlocked=noop}
 e.Volia.Vehicle={}
@@ -43,6 +43,7 @@ e.GetEntitySpeed=function() return math.abs(s.speed) end
 e.GetEntitySpeedVector=function() return {x=0,y=s.speed,z=0} end
 e.GetPedInVehicleSeat=function() return s.driver end
 e.GetVehiclePedIsIn=function()return 0 end
+e.GetVehicleDoorLockStatus=function()return s.lockStatus or 1 end
 e.GetIsVehicleEngineRunning=function()return s.engine==true end
 e.GetVehicleThrottleOffset=function()return s.throttle or 0 end
 e.IsPedAPlayer=function()return false end
@@ -68,7 +69,7 @@ e.GetEntityRotation=function() return {x=12,y=3,z=s.heading or 0} end
 e.SetEntityRotation=function(entity,x,y,z) if entity==20 then s.heading=z;s.pitch=x;s.roll=y end end
 e.GetEntityVelocity=function() return {x=0,y=s.speed,z=-0.4} end
 e.Entity=function() return {state={['volia:vehicle:maneuver']=s.placementActive~=false and {id=s.placementSession or 'test',player=1,action='flip'} or nil}} end
-e.SetEntityCoordsNoOffset=function(entity,x,y,z) if entity==20 then s.placements=(s.placements or 0)+1;s.placedZ=z;s.placedX=x;s.placedY=y else s.pedX=x;s.pedY=y;s.pedZ=z end end
+e.SetEntityCoordsNoOffset=function(entity,x,y,z) if entity==20 then s.relocations=(s.relocations or 0)+1;s.placedZ=z;s.placedX=x;s.placedY=y else s.pedX=x;s.pedY=y;s.pedZ=z end end
 e.ActivatePhysics=function(entity) assert(entity==20);s.physicsAwake=true end
 e.SetEntityHeading=function(entity,heading) if entity==20 then s.heading=heading end end
 e.GetHeadingFromVector_2d=function() return 0 end
@@ -78,8 +79,9 @@ e.DoesAnimDictExist=function() return true end
 e.IsEntityPlayingAnim=function() return s.animation~=false end
 e.IsEntityInWater=function() return s.water or false end
 e.GetEntitySubmergedLevel=function()return s.submerged or 0.8 end
-e.IsVehicleOnAllWheels=function() return s.allWheels or false end
-e.SetVehicleOnGroundProperly=function() s.placements=(s.placements or 0)+1;return true end
+e.IsVehicleOnAllWheels=function() return not s.noWheelContact and (s.allWheels or s.groundedSession==(s.placementSession or 'test')) end
+e.SetVehicleOnGroundProperly=function() s.placements=(s.placements or 0)+1;s.groundedSession=s.placementSession or 'test';s.up=1;return not s.groundFailure end
+e.GetNthClosestVehicleNodeWithHeading=function()return false end
 e.GetEntityCollisionDisabled=function() return s.collisionDisabled or false end
 e.SetEntityCollision=function(_,enabled) s.collisionDisabled=not enabled end
 e.SetEntityNoCollisionEntity=function(ped,vehicle,frame)assert(ped==1 and vehicle==20 and frame==true);s.pairIgnored=true end
@@ -101,6 +103,7 @@ e.GetControlInstructionalButton=function(_,control) return 't_'..control end
 e.ApplyForceToEntityCenterOfMass=function() s.force=s.force+1 end
 e.SetEntityVelocity=function(entity,x,y,z)
  if entity==1 then s.pedVelocity={x=x,y=y,z=z};return end
+ if x==0 and y==0 and z==0 then assert(not s.attached,'Only wheel recovery resets gravity velocity');s.speed=0;return end
  assert(z==-0.4,'Terrain/gravity velocity must be preserved')
  local heading=math.rad(s.heading or 0)
  local speed=-math.sin(heading)*x+math.cos(heading)*y
@@ -135,51 +138,41 @@ r.load('client/features/vehicle/push-physics.lua');r.load('client/features/vehic
 r.emit('volia:vehicle:maneuver:place-on-ground',0,10,123,'test')
 assert(not s.placements, 'Local events cannot trigger placement')
 s.up=1;s.height=0.8
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'test');r.advance(1)
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'test');r.advance(250)
 assert(s.placements==1, 'The owner places a nearby upright automobile on the ground')
 -- Retries of a completed command only acknowledge it; they never move the car again.
 s.allWheels=true
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'test');r.advance(1)
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'test');r.advance(250)
 assert(s.placements==1 and r.sent[#r.sent].args[3]==true,'A lost acknowledgement can be retried without repeating placement')
 s.placementSession='preflight'
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(1)
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(250)
 assert(s.placements==1 and r.sent[#r.sent].args[3]==false,'A new command for a car on its wheels must fail before moving it')
 local wheelNative=e.IsVehicleOnAllWheels
 e.IsVehicleOnAllWheels=nil
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(1)
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(250)
 assert(s.placements==1 and r.sent[#r.sent].args[3]==false,'Unknown wheel contact must not allow an upright car to be moved')
 e.IsVehicleOnAllWheels=wheelNative
 local placedBeforeOwnerRetry=s.placements
 s.placementSession='owner-retry'
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'owner-retry',{x=0,y=0,z=0});r.advance(1)
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'owner-retry',{x=0,y=0,z=0});r.advance(250)
 assert(s.placements==placedBeforeOwnerRetry,'A new owner must not place an already recovered vehicle again')
 local retryAck=r.sent[#r.sent]
 assert(retryAck.event=='volia:vehicle:maneuver:placed' and retryAck.args[3]==true,'A new owner acknowledges an already recovered vehicle')
 s.placementSession='preflight';s.allWheels=false
-s.control=false;r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(1);s.control=true
-s.water=true;r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(1);s.water=false
-s.noGround=true;r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(200)
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,456,'preflight');r.advance(1)
-assert(s.placements==1, 'Wrong owner, water, excessive height and reused identities do not trigger placement')
-s.noGround=false;s.blocked=true
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(200)
-assert(s.placements==1,'A wall or ceiling in the target volume prevents placement')
-assert(r.sent[#r.sent].args[3]==false,'A fully obstructed search reports failure without moving the car')
-s.blocked=false;s.clearAbove=2.0;s.placementSession='raised'
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'raised');r.advance(1)
-assert(s.placements==2 and s.placedZ>=2.0 and s.placedZ<2.4,
- 'A low obstruction selects the lowest clear elevated pose so gravity can settle the car')
-assert(s.physicsAwake,'The placed vehicle resumes physics rather than hanging in the air')
-s.clearAbove=nil;s.placementSession='ground-level'
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'ground-level');r.advance(1)
-assert(s.placements==3 and math.abs(s.placedZ-1.15)<0.001,'Clear ground does not cause an unnecessary large lift')
-
-s.blocked=false;s.placementActive=false;s.up=0.3;s.height=0
-s.placementActive=true;s.blockedNear=1.5;s.clearAbove=nil;s.placementSession='relocate'
-local beforeRelocate=s.placements
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'relocate');r.advance(200)
-assert(s.placements==beforeRelocate+1 and math.abs(s.placedX-2)<0.001 and math.abs(s.placedY)<0.001,'A blocked footprint relocates to the nearest clear search ring')
-s.blockedNear=nil;s.placementActive=false
+s.control=false;r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(250);s.control=true
+s.water=true;r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'preflight');r.advance(250);s.water=false
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,456,'preflight');r.advance(250)
+assert(s.placements==1,'Wrong owner, water and reused identities do not trigger placement')
+s.placementSession='unsupported';s.noWheelContact=true
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'unsupported');r.advance(1000)
+assert(r.sent[#r.sent].args[3]==false and r.sent[#r.sent].args[4]=='wheel_support',
+ 'An upright vehicle without all-wheel contact must not be acknowledged as recovered')
+s.noWheelContact=false;s.placementSession='ground-failure';s.groundFailure=true
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'ground-failure');r.advance(250)
+assert(r.sent[#r.sent].event=='volia:vehicle:maneuver:placed' and r.sent[#r.sent].args[3]==true
+ and r.sent[#r.sent].args[4]==nil,
+ 'Confirmed wheel contact reports success to the server even when the native returned false')
+s.groundFailure=false;s.groundedSession=nil;s.placementActive=false;s.up=0.3;s.height=0
 local function start(action)
  local result
  r.callbacks['vehicle-maneuver-start']({action=action,networkId=10},function(value) result=value end)
@@ -220,6 +213,13 @@ for _,request in ipairs(s.requests) do if request.name=='vehicle-maneuver-flip' 
 assert(repeated,'A nearby obstacle does not prevent an authorized flip')
 s.obstructed=false;s.up=1;s.allWheels=true;s.requests={};s.minigame=nil
 options=e.Volia.Vehicle.Maneuvers.options(20);assert(options.push and not options.flip,'An upright car on all wheels only exposes push')
+s.lockStatus=2;assert(not e.Volia.Vehicle.Maneuvers.options(20).push,'Locked vehicles hide the push action')
+s.lockStatus=1
+start('push');assert(s.attached and s.input)
+s.lockStatus=2;r.advance(5)
+assert(not s.attached and not s.input and not s.collisionDisabled,'Locking stops pushing and releases attachment, controls and collision')
+s.lockStatus=1;s.speed=0;s.held={};s.press={}
+
 s.playerPosition={x=0,y=2,z=1};assert(e.Volia.Vehicle.Maneuvers.options(20).push,'Push is available in front of the car')
 s.playerPosition={x=2.5,y=0,z=1};assert(not e.Volia.Vehicle.Maneuvers.options(20).push,'Push is hidden beside the car')
 s.playerPosition=nil;assert(e.Volia.Vehicle.Maneuvers.options(20).push,'Push is available behind the car')
@@ -396,7 +396,7 @@ s.speed=0;s.held={};s.press={}
 s.alive=true;s.control=true;s.driver=0;s.up=0.3;s.speed=0;s.height=0;s.water=true;s.submerged=0.1
 s.blockedNear=nil;s.clearAbove=nil;s.placementActive=true;s.placementSession='shoreline'
 local beforeShore=s.placements
-r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'shoreline');r.advance(100)
+r.emit('volia:vehicle:maneuver:place-on-ground',65535,10,123,'shoreline');r.advance(350)
 assert(s.placements==beforeShore+1,'Shallow water does not invalidate an owner placement onto a verified dry surface')
 s.water=false;s.submerged=nil
 s.up=1;s.exitPending=false

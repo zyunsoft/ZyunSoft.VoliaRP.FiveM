@@ -225,3 +225,31 @@ e.Volia.UI.requestServer=function(name,data)if name=='injury-report'and data.hea
 r.advance(300);s.health=s.health-5;r.advance(2)
 assert(captured and captured.category=='fire','Burning without typed weapon evidence uses the real entity fire native')
 print('PASS: environmental fire fallback attribution')
+
+-- Confirmed incapacitation ejects the local occupant once, regardless of seatbelt/input access.
+local exits,cleared={},0
+s.vehicle=10
+e.IsPedInAnyVehicle=function()return s.vehicle~=0 end
+e.GetVehiclePedIsIn=function()return s.vehicle end
+e.Volia.Player.Protection.setCanRagdoll=function(ped,enabled)assert(ped==s.ped and enabled)end
+e.TaskLeaveVehicle=function(ped,vehicle,flags)
+ assert(ped==s.ped and vehicle==s.vehicle and flags==4160)
+ exits[#exits+1]={ped=ped,vehicle=vehicle}
+end
+e.ClearPedTasks=function(ped)assert(ped==s.ped);cleared=cleared+1 end
+e.Volia.Vehicle.Seatbelt={state=function()error('Knock must not depend on voluntary seatbelt permission')end}
+I.receive({active=true,characterId='occupant-test',version=1,episodeId='occupant',phase='knocked'})
+r.advance(2)
+assert(#exits==1 and s.forced==1,'Knock starts a bail-out and retains the forced crawl reason')
+I.receive({active=true,characterId='occupant-test',version=2,episodeId='occupant',phase='knocked'})
+r.advance(150)
+assert(#exits==1,'Repeated snapshots and frames cannot restart the exit animation')
+s.vehicle=0;r.advance(2)
+assert(s.forced==1,'Leaving the vehicle does not release the knock crawl')
+s.vehicle=11;s.ped=s.ped+1;r.advance(2)
+assert(#exits==2 and exits[2].vehicle==11,'A replaced occupied ped receives its own exit')
+r.emit('volia:player:character:loading',0)
+assert(cleared==1 and s.forced==0,'Character loading cancels the owned exit and crawl')
+s.vehicle=0;r.advance(2)
+assert(#exits==2,'Cleared episodes cannot start a delayed exit')
+print('PASS: knocked occupant bail-out, deduplication, crawl ownership, replacement ped and lifecycle cleanup')

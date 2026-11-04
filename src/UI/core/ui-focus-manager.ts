@@ -21,6 +21,7 @@ export class UiFocusManager {
 		const sync = (): void => {
 			const stack = overlays.snapshot();
 			const top = stack.at(-1);
+			if (top?.instanceId === this.current && top.focus && this.root?.isConnected) return;
 			const revision = ++this.revision;
 			const opener =
 				this.current !== null && !stack.some((item) => item.instanceId === this.current) ? this.openers.get(this.current) : undefined;
@@ -81,7 +82,7 @@ export class UiFocusManager {
 			.filter((element) => element.getClientRects().length > 0)
 			.at(-1);
 		return [...((modal ?? this.root)?.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]') ?? [])].filter(
-			(element) => element.tabIndex >= 0 && !element.hasAttribute('disabled') && element.getClientRects().length > 0,
+			(element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0,
 		);
 	}
 	destroy(): void {

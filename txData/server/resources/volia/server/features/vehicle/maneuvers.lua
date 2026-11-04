@@ -1,6 +1,5 @@
 local Vehicle = Volia.Vehicle
 local Connection = Volia.ServiceClient.Server.PlayerConnection
-local State = Volia.Player.State
 local sessions, vehicles, serial = {}, {}, 0
 Vehicle.ManeuversServer = {}
 function Vehicle.ManeuversServer.isBusy(entity) return vehicles[entity] ~= nil end
@@ -10,7 +9,7 @@ function Vehicle.setManeuverPolicy(policy)
 end
 -- Pushing evaluates its outcome once per attempt. Flipping is deterministic
 -- after the minigame; permission and physical placement checks still apply.
-local outcomePolicy=function() return math.random(1,2)==1 end
+local outcomePolicy=function() return true end
 function Vehicle.setManeuverOutcomePolicy(policy)
 	assert(type(policy)=='function','Invalid maneuver outcome policy')
 	outcomePolicy=policy
@@ -30,7 +29,7 @@ local function close(session)
 		pcall(function()
 			local state=Entity(session.entity).state
 			local current=state['volia:vehicle:maneuver']
-			if type(current)=='table' and current.id==session.id then state:set('volia:vehicle:maneuver',nil,true) end
+			if type(current)=='table' and current.id==session.id then Vehicle.State.set(session.entity,'maneuver',nil) end
 		end)
 	end
 end
@@ -52,7 +51,7 @@ if type(GetAllVehicles)=='function' and type(Entity)=='function' then
 		if exists(entity) then
 			pcall(function()
 				local state=Entity(entity).state
-				if state['volia:vehicle:maneuver'] ~= nil then state:set('volia:vehicle:maneuver',nil,true) end
+				if state['volia:vehicle:maneuver'] ~= nil then Vehicle.State.set(entity,'maneuver',nil) end
 			end)
 		end
 	end
@@ -63,14 +62,7 @@ AddEventHandler('onResourceStop',function(resource)
 	for _, session in pairs(sessions) do pending[#pending+1]=session end
 	for _, session in ipairs(pending) do close(session) end
 end)
-local function playerCharacter(player)
-	local connection, screen = Connection.get(player), Volia.UI.Screens.get(player)
-	if not connection or not screen or screen.id ~= 'game' then return nil end
-	local id = State.getSelectedCharacterId(player)
-	for _, character in ipairs(connection.characters or {}) do
-		if character.id == id and tonumber(character.status)==2 then return character, connection end
-	end
-end
+local playerCharacter = Volia.Player.Context.getPlaying
 local function upright(entity)
 	local ok, rotation = pcall(GetEntityRotation, entity, 2)
 	if not ok or not rotation or type(rotation.x)~='number' or type(rotation.y)~='number' or type(rotation.z)~='number' then return nil end
@@ -97,6 +89,7 @@ local function validate(player, networkId, action, original)
 		b=origin
 	end
 	if not a or not b or (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2>64 then return nil end
+	if Vehicle.Locks and Vehicle.Locks.isBusy(entity) then return nil end
 	local value, rotation = upright(entity)
 	local velocity, motion = speed(entity)
 	if action=='push' and not original and Vehicle.SeatTransfers and not Vehicle.SeatTransfers.canEnter(entity,-1) then return nil end
@@ -115,7 +108,7 @@ local function validate(player, networkId, action, original)
 	-- require the owner's wheel-contact check before any physical placement.
 	if action=='flip' and (not original or original.stage=='waiting')
 		and not Vehicle.needsFlip(value,false,nil) and vehicleType~='automobile' then return nil end
-	if action=='push' and (vehicleType~='automobile' or value<0.75) then return nil end
+	if action=='push' and (not Vehicle.isUnlocked(entity) or vehicleType~='automobile' or value<0.75) then return nil end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return nil end
 	if Vehicle.maneuverPolicy then
@@ -162,7 +155,7 @@ Volia.UI.Requests.register('vehicle-maneuver-begin', function(player, data, done
 		Vehicle.publishCompleted(player,'flipStart',context.character,context.vehicle,session.id)
 		session.narrated=true
 	end
-	if type(Entity)=='function' then pcall(function() Entity(context.entity).state:set('volia:vehicle:maneuver',{id=session.id,player=player,action=data.action},true) end) end
+	if type(Entity)=='function' then pcall(function() Vehicle.State.set(context.entity,'maneuver',{id=session.id,player=player,action=data.action}) end) end
 	local function expire()
 		if sessions[player]~=session then return end
 		local from=data.action=='push' and session.lastSeen or session.created
@@ -217,7 +210,12 @@ Volia.UI.Requests.register('vehicle-maneuver-check', function(player,data,done)
 	session.lastSeen=GetGameTimer()
 	done({ok=true})
 end)
-RegisterNetEvent('volia:vehicle:maneuver:placed',function(networkId,sessionId,success)
+local placementErrors={
+	cancelled='Умови перевертання змінилися.',
+	wheel_support='Автомобіль не отримав стійкої опори на всі колеса.',
+	internal='Не вдалося виконати постановку автомобіля.',
+}
+RegisterNetEvent('volia:vehicle:maneuver:placed',function(networkId,sessionId,success,reason)
 	if type(networkId)~='number' or networkId<1 or networkId%1~=0
 		or type(sessionId)~='string' or type(success)~='boolean' then return end
 	local entity=NetworkGetEntityFromNetworkId(networkId)
@@ -226,7 +224,10 @@ RegisterNetEvent('volia:vehicle:maneuver:placed',function(networkId,sessionId,su
 		or NetworkGetEntityOwner(entity)~=tonumber(source) or GetEntityModel(entity)~=session.model then return end
 	if session.placed or session.placementFailed then return end
 	if not validate(session.player,session.networkId,'flip',session) then session.placementFailed=true;return end
-	if success then session.placed=true else session.placementFailed=true end
+	if success then session.placed=true else
+		session.placementFailed=true
+		session.placementError=type(reason)=='string' and placementErrors[reason] or nil
+	end
 end)
 Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 	local session=getSession(player,data,'flip')
@@ -243,7 +244,6 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 	local context=validate(player,session.networkId,'flip',session)
 	if not context then close(session);return done({ok=false,error='Умови перевертання змінилися.'}) end
 	if type(NetworkGetEntityOwner)=='function' and NetworkGetEntityOwner(session.entity)==-1 then close(session);return done({ok=false,error='Транспорт не синхронізований.'}) end
-	local before=upright(session.entity)
 	local origin=GetEntityCoords(session.entity)
 	session.placementOrigin={x=origin.x,y=origin.y,z=origin.z}
 	session.stage='committing'
@@ -268,12 +268,12 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 		if not validate(player,session.networkId,'flip',session) then close(session);return done({ok=false,error='Умови перевертання змінилися.'}) end
 		if session.placementFailed then
 			session.reported=true
-			Vehicle.publishAttempt(player,'flip',character,Vehicle.resolve(session.entity),false,nil,session.id)
-			close(session);return done({ok=false,error='Недостатньо вільного місця для перевертання.'})
+			Vehicle.publishOutcome(player,'flip',Vehicle.resolve(session.entity),false,session.id,{feedback=false})
+			local message=session.placementError or 'Не вдалося підтвердити безпечну постановку автомобіля.'
+			close(session);return done({ok=false,error=message})
 		end
 		local value=upright(session.entity)
-		if session.placed and elapsed(GetGameTimer(),started)>=300 and value and value>=Vehicle.flipUprightThreshold
-			and (not before or before>=Vehicle.flipUprightThreshold or value>before+0.0001) then
+		if session.placed and elapsed(GetGameTimer(),started)>=300 and value and value>0 then
 			local vehicle=Vehicle.resolve(session.entity)
 			local position=GetEntityCoords(session.entity)
 			local origin=session.placementOrigin
@@ -281,13 +281,13 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 			session.reported=true
 			close(session)
 			if vehicle then
-				Vehicle.publishCompleted(player,'flip',character,vehicle,session.id)
+				Vehicle.publishOutcome(player,'flip',vehicle,true,session.id)
 			end
 			return done({ok=true,relocated=relocated})
 		end
 		if elapsed(GetGameTimer(),started)>=Vehicle.flipPlacementTimeoutMilliseconds then
 			session.reported=true
-			Vehicle.publishAttempt(player,'flip',character,Vehicle.resolve(session.entity),false,nil,session.id,{unconfirmed=true})
+			Vehicle.publishOutcome(player,'flip',Vehicle.resolve(session.entity),false,session.id,{unconfirmed=true,feedback=false})
 			close(session);return done({ok=false,error='Не вдалося підтвердити перевертання.'})
 		end
 		-- Server RPC delivery can overlap an ownership transfer. Retry only while
@@ -321,7 +321,7 @@ RegisterNetEvent('volia:vehicle:maneuver:push-input',function(id,input)
   or (input.steering~=-1 and input.steering~=0 and input.steering~=1)
   or type(input.sprinting)~='boolean' or type(input.reverse)~='boolean' then return end
  if session.lastInput and Volia.Clock.elapsed(session.lastInput)<50 then return end
- if not validate(player,session.networkId,'push',session) then return end
+ if not validate(player,session.networkId,'push',session) then close(session);return end
  local owner=NetworkGetEntityOwner(session.entity)
  if type(owner)~='number' or owner<1 or owner==player then return end
  session.lastInput=GetGameTimer()
@@ -359,6 +359,6 @@ RegisterNetEvent('volia:vehicle:maneuver:driver-handbrake',function(networkId,id
  session.driverBrake={player=player,held=held}
  local marker=Entity(entity).state['volia:vehicle:maneuver']
  if type(marker)=='table' and marker.id==session.id then
-  Entity(entity).state:set('volia:vehicle:maneuver',{id=session.id,player=session.player,action='push',handbrakeDriver=session.driverBrake},true)
+  Vehicle.State.set(entity,'maneuver',{id=session.id,player=session.player,action='push',handbrakeDriver=session.driverBrake})
  end
 end)

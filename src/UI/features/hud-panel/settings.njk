@@ -1,0 +1,150 @@
+<section
+	class='ui-hud-panel-settings mb-6 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[640px]:p-4'
+	x-data='hudPanelEditor'
+>
+	<header class='mb-4 flex items-center gap-4'>
+		<iconify-icon class='text-volia shrink-0' icon='lucide:panels-top-left' width='28' height='28' aria-hidden='true'></iconify-icon>
+		<div class='flex-1'>
+			<h3 class='m-0 text-xl font-extrabold'>Інформаційна панель</h3>
+			<p class='mt-1 mb-0 text-white/65'>
+				Показати або приховати:
+				<kbd x-text='$store.hudPanel.key'></kbd>
+			</p>
+		</div>
+		<button
+			class='ui-hud-panel-enable'
+			type='button'
+			role='switch'
+			aria-label='Увімкнути інформаційну панель'
+			:aria-checked='draft.enabled'
+			:disabled='saving || !$store.playerSettings.loaded'
+			x-on:click='toggleEnabled()'
+		>
+			<iconify-icon :icon='draft.enabled ? "lucide:check" : "lucide:minus"' width='22' height='22' aria-hidden='true'></iconify-icon>
+			<span x-text='draft.enabled ? "Увімкнено" : "Вимкнено"'></span>
+		</button>
+	</header>
+	<div class='ui-hud-panel-editor'>
+		<fieldset class='ui-hud-panel-source-row' :disabled='saving || !$store.playerSettings.loaded'>
+			<label>
+				Посилання на вебсторінку
+				<input
+					type='url'
+					maxlength='2048'
+					placeholder='https://…'
+					x-model='draft.source.url'
+					x-on:input='changed()'
+					x-on:keydown='if ($event.key === "Enter") { $event.preventDefault(); startPlacement() }'
+				/>
+			</label>
+			<button class='ui-hud-panel-arrange' type='button' x-on:click='startPlacement()'>
+				<iconify-icon icon='lucide:move' width='22' height='22' aria-hidden='true'></iconify-icon>
+				Налаштувати на HUD
+			</button>
+		</fieldset>
+		<p class='m-0 text-rose-300' role='alert' x-show='error && !editing' x-text='error'></p>
+		<p class='m-0 text-volia' role='status' x-show='saved && !editing'>Налаштування збережено.</p>
+	</div>
+	<template x-teleport='[data-ui-focus="game-menu"]'>
+		<div
+			class='ui-hud-panel-placement'
+			x-show='editing'
+			x-cloak
+			role='dialog'
+			aria-modal='true'
+			aria-label='Розташування інформаційної панелі'
+		>
+			<div
+				class='ui-hud-panel-placement-box'
+				:style='placementBox()'
+				tabindex='0'
+				role='group'
+				aria-label='Переміщення та розмір панелі'
+				x-on:pointerdown='beginPlacement($event)'
+				x-on:pointermove='movePlacement($event)'
+				x-on:pointerup='endPlacement($event)'
+				x-on:pointercancel='endPlacement($event, true)'
+				x-on:lostpointercapture='endPlacement($event, true)'
+			>
+				<template x-if='editing && loadedSource'>
+					<div class='ui-hud-panel-placement-content' :style='{ opacity: draft.layout.opacity / 100 }'>
+						<div
+							class='ui-hud-panel-scroll ui-scrollbar'
+							role='region'
+							aria-label='Перегляд сторінки'
+							tabindex='0'
+							x-data='hudPanelScrollPreview'
+							x-init='mount($el)'
+							x-effect='update(draft, loadedSource)'
+							x-on:scroll='rememberScroll(position())'
+							x-on:wheel='if ($event.shiftKey && !$event.deltaX) { $event.preventDefault(); $el.scrollLeft += $event.deltaY }'
+						>
+							<div class='ui-hud-panel-scroll-surface' inert></div>
+						</div>
+					</div>
+				</template>
+				<span class='ui-hud-panel-placement-label'>
+					<iconify-icon icon='lucide:move' width='22' height='22'></iconify-icon>
+					Перетягнути панель
+				</span>
+				{% for direction in ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] %}
+					<span class='ui-hud-panel-handle' data-resize='{{ direction }}' aria-hidden='true'></span>
+				{% endfor %}
+			</div>
+			<div class='ui-hud-panel-placement-toolbar'>
+				<fieldset class='ui-hud-panel-edit-controls border-0 p-0 m-0 min-w-0' :disabled='saving'>
+					<label>
+						Непрозорість
+						<output x-text='draft.layout.opacity + "%"'></output>
+						<input type='range' aria-label='Непрозорість' min='10' max='100' :value='draft.layout.opacity' x-on:input='draft.layout.opacity = Number($event.target.value)' />
+					</label>
+					<label>
+						Масштаб
+						<output x-text='draft.viewport.zoom + "%"'></output>
+						<input
+							type='range'
+							aria-label='Масштаб вмісту'
+							:min='limits.viewport.zoom.min'
+							:max='limits.viewport.zoom.max'
+							:value='draft.viewport.zoom' x-on:input='draft.viewport.zoom = Number($event.target.value)'
+						/>
+					</label>
+					<details class='ui-hud-panel-advanced'>
+						<summary title='Додаткові параметри' aria-label='Додаткові параметри'>
+							<iconify-icon icon='lucide:settings-2' width='22' height='22'></iconify-icon>
+						</summary>
+						<div>
+							<template x-for='field in viewportFields.filter(field => field.key !== "zoom")' :key='field.key'>
+								<label>
+									<span x-text='field.label + " (px)"'></span>
+									<input
+										type='number'
+										:aria-label='field.label'
+										:min='limits.viewport[field.key].min'
+										:max='limits.viewport[field.key].max'
+										:value='draft.viewport[field.key]'
+										x-on:input='draft.viewport[field.key] = Number($event.target.value)'
+									/>
+								</label>
+							</template>
+							<button type='button' x-on:click='resetLayout()'>Скинути розташування</button>
+						</div>
+					</details>
+					<button type='button' :disabled='saving' x-on:click='finishPlacement(false)'>
+						Скасувати
+						<kbd>Esc</kbd>
+					</button>
+					<button
+						class='ui-hud-panel-done'
+						type='button'
+						:disabled='saving'
+						x-on:click='savePlacement()'
+						x-text='saving ? "Збереження…" : draft.enabled ? "Зберегти" : "Зберегти й увімкнути"'
+					></button>
+				</fieldset>
+				<p class='ui-hud-panel-help'>Перетягніть за заголовок · Розмір — за краї · Колесо — прокрутка · Shift + колесо — горизонтально</p>
+				<p class='m-0 text-rose-300' role='alert' x-show='error' x-text='error'></p>
+			</div>
+		</div>
+	</template>
+</section>

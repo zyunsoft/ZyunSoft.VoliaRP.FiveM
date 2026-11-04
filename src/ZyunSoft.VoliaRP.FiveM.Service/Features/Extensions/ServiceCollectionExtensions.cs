@@ -29,7 +29,7 @@ internal static class ServiceCollectionExtensions
 			.AddClothing()
 			.AddLenses()
 			.AddCharacters()
-			.AddDamageHistory()
+			.AddDamageHistory(configuration)
 			.AddUsers()
 			.AddWeather(configuration)
 			.AddAirAlerts(configuration);

@@ -27,28 +27,38 @@ local function fixture()
  e.SetPedIntoVehicle=function(_,_,seat)
   assert(state.captured and state.captured.seat==seat);state.seat=seat
  end
- e.Volia.Minigames={start=function(kind,config,complete)
-  assert(kind=='button-mash' and config.control==51 and config.increment>0 and config.decay>0)
-  state.starts=state.starts+1;state.complete=complete;return 'game-'..state.starts
- end,cancel=function()state.cancels=(state.cancels or 0)+1;state.complete('cancelled')end}
+ e.Volia.Minigames={start=function()error('Seat transfer must not start a minigame')end}
  r.load('client/features/vehicle/seat-transfers.lua')
- function state.begin(id,source)r.emit('volia:vehicle:seat-transfer:minigame',source or 65535,{id=id or 'op',networkId=44,model=123,from=-1,target=1})end
  return r,e,state
 end
-local r,e,s=fixture();s.begin('op',0);assert(s.starts==0,'Local events cannot initiate a challenge')
-s.begin();assert(s.starts==1 and #s.requests==0 and s.seat==-1)
-s.begin();assert(s.starts==1,'Duplicate active delivery does not reset progress')
-s.complete('success');assert(#s.requests==1 and s.requests[1].name=='vehicle-seat-transfer-minigame' and s.requests[1].data.success)
-assert(s.seat==-1,'Minigame completion alone cannot move a ped without server authorization')
-s.begin();assert(s.starts==1 and #s.requests==1,'A repeated completed challenge never restarts the game')
-r,e,s=fixture();s.begin();s.alive=false;r.advance(101)
-assert(s.cancels==1 and #s.requests==1 and s.requests[1].data.success==false,'Death cancels once and reports failure')
-r,e,s=fixture();s.begin();s.speed=20;r.advance(101)
-assert(s.cancels==1 and s.requests[1].data.success==false,'Unsafe speed cancels')
-r,e,s=fixture();s.begin();r.emit('volia:vehicle:seat-transfer:end',65535,{id='op'})
-assert(s.cancels==1 and #s.requests==0,'Server cleanup cancels owned game without sending a stale result')
-r,e,s=fixture();s.begin();r.emit('onClientResourceStop',0,'volia');assert(s.cancels==1 and #s.requests==0)
-print('PASS: transfer minigame ownership, dedup, trusted source, success, death, speed, server end and restart')
+local r,e,s
 r,e,s=fixture();s.seat=0
-r.emit('volia:vehicle:seat-transfer:step',65535,{id='step',sequence=1,networkId=44,model=123,from=0,target=-1})
+r.emit('volia:vehicle:seat-transfer:step',65535,{id='step',sequence=1,networkId=44,model=123,from=0,target=-1});r.advance(1)
 assert(s.seat==-1 and s.captured.vehicle==10,'A passenger-to-driver step captures engine state before native placement')
+r,e,s=fixture();s.seat=0
+local reply
+e.Volia.UI.requestServer=function(_,_,done)reply=done end
+r.emit('volia:vehicle:seat-transfer:step',65535,{id='late-step',sequence=1,networkId=44,model=123,from=0,target=-1});r.advance(1)
+assert(reply)
+e.Volia.UI.isGameplayInputAvailable=function()return false end
+reply({ok=true})
+assert(s.seat==0 and not s.captured,'Incapacitation while awaiting authorization cannot place the victim back into another seat')
+
+local function step(r,source)
+ r.emit('volia:vehicle:seat-transfer:step',source or 65535,{id='step',sequence=1,networkId=44,model=123,from=0,target=-1})
+end
+r,e,s=fixture();s.seat=0;step(r,1);r.advance(1);assert(s.seat==0 and #s.requests==0,'Untrusted events cannot move occupants')
+for _,condition in ipairs({'belt','speed','death'})do
+ r,e,s=fixture();s.seat=0
+ if condition=='belt' then s.belt=true elseif condition=='speed' then s.speed=20 else s.alive=false end
+ step(r);r.advance(1);assert(s.seat==0 and #s.requests==0,'Physical guards apply without a minigame: '..condition)
+end
+r,e,s=fixture();s.seat=0
+local ready=false;e.Volia.UI.isGameplayInputAvailable=function()return ready end
+step(r);r.advance(100);assert(#s.requests==0,'Wait for the closed menu to release input')
+ready=true;r.advance(1);assert(s.seat==-1 and #s.requests==1,'Execute once the menu releases input')
+for _,event in ipairs({'volia:player:character:loading','onClientResourceStop'})do
+ r,e,s=fixture();s.seat=0;step(r);r.emit(event,0,'volia');r.advance(1)
+ assert(s.seat==0 and #s.requests==0,'Lifecycle cancels queued steps')
+end
+print('PASS: direct authorized transfers, no minigame, input handoff, physical checks and lifecycle cancellation')

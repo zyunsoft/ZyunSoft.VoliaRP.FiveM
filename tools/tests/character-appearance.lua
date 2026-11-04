@@ -994,3 +994,12 @@ end
 assert(hudMessages[#hudMessages].visible, 'The HUD must return as soon as the shared screen transition returns to the game')
 Volia.Player.Appearance.applyFace = applyFaceBeforeFullRefresh
 print('PASS: character outfits, clothing, snapshots, appearance recovery, and damage cleanup')
+
+character.outfit = { topCode = 'test-top', backpackCode = 'ignored-outfit-bag' }
+character.inventory = { backpack = { item = { kind = 'backpack', code = 'equipped-bag' } } }
+assert(appearance.apply(1, appearance.createPreview(character, nil, 2)))
+assert(events[#events].values['player:character:clothing:backpack'] == 'equipped-bag', 'Only the equipped inventory bag owns the back component')
+character.inventory.backpack = nil
+assert(appearance.apply(1, appearance.createPreview(character, nil, 2)))
+assert(events[#events].values['player:character:clothing:backpack'] == nil, 'Removing equipment clears the bag without falling back to outfit')
+print('PASS: backpack appearance follows equipped inventory through preview and removal')

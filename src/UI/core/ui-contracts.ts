@@ -20,4 +20,5 @@ export interface NuiResponse {
 	error?: string;
 	errorCode?: string;
 	cancelled?: boolean;
+	cooldown?: boolean;
 }

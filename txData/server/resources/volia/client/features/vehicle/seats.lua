@@ -35,6 +35,20 @@ local function seatPosition(vehicle,seat,limit)
 	local y=minimum.y+(maximum.y-minimum.y)*(rows==1 and 0.6 or 0.65-0.3*row/(rows-1))
 	return GetOffsetFromEntityInWorldCoords(vehicle,x,y,(minimum.z+maximum.z)*0.5)
 end
+function Seats.entryPosition(vehicle,seat,limit)
+	-- Pick by the doorway the player stands beside, not the seat cushion
+	-- inside the cabin. This also keeps zones stable when a door swings open.
+	if seat>=-1 and seat<=2 and yes(IsThisModelACar(GetEntityModel(vehicle)))
+		and Volia.Vehicle.State.doorExists(vehicle,seat+1) then
+		local point=GetEntryPositionOfDoor(vehicle,seat+1)
+		local center=GetEntityCoords(vehicle)
+		if point then
+			local squared=(point.x-center.x)^2+(point.y-center.y)^2
+			if squared>0.01 and squared<=64 and math.abs(point.z-center.z)<=4 then return point end
+		end
+	end
+	return seatPosition(vehicle,seat,limit or Seats.limit(vehicle))
+end
 function Seats.nearest(ped,vehicle)
 	local seats=Seats.available(vehicle)
 	if #seats==0 then return nil end
@@ -42,7 +56,7 @@ function Seats.nearest(ped,vehicle)
 	local nearest,distance
 	local limit=Seats.limit(vehicle)
 	for _,seat in ipairs(seats) do
-		local point=seatPosition(vehicle,seat,limit)
+		local point=Seats.entryPosition(vehicle,seat,limit)
 		local squared=(point.x-position.x)^2+(point.y-position.y)^2+(point.z-position.z)^2
 		if not distance or squared<distance-0.000001 then nearest,distance=seat,squared end
 	end

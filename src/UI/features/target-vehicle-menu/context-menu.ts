@@ -1,3 +1,5 @@
+import { registerExtractionMenu } from '../vehicle-extraction/menu';
+import { registerDoorMenu } from '../vehicle-doors/menu';
 import type { UiModule } from '../../core/ui-module';
 
 const menuId = 'target-vehicle';
@@ -6,6 +8,13 @@ const accessPolicy = `${menuId}.access`;
 export const targetVehicleMenuModule: UiModule = {
 	id: 'target-vehicle-context-menu',
 	register(context) {
+		registerDoorMenu(context, menuId, accessPolicy, 'outside');
+		registerExtractionMenu(context, menuId, 'target.vehicle.extract', accessPolicy, 'outside');
+		let lockpick: { networkId?: number; available?: boolean } = {};
+		context.nui.on('ui:vehicle-lockpick-options', (message) => {
+			lockpick = typeof message.payload === 'object' && message.payload !== null ? message.payload : {};
+			context.contextMenus.invalidate();
+		});
 		let options: { networkId?: number; flip?: boolean; push?: boolean; active?: boolean; kind?: string } = {};
 		context.nui.on('ui:vehicle-maneuver-options', (message) => {
 			options = typeof message.payload === 'object' && message.payload !== null ? message.payload : {};
@@ -41,5 +50,20 @@ export const targetVehicleMenuModule: UiModule = {
 				},
 			});
 		}
+		context.contextMenus.register({
+			kind: 'action',
+			id: 'target.vehicle.lockpick',
+			menuId,
+			label: 'Зламати замок',
+			description: 'Спробувати відімкнути замок дверей.',
+			icon: 'lucide:key-round',
+			order: 3,
+			policy: accessPolicy,
+			visible: ({ data }) => data.networkId === lockpick.networkId && lockpick.available === true,
+			run: async ({ data }) => {
+				const result = await context.nui.post<{ cooldown?: boolean }>('vehicle-lockpick-start', { networkId: data.networkId });
+				if (result.ok && !result.cooldown) context.overlays.closeByDefinition('context-menu');
+			},
+		});
 	},
 };

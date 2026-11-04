@@ -23,6 +23,38 @@ using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Users.Exceptions;
 
 static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+// The outfit has no backpack slot; equipment owns both storage and appearance.
+Check(ClothingOutfit.SlotTypes.Count == 14 && !ClothingOutfit.SlotTypes.Contains(ClothingType.Backpack),
+    "Backpacks must not be exposed as outfit slots");
+var outfitWithoutBackpack = new ClothingOutfit();
+var backpackAsClothing = new Clothing(new ClothingDefinition(
+    new InventoryItemTemplate(new CatalogCode("test.backpack"), new InventoryWeight(100), 1),
+    ClothingType.Backpack, ClothingGender.Unisex));
+try
+{
+    outfitWithoutBackpack.PlaceItem(backpackAsClothing);
+    throw new InvalidOperationException("Outfit accepted backpack clothing");
+}
+catch (ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions.InventorySlotUnavailableException) { }
+Check(outfitWithoutBackpack.GetItems().Count == 0, "Rejected backpack must not mutate the outfit");
+
+// Every declared slot accepts its matching item, while unknown slots stay closed.
+foreach (ClothingType slotType in ClothingOutfit.SlotTypes)
+{
+    var item = new Clothing(new ClothingDefinition(
+        new InventoryItemTemplate(new CatalogCode($"test.outfit.{(int)slotType}"), new InventoryWeight(100), 1),
+        slotType, ClothingGender.Unisex));
+    outfitWithoutBackpack.PlaceItem(item);
+    Check(ReferenceEquals(outfitWithoutBackpack.GetItem(slotType), item), "Declared outfit slot must accept its item");
+}
+Check(outfitWithoutBackpack.GetItems().Count == 14, "Every declared outfit slot must be usable");
+try
+{
+    outfitWithoutBackpack.PlaceItem(99, backpackAsClothing);
+    throw new InvalidOperationException("Outfit accepted an unknown slot");
+}
+catch (ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Exceptions.InventorySlotUnavailableException) { }
+
 DomainExceptionChecks.Run();
 await DamageHistoryChecks.RunAsync();
 if(args.Contains("--schema-database-check"))await SchemaChecks.RunAsync();

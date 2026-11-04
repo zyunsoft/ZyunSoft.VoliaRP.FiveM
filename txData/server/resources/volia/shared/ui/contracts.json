@@ -57,11 +57,15 @@
 		"ui:reticle",
 		"ui:minigame",
 		"ui:vehicle-maneuver-options",
+		"ui:vehicle-lockpick-options",
+		"ui:vehicle-extract-options",
+		"ui:vehicle-door-options",
 		"ui:context-menu",
 		"ui:overlay-close",
 		"ui:injury",
 		"ui:injury-interaction",
-		"ui:injury-history-scroll"
+		"ui:injury-history-scroll",
+		"ui:hud-panel-control"
 	],
 	"callbacks": [
 		"confirmation-state",
@@ -74,6 +78,10 @@
 		"minigame-state",
 		"vehicle-enter-seat",
 		"vehicle-maneuver-start",
+		"vehicle-lockpick-start",
+		"vehicle-hotwire-start",
+		"vehicle-extract-start",
+		"vehicle-door-toggle",
 		"ui-screen-displayed",
 		"ui-screen-error",
 		"air-alert-settings-request",
@@ -117,7 +125,10 @@
 		"operator-action",
 		"operator-state",
 		"operator-recreate-confirm",
-		"character-selection-return"
+		"character-selection-return",
+		"inventory-state",
+		"inventory-preview",
+		"inventory-preview-rotate"
 	],
 	"confirmations": {
 		"timeoutMs": 30000,
@@ -126,12 +137,7 @@
 	},
 	"vehicleSeats": {
 		"maximumTransferSpeed": 5.0,
-		"stepTimeoutMs": 2500,
-		"minigame": {
-			"timeoutMs": 15000,
-			"increment": 20,
-			"decay": 12
-		}
+		"stepTimeoutMs": 2500
 	},
 	"keyBindings": [
 		{
@@ -235,6 +241,47 @@
 			"event": "volia:context-menu:target:toggle",
 			"trigger": "released",
 			"onFoot": true
+		},
+		{
+			"command": "volia_inventory",
+			"label": "Вiдкрити iнвентар",
+			"key": "I",
+			"overlay": "inventory",
+			"screen": "game"
+		},
+		{
+			"label": "Лiвий поворотник",
+			"key": "LEFT",
+			"control": 174,
+			"screen": "game",
+			"inVehicle": true,
+			"trigger": "pressed",
+			"event": "volia:vehicle:signals:left"
+		},
+		{
+			"label": "Правий поворотник",
+			"key": "RIGHT",
+			"control": 175,
+			"screen": "game",
+			"inVehicle": true,
+			"trigger": "pressed",
+			"event": "volia:vehicle:signals:right"
+		},
+		{
+			"label": "Аварiйна сигналiзацiя",
+			"key": "DOWN",
+			"control": 173,
+			"screen": "game",
+			"inVehicle": true,
+			"trigger": "pressed",
+			"event": "volia:vehicle:signals:hazards"
+		},
+		{
+			"command": "volia_hud_panel",
+			"label": "Показати / приховати iнформацiйну панель",
+			"key": "CAPITAL",
+			"screen": "game",
+			"event": "volia:hud-panel:toggle"
 		}
 	],
 	"transport": {
@@ -308,6 +355,66 @@
 			"target": "server",
 			"internal": true,
 			"group": "vehicle-engine-confirm"
+		},
+		"vehicle-extract-options": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-extract-options"
+		},
+		"vehicle-door-request": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-doors"
+		},
+		"vehicle-extract-begin": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-extract-begin"
+		},
+		"vehicle-extract-execute": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-extract-execute"
+		},
+		"vehicle-extract-confirm": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-extract-confirm"
+		},
+		"vehicle-extract-cancel": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-extract-cancel"
+		},
+		"vehicle-hotwire-begin": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-hotwire-begin"
+		},
+		"vehicle-hotwire-finish": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-hotwire-finish"
+		},
+		"vehicle-hotwire-cancel": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-hotwire-cancel"
+		},
+		"vehicle-lockpick-begin": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-lockpick-begin"
+		},
+		"vehicle-lockpick-finish": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-lockpick-finish"
+		},
+		"vehicle-lockpick-cancel": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-lockpick-cancel"
 		},
 		"vehicle-maneuver-begin": {
 			"target": "server",
@@ -402,10 +509,6 @@
 			"target": "server",
 			"internal": true
 		},
-		"vehicle-seat-transfer-minigame": {
-			"target": "server",
-			"internal": true
-		},
 		"injury-state": {
 			"target": "server",
 			"internal": true
@@ -462,6 +565,24 @@
 		},
 		"character-selection-return": {
 			"group": "character"
+		},
+		"inventory-state": {
+			"target": "server"
+		},
+		"vehicle-signals-toggle": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-signals"
+		},
+		"vehicle-door-execute": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-door-execute"
+		},
+		"vehicle-door-cancel": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-door-cancel"
 		}
 	},
 	"feedback": {
@@ -476,6 +597,7 @@
 		"vehicle": {
 			"keyHints": {
 				"engine": "E",
+				"engineStop": "Q",
 				"seatbelt": "Tab",
 				"locks": "L"
 			}
@@ -503,5 +625,61 @@
 		"maximumRemembered": 128,
 		"maximumTitleBytes": 128,
 		"maximumTextBytes": 2000
+	},
+	"hudPanel": {
+		"layout": {
+			"x": {
+				"min": 0,
+				"max": 100,
+				"default": 100
+			},
+			"y": {
+				"min": 0,
+				"max": 100,
+				"default": 35
+			},
+			"width": {
+				"min": 10,
+				"max": 100,
+				"default": 35
+			},
+			"height": {
+				"min": 10,
+				"max": 100,
+				"default": 45
+			},
+			"opacity": {
+				"min": 10,
+				"max": 100,
+				"default": 90
+			}
+		},
+		"viewport": {
+			"zoom": {
+				"min": 25,
+				"max": 200,
+				"default": 100
+			},
+			"offsetX": {
+				"min": 0,
+				"max": 3840,
+				"default": 0
+			},
+			"offsetY": {
+				"min": 0,
+				"max": 16000,
+				"default": 0
+			},
+			"canvasWidth": {
+				"min": 320,
+				"max": 3840,
+				"default": 1280
+			},
+			"canvasHeight": {
+				"min": 600,
+				"max": 16000,
+				"default": 6000
+			}
+		}
 	}
 }

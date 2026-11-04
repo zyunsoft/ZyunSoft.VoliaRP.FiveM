@@ -13,9 +13,13 @@ test('screen transitions validate identity/data and dispose their active registr
 	let closed = 0;
 	const remove = screens.register({ id: 'game', template: '', onClose: () => closed++ });
 	screens.applyServerState({ id: 'game', data: { count: 1 } });
-	assert.equal(typeof screens.beginAction(), 'function');
+	const finish = screens.beginAction();
+	assert.equal(typeof finish, 'function');
 	assert.equal(screens.beginAction(), null);
 	screens.applyServerState({ id: 'game', data: { count: 2 } });
+	assert.equal(screens.actionPending, true);
+	assert.equal(screens.beginAction(), null, 'A snapshot is not completion of the pending action');
+	finish!();
 	assert.equal(screens.actionPending, false);
 	assert.throws(() => screens.applyServerState({ id: 'missing', data: {} }));
 	assert.throws(() => screens.applyServerState({ id: 'game', data: null }));

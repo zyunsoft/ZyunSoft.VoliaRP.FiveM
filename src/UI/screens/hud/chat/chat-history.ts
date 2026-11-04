@@ -6,7 +6,7 @@ export type ChatRollbackStatus = 'active' | 'rolledBack';
 
 export interface RecipientChatMessage {
 	messageId: string;
-	serverRoleplay?: true;
+	automatic?: true;
 	sequence: number;
 	serverTime: string;
 	type: ChatMessageType;
@@ -20,7 +20,7 @@ export interface RecipientChatMessage {
 
 export interface ChatHistoryItem {
 	uiKey: string;
-	serverRoleplay?: true;
+	automatic?: true;
 	messageId?: string;
 	sequence?: number;
 	requestId?: string;
@@ -124,7 +124,7 @@ export const isRecipientChatMessage = (value: unknown): value is RecipientChatMe
 		typeof item.serverTime !== 'string' ||
 		!serverTime.test(item.serverTime) ||
 		!isChatMessageType(item.type) ||
-		(item.serverRoleplay !== undefined && item.serverRoleplay !== true) ||
+		(item.automatic !== undefined && item.automatic !== true) ||
 		typeof item.canRollback !== 'boolean' ||
 		!Number.isSafeInteger(item.rollbackRemainingMs) ||
 		(item.rollbackRemainingMs ?? -1) < 0 ||
@@ -193,7 +193,7 @@ export const isChatHistoryItem = (value: unknown): value is ChatHistoryItem => {
 		typeof item.serverTime !== 'string' ||
 		!serverTime.test(item.serverTime) ||
 		!isChatMessageType(item.type) ||
-		(item.serverRoleplay !== undefined && item.serverRoleplay !== true) ||
+		(item.automatic !== undefined && item.automatic !== true) ||
 		typeof item.canRollback !== 'boolean' ||
 		!Number.isSafeInteger(item.rollbackDeadline) ||
 		(item.rollbackDeadline ?? -1) < 0 ||
@@ -259,9 +259,9 @@ export class ChatHistory {
 	}
 
 	/** Filtering changes the view; the bounded archive always keeps every delivered message. */
-	visible(includeServerRoleplay: boolean): readonly ChatHistoryItem[] {
-		if (includeServerRoleplay) return this.items;
-		return (this.filteredItems ??= this.items.filter((item) => !item.serverRoleplay));
+	visible(includeAutomaticMessages: boolean): readonly ChatHistoryItem[] {
+		if (includeAutomaticMessages) return this.items;
+		return (this.filteredItems ??= this.items.filter((item) => !item.automatic));
 	}
 
 	getByRequestId(requestId: string): ChatHistoryItem | undefined {
@@ -353,7 +353,7 @@ export class ChatHistory {
 				author: message.author,
 				text: message.text,
 				type: message.type,
-				...(message.serverRoleplay ? { serverRoleplay: true as const } : {}),
+				...(message.automatic ? { automatic: true as const } : {}),
 				canRollback: message.canRollback,
 				rollbackDeadline,
 				rollbackStatus: message.rollbackStatus,
@@ -375,7 +375,7 @@ export class ChatHistory {
 		const previousIndex = this.items.indexOf(item);
 		const unchanged =
 			item.messageId === message.messageId &&
-			item.serverRoleplay === message.serverRoleplay &&
+			item.automatic === message.automatic &&
 			item.sequence === message.sequence &&
 			item.serverTime === message.serverTime &&
 			item.type === message.type &&
@@ -397,7 +397,7 @@ export class ChatHistory {
 		item.author = message.author;
 		item.text = message.text;
 		item.type = message.type;
-		item.serverRoleplay = message.serverRoleplay;
+		item.automatic = message.automatic;
 		item.metadata = message.metadata;
 		if (item.rollbackStatus !== 'rolledBack') {
 			item.canRollback = message.canRollback;

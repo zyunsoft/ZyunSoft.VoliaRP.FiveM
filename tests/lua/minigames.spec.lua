@@ -1,10 +1,13 @@
 local Runtime = dofile('tests/lua/runtime.lua')
 local r, pressed, held = Runtime.new(), false, false
 local e = r.env
+local inputControl=51
+local consumedControl
 local owner, results, cancel, alive = nil, {}, false, true
 e.Volia.UI = {
+	Contracts={keyBindings={{event='volia:context-menu:target:toggle',control=51}}},
 	consumePausePress=function() end,
-	consumeGameplayControl=function(control, minimum) assert(control==51 and minimum==500) end,
+	consumeGameplayControl=function(control, minimum) assert(control==inputControl and minimum==500);consumedControl=control end,
 	blockGameplayControlsWithCamera=function() e.DisableAllControlActions(0) end,
 	acquireGameplayInput=function(token)
 		if owner then return nil end
@@ -15,14 +18,16 @@ e.Volia.UI = {
 	send=function(message) r.sent[#r.sent+1]=message end,
 	callback=function(name,fn) r.callbacks[name]=fn end,
 }
+local vehicle=0
+e.GetVehiclePedIsIn=function()return vehicle end
 e.PlayerPedId=function() return 1 end
 e.DoesEntityExist=function() return true end
 e.IsEntityDead=function() return false end
 e.GetControlInstructionalButton=function() return 't_K' end
 e.DisableAllControlActions=function() end
-e.IsDisabledControlPressed=function(_,control) return control==51 and held end
+e.IsDisabledControlPressed=function(_,control) return control==inputControl and held end
 e.IsDisabledControlJustPressed=function(_,control)
-	if control==51 then local value=pressed;pressed=false;return value end
+	if control==inputControl then local value=pressed;pressed=false;return value end
 	if control==200 then local value=cancel;cancel=false;return value end
 	return false
 end
@@ -75,6 +80,26 @@ end
 e.GetControlInstructionalButton=function()return 'b_2000'end
 assert(start()and e.Volia.Minigames.getState().key=='Space','Minigames resolve special key labels through the shared input API')
 e.Volia.Minigames.cancel()
+inputControl=24;held=true;pressed=true
+e.GetControlInstructionalButton=function()return ''end
+vehicle=10
+local mouse=start({increment=100,decay=0,timeout=10})
+r.advance(1)
+assert(mouse and e.Volia.Minigames.getState().key=='ЛКМ' and e.Volia.Minigames.getState().progress==0,
+ 'Mouse hint is shown and the click that opened the action is ignored')
+held=false;pressed=false;r.advance(1)
+held=true;pressed=true;r.advance(1)
+assert(not owner and consumedControl==24 and results[#results].result=='success',
+ 'The final mouse click is consumed before gameplay input is released')
+vehicle=0
+inputControl=38
+e.Volia.UI.Contracts.keyBindings[1].control=38
+assert(start({increment=100,decay=0,timeout=10}))
+held=false;pressed=false;r.advance(1)
+held=true;pressed=true;r.advance(1)
+assert(consumedControl==38 and not owner,'On foot the shared control uses the current context binding')
+inputControl=51
+e.Volia.UI.Contracts.keyBindings[1].control=51
 e.Volia.UI.consumeGameplayControl=function()error('native cleanup failed')end
 local completed=false
 assert(e.Volia.Minigames.start('button-mash',{increment=20,decay=10,timeout=10},function(result)assert(result=='cancelled');completed=true end))

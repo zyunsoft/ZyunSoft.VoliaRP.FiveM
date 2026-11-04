@@ -14,6 +14,21 @@ function Impact.reset()
  collisionSample,collision=nil,nil
 end
 
+local function advanceFlight()
+ local ped=flight.ped
+ -- Detaching and leaving the seated task can take another game frame. Never
+ -- launch the ped until the engine actually reports an on-foot ragdoll.
+ if flight.launched or GetVehiclePedIsIn(ped,false)~=0 then return end
+ if not yes(IsPedRagdoll(ped)) then
+  Impact.prepareOccupant(ped)
+  SetPedToRagdoll(ped,1500,2500,0,false,false,false)
+ end
+ if yes(IsPedRagdoll(ped)) then
+  SetEntityVelocity(ped,flight.vx,flight.vy,flight.vz)
+  flight.launched=true
+ end
+end
+
 local function eject(ped, vehicle, previous)
  if Volia.Player.Protection.isRagdollSuppressed() then return false end
  Impact.prepareOccupant(ped)
@@ -26,27 +41,27 @@ local function eject(ped, vehicle, previous)
  SetEntityCoordsNoOffset(ped, position.x, position.y, position.z + 0.2, false, false, false)
  PopOutVehicleWindscreen(vehicle)
  SetEntityNoCollisionEntity(ped, vehicle, true)
- SetPedToRagdoll(ped, 1500, 2500, 0, false, false, false)
  local velocity = previous.velocity
- flight = {ped=ped, vehicle=vehicle, model=GetEntityModel(vehicle), at=GetGameTimer(),
+ flight = {ped=ped, vehicle=vehicle, model=GetEntityModel(vehicle), networkId=NetworkGetNetworkIdFromEntity(vehicle), at=GetGameTimer(),
   vx=velocity.x*config.velocityRetention, vy=velocity.y*config.velocityRetention,
-  vz=math.max(2.0, velocity.z*config.velocityRetention+2.0), reapplied=false}
- SetEntityVelocity(ped, flight.vx, flight.vy, flight.vz)
+  vz=math.max(2.0, velocity.z*config.velocityRetention+2.0), launched=false}
+ advanceFlight()
  return true
 end
 
 function Impact.update(ped, vehicle, buckled)
  if flight then
   if flight.ped~=ped or buckled==true or (vehicle~=0 and vehicle~=flight.vehicle) or not DoesEntityExist(flight.vehicle) or GetEntityModel(flight.vehicle)~=flight.model
+   or NetworkGetNetworkIdFromEntity(flight.vehicle)~=flight.networkId
+   or yes(IsEntityDead(ped)) or Volia.Player.Protection.isRagdollSuppressed()
    or Volia.Clock.elapsed(flight.at)>config.vehicleClearanceMilliseconds then flight=nil
   else
    -- Only the original car is ignored, for a bounded clearance interval.
    -- World collision stays enabled so walls and the road stop the ragdoll.
    SetEntityNoCollisionEntity(ped, flight.vehicle, true)
-   if not flight.reapplied then
-    SetEntityVelocity(ped, flight.vx, flight.vy, flight.vz)
-    flight.reapplied=true
-   end
+   -- Retry a rejected ragdoll only within the clearance window. Apply momentum
+   -- once; repeating it would accelerate the ped again after hitting a wall.
+   advanceFlight()
    return
   end
  end

@@ -1,0 +1,209 @@
+{% from 'components/fullscreen-menu.njk' import fullscreenMenuHeader, fullscreenMenuFooter %}
+{% macro slots(expression, labels=false) %}
+	<template x-for='slot in {{ expression }}' :key='slot.key'>
+		<button
+			class='vi-slot'
+			type='button'
+			:class='{filled: slot.item, selected: selected?.key === slot.key}'
+			:disabled='slot.locked'
+			:aria-label='slot.location + ": " + slot.label + (slot.item ? ", " + slot.item.name : ", порожньо")'
+			:aria-pressed='selected?.key === slot.key'
+			:title='slot.item?.name ?? slot.label'
+			:data-slot='slot.key'
+			x-on:click='select(slot)'
+		>
+			<span class='vi-corner' x-text='slot.number'></span>
+			<template x-if='slot.item?.image'>
+				<img :src='slot.item.image' :alt='slot.item.name' draggable='false' x-on:error='slot.item.image = null' />
+			</template>
+			<iconify-icon
+				x-show='!slot.item?.image && (slot.item || slot.locked{% if labels %}|| true{% endif %})'
+				:icon='"lucide:" + (slot.item?.icon ?? slot.icon)'
+				aria-hidden='true'
+			></iconify-icon>
+			<span
+				class='vi-empty-mark'
+				x-show='!slot.item && !slot.locked{% if labels %}&& false{% endif %}'
+			></span>
+			{% if labels %}
+				<span class='vi-slot-name' x-ticker='slot.label'></span>
+			{% endif %}
+			<span class='vi-quantity' x-show='slot.item?.quantity > 1' x-text='slot.item?.quantity'></span>
+		</button>
+	</template>
+{% endmacro %}
+<div class='volia-inventory' x-data='inventory'>
+	<div class='vi-screen'>
+		<div class='vi-app'>
+			{{ fullscreenMenuHeader('Інвентар', 'state?.name ?? "Спорядження персонажа"', 'state ? "Загальна вага · " + state.weight : ""') }}
+			<div class='vi-status' x-show='loading || error' role='status' aria-live='polite'>
+				<iconify-icon
+					:icon='loading ? "lucide:loader-circle" : "lucide:package-open"'
+					:class='{"vi-spinner": loading}'
+					aria-hidden='true'
+				></iconify-icon>
+				<p x-text='loading ? "Завантаження інвентаря…" : error'></p>
+				<button class='vi-button' type='button' x-show='error && !loading' x-on:click='load()'>Повторити завантаження</button>
+			</div>
+			<template x-if='state && !loading && !error'>
+				<main class='vi-layout'>
+					<section class='vi-character' aria-label='Одяг і спорядження'>
+						<div class='vi-character-panels'>
+							<div class='vi-wardrobe'>
+								<div class='vi-outfit'>
+									<div class='vi-outfit-meta'>
+										<span class='vi-outfit-label'>Комплект одягу</span>
+										<span
+											class='vi-outfit-count'
+											title='Одягнені елементи комплекту'
+											x-text='state.clothing.filter(slot => slot.item).length + " / " + state.clothing.length'
+										></span>
+									</div>
+									<strong x-ticker='state.outfitName' :title='state.outfitName'></strong>
+								</div>
+								<div class='vi-wardrobe-scroll'>
+									<template x-for='group in state.clothingGroups' :key='group.label'>
+										<section class='vi-clothing-group' :aria-label='group.label'>
+											<h2 class='vi-group-title' x-text='group.label'></h2>
+											<div class='vi-wearables'>{{ slots('group.slots', true) }}</div>
+										</section>
+									</template>
+
+								</div>
+							</div>
+							<section class='vi-equipment' aria-label='Спорядження'>
+								<h2 class='vi-group-title'>Спорядження</h2>
+								<div class='vi-special'>{{ slots('state.special', true) }}</div>
+							</section>
+						</div>
+						<div class='vi-figure-layout'>
+							<div
+								class='vi-portrait'
+								aria-label='Ігровий рендер персонажа'
+								x-init='mountPreview($el)'
+								x-on:pointerdown='startRotation($event)'
+								x-on:pointermove='moveRotation($event)'
+								x-on:pointerup='endRotation($event)'
+								x-on:pointercancel='endRotation($event)'
+								x-on:lostpointercapture='endRotation($event)'
+							>
+								<div class='vi-preview-status' x-show='previewError'>
+									<iconify-icon icon='lucide:user-round'></iconify-icon>
+									<p x-text='previewError'></p>
+									<button class='vi-button' type='button' x-on:click='refreshPreview()'>Повторити</button>
+								</div>
+								<div class='vi-preview-controls' x-on:pointerdown='$event.stopPropagation()'>
+									<button class='vi-button' type='button' aria-label='Повернути персонажа ліворуч' x-on:click='rotate(-80)'>
+										<iconify-icon icon='lucide:rotate-ccw' aria-hidden='true'></iconify-icon>
+									</button>
+									<span>ЛКМ · обертання</span>
+									<button class='vi-button' type='button' aria-label='Повернути персонажа праворуч' x-on:click='rotate(80)'>
+										<iconify-icon icon='lucide:rotate-cw' aria-hidden='true'></iconify-icon>
+									</button>
+								</div>
+							</div>
+						</div>
+					</section>
+					<section class='vi-storage' aria-label='Вміст інвентаря'>
+						<div class='vi-access-rail'>
+							<section class='vi-hands'>
+								<div class='vi-section-head'>
+									<h2>
+										<iconify-icon icon='lucide:hand' aria-hidden='true'></iconify-icon>
+										У руках
+									</h2>
+								</div>
+								<div class='vi-grid'>{{ slots('state.hands') }}</div>
+							</section>
+							<section class='vi-hot'>
+								<div class='vi-section-head'>
+									<h2>
+										<iconify-icon icon='lucide:zap' aria-hidden='true'></iconify-icon>
+										Швидкий доступ
+									</h2>
+									<span class='vi-caption'>5 комірок</span>
+								</div>
+								<div class='vi-grid'>{{ slots('state.hot') }}</div>
+							</section>
+						</div>
+						<div class='vi-storage-scroll'>
+							<section class='vi-pockets'>
+								<div class='vi-section-head'>
+									<h2>
+										<iconify-icon icon='lucide:wallet-cards' aria-hidden='true'></iconify-icon>
+										Кишені
+									</h2>
+									<span class='vi-caption' x-text='state.pockets.filter(slot => slot.item).length + " / 10"'></span>
+								</div>
+								<div class='vi-grid'>{{ slots('state.pockets') }}</div>
+							</section>
+							<section class='vi-backpack'>
+								<div class='vi-section-head'>
+									<div class='vi-bag-head'>
+										<iconify-icon icon='lucide:backpack'></iconify-icon>
+										<h2>Вміст рюкзака</h2>
+									</div>
+									<span
+										class='vi-caption'
+										x-show='state.capacity'
+										x-text='state.backpack.filter(slot => slot.item).length + " / " + state.capacity'
+									></span>
+								</div>
+								<div class='vi-bag-weight'>
+									<span x-text='state.capacity ? state.bagName : "Рюкзак не вдягнено"'></span>
+									<span x-show='state.capacity' x-text='state.bagWeight'></span>
+									<div class='vi-weight-track' x-show='state.capacity'>
+										<span :style='"width:" + state.bagLoad + "%"'></span>
+									</div>
+								</div>
+								<p class='vi-bag-empty' x-show='!state.capacity' x-text='state.bagWeight'></p>
+								<div class='vi-grid vi-backpack-grid' x-show='state.capacity' :style='{"--vi-bag-columns": state.capacity <= 20 ? 5 : 6}'>
+									{{ slots('state.backpack') }}
+								</div>
+							</section>
+						</div>
+					</section>
+					<aside class='vi-external'>
+						<section class='vi-near-scroll' aria-label='Поруч'>
+							<div class='vi-section-head'>
+								<h2>Поруч</h2>
+								<iconify-icon icon='lucide:map-pin' aria-hidden='true'></iconify-icon>
+							</div>
+							<div class='vi-near-empty'>
+								<iconify-icon icon='lucide:scan-line' aria-hidden='true'></iconify-icon>
+								<p>Немає доступного сховища</p>
+							</div>
+						</section>
+						<section class='vi-selected' aria-label='Інформація про предмет' aria-live='polite'>
+							<div class='vi-selected-visual'>
+								<span class='vi-selected-icon'>
+									<template x-if='selected?.item?.image'>
+										<img :src='selected.item.image' :alt='selected.item.name' x-on:error='selected.item.image = null' />
+									</template>
+									<iconify-icon
+										x-show='!selected?.item?.image'
+										:icon='"lucide:" + (selected?.item?.icon ?? selected?.icon ?? "mouse-pointer-2")'
+										aria-hidden='true'
+									></iconify-icon>
+								</span>
+								<div>
+									<span class='vi-muted' x-text='selected?.location ?? "Опис предмета"'></span>
+									<h3 x-ticker='selected?.item?.name ?? selected?.label ?? "Оберіть комірку"'></h3>
+								</div>
+							</div>
+							<p
+								x-text='selected?.item?.description ?? (selected ? "Ця комірка порожня." : "Натисніть на предмет, щоб переглянути інформацію.")'
+							></p>
+							<div class='vi-item-code' x-show='selected?.item?.code' x-text='selected?.item?.code'></div>
+							<div class='vi-selected-meta' x-show='selected?.item'>
+								<span x-text='selected?.item ? "Кількість · " + selected.item.quantity : ""'></span>
+								<span x-text='selected?.item?.weight'></span>
+							</div>
+						</section>
+					</aside>
+				</main>
+			</template>
+			{{ fullscreenMenuFooter('close()', 'Закрити інвентар', 'Обрати комірку', true, 'Закрити інвентар') }}
+		</div>
+	</div>
+</div>

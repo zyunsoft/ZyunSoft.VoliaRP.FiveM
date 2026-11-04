@@ -99,6 +99,15 @@ for (const [width, height] of [
 		await expect(strip.locator('.ui-menu-arc-selection strong')).toHaveText('Пасажирське місце 1');
 		await expect(strip.locator('.ui-menu-arc-description')).toHaveText('Вільне');
 		await expect(strip.locator('[data-active=true] .ui-menu-arc-label')).toHaveText('1');
+		await expect(strip.locator('.ui-menu-arc-key')).toHaveCount(count);
+		await page.evaluate(() =>
+			window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action: 'select', index: 3 } }, '*'),
+		);
+		await expect(strip.locator('.ui-menu-arc-selection strong')).toHaveText('Пасажирське місце 2');
+		await expect(strip.locator('header strong')).toHaveText('Пересісти');
+		await page.evaluate(() =>
+			window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action: 'select', index: 1 } }, '*'),
+		);
 		const panelBefore = await strip.boundingBox();
 		const originalPanel = await strip.elementHandle();
 		const first = await strip.locator('[data-active=true] .ui-menu-arc-label').innerText();
@@ -166,7 +175,10 @@ for (const [width, height] of [
 		await expect(prompt).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 		await expect(strip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 		await expect(strip.locator('[data-active=true] > svg > path')).not.toHaveCSS('fill', 'rgba(0, 0, 0, 0)');
-		for (const panel of [strip, prompt]) expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+		for (const panel of [strip, prompt]) {
+			const metrics = await panel.evaluate((el) => ({ name: el.className, scroll: el.scrollHeight, height: el.clientHeight }));
+			expect(metrics.scroll, JSON.stringify(metrics)).toBeLessThanOrEqual(metrics.height + 1);
+		}
 		await page.screenshot({ path: `/tmp/volia-seats-${width}.png` });
 		await page.evaluate(() =>
 			window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'vehicle-interior', presentation: 'strip', allowed: false } }, '*'),
@@ -175,7 +187,12 @@ for (const [width, height] of [
 		await expect(prompt).toBeVisible();
 		if (width === 800) await expect.poll(async () => (await prompt.boundingBox())!.width).toBeGreaterThan(b!.width);
 		const bottom = await prompt.boundingBox();
-		expect(bottom!.y).toBeGreaterThan(b!.y);
+		if (width === 800) {
+			// The wider request keeps the shared lower anchor; its padding and height may change.
+			expect(bottom!.y + bottom!.height).toBeCloseTo(b!.y + b!.height, 0);
+			const upper = await page.locator('[data-hud-region="top-center"]').boundingBox();
+			expect(bottom!.y).toBeGreaterThanOrEqual(upper!.y + upper!.height);
+		} else expect(bottom!.y).toBeGreaterThan(b!.y);
 		await page.evaluate(() => window.postMessage({ type: 'ui:confirmation-request', payload: { outgoing: 0 } }, '*'));
 		await expect(page.locator('.ui-request-host')).toBeHidden();
 		await expect(page.locator('.ui-menu-strip-host')).toBeHidden();

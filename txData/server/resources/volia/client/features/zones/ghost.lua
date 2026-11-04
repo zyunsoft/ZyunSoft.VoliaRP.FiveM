@@ -10,56 +10,83 @@ local function refreshProtection()
 	if enabled and releaseProtection == nil then releaseProtection = Volia.Player.Protection.acquire('zones:green', {noRagdoll=true}) end
 	if not enabled and releaseProtection ~= nil then releaseProtection(); releaseProtection = nil end
 end
-local function near(first, second)
-	local a,b = GetEntityCoords(first),GetEntityCoords(second)
-	return (a.x-b.x)^2 + (a.y-b.y)^2 + (a.z-b.z)^2 < 100^2
-end
+local cellSize=100
 local function scanScene()
-	local actors = {}
-	for _, player in ipairs(GetActivePlayers()) do
-		local state = GlobalState[Zones.StatePrefix .. GetPlayerServerId(player)]
-		if Zones.policy(state).ghost and (player ~= PlayerId() or Zones.isLocalGhost()) then
-			local ped = GetPlayerPed(player)
-			if valid(ped) then actors[#actors + 1] = ped end
-		end
-	end
-	local targets = {}
-	if #actors > 0 then
-		for _, pool in ipairs({ 'CPed', 'CVehicle' }) do
-			for _, entity in ipairs(GetGamePool(pool)) do targets[#targets + 1] = entity end
-		end
-	end
-	local nearby = {}
-	for _, actor in ipairs(actors) do
-		nearby[actor] = {}
-		for _, target in ipairs(targets) do
-			if target ~= actor and valid(target) and near(actor, target) then nearby[actor][#nearby[actor]+1] = target end
-		end
-	end
-	scene = { actors=actors, targets=nearby }
-end
-local function separate(first, second)
-	SetEntityNoCollisionEntity(first, second, true)
-	SetEntityNoCollisionEntity(second, first, true)
+ local actors={}
+ for _,player in ipairs(GetActivePlayers())do
+  local state=GlobalState[Zones.StatePrefix..GetPlayerServerId(player)]
+  if Zones.policy(state).ghost and(player~=PlayerId()or Zones.isLocalGhost())then
+   local ped=GetPlayerPed(player)
+   if valid(ped)then actors[#actors+1]=ped end
+  end
+ end
+ local positions,grid={},{}
+ if #actors>0 then
+  for _,pool in ipairs({'CPed','CVehicle'})do
+   for _,entity in ipairs(GetGamePool(pool))do
+    if not positions[entity]and valid(entity)then
+     local p=GetEntityCoords(entity);positions[entity]=p
+     local x,y=math.floor(p.x/cellSize),math.floor(p.y/cellSize)
+     local column=grid[x]or{};grid[x]=column
+     local cell=column[y]or{};column[y]=cell;cell[#cell+1]=entity
+    end
+   end
+  end
+ end
+ local nearby={}
+ for _,actor in ipairs(actors)do
+  local p=positions[actor]or GetEntityCoords(actor)
+  local x,y=math.floor(p.x/cellSize),math.floor(p.y/cellSize)
+  local targets={};nearby[actor]=targets
+  for cx=x-1,x+1 do
+   local column=grid[cx]
+   if column then for cy=y-1,y+1 do
+    for _,target in ipairs(column[cy]or{})do
+     local q=positions[target]
+     if target~=actor and(p.x-q.x)^2+(p.y-q.y)^2+(p.z-q.z)^2<cellSize^2 then targets[#targets+1]=target end
+    end
+   end end
+  end
+ end
+ scene={actors=actors,targets=nearby};lastPed=PlayerPedId()
 end
 local function collisions()
-	for _, ped in ipairs(scene.actors) do
-		if valid(ped) and (ped ~= PlayerPedId() or Zones.isLocalGhost()) then
-			local vehicle = GetVehiclePedIsIn(ped, false)
-			-- Пасажир не змінює взаємодію автомобіля. Водій Green не може таранити людей чи інше авто.
-			-- Змінюються лише пари сутностей на цей кадр; колізії з дорогою та будівлями збережені.
-			local driverVehicle = vehicle ~= 0 and GetPedInVehicleSeat(vehicle, -1) == ped and vehicle or nil
-			for _, target in ipairs(scene.targets[ped] or {}) do
-				if target ~= ped and target ~= vehicle and valid(target) then
-					local sameVehicle = vehicle ~= 0 and nativeBoolean(IsEntityAPed(target)) and GetVehiclePedIsIn(target, false) == vehicle
-					if not sameVehicle then
-						separate(ped, target)
-						if driverVehicle then separate(driverVehicle, target) end
-					end
-				end
-			end
-		end
-	end
+ -- Cache native facts within this frame, never across seat/ownership changes.
+ local entities,pairsDone={},{}
+ local function entity(handle)
+  if entities[handle]~=nil then return entities[handle]end
+  local value=false
+  if valid(handle)then
+   local isPed=nativeBoolean(IsEntityAPed(handle))
+   value={vehicle=isPed and GetVehiclePedIsIn(handle,false)or 0}
+  end
+  entities[handle]=value;return value
+ end
+ local function separate(first,second)
+  local a,b=math.min(first,second),math.max(first,second)
+  local row=pairsDone[a]
+  if row and row[b]then return end
+  if not row then row={};pairsDone[a]=row end;row[b]=true
+  SetEntityNoCollisionEntity(first,second,true)
+  SetEntityNoCollisionEntity(second,first,true)
+ end
+ for _,ped in ipairs(scene.actors)do
+  local own=entity(ped)
+  if own and(ped~=PlayerPedId()or Zones.isLocalGhost())then
+   local vehicle=own.vehicle
+   -- Only a Green driver controls the vehicle's collision policy.
+   local driverVehicle=vehicle~=0 and GetPedInVehicleSeat(vehicle,-1)==ped and vehicle or nil
+   for _,target in ipairs(scene.targets[ped]or{})do
+    if target~=ped and target~=vehicle then
+     local other=entity(target)
+     if other and not(vehicle~=0 and other.vehicle==vehicle)then
+      separate(ped,target)
+      if driverVehicle then separate(driverVehicle,target)end
+     end
+    end
+   end
+  end
+ end
 end
 local blockedControls = { 24,25,37,45,47,58,68,69,70,91,92,99,100,114,115,116,140,141,142,143,257,263,264,331 }
 for control=157,165 do blockedControls[#blockedControls+1] = control end

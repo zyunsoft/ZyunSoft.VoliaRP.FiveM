@@ -110,6 +110,11 @@ overlay guards, показу радара й ресурсів сторінки. 
   обслуговування лише власних clipsets/tasks. Відновлення held-пози поступається фізиці.
 - `scope:release()` та `Animations.stopAll()` — ідемпотентне очищення.
 
+`client/core/animations/poses.lua` містить `Animations.Poses.neutralStanding` —
+спільний профіль нерухомої пози для створення персонажа, фотостудії й інвентаря.
+Каталог не володіє ped або таймерами: завантаження, застосування та очищення
+виконує власник презентації через animation scope або наявний presentation lifecycle.
+
 Ядро не примушує ragdoll від кожного контакту зі стіною й не знімає захист іншої системи.
 При наїзді/ударі факт запуску фізики залишається поведінкою GTA та профілю дії.
 У ноку фіча `Stance.force` відновлює повзання після завершення фізики.
@@ -120,7 +125,11 @@ overlay guards, показу радара й ресурсів сторінки. 
 звільнення однієї не відключає захист іншої. `setCanRagdoll` враховує чинні leases.
 Не викликати `SetPlayerInvincible(false)` у завершенні довільної фічі.
 
-`Presentation.start/update/stop(owner, ...)` — камери, пози й facial preview;
+`Presentation.start/update/stop(owner, ...)` — камери, пози й facial preview.
+`Presentation.Portrait.start/frame/rotate/stop/isActive` володіє локальним clone
+для інвентаря. Модель проєктується в нормалізовані межі NUI й обертається незалежно
+від ігрової камери; камера й оригінальний ped не змінюються.
+Подробиці — [інвентар](../inventory.md).
 `UI.createScreenScope` володіє презентацією сторінки, захистом та environment override.
 Preview-ped і звичайна локомоція — різні lifecycles. `CharacterSession.begin/clear/loading`
 відокремлює зміну персонажа від повторного застосування його зовнішності.
@@ -148,6 +157,10 @@ Disposer стосується саме своєї реєстрації. Його
 `Player.State` — namespaced state bags; вибраний персонаж визначається сервером.
 `Player.Ownership` — резервування account/character, перевірка dev mode,
 звільнення на disconnect. Навіть у dev mode один персонаж не має двох власників.
+`Player.Context.getPlaying(player)` — поточний connection і вибраний персонаж
+зі статусом playing на екрані `game`; повертає `character, connection` або `nil`.
+Не кешує DTO. Перевірки конкретної дії, місця в транспорті, цілі й відстані
+залишаються у фічі. Повторна перевірка після асинхронної роботи обов’язкова.
 `Player.Identity` — знімок ідентичності та видиме ім’я через знайомства.
 `Dimension` — routing buckets і збереження фізики транспорту при зміні виміру.
 
@@ -173,6 +186,10 @@ startup/retry timers та event registration. Фіча задає `apply`, API p
 - `register(owner, sample)` — фіча збирає доменні значення; disposer не чіпає заміну.
 - `stage(kind, key, characterId, data, observedAt?)` — актуальний snapshot за ключем.
 - `append(...)` — незмінний факт зі стабільним ID/часом; повтор не створює інший факт.
+- `forEach(kind, characterId?, callback)` — копії знімків одного персонажа або
+  всіх персонажів заданого виду. Callback може ставити нові записи в чергу.
+  Завершення перерваних сесій належить `features/synchronization/characters.lua`,
+  транспорт черги не інтерпретує доменні поля.
 - `peek`, `forEach` — доступ до ще не доставлених даних; `forEach` передає копії.
 - `collect`, `flush`, `checkpoint`, `now` — доставка й час черги.
 
@@ -180,6 +197,30 @@ startup/retry timers та event registration. Фіча задає `apply`, API p
 закодованих елементів. Дані видаляються лише після валідних ACK усіх елементів.
 Пізній ACK старого snapshot не стирає новіший. KVP відновлює недоставлені зміни
 після рестарту. Outbox не є дублем БД і не замінює валідацію C# handlers.
+
+Журнал v2 має окремий KVP-ключ на запис. Checkpoint записує лише змінені ключі
+через `SetResourceKvpNoSync` / `DeleteResourceKvpNoSync` і завершується одним
+`FlushResourceKvp`; чистий checkpoint не виконує I/O. Payload після checkpoint
+вивільняється з індексу в пам’яті й читається з диска на вимогу. У RAM залишаються
+метадані й індексована мінімальна купа за часом: зміна ключа та вибір наступного
+факту не вимагають сортування всієї черги. При тривалій недоступності сервісу
+зростають дисковий журнал і індекс; непідтверджені факти не викидаються.
+
+Накопичений хвіст після успішного ACK продовжує надсилатися через 1 с,
+по одному запиту за раз; при помилці зберігається інтервал повтору 60 с.
+Попередній журнал v1 переноситься одноразово при запуску: старий ключ видаляється
+лише після durable flush нових записів. Перерваний перенос можна повторити.
+Старіший явно датований snapshot не замінює новіший, а пізній ACK не видаляє
+зміненого ключа.
+
+Семантика запису і flush: [офіційна реалізація server KVP](https://github.com/citizenfx/fivem/blob/master/code/components/citizen-server-impl/src/ServerKVScriptFunctions.cpp).
+
+`core/persistence/snapshots.lua` — локальні snapshot через
+`Volia.Persistence.Snapshots.read/write/delete(owner, id)`. Окремі ключі KVP
+не залежать від підтверджень Outbox. Фіча володіє форматом, версією namespace
+і моментом запису; ядро виконує серіалізацію та перевіряє пошкоджені дані.
+Повна історія активного поранення використовує цей механізм, тоді як Service
+зберігає відібрані адміністративні факти протягом 7 днів.
 
 `core/auth/*.js` — TOTP та шифрування ключа. Налаштування акаунта й доступ до
 гри вирішує фіча 2FA; секрет не входить до публічного snapshot налаштувань.
@@ -190,3 +231,10 @@ startup/retry timers та event registration. Фіча задає `apply`, API p
 Стандартну смугу HP малює GTA без підміни її значення через Scaleform.
 `DisplayRadar` належить UI manager `volia`. Цей ресурс незалежний від
 `Clock`, `UI` та інших Lua-об’єктів основного ресурсу.
+
+### Стан транспорту
+
+`Volia.Vehicle.State` централізує серверні записи та versioned snapshot/restore
+для майбутнього сервісу транспорта. Native-адаптер і життєвий цикл replay
+розташовані в `client/core/vehicle`. Докладний контракт, секції та межі native
+відтворення: [vehicle-state](../architecture/vehicle-state.md).

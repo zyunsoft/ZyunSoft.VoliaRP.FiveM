@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('button mash HUD is centered, responsive and follows background setting', async ({ page }) => {
+test('button mash HUD is centered, responsive and retains its required background', async ({ page }) => {
 	await page.addInitScript(() => Object.assign(window, { GetParentResourceName: () => 'volia-test' }));
 	await page.route('https://volia-test/**', async (route) => {
 		const endpoint = route.request().url().split('/').at(-1);
@@ -40,8 +40,9 @@ test('button mash HUD is centered, responsive and follows background setting', a
 			}, enabled);
 			const panel = page.locator('.ui-button-mash[x-data="buttonMashHud"]');
 			await expect(panel).toBeVisible();
-			await expect(panel).toHaveAttribute('data-panel-background-enabled', String(enabled));
-			await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '48');
+			await expect(panel).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			await expect(panel).toHaveAttribute('data-panel-background-enabled', 'true');
+			await expect(panel.getByRole('progressbar', { name: 'Зусилля' })).toHaveAttribute('aria-valuenow', '48');
 			await expect(panel).toContainText('K');
 			const bounds = await panel.boundingBox();
 			expect(bounds).not.toBeNull();
@@ -53,7 +54,37 @@ test('button mash HUD is centered, responsive and follows background setting', a
 			expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height);
 		}
 	}
+
+	await page.setViewportSize({ width: 800, height: 600 });
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:minigame',
+				payload: {
+					visible: true,
+					id: 'hold',
+					type: 'button-mash',
+					title: 'Перша медична допомога',
+					description: 'Швидко натискайте',
+					key: 'E',
+					progress: 80,
+					holdThreshold: 70,
+					holdProgress: 45,
+				},
+			},
+			'*',
+		),
+	);
+	const holdPanel = page.locator('.ui-button-mash[x-data="buttonMashHud"]');
+	await expect(holdPanel.getByRole('progressbar', { name: 'Виконання' })).toBeVisible();
+	await expect(holdPanel.getByRole('progressbar', { name: 'Виконання' })).toHaveAttribute('aria-valuenow', '45');
+	await expect(holdPanel.locator('.ui-button-mash-threshold')).toBeVisible();
+	await expect(holdPanel.locator('.ui-button-mash-hold')).toHaveAttribute('data-counting', 'true');
+	expect(await holdPanel.innerText()).not.toMatch(/\d+\s*с\b/);
+	const fit = await holdPanel.evaluate((element) => element.scrollWidth <= element.clientWidth);
+	expect(fit).toBe(true);
 	await page.evaluate(() => window.postMessage({ type: 'ui:minigame', payload: { visible: false } }, '*'));
+
 	await expect(page.locator('.ui-button-mash[x-data="buttonMashHud"]')).toBeHidden();
 	await expect(page.locator('[x-data="vehiclePushHud"]')).toHaveCount(0);
 });

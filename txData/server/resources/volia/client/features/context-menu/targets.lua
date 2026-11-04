@@ -106,6 +106,10 @@ AddEventHandler('volia:context-menu:target:toggle', function()
 		local options = Volia.Vehicle.Maneuvers.options(target.entity)
 		Volia.UI.send({type='ui:vehicle-maneuver-options', payload=options or {active=false}})
 	end
+	if menuId == 'target-vehicle' and Volia.Vehicle and Volia.Vehicle.Lockpicking then
+		Volia.UI.send({type='ui:vehicle-lockpick-options',payload=Volia.Vehicle.Lockpicking.options(target.entity) or {available=false}})
+	end
+	if menuId=='target-vehicle' and Volia.Vehicle.Extraction then Volia.Vehicle.Extraction.updateOptions(target.entity,true) end
 	ContextMenus.toggle(menuId)
 end)
 

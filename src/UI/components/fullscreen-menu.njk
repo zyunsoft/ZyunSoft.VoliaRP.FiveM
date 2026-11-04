@@ -1,0 +1,28 @@
+{% macro fullscreenMenuHeader(title, detail, subtitle) %}
+	<header class='ui-fullscreen-menu-header'>
+		<div class='ui-fullscreen-menu-title'>
+			<h1>{{ title }}</h1>
+			<div class='ui-fullscreen-menu-subtitle'>
+				<strong x-ticker='{{ detail }}'></strong>
+				<span x-ticker='{{ subtitle }}'></span>
+			</div>
+		</div>
+	</header>
+{% endmacro %}
+
+{% macro fullscreenMenuFooter(action, closeLabel, selectLabel='Обрати', navigation=true, closeAriaLabel='Закрити меню') %}
+	<footer class='ui-fullscreen-menu-footer'>
+		<span>
+			<kbd>ЛКМ</kbd>
+			{{ selectLabel }}
+			{% if navigation %}
+				<kbd>Tab</kbd>
+				Навігація
+			{% endif %}
+		</span>
+		<button type='button' aria-label='{{ closeAriaLabel }}' x-on:click='{{ action }}'>
+			<kbd>Esc</kbd>
+			{{ closeLabel }}
+		</button>
+	</footer>
+{% endmacro %}

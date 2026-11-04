@@ -22,12 +22,13 @@ export interface UiModuleContext {
 		| 'state'
 		| 'rows'
 		| 'canFavorite'
+		| 'label'
 		| 'execute'
 	>;
 	settings: PlayerSettingsStore;
 	hudComponents: Pick<UiHudComponentManager, 'register'>;
 	screens: Pick<UiScreenManager, 'register' | 'current' | 'beginAction' | 'actionPending'>;
-	overlays: Pick<UiOverlayManager, 'register' | 'subscribe' | 'open' | 'toggle' | 'closeByDefinition' | 'current'>;
+	overlays: Pick<UiOverlayManager, 'register' | 'subscribe' | 'open' | 'toggle' | 'closeByDefinition' | 'current' | 'setPresentation'>;
 	confirmations: Pick<UiConfirmationManager, 'confirm'>;
 	notifications: UiNotificationManager;
 	keyboard: Pick<UiKeyboardManager, 'subscribe'>;

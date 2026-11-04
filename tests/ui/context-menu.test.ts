@@ -420,3 +420,40 @@ test('feature-owned menu titles follow live context and preserve nested category
 	f.session.context!.data = { invalid: true };
 	assert.equal(f.session.title, 'Транспорт');
 });
+
+test('dynamic entry labels resolve centrally for rows, favorites, groups and breadcrumbs', async () => {
+	const registry = new ContextMenuRegistry();
+	registry.registerMenu({ id: 'vehicle', label: 'Транспорт', favorites: true });
+	registry.register({ kind: 'category', id: 'people', menuId: 'vehicle', label: ({ data }) => String(data.title) });
+	registry.register({ kind: 'group', id: 'group', parentId: 'people', menuId: 'vehicle', label: ({ data }) => String(data.group) });
+	registry.register({
+		kind: 'action',
+		id: 'person',
+		parentId: 'people',
+		groupId: 'group',
+		menuId: 'vehicle',
+		label: ({ data }) => String(data.name),
+		favoritable: true,
+		run() {},
+	});
+	const context = { menuId: 'vehicle', data: { title: 'Пасажири', group: 'Передні місця', name: 'Незнайомка · #2' } };
+	const rows = registry.rows(context, 'people', []);
+	assert.equal(rows[1]?.label, 'Незнайомка · #2');
+	assert.equal(rows[1]?.groupLabel, 'Передні місця');
+	assert.equal(registry.rows(context, undefined, ['person'])[1]?.label, 'Незнайомка · #2');
+	const session = new ContextMenuSession(registry, fixture().settings, () => {});
+	session.open('vehicle', context.data);
+	await session.activate('item:people');
+	assert.equal(session.title, 'Пасажири');
+	assert.deepEqual(session.breadcrumbs, ['Транспорт', 'Пасажири']);
+	registry.register({
+		kind: 'action',
+		id: 'broken',
+		menuId: 'vehicle',
+		label: () => {
+			throw new Error('expired');
+		},
+		run() {},
+	});
+	assert.equal(registry.label('broken', context), '');
+});

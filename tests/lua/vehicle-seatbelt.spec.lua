@@ -42,6 +42,9 @@ e.IsDisabledControlJustPressed = function(_, control)
 	assert(control == 75)
 	local result=exitPressed; exitPressed=false; return result
 end
+local blocked=false
+e.Volia.Player.Actions={allows=function()return not blocked end}
+e.Volia.Minigames={start=function()error('Seatbelt must not start a minigame')end}
 r.load('client/features/vehicle/seatbelt.lua')
 local seatbelt = e.Volia.Vehicle.Seatbelt
 r.emit('volia:ui:screen:applied', 0, { id = 'game' })
@@ -124,3 +127,10 @@ local before=pendingChecks
 assert(before>=2,'A slow operation remains pending through the shared transport')
 deferredCallback({ok=true,fastened=true})
 assert(seatbelt.state(ped,vehicle)==true,'A response after ten seconds must reconcile the local belt')
+
+deferResponse=false;blocked=true
+r.emit('volia:vehicle:seatbelt:toggle',0)
+assert(seatbelt.state(ped,vehicle)==true,'Knock prevents immediate belt changes')
+blocked=false;r.emit('volia:vehicle:seatbelt:toggle',0)
+assert(seatbelt.state(ped,vehicle)==false,'One press unfastens without a minigame')
+print('PASS: immediate belt action respects shared policy and never starts a minigame')

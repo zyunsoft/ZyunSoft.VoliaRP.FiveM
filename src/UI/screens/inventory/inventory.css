@@ -1,0 +1,851 @@
+.volia-inventory {
+	height: 100%;
+	width: 100%;
+	color: #e9eff4;
+	font-family: var(--font-sans);
+	--vi-accent: var(--color-volia, #55e6b1);
+	--vi-dim: #92a5ad;
+	--vi-line: rgb(255 255 255 / 10%);
+}
+.volia-inventory * {
+	box-sizing: border-box;
+}
+.volia-inventory .vi-screen {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	container-type: size;
+	overflow: hidden;
+}
+.volia-inventory .vi-app {
+	--u: clamp(0.76px, min(0.052083333cqw, 0.092592593cqh), 2px);
+	position: relative;
+	z-index: 1;
+	background: var(--ui-screen-gradient);
+	height: 100%;
+	display: grid;
+	grid-template-rows: 116px minmax(0, 1fr) 60px;
+	gap: calc(12 * var(--u));
+	padding: 24px;
+	font-size: calc(16 * var(--u));
+	line-height: 1.45;
+}
+.volia-inventory button {
+	font: inherit;
+	cursor: pointer;
+}
+.volia-inventory button:focus-visible {
+	outline: 2px solid var(--vi-accent);
+	outline-offset: 3px;
+}
+.volia-inventory p,
+.volia-inventory h1,
+.volia-inventory h2,
+.volia-inventory h3 {
+	margin: 0;
+}
+.volia-inventory iconify-icon {
+	width: calc(24 * var(--u));
+	height: calc(24 * var(--u));
+	font-size: calc(24 * var(--u));
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+.volia-inventory h2 {
+	font-size: calc(19 * var(--u));
+	font-weight: 700;
+	letter-spacing: calc(-0.3 * var(--u));
+}
+.volia-inventory .vi-muted {
+	color: var(--vi-dim);
+	font-size: max(11px, calc(13 * var(--u)));
+}
+.volia-inventory .vi-caption {
+	font-size: max(11px, calc(12 * var(--u)));
+	color: var(--vi-dim);
+	white-space: nowrap;
+}
+.volia-inventory kbd {
+	font: 600 max(11px, calc(12 * var(--u)))/1 var(--font-sans);
+	border: 1px solid rgb(255 255 255 / 16%);
+	border-radius: calc(5 * var(--u));
+	padding: calc(5 * var(--u)) calc(7 * var(--u));
+	color: #d9e7ec;
+	background: rgb(255 255 255 / 4%);
+}
+.volia-inventory .vi-button {
+	border: 1px solid rgb(255 255 255 / 15%);
+	background: var(--ui-panel-background);
+	color: #d6e3e8;
+	border-radius: calc(8 * var(--u));
+	padding: calc(8 * var(--u)) calc(12 * var(--u));
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: calc(8 * var(--u));
+	font-size: max(11px, calc(13 * var(--u)));
+	white-space: nowrap;
+}
+.volia-inventory .vi-button:hover {
+	background: rgb(255 255 255 / 8%);
+	border-color: rgb(255 255 255 / 25%);
+}
+.volia-inventory .vi-layout {
+	padding-inline: var(--ui-fullscreen-content-inset);
+	display: grid;
+	grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.15fr) minmax(0, 0.65fr);
+	gap: calc(28 * var(--u));
+	min-height: 0;
+}
+.volia-inventory .vi-section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(12 * var(--u));
+	min-height: calc(30 * var(--u));
+	margin-bottom: calc(12 * var(--u));
+	min-width: 0;
+}
+.volia-inventory .vi-section-head h2 {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.volia-inventory .vi-character {
+	min-height: 0;
+	display: grid;
+	grid-template-columns: calc(238 * var(--u)) minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	gap: calc(16 * var(--u));
+}
+.volia-inventory .vi-outfit {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: calc(4 * var(--u));
+	padding: calc(16 * var(--u)) calc(12 * var(--u));
+	border: var(--ui-panel-border);
+}
+.volia-inventory .vi-outfit-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(8 * var(--u));
+}
+.volia-inventory .vi-outfit-label {
+	display: block;
+	font-size: max(10px, calc(11 * var(--u)));
+	color: var(--vi-dim);
+	line-height: 1.2;
+}
+.volia-inventory .vi-outfit-count {
+	flex-shrink: 0;
+
+	font-size: max(11px, calc(12 * var(--u)));
+	color: var(--vi-dim);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.volia-inventory .vi-outfit strong {
+	font-size: calc(17 * var(--u));
+	display: block;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+.volia-inventory .vi-figure-layout {
+	position: relative;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: calc(12 * var(--u));
+	align-items: stretch;
+}
+.volia-inventory .vi-wearables {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-rows: max(48px, calc(52 * var(--u)));
+	gap: calc(8 * var(--u));
+	min-width: 0;
+}
+.volia-inventory .vi-slot {
+	position: relative;
+	min-width: 0;
+	height: calc(60 * var(--u));
+	border: var(--ui-panel-border);
+	border-radius: calc(10 * var(--u));
+	background: var(--ui-panel-background);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(6 * var(--u));
+	padding: calc(9 * var(--u)) calc(7 * var(--u));
+	color: var(--vi-dim);
+	transition:
+		background 0.15s,
+		border-color 0.15s;
+}
+.volia-inventory .vi-slot:not(:disabled):hover {
+	background: rgb(85 230 177 / 8%);
+}
+.volia-inventory .vi-slot.filled {
+	color: #e2e8f0;
+}
+.volia-inventory .vi-slot.selected {
+	background: rgb(85 230 177 / 18%);
+	color: #e6fff6;
+}
+.volia-inventory .vi-slot.selected::after {
+	content: '';
+	position: absolute;
+	right: 7px;
+	top: 7px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--vi-accent);
+}
+.volia-inventory .vi-slot:disabled {
+	cursor: default;
+	opacity: 0.45;
+}
+.volia-inventory .vi-slot-name {
+	font-size: max(11px, calc(12 * var(--u)));
+	line-height: 1.1;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.volia-inventory .vi-corner {
+	position: absolute;
+	left: calc(8 * var(--u));
+	top: calc(5 * var(--u));
+	font-size: max(10px, calc(11 * var(--u)));
+	color: var(--vi-dim);
+	font-variant-numeric: tabular-nums;
+}
+.volia-inventory .vi-quantity {
+	position: absolute;
+	right: calc(8 * var(--u));
+	bottom: calc(5 * var(--u));
+	font-size: max(10px, calc(11 * var(--u)));
+	font-variant-numeric: tabular-nums;
+	color: #d5e5e7;
+}
+.volia-inventory .vi-wearables .vi-slot {
+	height: 100%;
+	padding: calc(4 * var(--u));
+	gap: calc(4 * var(--u));
+}
+.volia-inventory .vi-wearables .vi-slot iconify-icon {
+	width: max(18px, calc(22 * var(--u)));
+	height: max(18px, calc(22 * var(--u)));
+	font-size: max(18px, calc(22 * var(--u)));
+}
+.volia-inventory .vi-grid {
+	display: grid;
+	gap: calc(10 * var(--u));
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.volia-inventory .vi-grid .vi-slot iconify-icon {
+	width: calc(32 * var(--u));
+	height: calc(32 * var(--u));
+	font-size: calc(32 * var(--u));
+}
+.volia-inventory .vi-backpack-grid {
+	grid-template-columns: repeat(var(--vi-bag-columns, 6), minmax(0, 1fr));
+}
+.volia-inventory .vi-empty-mark {
+	width: calc(4 * var(--u));
+	height: calc(4 * var(--u));
+	border-radius: 50%;
+	background: rgb(188 209 210 / 15%);
+}
+.volia-inventory .vi-storage {
+	display: grid;
+	grid-template-rows: calc(136 * var(--u)) minmax(0, 1fr);
+	gap: calc(20 * var(--u));
+	min-height: 0;
+}
+.volia-inventory .vi-storage-scroll {
+	min-height: 0;
+	overflow: auto;
+	scrollbar-width: thin;
+	scrollbar-color: rgb(85 230 177 / 30%) transparent;
+	display: flex;
+	flex-direction: column;
+	gap: calc(24 * var(--u));
+	padding: 0 calc(3 * var(--u)) calc(3 * var(--u));
+}
+.volia-inventory .vi-pockets,
+.volia-inventory .vi-backpack {
+	flex-shrink: 0;
+	min-width: 0;
+}
+.volia-inventory .vi-backpack {
+	padding-top: calc(20 * var(--u));
+	border-top: 1px solid var(--vi-line);
+}
+.volia-inventory .vi-bag-head {
+	display: flex;
+	align-items: center;
+	gap: calc(10 * var(--u));
+	min-width: 0;
+}
+.volia-inventory .vi-bag-head > iconify-icon {
+	color: var(--vi-accent);
+}
+.volia-inventory .vi-bag-weight {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(8 * var(--u));
+	margin-bottom: calc(12 * var(--u));
+	font-size: max(11px, calc(12 * var(--u)));
+	color: var(--vi-dim);
+	font-variant-numeric: tabular-nums;
+}
+.volia-inventory .vi-weight-track {
+	height: calc(3 * var(--u));
+	background: rgb(255 255 255 / 5%);
+	flex: 1;
+	max-width: 35%;
+	overflow: hidden;
+	border-radius: 5px;
+}
+.volia-inventory .vi-weight-track span {
+	height: 100%;
+	display: block;
+	background: var(--vi-accent);
+}
+.volia-inventory .vi-hot {
+	padding-top: calc(14 * var(--u));
+	border-top: 1px solid var(--vi-line);
+	min-height: 0;
+}
+.volia-inventory .vi-hot .vi-section-head {
+	min-height: calc(20 * var(--u));
+	margin-bottom: calc(10 * var(--u));
+}
+.volia-inventory .vi-hot .vi-slot {
+	height: calc(65 * var(--u));
+}
+.volia-inventory .vi-external {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto;
+	gap: calc(24 * var(--u));
+	min-height: 0;
+	padding-left: calc(22 * var(--u));
+	border-left: 1px solid var(--vi-line);
+}
+.volia-inventory .vi-near-scroll {
+	overflow: auto;
+	min-height: 0;
+	scrollbar-width: thin;
+	scrollbar-color: rgb(85 230 177 / 30%) transparent;
+	padding: 0 calc(3 * var(--u)) calc(3 * var(--u));
+}
+.volia-inventory .vi-near-empty {
+	border: var(--ui-panel-border);
+	border-radius: calc(12 * var(--u));
+	background: var(--ui-panel-background);
+	min-height: calc(170 * var(--u));
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(16 * var(--u));
+	color: var(--vi-dim);
+	font-size: max(12px, calc(13 * var(--u)));
+	text-align: center;
+	padding: 16px;
+}
+.volia-inventory .vi-near-empty iconify-icon {
+	font-size: calc(36 * var(--u));
+	width: calc(36 * var(--u));
+	height: calc(36 * var(--u));
+}
+.volia-inventory .vi-selected {
+	background: var(--ui-panel-background);
+	border: var(--ui-panel-border);
+	border-radius: calc(12 * var(--u));
+	padding: calc(20 * var(--u));
+	display: flex;
+	flex-direction: column;
+	gap: calc(15 * var(--u));
+	min-width: 0;
+	max-height: 100%;
+	overflow: auto;
+}
+.volia-inventory .vi-selected-visual {
+	display: flex;
+	align-items: center;
+	gap: calc(15 * var(--u));
+}
+.volia-inventory .vi-selected-icon {
+	width: calc(62 * var(--u));
+	height: calc(62 * var(--u));
+	border-radius: calc(12 * var(--u));
+	background: rgb(85 230 177 / 6%);
+	display: grid;
+	place-items: center;
+	color: var(--vi-accent);
+	flex-shrink: 0;
+}
+.volia-inventory .vi-selected-icon iconify-icon {
+	width: calc(34 * var(--u));
+	height: calc(34 * var(--u));
+	font-size: calc(34 * var(--u));
+}
+.volia-inventory .vi-selected h3 {
+	font-size: calc(18 * var(--u));
+	margin: calc(3 * var(--u)) 0;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+.volia-inventory .vi-selected p {
+	font-size: max(11px, calc(13 * var(--u)));
+	color: #a6babd;
+}
+.volia-inventory .vi-selected-meta {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+	font-size: max(11px, calc(12 * var(--u)));
+	color: #9eb5b5;
+	padding-top: calc(12 * var(--u));
+	border-top: 1px solid var(--vi-line);
+}
+.volia-inventory .vi-item-code {
+	color: var(--vi-dim);
+	font-size: max(11px, calc(11 * var(--u)));
+	overflow-wrap: anywhere;
+}
+.volia-inventory .vi-selected-icon img {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+	border-radius: inherit;
+}
+.volia-inventory .vi-selected-visual:has(img) {
+	flex-direction: column;
+	align-items: stretch;
+}
+.volia-inventory .vi-selected-icon:has(img) {
+	width: 100%;
+	height: calc(160 * var(--u));
+	padding: calc(12 * var(--u));
+}
+.volia-inventory .vi-status {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	align-items: center;
+	justify-content: center;
+	min-height: 0;
+	text-align: center;
+}
+.volia-inventory .vi-status > iconify-icon {
+	font-size: 48px;
+	width: 48px;
+	height: 48px;
+	color: var(--vi-accent);
+}
+.volia-inventory .vi-spinner {
+	animation: vi-spin 1s linear infinite;
+}
+.volia-inventory .vi-portrait {
+	height: 100%;
+	min-height: 0;
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+}
+.volia-inventory .vi-figure-caption {
+	position: absolute;
+	bottom: 0;
+	text-transform: uppercase;
+	letter-spacing: 0.15em;
+	font-size: max(10px, calc(11 * var(--u)));
+	color: var(--vi-dim);
+}
+.volia-inventory .vi-preview-status {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	text-align: center;
+	align-items: center;
+	color: var(--vi-dim);
+	font-size: max(12px, calc(13 * var(--u)));
+}
+@keyframes vi-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (max-width: 1500px) {
+	.volia-inventory .vi-app {
+		--u: 0.76px;
+		padding: 24px;
+		gap: 18px;
+		grid-template-rows: 116px minmax(0, 1fr) 60px;
+	}
+	.volia-inventory .vi-layout {
+		gap: 18px;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.65fr);
+	}
+	.volia-inventory .vi-figure-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+		overflow: auto;
+	}
+	.volia-inventory .vi-wearables {
+		grid-auto-rows: 48px;
+		gap: 5px;
+	}
+	.volia-inventory .vi-wearables .vi-slot {
+		max-height: none;
+	}
+	.volia-inventory .vi-grid {
+		gap: 6px;
+	}
+	.volia-inventory .vi-external {
+		padding-left: 14px;
+		gap: 16px;
+	}
+}
+@media (max-width: 1100px) {
+	.volia-inventory .vi-layout {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+		overflow: auto;
+		padding: 2px var(--ui-fullscreen-content-inset);
+	}
+	.volia-inventory .vi-external {
+		grid-column: 1/-1;
+		grid-template-columns: 1fr 1fr;
+		grid-template-rows: auto;
+		border-left: 0;
+		padding: 16px 0 0;
+		border-top: 1px solid var(--vi-line);
+	}
+	.volia-inventory .vi-character,
+	.volia-inventory .vi-storage {
+		min-height: 610px;
+	}
+	.volia-inventory .vi-figure-layout {
+		overflow: visible;
+	}
+}
+@media (max-width: 700px) {
+	.volia-inventory .vi-app {
+		padding: 16px;
+		grid-template-rows: 135px minmax(0, 1fr) 60px;
+	}
+	.volia-inventory .vi-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.volia-inventory .vi-external {
+		grid-column: auto;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+	.volia-inventory .vi-character {
+		min-height: 620px;
+	}
+	.volia-inventory .vi-storage {
+		min-height: 690px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.volia-inventory .vi-spinner {
+		animation: none;
+	}
+	.volia-inventory .vi-slot {
+		transition: none;
+	}
+}
+
+/* Text and storage have local surfaces; the world stays visible around them. */
+.volia-inventory .vi-pockets,
+.volia-inventory .vi-backpack,
+.volia-inventory .vi-hot,
+.volia-inventory .vi-near-scroll {
+	background: var(--ui-panel-background);
+	border: var(--ui-panel-border);
+	border-radius: calc(12 * var(--u));
+	padding: calc(16 * var(--u));
+}
+.volia-inventory .vi-hot {
+	display: grid;
+	grid-template-rows: calc(20 * var(--u)) minmax(0, 1fr);
+	gap: calc(10 * var(--u));
+	min-height: 0;
+}
+.volia-inventory .vi-hot .vi-section-head {
+	margin: 0;
+	min-height: 0;
+}
+.volia-inventory .vi-hot .vi-grid {
+	align-self: end;
+}
+.volia-inventory .vi-hot .vi-slot {
+	height: calc(60 * var(--u));
+}
+.volia-inventory .vi-bag-empty {
+	color: var(--vi-dim);
+	font-size: max(12px, calc(13 * var(--u)));
+	padding: calc(16 * var(--u)) 0;
+}
+.volia-inventory .vi-figure-caption {
+	background: var(--ui-panel-background);
+	border-radius: calc(8 * var(--u));
+	padding: calc(6 * var(--u)) calc(10 * var(--u));
+}
+@media (max-width: 700px) {
+	.volia-inventory .vi-character {
+		min-height: 670px;
+	}
+	.volia-inventory .vi-storage {
+		min-height: 720px;
+	}
+}
+
+.volia-inventory .vi-access-rail {
+	display: grid;
+	grid-template-columns: minmax(0, 1.1fr) minmax(0, 5fr);
+	gap: calc(12 * var(--u));
+	min-height: 0;
+}
+.volia-inventory .vi-hands {
+	min-width: 0;
+	background: var(--ui-panel-background);
+	border: var(--ui-panel-border);
+	border-radius: calc(12 * var(--u));
+	padding: calc(16 * var(--u));
+	display: grid;
+	grid-template-rows: calc(20 * var(--u)) minmax(0, 1fr);
+	gap: calc(10 * var(--u));
+}
+.volia-inventory .vi-hands .vi-section-head {
+	margin: 0;
+	min-height: 0;
+}
+.volia-inventory .vi-hands .vi-grid {
+	grid-template-columns: minmax(0, 1fr);
+	align-self: end;
+}
+.volia-inventory .vi-hands .vi-slot {
+	height: calc(60 * var(--u));
+	border-color: rgb(85 230 177 / 25%);
+}
+.volia-inventory .vi-hot .vi-caption {
+	display: none;
+}
+.volia-inventory .vi-hot .vi-section-head h2 {
+	white-space: nowrap;
+	font-size: calc(17 * var(--u));
+}
+.volia-inventory .vi-access-rail h2 {
+	font-size: calc(17 * var(--u));
+	white-space: nowrap;
+}
+@media (max-width: 1500px) {
+	.volia-inventory .vi-hands,
+	.volia-inventory .vi-access-rail .vi-hot {
+		padding: 10px;
+	}
+	.volia-inventory .vi-access-rail {
+		gap: 8px;
+	}
+}
+
+.volia-inventory .vi-slot img {
+	width: 80%;
+	height: 80%;
+	object-fit: contain;
+	filter: drop-shadow(0 3px 4px rgb(0 0 0 / 30%));
+	pointer-events: none;
+}
+.volia-inventory .vi-wearables .vi-slot img {
+	width: calc(30 * var(--u));
+	height: calc(30 * var(--u));
+}
+.volia-inventory .vi-special .vi-slot img {
+	width: calc(30 * var(--u));
+	height: calc(30 * var(--u));
+}
+.volia-inventory .vi-caption {
+	background: rgb(255 255 255 / 4%);
+	border-radius: 6px;
+	padding: 3px 7px;
+	font-variant-numeric: tabular-nums;
+}
+.volia-inventory .vi-section-head h2 {
+	display: flex;
+	align-items: center;
+	gap: calc(8 * var(--u));
+}
+.volia-inventory .vi-section-head h2 iconify-icon {
+	color: var(--vi-accent);
+	font-size: calc(20 * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(20 * var(--u));
+}
+.volia-inventory .vi-preview-controls {
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: calc(6 * var(--u));
+	max-width: 100%;
+	width: max-content;
+	padding: 4px;
+	background: var(--ui-panel-background);
+	border-radius: 9px;
+	z-index: 1;
+	pointer-events: auto;
+}
+.volia-inventory .vi-preview-controls span {
+	font-size: max(11px, calc(12 * var(--u)));
+	color: var(--vi-dim);
+	text-align: center;
+	white-space: nowrap;
+}
+.volia-inventory .vi-preview-controls button {
+	display: grid;
+	place-items: center;
+	padding: 0;
+	width: clamp(28px, calc(28 * var(--u)), 40px);
+	height: clamp(28px, calc(28 * var(--u)), 40px);
+	flex-shrink: 0;
+	border: var(--ui-panel-border);
+	background: none;
+}
+.volia-inventory .vi-preview-controls button:hover {
+	color: var(--vi-accent);
+	background: rgb(85 230 177 / 12%);
+}
+.volia-inventory .vi-preview-controls button iconify-icon {
+	width: clamp(16px, calc(18 * var(--u)), 26px);
+	height: clamp(16px, calc(18 * var(--u)), 26px);
+	font-size: clamp(16px, calc(18 * var(--u)), 26px);
+}
+.volia-inventory .vi-portrait {
+	cursor: grab;
+	touch-action: none;
+}
+.volia-inventory .vi-portrait:active {
+	cursor: grabbing;
+}
+.volia-inventory .vi-preview-status {
+	cursor: default;
+	z-index: 2;
+}
+.volia-inventory .vi-preview-controls + .vi-figure-caption {
+	display: none;
+}
+
+.volia-inventory .vi-selected {
+	box-shadow: inset 3px 0 rgb(85 230 177 / 45%);
+}
+
+.volia-inventory .vi-equipment {
+	min-width: 0;
+	flex-shrink: 0;
+	padding: calc(12 * var(--u));
+	background: var(--ui-panel-background);
+	border-radius: calc(12 * var(--u));
+}
+.volia-inventory .vi-special {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	width: 100%;
+	gap: calc(10 * var(--u));
+}
+.volia-inventory .vi-special .vi-slot {
+	height: max(48px, calc(52 * var(--u)));
+	flex-direction: column;
+	justify-content: center;
+	gap: calc(4 * var(--u));
+	padding: calc(4 * var(--u));
+	color: var(--vi-dim);
+}
+.volia-inventory .vi-special .vi-slot iconify-icon {
+	color: var(--vi-accent);
+}
+
+/* Separate outfit and equipment panels share the rail beside the game portrait. */
+.volia-inventory .vi-character-panels {
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: calc(12 * var(--u));
+}
+.volia-inventory .vi-wardrobe {
+	min-height: 0;
+	flex: 0 1 auto;
+	display: flex;
+	flex-direction: column;
+	background: var(--ui-panel-background);
+	border-radius: calc(12 * var(--u));
+}
+.volia-inventory .vi-outfit {
+	flex-shrink: 0;
+}
+.volia-inventory .vi-wardrobe-scroll {
+	min-height: 0;
+	overflow: auto;
+	padding: calc(12 * var(--u));
+	display: flex;
+	flex-direction: column;
+	gap: calc(16 * var(--u));
+	scrollbar-width: thin;
+	scrollbar-color: rgb(85 230 177 / 30%) transparent;
+}
+.volia-inventory .vi-group-title {
+	font-size: max(11px, calc(12 * var(--u)));
+	font-weight: 600;
+	color: #cbd5df;
+	margin-bottom: calc(8 * var(--u));
+}
+.volia-inventory .vi-character-panels .vi-slot {
+	background: rgb(8 15 27 / 25%);
+	border-radius: calc(7 * var(--u));
+}
+.volia-inventory .vi-character-panels .vi-slot:hover {
+	background: rgb(85 230 177 / 10%);
+}
+.volia-inventory .vi-character-panels .vi-slot.selected {
+	background: rgb(85 230 177 / 20%);
+}
+.volia-inventory .vi-character-panels .vi-slot-name {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.volia-inventory .vi-special .vi-slot iconify-icon {
+	width: max(18px, calc(22 * var(--u)));
+	height: max(18px, calc(22 * var(--u)));
+	font-size: max(18px, calc(22 * var(--u)));
+}
+@media (max-width: 1500px) {
+	.volia-inventory .vi-character {
+		grid-template-columns: 170px minmax(0, 1fr);
+		gap: 8px;
+	}
+	.volia-inventory .vi-preview-controls span {
+		display: none;
+	}
+}
+
+.volia-inventory .vi-selected-visual > div {
+	min-width: 0;
+}

@@ -12,6 +12,25 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits;
 /// </summary>
 public sealed class ClothingOutfit : Inventory
 {
+	/// <summary>Явний перелік слотів комплекту; інше спорядження має власні слоти персонажа.</summary>
+	public static IReadOnlyList<ClothingType> SlotTypes { get; } = Array.AsReadOnly<ClothingType>(
+	[
+		ClothingType.Mask,
+		ClothingType.UpperBody,
+		ClothingType.Trousers,
+		ClothingType.Footwear,
+		ClothingType.NeckAccessory,
+		ClothingType.Undershirt,
+		ClothingType.BodyArmor,
+		ClothingType.Decal,
+		ClothingType.Top,
+		ClothingType.Hat,
+		ClothingType.Glasses,
+		ClothingType.Earrings,
+		ClothingType.Watch,
+		ClothingType.Bracelet
+	]);
+
 	/// <summary>Створює новий порожній аутфіт.</summary>
 	public ClothingOutfit()
 		: this(ClothingOutfitName.Default)
@@ -96,7 +115,7 @@ public sealed class ClothingOutfit : Inventory
 	/// <inheritdoc />
 	protected override bool IsItemAllowedInSlot(int slot, InventoryItem item)
 	{
-		if (!Enum.IsDefined((ClothingType)slot)
+		if (!SlotTypes.Contains((ClothingType)slot)
 			|| item is not Clothing clothingItem
 			|| (int)clothingItem.Type != slot)
 		{

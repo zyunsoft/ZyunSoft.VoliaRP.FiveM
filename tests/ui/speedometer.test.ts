@@ -70,3 +70,18 @@ test('gear motion preserves velocity on skips and reversal and settles at the ex
 	assert(Math.abs(whole.position - half.position) < 1e-10);
 	assert(Math.abs(whole.velocity - half.velocity) < 1e-10);
 });
+
+test('speed debuff is optional, bounded and cleared by the next unrestricted sample', () => {
+	const sample = { visible: true, speed: 120 };
+	assert.deepEqual(vehicleHudState({ ...sample, speedDebuff: { percent: 25, limitKmh: 150 } }).speedDebuff, { percent: 25, limitKmh: 150 });
+	for (const speedDebuff of [
+		null,
+		{},
+		{ percent: 0, limitKmh: 150 },
+		{ percent: 101, limitKmh: 150 },
+		{ percent: 25, limitKmh: NaN },
+		{ percent: NaN, limitKmh: 150 },
+	])
+		assert.equal(vehicleHudState({ ...sample, speedDebuff }).speedDebuff, null);
+	assert.equal(vehicleHudState(sample).speedDebuff, null);
+});

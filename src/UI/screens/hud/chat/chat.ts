@@ -45,8 +45,8 @@ interface ChatStore {
 	transientEnabled: boolean;
 	transientMode: boolean;
 	previewMessages: ChatHistoryItem[];
-	serverRoleplayVisible: boolean;
-	setRoleplayVisibility(visible: boolean): void;
+	automaticVisible: boolean;
+	setAutomaticVisibility(visible: boolean): void;
 	transientMessages: ChatHistoryItem[];
 	configureTransient(enabled: boolean, seconds: number): void;
 	followLatest: boolean;
@@ -250,24 +250,24 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		composerOpen: false,
 		transientEnabled: false,
 		transientMessages: [],
-		serverRoleplayVisible: true,
+		automaticVisible: true,
 		get previewMessages() {
-			return this.transientMessages.filter((item) => this.serverRoleplayVisible || !item.serverRoleplay);
+			return this.transientMessages.filter((item) => this.automaticVisible || !item.automatic);
 		},
-		setRoleplayVisibility(visible) {
-			if (this.serverRoleplayVisible === visible) return;
+		setAutomaticVisibility(visible) {
+			if (this.automaticVisible === visible) return;
 			const following = filterViewport?.followLatest ?? this.followLatest;
 			const previousAnchor = filterViewport?.anchor;
 			const viewport = {
 				anchor: following
 					? null
-					: previousAnchor && (visible || !history.getByKey(previousAnchor.uiKey)?.serverRoleplay)
+					: previousAnchor && (visible || !history.getByKey(previousAnchor.uiKey)?.automatic)
 						? previousAnchor
 						: captureAnchor(visible, true),
 				followLatest: following,
 			};
 			filterViewport = viewport;
-			this.serverRoleplayVisible = visible;
+			this.automaticVisible = visible;
 			refreshWindow(true);
 			afterRender(() => {
 				if (filterViewport !== viewport) return;
@@ -339,7 +339,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			filterViewport = null;
 			unreadKeys.clear();
 			transientFeed.clear();
-			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+			virtualWindow.sync(history.visible(state().automaticVisible));
 			this.messages = [];
 			renderedKeys = [];
 			this.historyLength = 0;
@@ -489,7 +489,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 					: undefined,
 			);
 			transientFeed.push(item);
-			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+			virtualWindow.sync(history.visible(state().automaticVisible));
 			this.historyLength = history.length;
 			if (!this.followLatest) unreadKeys.add(item.uiKey);
 			refreshWindow(true);
@@ -502,7 +502,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			const existing = history.getByRequestId(requestId);
 			const item = history.addOptimistic(requestId, type, text, now());
 			transientFeed.push(item);
-			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+			virtualWindow.sync(history.visible(state().automaticVisible));
 			this.historyLength = history.length;
 			if (!this.followLatest && !existing) unreadKeys.add(item.uiKey);
 			refreshWindow(true);
@@ -517,7 +517,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			const key = history.getByRequestId(requestId)?.uiKey;
 			if (!history.setDelivery(requestId, 'failed') || !history.discardFailedOptimistic(requestId)) return;
 			if (key) transientFeed.remove(key);
-			virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+			virtualWindow.sync(history.visible(state().automaticVisible));
 			this.historyLength = history.length;
 			refreshWindow(true);
 			afterRender(() => finishMutation(anchor));
@@ -624,19 +624,19 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			}
 			if (result.added) {
 				if (countAsNew && !current.followLatest) unreadKeys.add(result.item.uiKey);
-				if (countAsNew && (current.serverRoleplayVisible || !result.item.serverRoleplay)) transientFeed.push(result.item);
+				if (countAsNew && (current.automaticVisible || !result.item.automatic)) transientFeed.push(result.item);
 			}
 			changed ||= result.changed;
 		}
 		if (!changed) return { changed: false };
-		virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+		virtualWindow.sync(history.visible(state().automaticVisible));
 		current.historyLength = history.length;
 		refreshWindow(true);
 		afterRender(() => finishMutation(anchor));
 		return { changed: true };
 	};
 
-	const captureAnchor = (includeServerRoleplay = true, preferFullyVisible = false): ChatAnchor | null => {
+	const captureAnchor = (includeAutomaticMessages = true, preferFullyVisible = false): ChatAnchor | null => {
 		if (!historyElement) return null;
 		const viewport = historyElement.getBoundingClientRect();
 		const style = getComputedStyle(historyElement);
@@ -649,7 +649,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 			return bounds.bottom > contentTop && bounds.top < contentBottom;
 		});
 		const eligible = inViewport.filter(
-			(candidate) => includeServerRoleplay || !history.getByKey(candidate.dataset.chatUiKey ?? '')?.serverRoleplay,
+			(candidate) => includeAutomaticMessages || !history.getByKey(candidate.dataset.chatUiKey ?? '')?.automatic,
 		);
 		const row =
 			(preferFullyVisible ? eligible.find((candidate) => candidate.getBoundingClientRect().top >= contentTop) : undefined) ?? eligible[0];
@@ -660,7 +660,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		for (let distance = 1; origin >= 0 && distance < all.length; distance++) {
 			for (const index of [origin + distance, origin - distance]) {
 				const item = all[index];
-				if (item && !item.serverRoleplay) return { uiKey: item.uiKey, offset: 0 };
+				if (item && !item.automatic) return { uiKey: item.uiKey, offset: 0 };
 			}
 		}
 		return null;
@@ -705,14 +705,14 @@ const createChatStore = (isGame: boolean): ChatStore => {
 	const refreshWindow = (force = false): void => {
 		if (force) transientFeed.refresh();
 		const current = state();
-		virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+		virtualWindow.sync(history.visible(state().automaticVisible));
 		current.historyLength = history.length;
 		if (force) {
 			let unread = 0;
 			for (const key of unreadKeys) {
 				const item = history.getByKey(key);
 				if (!item) unreadKeys.delete(key);
-				else if (current.serverRoleplayVisible || !item.serverRoleplay) unread++;
+				else if (current.automaticVisible || !item.automatic) unread++;
 			}
 			current.newMessages = unread;
 		}
@@ -720,7 +720,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 		const scrollTop = filterViewport ? filteredScrollTop() : (historyElement?.scrollTop ?? virtualWindow.totalHeight);
 		const range = virtualWindow.range(scrollTop, historyElement?.clientHeight ?? 480);
 		const visible = history
-			.visible(current.serverRoleplayVisible)
+			.visible(current.automaticVisible)
 			.slice(range.start, range.end)
 			.map((item) => ({
 				...item,
@@ -769,7 +769,7 @@ const createChatStore = (isGame: boolean): ChatStore => {
 
 	if (!isGame) {
 		for (const message of demoMessages) history.upsert(message);
-		virtualWindow.sync(history.visible(state().serverRoleplayVisible));
+		virtualWindow.sync(history.visible(state().automaticVisible));
 		refreshWindow();
 	}
 	rollbackClockTimer = window.setInterval(() => {
@@ -1179,7 +1179,7 @@ export const chatModule: UiModule = {
 		const chat = createChatStore(context.nui.isGame);
 		context.store('chat', chat);
 		const syncTransientSettings = () => {
-			(Alpine.store('chat') as ChatStore).setRoleplayVisibility(context.settings.chatServerRoleplayEnabled);
+			(Alpine.store('chat') as ChatStore).setAutomaticVisibility(context.settings.chatServerRoleplayEnabled);
 			(Alpine.store('chat') as ChatStore).configureTransient(
 				context.settings.chatTransientEnabled,
 				context.settings.chatTransientDurationSeconds,

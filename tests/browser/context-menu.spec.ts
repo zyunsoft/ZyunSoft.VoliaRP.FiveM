@@ -121,6 +121,56 @@ test('production menus contain no demo actions and ignore stale favorites', asyn
 	expect(f.errors).toEqual([]);
 });
 
+test('operator creation uses the shared confirmation dialog and sends only a confirmed current action', async ({ page }) => {
+	const f = await fixture(page, false);
+	let requests = 0;
+	await page.route('https://volia-context/operator-recreate-confirm', async (route) => {
+		requests++;
+		await route.fulfill({ json: { ok: true } });
+	});
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:context-menu',
+				payload: { menuId: 'personal', allowed: true, context: { operator: { allowed: true } } },
+			},
+			'*',
+		),
+	);
+	await action(page, 'Оператор').click();
+	await action(page, 'Режим створення').click();
+	const dialog = page.getByRole('dialog', { name: 'Повернути персонажа до створення?', exact: true });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Скасувати', exact: true })).toBeFocused();
+	expect(requests).toBe(0);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	expect(requests).toBe(0);
+	await action(page, 'Режим створення').click();
+	await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click();
+	expect(requests).toBe(0);
+	await action(page, 'Режим створення').click();
+	await dialog.getByRole('button', { name: 'До створення', exact: true }).click();
+	await expect.poll(() => requests).toBe(1);
+	await expect(dialog).toHaveCount(0);
+	await action(page, 'Режим створення').click();
+	await expect(dialog).toBeVisible();
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:screen',
+				payload: { id: 'character-selection', data: {} },
+				visible: true,
+				revision: 2,
+			},
+			'*',
+		),
+	);
+	await expect(dialog).toHaveCount(0);
+	expect(requests).toBe(1);
+	expect(f.errors).toEqual([]);
+});
+
 test('operator and photography feedback goes to personal system chat without duplicate toasts', async ({ page }) => {
 	const f = await fixture(page, false);
 	await page.evaluate(() => {
@@ -743,4 +793,199 @@ test('vehicle operator cards have equal surfaces and keep labels inside each car
 		expect(item.inside).toBe(true);
 	}
 	await page.screenshot({ path: '/tmp/volia-operator-composed.png' });
+});
+
+test('vehicle lockpick requires current door eligibility and closes after an accepted start', async ({ page }) => {
+	const f = await fixture(page, false);
+	let received: unknown;
+	await page.route('https://volia-context/vehicle-lockpick-start', async (route) => {
+		received = route.request().postDataJSON();
+		await route.fulfill({ json: { ok: true } });
+	});
+	await page.evaluate(() => {
+		window.postMessage({ type: 'ui:vehicle-lockpick-options', payload: { networkId: 99, available: true } }, '*');
+		window.postMessage(
+			{ type: 'ui:context-menu', payload: { menuId: 'target-vehicle', allowed: true, context: { kind: 'vehicle', networkId: 20 } } },
+			'*',
+		);
+	});
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await expect(action(page, 'Зламати замок')).toHaveCount(0);
+	await page.evaluate(() => window.postMessage({ type: 'ui:vehicle-lockpick-options', payload: { networkId: 20, available: true } }, '*'));
+	await expect(action(page, 'Зламати замок')).toBeVisible();
+	await page.evaluate(() => window.postMessage({ type: 'ui:vehicle-lockpick-options', payload: { networkId: 20, available: false } }, '*'));
+	await expect(action(page, 'Зламати замок')).toHaveCount(0);
+	await page.evaluate(() => window.postMessage({ type: 'ui:vehicle-lockpick-options', payload: { networkId: 20, available: true } }, '*'));
+	await action(page, 'Зламати замок').click();
+	await expect.poll(() => received).toMatchObject({ networkId: 20 });
+	await expect(page.locator('.ui-context-menu')).toHaveCount(0);
+	expect(f.errors).toEqual([]);
+});
+
+test('interior ignition bypass follows driver engine eligibility and submits the current vehicle', async ({ page }) => {
+	const f = await fixture(page, false);
+	let received: unknown;
+	await page.route('https://volia-context/vehicle-hotwire-start', async (route) => {
+		received = route.request().postDataJSON();
+		await route.fulfill({ json: { ok: true } });
+		await page.evaluate(() =>
+			window.postMessage({ type: 'ui:context-menu', payload: { menuId: 'vehicle-interior', presentation: 'strip', allowed: false } }, '*'),
+		);
+	});
+	const show = async (hotwire: boolean) =>
+		page.evaluate(
+			(hotwire) =>
+				window.postMessage(
+					{
+						type: 'ui:context-menu',
+						payload: {
+							menuId: 'vehicle-interior',
+							presentation: 'strip',
+							open: true,
+							allowed: true,
+							context: {
+								networkId: 42,
+								vehicleLabel: 'Автомобіль',
+								hotwire,
+								seats: [
+									{ seat: -1, state: 'current' },
+									{ seat: 0, state: 'free' },
+								],
+							},
+						},
+					},
+					'*',
+				),
+			hotwire,
+		);
+	await show(false);
+	await expect(page.locator('.ui-menu-strip')).toBeVisible();
+	await expect(page.locator('.ui-menu-strip').getByRole('menuitem', { name: 'Зламати запалювання', exact: true })).toHaveCount(0);
+	await show(true);
+	await expect(page.locator('.ui-menu-strip').getByRole('menuitem', { name: 'Зламати запалювання', exact: true })).toBeVisible();
+	await show(false);
+	await expect(page.locator('.ui-menu-strip').getByRole('menuitem', { name: 'Зламати запалювання', exact: true })).toHaveCount(0);
+	await show(true);
+	await page.evaluate(() =>
+		window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action: 'next' } }, '*'),
+	);
+	await expect(page.locator('.ui-menu-strip [aria-current=true]')).toHaveAttribute('aria-label', 'Зламати запалювання');
+	await page.evaluate(() =>
+		window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action: 'activate' } }, '*'),
+	);
+	await expect.poll(() => received).toMatchObject({ networkId: 42 });
+	await expect(page.locator('.ui-menu-strip')).toBeHidden();
+	expect(f.errors).toEqual([]);
+});
+
+test('vehicle extraction selects a seat with the server-visible identity and rejects stale vehicle options', async ({ page }) => {
+	const f = await fixture(page, false);
+	let received: unknown;
+	await page.route('https://volia-context/vehicle-extract-start', async (route) => {
+		received = route.request().postDataJSON();
+		await route.fulfill({ json: { ok: true } });
+	});
+	await page.evaluate(() => {
+		window.postMessage(
+			{
+				type: 'ui:vehicle-extract-options',
+				payload: { networkId: 99, mode: 'outside', occupants: [{ seat: 0, targetId: 22, label: 'Незнайомка · #2' }] },
+			},
+			'*',
+		);
+		window.postMessage(
+			{ type: 'ui:context-menu', payload: { menuId: 'target-vehicle', allowed: true, context: { kind: 'vehicle', networkId: 20 } } },
+			'*',
+		);
+	});
+	await expect(page.locator('.ui-context-menu')).toBeVisible();
+	await expect(action(page, 'Висадити людину')).toHaveCount(0);
+	await page.evaluate(() =>
+		window.postMessage(
+			{
+				type: 'ui:vehicle-extract-options',
+				payload: {
+					networkId: 20,
+					mode: 'outside',
+					occupants: [
+						{ seat: -1, targetId: 21, label: 'Ігор Буревій · #1' },
+						{ seat: 0, targetId: 22, label: 'Незнайомка · #2' },
+					],
+				},
+			},
+			'*',
+		),
+	);
+	await action(page, 'Висадити людину').click();
+	await expect(action(page, 'Водій · Ігор Буревій · #1')).toBeVisible();
+	await expect(action(page, 'Пасажир 1 · Незнайомка · #2')).toBeVisible();
+	await action(page, 'Пасажир 1 · Незнайомка · #2').click();
+	await expect.poll(() => received).toMatchObject({ networkId: 20, seat: 0, targetId: 22 });
+	expect(f.errors).toEqual([]);
+});
+
+test('driver can select a passenger for animated ejection, passengers cannot see that action', async ({ page }) => {
+	const f = await fixture(page, false);
+	let received: unknown;
+	await page.route('https://volia-context/vehicle-extract-start', async (route) => {
+		received = route.request().postDataJSON();
+		await route.fulfill({ json: { ok: true } });
+	});
+	const show = async (driver: boolean) =>
+		page.evaluate((driver) => {
+			window.postMessage(
+				{
+					type: 'ui:vehicle-extract-options',
+					payload: {
+						networkId: 42,
+						mode: 'driver',
+						occupants: [
+							{ seat: 0, targetId: 22, label: 'Незнайомка · #2' },
+							{ seat: 2, targetId: 23, label: 'Ігор Буревій · #3' },
+						],
+					},
+				},
+				'*',
+			);
+			window.postMessage(
+				{
+					type: 'ui:context-menu',
+					payload: {
+						menuId: 'vehicle-interior',
+						presentation: 'strip',
+						open: true,
+						allowed: true,
+						context: {
+							networkId: 42,
+							driver,
+							seats: [
+								{ seat: -1, state: driver ? 'current' : 'player' },
+								{ seat: 0, state: driver ? 'player' : 'current' },
+							],
+						},
+					},
+				},
+				'*',
+			);
+		}, driver);
+	const menu = page.locator('.ui-menu-strip');
+	await show(false);
+	await expect(menu).toBeVisible();
+	await expect(menu.getByRole('menuitem', { name: 'Викинути пасажира', exact: true })).toHaveCount(0);
+	await show(true);
+	await expect(menu.getByRole('menuitem', { name: 'Викинути пасажира', exact: true })).toBeVisible();
+	const input = (action: string) =>
+		page.evaluate(
+			(action) => window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action } }, '*'),
+			action,
+		);
+	await input('next');
+	await expect(menu.locator('[aria-current=true]')).toHaveAttribute('aria-label', 'Викинути пасажира');
+	await input('activate');
+	await expect(menu.getByRole('menuitem', { name: 'Пасажир 1 · Незнайомка · #2', exact: true })).toBeVisible();
+	await expect(menu.getByRole('menuitem', { name: /^Водій/ })).toHaveCount(0);
+	await input('next');
+	await input('activate');
+	await expect.poll(() => received).toMatchObject({ networkId: 42, seat: 2, targetId: 23 });
+	expect(f.errors).toEqual([]);
 });

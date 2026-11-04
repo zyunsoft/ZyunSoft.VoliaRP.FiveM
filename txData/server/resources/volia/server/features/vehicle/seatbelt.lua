@@ -34,21 +34,16 @@ end)
 
 Volia.UI.Requests.register('vehicle-seatbelt-toggle', function(player, data, done)
 	if Vehicle.SeatTransfers and Vehicle.SeatTransfers.isActorBusy(player) then return done({ok=false,error='Спочатку завершіть пересадку.'}) end
-	local connection = Connection.get(player)
-	local screen = Volia.UI.Screens.get(player)
-	if not connection or not screen or screen.id ~= 'game' or type(data) ~= 'table'
+	local character, connection = Volia.Player.Context.getPlaying(player)
+	if not character or type(data) ~= 'table'
 		or type(data.networkId) ~= 'number' or data.networkId < 1 or data.networkId % 1 ~= 0
 		or type(data.fastened) ~= 'boolean' then return done({ok=false,error='Пасок недоступний.'}) end
-	local selected = State.getSelectedCharacterId(player)
-	local character
-	for _, item in ipairs(connection.characters or {}) do
-		if item.id == selected and tonumber(item.status) == 2 then character = item; break end
-	end
 	local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(data.networkId)
-	if not character or not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+	if not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
 		or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity)
 		or GetVehiclePedIsIn(ped, false) ~= entity then return done({ok=false,error='Транспорт недоступний.'}) end
+	if Volia.Player.Actions and not Volia.Player.Actions.allows('vehicle:seatbelt',{player=player,character=character}) then return done({ok=false,error='Зараз ця дія недоступна.'}) end
 	if unsupported[GetVehicleType(entity)] then return done({ok=false,error='У цьому транспорті немає паска безпеки.'}) end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return done({ok=false,error='Транспорт недоступний.'}) end
@@ -64,9 +59,8 @@ Volia.UI.Requests.register('vehicle-seatbelt-toggle', function(player, data, don
 	end
 	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
 	local target=not state.fastened
-	local success=Vehicle.checkPolicy('seatbelt',character,vehicle,{fastened=target,currentFastened=state.fastened})
-	if success then state.fastened=target end
-	Vehicle.publishAttempt(player, target and 'seatbeltOn' or 'seatbeltOff', character, vehicle, success)
+	state.fastened=target
+	Vehicle.publishCompleted(player, target and 'seatbeltOn' or 'seatbeltOff', character, vehicle)
 	done({ok=true,fastened=state.fastened})
 end)
 
@@ -90,19 +84,15 @@ end)
 
 -- An exit TRY reports a verified result, never a random chance of defeating a belt.
 Volia.UI.Requests.register('vehicle-exit-attempt', function(player, data, done, metadata)
- local connection, screen = Connection.get(player), Volia.UI.Screens.get(player)
- if not connection or not screen or screen.id~='game' or type(data)~='table'
+ local character, connection = Volia.Player.Context.getPlaying(player)
+ if not character or type(data)~='table'
   or type(data.networkId)~='number' or data.networkId<1 or data.networkId%1~=0 then return done({ok=false}) end
  local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(data.networkId)
  if ped==0 or entity==0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
   or GetVehiclePedIsIn(ped,false)~=entity or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(entity)
   or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0) then return done({ok=false}) end
- local character
- for _,item in ipairs(connection.characters or {}) do
-  if item.id==State.getSelectedCharacterId(player) and tonumber(item.status)==2 then character=item;break end
- end
  local vehicle=Vehicle.resolve(entity)
- if not character or not vehicle or exits[player]
+ if not vehicle or exits[player]
   or not Volia.Cooldowns.try('vehicle:exit:attempt',3000,player) then return done({ok=false}) end
  if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
  local token=type(metadata)=='table' and metadata.id or nil

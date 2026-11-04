@@ -95,14 +95,19 @@ local function collect()
 end
 -- An interrupted server process left no close event. Bound the old interval by
 -- its last durable observation; the next join always owns a new session ID.
--- Pending session entries are finalized by the outbox before a new session starts.
-Outbox.finalizeSessions()
+Outbox.forEach('character.session',nil,function(item)
+ if not item.data.endedAt then
+  item.data.endedAt=item.data.lastSeenAt
+  Outbox.stage(item.kind,item.key,item.characterId,item.data)
+ end
+end)
 Outbox.register('characters',collect)
-local function saveRecords()
- collect()
+local function saveRecords(changed)
+ if not changed then collect()end
  local I=Volia.Player.Injuries
  if I and I.forEachRecord then
   I.forEachRecord(function(id,record)
+   if changed and not changed[id]then return end
    local injury=I.History.export(record)
    local data={healthPercent=record.episode and 1 or record.recoveredHealth or 100,injuryState=injury}
    local fingerprint=json.encode(data)

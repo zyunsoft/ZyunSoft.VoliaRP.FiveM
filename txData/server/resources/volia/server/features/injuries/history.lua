@@ -1,5 +1,5 @@
--- Injury history owns immutable facts. Delivery belongs to the shared outbox;
--- live knock state keeps references and deadlines, never a second persisted history.
+-- Full gameplay evidence lives in local snapshots. The service archive receives
+-- facts independently and applies its administrative retention policy.
 local I=Volia.Player.Injuries
 local Codes=Volia.Player.DamageHistoryCodes
 local Outbox=Volia.ServiceClient.Core.Outbox
@@ -8,7 +8,10 @@ local kind='character.damage'
 local serial=0
 local boot=('%08x-%04x-4%03x-%04x'):format(Outbox.now()%4294967296,math.random(0,65535),math.random(0,4095),32768+math.random(0,16383))
 local null=json.null
-local loads=setmetatable({},{__mode='k'})
+local Snapshots=Volia.Persistence.Snapshots
+local snapshotOwner='injury-history.v1'
+local checkpoints=setmetatable({},{__mode='k'})
+local ensured=setmetatable({},{__mode='k'})
 local function optional(value)return value==nil and null or value end
 local function hash(value)return type(value)=='number'and value%4294967296~=0 and value%4294967296 or nil end
 function History.newId()
@@ -44,7 +47,7 @@ function History.transition(actor,eventKind,episode,cause,mode)
  local item={id=History.newId(),order=I.record(actor).sequence,at=I.now(),category=cause and cause.category or'unknown',
   attacker=cause and cause.attacker,weaponHash=cause and cause.weaponHash,bone=cause and cause.bone,
   sourceLabel=cause and cause.sourceLabel,vehicleModel=cause and cause.vehicleModel,vehicleNetworkId=cause and cause.vehicleNetworkId,
-  attribution=cause and cause.attribution,confidence='server-condition'}
+  attribution=cause and cause.attribution,contributors=cause and cause.contributors,confidence='server-condition'}
  local related=cause and type(cause.id)=='string'and cause.id:match('^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$')and cause.id or nil
  History.append(actor,item,eventKind,episode,related,mode)
 end
@@ -59,104 +62,85 @@ local function fromArray(entry)
  local attacker=value(15)and {characterId=a[15],publicId=a[16],sessionId=value(17)}or nil
  return {id=a[1],order=a[2],at=a[3],category=reverseCause[a[5]]or value(6)or'unknown',healthDelta=a[7],armourDelta=a[8],
   weaponHash=value(9),bone=value(10),attribution=reverseAttribution[a[11]],confidence=reverseConfidence[a[12]],attacker=attacker,
-  sourceLabel=value(27),vehicleModel=value(25),vehicleNetworkId=value(26)}
-end
-local function fromRow(row)
- local e=row.event
- return {id=e.id,order=e.order,at=e.at,category=reverseCause[e.cause]or e.causeKey or'unknown',healthDelta=e.healthDelta,armourDelta=e.armourDelta,
-  weaponHash=e.weaponHash,bone=e.bone,attribution=reverseAttribution[e.attribution],confidence=reverseConfidence[e.confidence],attacker=row.attacker,
-  sourceLabel=e.sourceLabel,vehicleModel=e.vehicleModel,vehicleNetworkId=e.vehicleNetworkId}
-end
-local function merge(rows,items,from,untilAt)
- for _,item in ipairs(items or{})do if item.at>=from and item.at<=untilAt then
-  local previous=rows[item.id]
-  -- The in-process observation retains the identity captured at the hit.
-  if not previous or item.attacker and item.attacker.firstName then rows[item.id]=item end
- end end
-end
-local function queued(actor,rows,from,untilAt)
- Outbox.forEach(kind,actor.characterId,function(entry)
-  local item=fromArray(entry)
-  if item then merge(rows,{item},from,untilAt)end
- end)
+  sourceLabel=value(27),vehicleModel=value(25),vehicleNetworkId=value(26),contributors=value(31)}
 end
 local hydrate
-local function sorted(rows)
- local items={};for _,item in pairs(rows)do items[#items+1]=item end
- table.sort(items,function(a,b)return a.at==b.at and(a.order==b.order and a.id<b.id or a.order<b.order)or a.at<b.at end)
- return items
+function History.load(id,record)
+ local saved=Snapshots.read(snapshotOwner,id)
+ if not saved or saved.version~=record.version or saved.sequence>record.sequence then return end
+ record.history=saved.history or{}
+ record.historyFrom=saved.historyFrom
+ local context=record.recoveryNotice or record.episode
+ local contextId=context and(context.episodeId or context.id)
+ if context and contextId==saved.contextId then
+  if record.recoveryNotice then context.history=saved.contextHistory or{}else context.damageHistory=saved.contextHistory or{}end
+ end
+ local rows={}
+ for _,items in ipairs({record.history,context and(context.history or context.damageHistory)or{},saved.references or{}})do
+  for _,item in ipairs(items)do rows[item.id]=item end
+ end
+ hydrate(record,rows)
 end
--- One read per live record/context. Existing HUD pagination consumes this same
--- history; incoming hits are merged with both durable and in-flight observations.
+function History.save(id,record)
+ local context=record.recoveryNotice or record.episode
+ local signature={version=record.version,sequence=record.sequence,history=record.history,historyFrom=record.historyFrom,
+  context=context,items=context and(context.history or context.damageHistory),lastDamage=record.lastDamage,
+  initial=context and(context.initialCause or context.cause),terminal=context and context.terminationCause}
+ local previous=checkpoints[record]
+ if previous then
+  local same=true
+  for key,value in pairs(signature)do if previous[key]~=value then same=false;break end end
+  if same then for key,value in pairs(previous)do if signature[key]~=value then same=false;break end end end
+  if same then return end
+ end
+ local references={}
+ local function add(item)if item then references[#references+1]=item end end
+ add(record.lastDamage)
+ if context then add(context.initialCause or context.cause);add(context.terminationCause)end
+ Snapshots.write(snapshotOwner,id,{version=record.version,sequence=record.sequence,history=record.history,historyFrom=record.historyFrom,
+  contextId=context and(context.episodeId or context.id),contextHistory=context and(context.history or context.damageHistory),references=references})
+ checkpoints[record]=signature
+end
+-- No dependency on archive availability: environmental hits remain readable
+-- after delivery acknowledgements, reconnects and resource restarts.
 function History.ensure(actor,done)
- done=done or function()end
  local record=I.record(actor)
  local context=record.recoveryNotice or record.episode
- local loaded=loads[record]
- -- Recovery acknowledgement replaces the episode with a notice, retaining
- -- the same history. It does not require another read from the service.
- if loaded and loaded.complete and context and loaded.context
-  and context.episodeId==loaded.context.id and context.history==loaded.context.damageHistory then
-  loaded.context=context
- end
- if loaded and loaded.context==context then
-  if loaded.complete then done(true);return end
-  loaded.callbacks[#loaded.callbacks+1]=done;return
- end
- local callbacks=loaded and loaded.callbacks or{};callbacks[#callbacks+1]=done
- local request={context=context,callbacks=callbacks};loads[record]=request
+ if ensured[record]and ensured[record].context==context then if done then done(true)end;return end
  local untilAt=context and context.completedAt or I.now()
  local from=math.max(1,untilAt-7*24*60*60*1000,context and(context.historyFrom or context.startedAt)or record.historyFrom or 1)
  if not context then
-  -- A recovery may still be in the shared outbox when the character reconnects.
   Outbox.forEach(kind,actor.characterId,function(entry)
    local a=entry.data.e
    if a[4]==Codes.kind.consciousness or a[4]==Codes.kind.recovery then from=math.max(from,a[3]+1)end
   end)
  end
- untilAt=math.max(from,untilAt)
  local rows={}
- merge(rows,record.history,from,untilAt)
- if context then merge(rows,context.damageHistory or context.history,from,untilAt)end
- queued(actor,rows,from,untilAt)
- Volia.ServiceClient.Core.Client.execute({scope='server',operation='server.damage-history.search',path='/api/fivem/server/damage-history/search',method='POST',
-  body={victimId=actor.characterId,from=from,['until']=untilAt,kind=Codes.kind.damage,currentLifeOnly=context==nil,limit=context and I.Config.episodeHistoryLimit or I.Config.historyLimit}},function(response,err)
-  if loads[record]~=request then return end
-  if not I.current(actor)or I.record(actor)~=record then loads[record]=nil;for _,cb in ipairs(request.callbacks)do cb(false)end;return end
-  local currentContext=record.recoveryNotice or record.episode
-  if currentContext~=context then loads[record]=nil;for _,cb in ipairs(request.callbacks)do History.ensure(actor,cb)end;return end
-  if err or type(response)~='table'then loads[record]=nil;for _,cb in ipairs(request.callbacks)do cb(false)end;return end
-  for _,row in ipairs(response)do if type(row)=='table'and type(row.event)=='table'then merge(rows,{fromRow(row)},from,untilAt)end end
-  -- Do not drop hits which happened while the service query was in flight.
-  local latestUntil=context and context.completedAt or I.now()
-  merge(rows,record.history,from,latestUntil)
-  if context then merge(rows,context.damageHistory or context.history,from,latestUntil)end
-  queued(actor,rows,from,latestUntil)
-  hydrate(record,rows)
-  local items=sorted(rows)
-  if context then
-   if record.recoveryNotice==context then context.history=items else context.damageHistory=items end
+ local function merge(items)
+  for _,item in ipairs(items or{})do
+   if item.at and item.at>=from and item.at<=untilAt then rows[item.id]=item end
   end
-  if not context or record.episode and record.episode.phase=='knocked' then
-   record.history={};for index=math.max(1,#items-I.Config.historyLimit+1),#items do record.history[#record.history+1]=items[index]end
-  end
-  request.complete=true
-  for _,cb in ipairs(request.callbacks)do cb(true)end
-  request.callbacks={}
-  I.publish(actor.player)
- end)
-end
-function History.episodeStarted(actor)
- local record=I.record(actor)
- local loaded=loads[record]
- -- A new episode starts with the hydrated recent cache and records every new
- -- hit locally. Restored episodes still go through the durable read above.
- if loaded and loaded.complete and loaded.context==nil then
-  loaded.context=record.episode
- else
-  History.ensure(actor)
  end
+ -- Preserve unacknowledged observations if the resource stopped between the
+ -- shared outbox checkpoint and the last local history checkpoint.
+ Outbox.forEach(kind,actor.characterId,function(entry)local item=fromArray(entry);if item then merge({item})end end)
+ merge(record.history)
+ if context then merge(context.history or context.damageHistory)end
+ hydrate(record,rows)
+ local items={};for _,item in pairs(rows)do items[#items+1]=item end
+ table.sort(items,function(a,b)if a.at~=b.at then return a.at<b.at end;if a.order~=b.order then return a.order<b.order end;return a.id<b.id end)
+ if context then
+  while #items>I.Config.episodeHistoryLimit do table.remove(items,1)end
+  if record.recoveryNotice then context.history=items else context.damageHistory=items end
+ end
+ if not context or record.episode and record.episode.phase=='knocked'then
+  record.history={};for index=math.max(1,#items-I.Config.historyLimit+1),#items do record.history[#record.history+1]=items[index]end
+ end
+ ensured[record]={context=context}
+ I.markDirty(actor)
+ if done then done(true)end
 end
+function History.episodeStarted(actor)History.ensure(actor)end
 -- The durable state contains typed values and event IDs, never embedded evidence.
 local phases={healthy=0,knocked=1,recovering=2,report=3}
 local modes={};for key,value in pairs(Codes.resolution)do modes[value]=key end

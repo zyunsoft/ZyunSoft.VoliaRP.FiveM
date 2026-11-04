@@ -25,6 +25,9 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 	/// <inheritdoc />
 	public override void Down()
 	{
+		DeleteTableIfExists(CharacterTableNames.DamageParticipants);
+		DeleteTableIfExists(CharacterTableNames.DamageTransitions);
+		DeleteTableIfExists(CharacterTableNames.DamageDetails);
 		DeleteTableIfExists(CharacterTableNames.DamageEvents);
 		DeleteTableIfExists(CharacterTableNames.Sessions);
 		DeleteTableIfExists(CharacterTableNames.Characters);
@@ -325,73 +328,9 @@ public sealed class CreateCharactersMigration : DatabaseMigration
 
 	private void CreateDamageHistory()
 	{
-		if (Schema.Table(CharacterTableNames.DamageEvents).Exists())
+		if (!Schema.Table(CharacterTableNames.DamageEvents).Exists())
 		{
-			return;
+			ExecuteSql(CharacterDamageHistorySchema.CreateSql);
 		}
-
-		// Evidence keeps stable character IDs even after the game entities are removed.
-		_ = Create.Table(CharacterTableNames.DamageEvents)
-			.WithColumn("id").AsGuid().NotNullable()
-			.WithColumn("victim_id").AsGuid().NotNullable()
-			.WithColumn("attacker_id").AsGuid().Nullable()
-			.WithColumn("victim_session").AsString(128).Nullable()
-			.WithColumn("attacker_session").AsString(128).Nullable()
-			.WithColumn("victim_player_id").AsInt32().NotNullable()
-			.WithColumn("attacker_player_id").AsInt32().Nullable()
-			.WithColumn("occurred_at").AsInt64().NotNullable()
-			.WithColumn("ordinal").AsInt64().NotNullable()
-			.WithColumn("kind").AsInt16().NotNullable()
-			.WithColumn("cause").AsInt16().NotNullable()
-			.WithColumn("cause_key").AsString(64).Nullable()
-			.WithColumn("health_delta").AsCustom("real").NotNullable()
-			.WithColumn("armour_delta").AsCustom("real").NotNullable()
-			.WithColumn("weapon_hash").AsInt64().Nullable()
-			.WithColumn("bone").AsInt32().Nullable()
-			.WithColumn("attribution").AsInt16().NotNullable()
-			.WithColumn("confidence").AsInt16().NotNullable()
-			.WithColumn("resolution").AsInt16().NotNullable()
-			.WithColumn("dimension").AsInt32().NotNullable()
-			.WithColumn("x").AsCustom("real").NotNullable()
-			.WithColumn("y").AsCustom("real").NotNullable()
-			.WithColumn("z").AsCustom("real").NotNullable()
-			.WithColumn("attacker_x").AsCustom("real").Nullable()
-			.WithColumn("attacker_y").AsCustom("real").Nullable()
-			.WithColumn("attacker_z").AsCustom("real").Nullable()
-			.WithColumn("vehicle_model").AsInt64().Nullable()
-			.WithColumn("vehicle_network_id").AsInt32().Nullable()
-			.WithColumn("source_label").AsString(160).Nullable()
-			.WithColumn("episode_id").AsString(96).Nullable()
-			.WithColumn("related_damage_id").AsGuid().Nullable()
-			.WithColumn("contributors").AsCustom("jsonb").Nullable()
-			.WithColumn("fingerprint").AsBinary(32).NotNullable();
-		_ = Create.PrimaryKey("pk_character_damage_events")
-			.OnTable(CharacterTableNames.DamageEvents).Column("id");
-		_ = Create.Index("ix_character_damage_victim_time")
-			.OnTable(CharacterTableNames.DamageEvents)
-			.OnColumn("victim_id").Ascending().OnColumn("occurred_at").Descending()
-			.OnColumn("ordinal").Descending().OnColumn("id").Descending();
-		_ = Create.Index("ix_character_damage_attacker_time")
-			.OnTable(CharacterTableNames.DamageEvents)
-			.OnColumn("attacker_id").Ascending().OnColumn("occurred_at").Descending();
-		_ = Create.Index("ix_character_damage_player_time")
-			.OnTable(CharacterTableNames.DamageEvents)
-			.OnColumn("victim_player_id").Ascending().OnColumn("occurred_at").Descending();
-		_ = Create.Index("ix_character_damage_time")
-			.OnTable(CharacterTableNames.DamageEvents).OnColumn("occurred_at").Descending();
-		ExecuteSql($"""
-			ALTER TABLE {CharacterTableNames.DamageEvents}
-			ADD CONSTRAINT ck_character_damage_event CHECK (kind BETWEEN 1 AND 4 AND ordinal > 0 AND occurred_at > 0
-				 AND victim_player_id > 0 AND (attacker_player_id IS NULL OR attacker_player_id > 0)
-				 AND ((attacker_id IS NULL) = (attacker_player_id IS NULL))
-				 AND health_delta BETWEEN 0 AND 1000 AND armour_delta BETWEEN 0 AND 1000
-				 AND dimension >= 0 AND x BETWEEN -20000 AND 20000 AND y BETWEEN -20000 AND 20000 AND z BETWEEN -3000 AND 3000
-				 AND (cause BETWEEN 0 AND 17 OR cause=255) AND ((cause=255) = (cause_key IS NOT NULL))
-				 AND (contributors IS NULL OR (jsonb_typeof(contributors)='array' AND jsonb_array_length(contributors) BETWEEN 2 AND 4096))
-				 AND attribution BETWEEN 0 AND 6 AND confidence BETWEEN 0 AND 5 AND resolution BETWEEN 0 AND 5
-				 AND (weapon_hash IS NULL OR weapon_hash BETWEEN 1 AND 4294967295)
-				 AND (vehicle_model IS NULL OR vehicle_model BETWEEN 0 AND 4294967295)
-				 AND (bone IS NULL OR bone BETWEEN 0 AND 65535) AND octet_length(fingerprint)=32);
-			""");
 	}
 }

@@ -12,6 +12,8 @@
 
 ### client/core
 
+- [client/core/animations/poses.lua](../../txData/server/resources/volia/client/core/animations/poses.lua)
+
 - [client/core/animations/service.lua](../../txData/server/resources/volia/client/core/animations/service.lua)
 
 - [client/core/context-menu/registry.lua](../../txData/server/resources/volia/client/core/context-menu/registry.lua)
@@ -27,6 +29,8 @@
 - [client/core/player/protection.lua](../../txData/server/resources/volia/client/core/player/protection.lua)
 
 - [client/core/player/state.lua](../../txData/server/resources/volia/client/core/player/state.lua)
+
+- [client/core/presentation/portrait.lua](../../txData/server/resources/volia/client/core/presentation/portrait.lua)
 
 - [client/core/presentation/preview.lua](../../txData/server/resources/volia/client/core/presentation/preview.lua)
 
@@ -90,6 +94,8 @@
 - [client/features/player/compass.lua](../../txData/server/resources/volia/client/features/player/compass.lua)
 
 - [client/features/player/ground-kick.lua](../../txData/server/resources/volia/client/features/player/ground-kick.lua)
+
+- [client/features/player/inventory.lua](../../txData/server/resources/volia/client/features/player/inventory.lua)
 
 - [client/features/player/hud.lua](../../txData/server/resources/volia/client/features/player/hud.lua)
 
@@ -274,6 +280,8 @@
 
 - [server/features/player/ground-kick.lua](../../txData/server/resources/volia/server/features/player/ground-kick.lua)
 
+- [server/features/player/inventory.lua](../../txData/server/resources/volia/server/features/player/inventory.lua)
+
 - [server/features/player/session.lua](../../txData/server/resources/volia/server/features/player/session.lua)
 
 - [server/features/player/two-factor.lua](../../txData/server/resources/volia/server/features/player/two-factor.lua)
@@ -443,3 +451,11 @@
 - [fxmanifest.lua](../../txData/server/resources/volia-loadscreen/fxmanifest.lua)
 
 - [loading.js](../../txData/server/resources/volia-loadscreen/loading.js)
+
+## Vehicle speed limits
+
+- [client/core/vehicle/speed-limits.lua](../../txData/server/resources/volia/client/core/vehicle/speed-limits.lua) — єдине застосування максимуму швидкості, об’єднання правил, власник фізики та очищення.
+- [shared/player/vehicle-tyres.lua](../../txData/server/resources/volia/shared/player/vehicle-tyres.lua) — формула частки пробитих коліс і нижня межа 15 км/год.
+- [client/features/vehicle/tyres.lua](../../txData/server/resources/volia/client/features/vehicle/tyres.lua) — стан шин як правило спільного регулятора.
+- [shared/player/vehicle-offroad.lua](../../txData/server/resources/volia/shared/player/vehicle-offroad.lua) — матеріали поверхонь, профілі прохідності й баланс максимуму швидкості.
+- [client/features/vehicle/offroad.lua](../../txData/server/resources/volia/client/features/vehicle/offroad.lua) — матеріали коліс із контактом і правило бездоріжжя для спільного регулятора.

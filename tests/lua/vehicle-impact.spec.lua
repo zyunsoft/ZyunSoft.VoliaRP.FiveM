@@ -42,8 +42,11 @@ print('PASS: bounded occupant collision evidence, body damage/deceleration, ejec
 -- Exercise the real occupant update with world vectors, not a mocked crash predicate.
 local velocity={x=0,y=25,z=0}
 local grounded,canRagdoll=true,true
+local detached,ragdollActive=false,false
+local detachImmediately,acceptRagdoll=true,true
 local moves,impulses,ragdolls,ignored={},{},0,{}
 vehicle,model,body,hit=50,900,1000,false
+e.GetVehiclePedIsIn=function()return detached and 0 or vehicle end
 e.NetworkGetNetworkIdFromEntity=function()return 500 end
 e.IsEntityDead=function()return false end
 e.CanPedRagdoll=function()return canRagdoll end
@@ -51,14 +54,20 @@ e.GetEntityVelocity=function()return velocity end
 e.GetEntityForwardVector=function()return {x=0,y=1,z=0} end
 e.IsVehicleOnAllWheels=function()return grounded end
 e.GetEntityCoords=function()return {x=2,y=3,z=4} end
-e.ClearPedTasksImmediately=function()end
+e.ClearPedTasksImmediately=function()detached=detachImmediately end
 e.SetEntityCoordsNoOffset=function(_,x,y,z)moves[#moves+1]={x=x,y=y,z=z}end
 e.PopOutVehicleWindscreen=function(v)assert(v==50)end
 e.SetEntityNoCollisionEntity=function(p,v,frame)assert(v==50 and frame);ignored[#ignored+1]=p end
-e.SetPedToRagdoll=function(_,_,_,kind)assert(kind==0);ragdolls=ragdolls+1 end
+e.IsPedRagdoll=function()return ragdollActive end
+e.SetPedToRagdoll=function(_,_,_,kind)
+ assert(kind==0);ragdolls=ragdolls+1
+ if acceptRagdoll then ragdollActive=true end
+ -- Even a successful native request does not prove the task is active.
+ return true
+end
 e.SetEntityVelocity=function(p,x,y,z)impulses[#impulses+1]={ped=p,x=x,y=y,z=z}end
 local function baseline(p,buckled)
- impact.reset();body=1000;hit=false;velocity={x=0,y=25,z=0};grounded=true
+ impact.reset();body=1000;hit=false;velocity={x=0,y=25,z=0};grounded=true;detached=false;ragdollActive=false
  impact.update(p or ped,vehicle,buckled==true)
  r.advance(50)
 end
@@ -71,7 +80,7 @@ assert(ragdolls==1 and #moves==1 and moves[1].x==2 and moves[1].y==3 and moves[1
  'A sharp frontal collision detaches at the seat, never beyond the obstacle or under the car')
 assert(impulses[1].y==25*0.85 and impulses[1].z>=2,'Flight retains pre-impact momentum, including upward clearance')
 vehicle=0;assert(impact.collisionEvidence(ped).vehicle==50,'Scripted ejection retains fresh crash attribution after detaching');impact.update(ped,vehicle,nil)
-assert(#ignored==2 and #impulses==2 and impact.isEjecting(),'Clearance continues after the ped leaves the car')
+assert(#ignored==2 and #impulses==1 and impact.isEjecting(),'Clearance continues without reapplying momentum after a possible world collision')
 r.advance(401);impact.update(ped,vehicle,nil)
 assert(not impact.isEjecting(),'Car collision exclusion expires; world collision is never disabled')
 vehicle=50
@@ -111,3 +120,35 @@ baseline();impact.reset();velocity={x=0,y=50/3.6,z=0};hit=false;impact.update(pe
 assert(ragdolls==5,'A frontal crash at 50 km/h is below the increased threshold')
 baseline();impact.reset();velocity={x=0,y=60/3.6,z=0};hit=false;impact.update(ped,vehicle,false);r.advance(50);crash()
 assert(ragdolls==6,'A severe frontal crash at the 60 km/h boundary can eject')
+
+-- Reproduce the seated flight: GTA may keep the seated task during detachment
+-- or acknowledge a ragdoll request before the ragdoll actually becomes active.
+local count=#impulses
+local attempts=ragdolls
+baseline();detachImmediately=false;crash()
+assert(#impulses==count and ragdolls==attempts,'A seated ped receives neither a flight impulse nor an ineffective ragdoll request')
+r.advance(16);impact.update(ped,vehicle,false)
+assert(#impulses==count and ragdolls==attempts,'An unfinished detach is allowed to settle without launching the seated pose')
+detached=true;acceptRagdoll=false
+r.advance(16);impact.update(ped,0,nil)
+assert(#impulses==count and ragdolls==attempts+1,'Native success without observed ragdoll does not launch the ped')
+acceptRagdoll=true
+r.advance(16);impact.update(ped,0,nil)
+assert(#impulses==count+1 and ragdolls==attempts+2 and impulses[#impulses].y==25*0.85,
+ 'The next frame retries ragdoll and launches with the original crash momentum only once active')
+r.advance(16);impact.update(ped,0,nil)
+assert(#impulses==count+1 and ragdolls==attempts+2,'An active flight does not restart ragdoll or apply a second impulse')
+
+detachImmediately=true;acceptRagdoll=false
+count=#impulses
+baseline();crash();attempts=ragdolls
+r.advance(401);impact.update(ped,0,nil)
+assert(not impact.isEjecting() and #impulses==count and ragdolls==attempts,'A rejected ragdoll expires without a late seated launch')
+baseline();crash();suppressed=true;attempts=ragdolls
+impact.update(ped,0,nil)
+assert(not impact.isEjecting() and #impulses==count and ragdolls==attempts,'A new protection lease cancels the pending ragdoll transition')
+suppressed=false
+baseline();crash();impact.reset();acceptRagdoll=true
+impact.update(ped,0,nil)
+assert(not impact.isEjecting() and #impulses==count,'A lifecycle reset cannot launch a pending flight later')
+print('PASS: delayed seat detachment, confirmed ragdoll, bounded retry, single impulse, protection and lifecycle cancellation')

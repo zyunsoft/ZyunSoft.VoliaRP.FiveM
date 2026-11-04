@@ -167,3 +167,14 @@ falling=false;ragdoll=true
 assert(not animations.isAvailable(1))
 assert(animations.isAvailable(1,{allowRagdoll=true}),'Preparing ground assets may wait through ragdoll')
 print('PASS: central fall detection distinguishes animation flags from physical falls')
+ragdoll=false;falling=false;airborne=false
+e.IsEntityInWater=function()return false end
+e.IsPedInAnyVehicle=function()return true end
+assert(not animations.isAvailable(1),'Ground actions still reject a seated character')
+assert(animations.isAvailable(1,{allowVehicle=true}),'A seated action explicitly opts into the shared physical guards')
+ragdoll=true;assert(not animations.isAvailable(1,{allowVehicle=true}),'Seated animation does not bypass ragdoll interruptions')
+ragdoll=false
+e.IsPedGettingIntoAVehicle=function()return true end
+assert(not animations.isAvailable(1,{allowVehicle=true}),'Allowing seated actions alone cannot allow an entry task')
+assert(animations.isAvailable(1,{allowVehicle=true,allowVehicleEntry=true}),'Native carjacking explicitly opts into entry task flags')
+ragdoll=true;assert(not animations.isAvailable(1,{allowVehicle=true,allowVehicleEntry=true}),'Entry permission preserves physical interruptions')

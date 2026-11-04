@@ -86,7 +86,7 @@ local clothingSlots = {
 	mask = 'maskCode',
 	upperBody = 'upperBodyCode',
 	trousers = 'trousersCode',
-	backpack = 'backpackCode',
+	backpack = true, -- Visual component sourced from equipped inventory, never from the outfit.
 	footwear = 'footwearCode',
 	neckAccessory = 'neckAccessoryCode',
 	undershirt = 'undershirtCode',
@@ -294,7 +294,15 @@ function VisualState.setCharacterVisuals(playerSource, character)
 
 	local outfit = type(character.outfit) == 'table' and character.outfit or {}
 	for slot, field in pairs(clothingSlots) do
-		set(('player:character:clothing:%s'):format(slot), outfit[field])
+		local code
+		if slot == 'backpack' then
+			local inventory = type(character.inventory) == 'table' and character.inventory or {}
+			local equipped = type(inventory.backpack) == 'table' and inventory.backpack.item or nil
+			code = type(equipped) == 'table' and equipped.kind == 'backpack' and equipped.code or nil
+		else
+			code = outfit[field]
+		end
+		set(('player:character:clothing:%s'):format(slot), code)
 	end
 
 	-- Один компактний state bag є атомарним джерелом моделі та рис обличчя.

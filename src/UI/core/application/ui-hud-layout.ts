@@ -15,9 +15,12 @@ export class UiHudLayout {
 		const observe = () => {
 			for (const element of host.querySelectorAll<HTMLElement>('#persistent-hud-layer section, .ui-hud-region'))
 				this.observer.observe(element);
+			const layer = host.querySelector('#hud-layer');
+			if (layer) this.mutations.observe(layer, { attributes: true, attributeFilter: ['style'] });
 			this.schedule();
 		};
 		this.mutations = new MutationObserver((records) => {
+			if (records.some((record) => record.type === 'attributes' && (record.target as HTMLElement).id === 'hud-layer')) this.schedule();
 			if (
 				records.some((record) =>
 					[...record.addedNodes].some(
@@ -80,12 +83,18 @@ export class UiHudLayout {
 		const rail = this.host.querySelector<HTMLElement>('[data-hud-region="radar-right"]');
 		// Native radar visibility changes during menus; its reserved geometry stays stable.
 		// Radar regions retain layout while hidden, so no timeout or stale bounds are needed.
-		const occupiedTop = radar && radarTop?.offsetHeight ? radarTop.getBoundingClientRect() : null;
 		const occupiedRail = radar && rail?.offsetHeight ? rail.getBoundingClientRect() : null;
+		// Needs/effects can be taller than the native radar on short screens.
+		this.set('--ui-radar-stack-top', Math.min((radar?.top ?? 1) * h, occupiedRail?.top ?? h));
+		const occupiedTop = radar && radarTop?.offsetHeight ? radarTop.getBoundingClientRect() : null;
 		const vehicleRegion = this.host.querySelector<HTMLElement>('[data-hud-region="bottom-right"]');
 		const vehicleBounds = vehicleRegion && vehicleRegion.offsetHeight > 0 ? vehicleRegion.getBoundingClientRect() : null;
 		const notificationGap = vehicleRegion ? parseFloat(getComputedStyle(vehicleRegion).rowGap) || gap : gap;
-		this.set('--ui-notification-bottom', vehicleBounds && vehicleBounds.width > 0 ? h - vehicleBounds.top + notificationGap : 0);
+		const visibleVehicle = vehicleRegion && getComputedStyle(vehicleRegion).visibility === 'visible';
+		this.set(
+			'--ui-notification-bottom',
+			visibleVehicle && vehicleBounds && vehicleBounds.width > 0 ? h - vehicleBounds.top + notificationGap : 0,
+		);
 		const leftEdge = Math.max(occupiedRail?.right ?? edge, occupiedTop?.right ?? edge) + gap;
 		const rightEdge = vehicleBounds && vehicleBounds.width > 0 ? vehicleBounds.left - gap : w - edge;
 		const lowerCompact = rightEdge - leftEdge < 280;
@@ -97,12 +106,11 @@ export class UiHudLayout {
 		this.host.dataset.lowerHudColumns = lowerCompact && w >= 700 && stripVisible && requestVisible ? 'true' : 'false';
 		this.set('--ui-lower-left', lowerCompact ? edge : leftEdge + (rightEdge - leftEdge - lowerWidth) / 2);
 		this.set('--ui-lower-width', lowerWidth);
-		this.set(
-			'--ui-lower-bottom',
-			lowerCompact
-				? h - Math.min(occupiedTop?.top ?? h - edge, vehicleBounds?.top ?? h - edge) + gap
-				: Math.max(edge, ((1 - safeZone) * h) / 2),
-		);
+		const lowerBottom = lowerCompact
+			? h - Math.min(occupiedTop?.top ?? h - edge, vehicleBounds?.top ?? h - edge) + gap
+			: Math.max(edge, ((1 - safeZone) * h) / 2);
+		this.set('--ui-lower-bottom', lowerBottom);
+		this.set('--ui-lower-available-height', Math.max(0, h - lowerBottom - topBottom - gap));
 		const compact = getComputedStyle(this.host).getPropertyValue('--ui-layout-compact').trim() === '1';
 		this.host.dataset.statusMode = radar && radar.height * h < 240 ? 'compact' : 'default';
 		this.host.dataset.hudMode = compact ? 'compact' : 'default';

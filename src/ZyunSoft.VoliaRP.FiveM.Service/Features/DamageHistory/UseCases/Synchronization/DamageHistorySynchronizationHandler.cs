@@ -1,10 +1,10 @@
+using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.DamageHistory.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.DamageHistory.Exceptions;
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Synchronization;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.DamageHistory.UseCases.Synchronization;
 
-internal sealed class DamageHistorySynchronizationHandler(IDamageHistoryRepository repository) : ISynchronizationHandler
+internal sealed class DamageHistorySynchronizationHandler(IDamageHistoryRepository repository, TimeProvider timeProvider) : ISynchronizationHandler
 {
 	public string Kind => DamageEventCodec.Kind;
 	public Task ApplyAsync(IReadOnlyList<SynchronizationEntry> entries, CancellationToken cancellationToken)
@@ -18,6 +18,7 @@ internal sealed class DamageHistorySynchronizationHandler(IDamageHistoryReposito
 			}
 			return item;
 		})];
-		return repository.AppendAsync(events, cancellationToken);
+		long cutoff = (timeProvider.GetUtcNow() - DamageArchivePolicy.Retention).ToUnixTimeMilliseconds();
+		return repository.AppendAsync([.. events.Where(item => item.At >= cutoff && DamageArchivePolicy.Includes(item))], cancellationToken);
 	}
 }

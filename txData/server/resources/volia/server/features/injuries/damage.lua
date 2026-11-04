@@ -83,7 +83,7 @@ local function finishWindow(window,detached)
    if episode.knockHealth<=0 then episode.terminationCause=item end
    record.version=record.version+1
   elseif window.lethal then record.recoveredHealth=0 end
-  I.persist();return
+  I.persist(actor);return
  end
    if window.episodeId then
     if damage.healthDelta>0 or damage.armourDelta>0 then I.applyKnockDamage(actor,damage)end
@@ -132,7 +132,7 @@ local function observe(actor)
   local armourDelta=math.max(0,before.armour-after.armour)
   observeDamage(actor,healthDelta,armourDelta,after.health<=100,'server',evidence(actor,damageReports[actor.player]))
   if not record.episode and record.recoveredHealth and after.health>100 and after.health~=before.health then
-   record.recoveredHealth=I.Health.percent(after.health,GetEntityMaxHealth(actor.ped));I.persist()
+   record.recoveredHealth=I.Health.percent(after.health,GetEntityMaxHealth(actor.ped));I.persist(actor)
   end
  elseif after.health<=100 then
   observeDamage(actor,0,0,true,'server',evidence(actor,damageReports[actor.player]))

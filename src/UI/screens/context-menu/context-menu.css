@@ -466,3 +466,14 @@
 		font-size: 12px;
 	}
 }
+
+.ui-menu-arc-key {
+	position: absolute;
+	transform: translateX(-100%);
+	padding: 1px 5px;
+	border: 1px solid rgb(94 233 181 / 40%);
+	border-radius: 4px;
+	color: var(--color-volia);
+	font-size: 12px;
+	line-height: 1.3;
+}

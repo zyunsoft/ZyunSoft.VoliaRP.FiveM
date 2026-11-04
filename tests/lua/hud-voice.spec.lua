@@ -123,3 +123,22 @@ env.Volia.UI.isScreenActive=function() return true end
 runtime.advance(300)
 assert(readyRequests()==before+1,'Returning to gameplay requests a fresh voice connection')
 print('PASS: voice readiness and screen lifecycle')
+
+local diagnosticResult
+local inputPressed=false
+env.GetGameBuildNumber=function()return 3788 end
+env.Volia.ContextMenus={close=function()end}
+env.IsControlPressed=function()return inputPressed end
+env.IsDisabledControlPressed=function()return false end
+env.IsControlEnabled=function()return true end
+local encode=env.json.encode
+env.json.encode=function(value)if value.samples then diagnosticResult=value end;return encode(value)end
+runtime.emit('volia:operator:voice-inspect',0)
+runtime.advance(10001)
+assert(diagnosticResult==nil,'Local events cannot start operator diagnostics')
+runtime.emit('volia:operator:voice-inspect',65535)
+inputPressed=true;voiceIsActive=false
+runtime.advance(10100)
+assert(diagnosticResult and diagnosticResult.inputSamples>0 and diagnosticResult.talkingSamples==0,
+ 'Diagnostics distinguish pressed input from a native that does not report talking')
+assert(not env.Volia.Voice.getState().transmitting,'Diagnostics never fake microphone transmission')

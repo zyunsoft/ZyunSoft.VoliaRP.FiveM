@@ -13,7 +13,12 @@ local function validateBoolean(value)
 end
 
 userSettings.register('hudPanelBackgroundEnabled', validateBoolean)
+userSettings.register('hudReferencePanel', Volia.Player.HudPanel.validate)
+userSettings.register('speedometerStyle', function(value)
+	return value, value == 'dial' or value == 'rectangular'
+end)
 userSettings.register('compassEnabled', validateBoolean)
+userSettings.register('compassAddressEnabled', validateBoolean)
 userSettings.register('chatAutoCloseAfterSend', validateBoolean)
 userSettings.register('chatServerRoleplayEnabled', validateBoolean)
 userSettings.register('chatTransientEnabled', validateBoolean)

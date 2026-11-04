@@ -4,6 +4,8 @@ local e=r.env
 local handlers,events,attempts,starts={},{},{},{}
 local currentType,rotation,driver,vehicleExists,distance,velocity='automobile',{x=0,y=180,z=30},0,true,1,0
 local vertical,fallingPlacement=0,false
+local lockStatus=1
+e.GetVehicleDoorLockStatus=function()return lockStatus end
 local connections={[1]={characters={{id='a',status=2,gender=1}}},[2]={characters={{id='b',status=2,gender=2}}}}
 e.Volia.ServiceClient={Server={PlayerConnection={get=function(player) return connections[player] end}}}
 e.Volia.Player.State={getSelectedCharacterId=function(player) return player==1 and 'a' or 'b' end}
@@ -31,24 +33,32 @@ e.GetAllVehicles=function() return {20} end
 r.load('shared/player/vehicle.lua')
 e.Volia.Vehicle.resolve=function(entity) return {entity=entity,class=0,source='external'} end
 e.Volia.Vehicle.publishCompleted=function(player,action,character,vehicle,id)
- if action~='flip' then starts[#starts+1]={action=action,id=id};return true end
- events[#events+1]={player=player,kind=action,character=character,vehicle=vehicle,id=id,messageType='me'}
+ assert(action~='flip','Flip completion must not emit another ME')
+ starts[#starts+1]={action=action,id=id}
  return true
 end
 e.Volia.Vehicle.publishAttempt=function(player,action,character,vehicle,outcome,_,id)
- if action=='flip' then assert(not outcome,'Failed flip only uses a failed TRY');return true end
+ assert(action~='flip','Flipping must never publish TRY')
  attempts[#attempts+1]={action=action,outcome=outcome}
  if outcome then events[#events+1]={player=player,kind=action,character=character,vehicle=vehicle,id=id} end
  return true
 end
 e.Volia.Vehicle.publishReason=function()return true end
+local flipFailures=0
+e.Volia.Vehicle.publishOutcome=function(player,action,vehicle,success,id)
+ assert(action=='flip','Recovery publishes a factual DO')
+ if success then events[#events+1]={player=player,kind=action,vehicle=vehicle,id=id,messageType='do'}
+ else flipFailures=flipFailures+1 end
+ return true
+end
 e.Volia.Vehicle.publishCancelled=function()return true end
-r.load('server/features/vehicle/maneuvers.lua')
+r.load('server/core/player/context.lua');dofile('tests/lua/vehicle-state-fixture.lua')(r,'server');r.load('server/features/vehicle/maneuvers.lua')
 local send=e.TriggerClientEvent
 local placementCalls=0
 local dropNext=false
 local denyPlacement=false
 local relocateTo
+local placementPitch=0
 e.TriggerClientEvent=function(event,owner,networkId,model,id,anchor)
  send(event,owner,networkId,model,id,anchor)
  if event=='volia:vehicle:maneuver:place-on-ground' then
@@ -56,13 +66,13 @@ e.TriggerClientEvent=function(event,owner,networkId,model,id,anchor)
   placementCalls=placementCalls+1
   if dropNext then dropNext=false;return end
   if denyPlacement then r.emit('volia:vehicle:maneuver:placed',owner,networkId,id,false);return end
-  rotation={x=0,y=0,z=rotation.z}
+  rotation={x=placementPitch,y=0,z=rotation.z}
   if relocateTo then distance=relocateTo end
   if fallingPlacement then vertical=-5 end
   r.emit('volia:vehicle:maneuver:placed',owner,networkId,id,true)
  end
 end
-e.Volia.Vehicle.setManeuverOutcomePolicy(function() return true end)
+-- Exercise the default success policy before testing explicit overrides below.
 assert(state['volia:vehicle:maneuver']==nil, 'Resource startup clears stale maneuver markers')
 local function request(player,name,data)
 	local result
@@ -87,7 +97,7 @@ for _,message in ipairs(r.sent) do if message.event=='volia:vehicle:maneuver:pla
 assert(placement and placement.player==1 and placement.args[1]==10 and placement.args[2]==123,'Only the network owner receives the confirmed placement')
 driver=0
 assert(state['volia:vehicle:maneuver']==nil,'The replicated busy state is removed on completion')
-assert(#events==1 and events[1].kind=='flip' and events[1].id==start.sessionId and events[1].messageType=='me')
+assert(#events==1 and events[1].kind=='flip' and events[1].id==start.sessionId and events[1].messageType=='do')
 assert(not request(1,'flip',{sessionId=start.sessionId}).ok and #events==1,'Completion is single use')
 local reposition=request(1,'begin',{networkId=10,action='flip'})
 assert(reposition.ok,'A level vehicle without wheel contact can be repositioned')
@@ -148,7 +158,7 @@ local deniedResult
 handlers['vehicle-maneuver-flip'](1,{sessionId=deniedFlip.sessionId},function(value) deniedResult=value end)
 r.advance(3400)
 assert(deniedResult and deniedResult.ok and placementCalls==callsBefore+3 and #events==beforeEvents+1
- and events[#events].messageType=='me','Flipping succeeds and emits one ME even when the pushing outcome policy denies')
+ and events[#events].messageType=='do','Flipping succeeds and emits one DO even when the pushing outcome policy denies')
 print('PASS: server maneuver validation, exclusivity, one-time flip, chat and lease cleanup')
 
 e.Volia.Vehicle.setManeuverOutcomePolicy(function() return true end)
@@ -178,9 +188,17 @@ handlers['vehicle-maneuver-flip'](1,{sessionId=candidate.sessionId},function(val
 r.advance(3400)
 assert(rejected and not rejected.ok and #events==beforeSuccess and not e.Volia.Vehicle.ManeuversServer.isBusy(20),
  'An owner rejection cannot become a successful flip or leave a busy marker')
+assert(flipFailures>0,'Rejected recovery has a DO result without TRY')
 currentType='bike'
 assert(not request(1,'begin',{networkId=10,action='flip'}).ok,'An upright non-automobile is rejected by replicated orientation')
 
+currentType='automobile';rotation={x=50,y=0,z=0};denyPlacement=false;placementPitch=50
+local slope=request(1,'begin',{networkId=10,action='flip'});assert(slope.ok)
+local slopeResult
+handlers['vehicle-maneuver-flip'](1,{sessionId=slope.sessionId},function(value)slopeResult=value end)
+r.advance(3400)
+assert(slopeResult and slopeResult.ok,'Owner-confirmed wheel contact on a slope succeeds without increasing uprightness')
+placementPitch=0
 currentType='automobile';rotation={x=0,y=180,z=0};denyPlacement=false;fallingPlacement=true
 local lifted=request(1,'begin',{networkId=10,action='flip'});assert(lifted.ok)
 local settled
@@ -257,3 +275,22 @@ r.emit('volia:vehicle:maneuver:driver-handbrake',2,10,'stale',true)
 assert(not state['volia:vehicle:maneuver'].handbrakeDriver.held,'Old handbrake packets cannot change the current push')
 request(1,'end',{sessionId=braking.sessionId})
 assert(state['volia:vehicle:maneuver']==nil,'Closing the push also releases its handbrake report')
+
+-- Locks are checked both before authorization and throughout the same lease.
+driver=0;rotation={x=0,y=0,z=0};velocity=0;distance=1
+for _,status in ipairs({2,3,4,7,10})do
+ lockStatus=status
+ assert(not request(1,'begin',{networkId=10,action='push'}).ok,'Locked vehicles cannot begin pushing')
+end
+lockStatus=nil;assert(not request(1,'begin',{networkId=10,action='push'}).ok,'Unknown lock state is not permission')
+lockStatus=1
+local locking=request(1,'begin',{networkId=10,action='push'});assert(locking.ok)
+lockStatus=2;assert(not request(1,'push-ready',{sessionId=locking.sessionId}).ok)
+assert(not e.Volia.Vehicle.ManeuversServer.isBusy(20),'Locking during preparation releases the lease')
+lockStatus=1;locking=request(1,'begin',{networkId=10,action='push'});assert(locking.ok)
+assert(request(1,'push-ready',{sessionId=locking.sessionId}).ok)
+lockStatus=2;assert(not request(1,'check',{sessionId=locking.sessionId}).ok)
+assert(not e.Volia.Vehicle.ManeuversServer.isBusy(20),'Locking during movement releases the lease')
+lockStatus=0;locking=request(1,'begin',{networkId=10,action='push'});assert(locking.ok)
+request(1,'end',{sessionId=locking.sessionId})
+print('PASS: lock denial, unknown lock state, locking during preparation/movement and unlocking')

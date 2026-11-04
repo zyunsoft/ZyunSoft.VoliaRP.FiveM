@@ -49,7 +49,7 @@ assert(stableResolver.isAcquainted('a','b')==stableResolver.isAcquainted('a','b'
 e.Volia.Player.ChatAcquaintanceResolver={isAcquainted=function(_,recipientCharacterId) return recipientCharacterId=='char2' end}
 r.load('server/core/player/identity.lua')
 r.load('server/core/player/action-feedback.lua')
-r.load('server/features/player/chat.lua')
+r.load('server/core/player/context.lua');r.load('server/features/player/chat.lua')
 
 local ui=e.Volia.UI.Contracts
 local function request(id,name,data,player,skipAdvance)
@@ -292,6 +292,11 @@ local notice=r.sent[#r.sent]
 assert(notice.player==1 and notice.args[1].message.type=='system' and notice.args[1].message.author.displayName=='Оператор')
 assert(notice.args[1].message.canRollback==false and notice.args[1].recipientCharacterId=='char1')
 assert(sharedChatContract.hasOnlyModelFields(notice.args[1],'recipientEnvelope') and sharedChatContract.hasRequiredModelFields(notice.args[1].message,'recipientMessage'))
+assert(notice.args[1].message.automatic==nil,'Ordinary service notices remain visible')
+assert(chat.notice(1,'Ви в зеленій зоні.','Зони',false,{automatic=true}))
+local automaticNotice=r.sent[#r.sent].args[1].message
+assert(automaticNotice.type=='system' and automaticNotice.automatic==true,
+	'Only explicitly tagged HUD notices share the automatic-message filter')
 print('PASS: centralized personal system notices use the normal chat envelope and cannot be rolled back')
 
 assert(context.author.playerId==1 and context.author.displayName=='Тарас Шевченко')
@@ -300,7 +305,7 @@ local personal=r.sent[#r.sent].args[1].message
 assert(personal.author.playerId==1 and personal.author.displayName=='Тарас Шевченко' and not personal.canRollback,'Personal actions reuse canonical own identity, system sources remain supported')
 
 
-assert(not sharedChatContract.hasOnlyModelFields({text='x',type='me',serverRoleplay=true},'request'),
+assert(not sharedChatContract.hasOnlyModelFields({text='x',type='me',automatic=true},'request'),
  'A player request cannot forge the automatic RP marker')
 
 -- All automatic RP is delivered and tagged for display; private feedback follows recipient preference.
@@ -322,7 +327,7 @@ assert(#deliveriesSince(start,chatContract.messageEvent,1)==1)
 assert(#deliveriesSince(start,chatContract.messageEvent,6)==1)
 assert(#deliveriesSince(start,chatContract.messageEvent,2)==1)
 assert(#deliveriesSince(start,feedbackEvent)==0,'Hidden successful RP does not create meaningless toasts')
-assert(deliveriesSince(start,chatContract.messageEvent,1)[1].args[1].message.serverRoleplay==true,
+assert(deliveriesSince(start,chatContract.messageEvent,1)[1].args[1].message.automatic==true,
  'Automatic origin is marked by the server and preserved even for recipients hiding RP')
 
 for _,kind in ipairs({'me','do','try'})do
@@ -331,7 +336,7 @@ for _,kind in ipairs({'me','do','try'})do
  assert(manual and #deliveriesSince(start,chatContract.messageEvent,1)==1
   and #deliveriesSince(start,chatContract.messageEvent,6)==1,
   'Recipient settings never hide player-written RP')
- assert(manual.serverRoleplay==nil,'Players cannot label their messages as automatic')
+ assert(manual.automatic==nil,'Players cannot label their messages as automatic')
 end
 
 r.load('shared/player/vehicle.lua')
@@ -360,3 +365,24 @@ assert(#deliveriesSince(start,feedbackEvent,1)==1,'Future features get a central
 assert(not chat.publishAction(1,'do','Результат.',nil,{feedback={type='invalid',title='x',message='x'}}))
 assert(chat.notice(1,'Системне повідомлення.','Система'),'System notices remain available with server RP hidden')
 print('PASS: complete tagged RP delivery, manual RP, private reason, no observer toasts, duplicate safety and default fallback')
+
+for _,visible in ipairs({true,false})do
+ connections[1].settings.chatServerRoleplayEnabled=visible
+ for _,success in ipairs({true,false})do
+  local start=#r.sent
+  local id='pick:'..tostring(visible)..':'..tostring(success)
+  local V=e.Volia.Vehicle;local car={class=0,type='automobile'}
+  assert(V.publishCompleted(1,'lockpickStart',connections[1].characters[1],car,id))
+  assert(V.publishAttempt(1,'lockpick',connections[1].characters[1],car,success,nil,id,{alarm=not success}))
+  local messages=deliveriesSince(start,chatContract.messageEvent,1)
+  assert(#messages==3 and messages[1].args[1].message.automatic and messages[2].args[1].message.automatic and messages[3].args[1].message.automatic,
+   'Lockpicking uses the core automatic RP marker for ME, TRY and DO')
+  local feedback=deliveriesSince(start,feedbackEvent)
+  assert(#feedback==((not visible and not success)and 1 or 0),'Core preference determines personal failure feedback; no feature duplicate')
+  if #feedback>0 then assert(feedback[1].player==1 and feedback[1].args[1].message:find('сигналізація',1,true))end
+  local after=#r.sent
+  V.publishAttempt(1,'lockpick',connections[1].characters[1],car,success,nil,id,{alarm=not success})
+  assert(#r.sent==after,'A retried lockpick result cannot duplicate feedback')
+ end
+end
+print('PASS: lockpicking respects core automatic roleplay and private-feedback preferences')

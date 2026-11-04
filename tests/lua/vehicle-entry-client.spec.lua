@@ -30,6 +30,20 @@ do
  s.tap();assert(s.requests==0,'A full vehicle cannot start an entry request')
 end
 print('PASS: nearest free seats, all four corners, occupied fallback, rotated models, missing bones, extra rows and full occupancy')
+for _,side in ipairs({-1,1})do
+ local r,e,s=fixture();seatLayout(s)
+ s.entryPoints={[0]={x=-1.1,y=-0.3,z=0},[1]={x=1.1,y=-0.3,z=0},[2]={x=-1.1,y=-1.4,z=0},[3]={x=1.1,y=-1.4,z=0}}
+ s.x,s.y=side*1.2,-0.2
+ s.tap();assert(s.request.seat==(side==-1 and -1 or 0),'Standing beside the front doorway selects the front seat even behind the cushion midpoint')
+end
+do
+ local r,e,s=fixture();seatLayout(s)
+ s.entryPoints={[0]={x=-1.1,y=-0.3,z=0},[1]={x=1.1,y=-0.3,z=0},[2]={x=-1.1,y=-1.4,z=0},[3]={x=1.1,y=-1.4,z=0}}
+ for _,point in pairs(s.entryPoints)do point.x,point.y=-point.y,point.x end
+ s.x,s.y=0.3,-1.2;s.missingDoor=0
+ s.tap();assert(s.request.seat==-1,'Rotated entry anchors remain usable after the driver door is broken off')
+end
+print('PASS: front-door entry zones on both sides, rotation and missing driver door')
 do
  local r,e,s=fixture()
  s.tap();assert(s.requests==1 and s.request.seat==-1)
@@ -207,3 +221,11 @@ for _,reported in ipairs({true,false}) do
  for _,message in ipairs(r.sent) do if message.type=='ui:notification' then count=count+1 end end
  assert(count==(reported and 0 or 1), 'A delivered TRY suppresses the duplicate toast; a missing report retains feedback')
 end
+
+local missingFixture=dofile('tests/lua/vehicle-entry-fixture.lua')
+local mr,me,ms=missingFixture();ms.lockStatus=2;ms.missingDoor=0
+ms.tap();ms.reply({ok=true,allowed=true,token='missing-door'});mr.advance(5100)
+assert(ms.occupied==10 and ms.placementSeat==-1 and ms.lockStatus==2,'Authorized fallback uses the missing driver door without globally unlocking')
+mr,me,ms=missingFixture();ms.lockStatus=2;ms.missingDoor=1
+ms.tap();ms.reply({ok=true,allowed=true,token='wrong-door'});mr.advance(5100)
+assert(ms.occupied==0 and not ms.placements,'Another missing door cannot bypass the selected locked door')

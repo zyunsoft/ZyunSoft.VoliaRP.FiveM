@@ -1,7 +1,7 @@
 import type { ContextMenuRegistry, ContextMenuContext, ContextMenuRow } from './registry';
 import { favoriteSettingLimit, type PlayerSettingsStore } from '../ui-player-settings';
 
-type Registry = Pick<ContextMenuRegistry, 'available' | 'rows' | 'state' | 'menu' | 'execute' | 'canFavorite'>;
+type Registry = Pick<ContextMenuRegistry, 'available' | 'rows' | 'state' | 'menu' | 'execute' | 'canFavorite' | 'label'>;
 interface Level {
 	parentId?: string;
 	selectedKey: string;
@@ -43,7 +43,7 @@ export class ContextMenuSession {
 	}
 	get breadcrumbs() {
 		if (!this.context) return [];
-		return [this.menuTitle, ...this.levels.slice(1).map((level) => this.registry.state(level.parentId!, this.context!)?.entry.label ?? '')];
+		return [this.menuTitle, ...this.levels.slice(1).map((level) => this.registry.label(level.parentId!, this.context!))];
 	}
 	private get menuTitle() {
 		if (!this.context) return '';
@@ -56,7 +56,7 @@ export class ContextMenuSession {
 	}
 	get title() {
 		if (!this.context) return '';
-		return this.level?.parentId ? (this.registry.state(this.level.parentId, this.context)?.entry.label ?? '') : this.menuTitle;
+		return this.level?.parentId ? this.registry.label(this.level.parentId, this.context) : this.menuTitle;
 	}
 	open(menuId: string, data: Readonly<Record<string, unknown>> = {}) {
 		if (!this.registry.available({ menuId, data })) return false;

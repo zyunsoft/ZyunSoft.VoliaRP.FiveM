@@ -213,7 +213,7 @@ const sendChat = (page: Page, value: unknown) =>
 
 test('HUD показує серверне обмеження мікрофона без увімкнення рації', async ({ page }) => {
 	await game(page);
-	const communication = page.locator('[role="group"][aria-label="Голосовий чат і рація"]');
+	const communication = page.locator('[role="group"][aria-label="Голосовий чат"]');
 	const microphone = communication.locator(':scope > div').nth(0);
 	const voice = {
 		enabled: true,
@@ -242,30 +242,27 @@ test('HUD показує серверне обмеження мікрофона 
 	await send(page, 'ui:hud', { visible: true, voiceActive: true, voice: { ...voice, muted: true, canTransmit: false } });
 	await expect(microphone).toHaveAttribute('aria-label', 'Мікрофон вимкнено: передавання голосу обмежено');
 	await expect(microphone.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic-off');
-	await expect(communication.locator(':scope > div').nth(1)).toHaveAttribute('aria-label', 'Рація: функція ще не доступна');
+	await expect(communication.locator('iconify-icon[icon="lucide:radio-tower"]')).toHaveCount(0);
 	await send(page, 'ui:hud', { visible: true, voice: { ...voice, enabled: false, connected: false } });
 	await expect(microphone).toHaveAttribute('aria-label', 'Голосовий зв’язок не підключено');
 });
 
-test('показники води, їжі, голосу й рації тримаються біля радара на різних співвідношеннях сторін', async ({ page }) => {
+test('потреби біля радара, а зв’язок у шапці на різних співвідношеннях сторін', async ({ page }) => {
 	await game(page);
 	const rail = page.locator('[data-hud-region="radar-right"]');
 	await expect(rail).toBeVisible();
 	await expect(rail).toContainText('--%');
 	const needsGroup = rail.locator('[role="group"][aria-label="Вода та їжа"]');
-	const communicationGroup = rail.locator('[role="group"][aria-label="Голосовий чат і рація"]');
+	const communicationGroup = page.locator('.ui-persistent-header').locator('[role="group"][aria-label="Голосовий чат"]');
 	await expect(needsGroup).toHaveCount(1);
 	await expect(communicationGroup).toHaveCount(1);
 	await expect(needsGroup.locator(':scope > div')).toHaveCount(2);
-	await expect(communicationGroup.locator(':scope > div')).toHaveCount(2);
+	await expect(communicationGroup.locator(':scope > div')).toHaveCount(1);
 	await expect(needsGroup.locator(':scope > div').nth(0)).toHaveAttribute('aria-label', 'Вода: дані поки недоступні');
 	await expect(needsGroup.locator(':scope > div').nth(1)).toHaveAttribute('aria-label', 'Їжа: дані поки недоступні');
 	const voiceStatus = communicationGroup.locator(':scope > div').nth(0);
-	const radioStatus = communicationGroup.locator(':scope > div').nth(1);
 	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий зв’язок не підключено');
 	await expect(voiceStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic-off');
-	await expect(radioStatus).toHaveAttribute('aria-label', 'Рація: функція ще не доступна');
-	await expect(radioStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:radio-tower');
 	const panelAppearance = await rail.evaluate((element) => {
 		const groups = Array.from(element.querySelectorAll<HTMLElement>('[role="group"]'));
 		return {
@@ -278,9 +275,8 @@ test('показники води, їжі, голосу й рації трима
 			bounds: element.getBoundingClientRect().toJSON(),
 		};
 	});
-	expect(panelAppearance.groups).toHaveLength(2);
-	expect(new Set(panelAppearance.groups[0].colors).size).toBe(2);
-	expect(new Set(panelAppearance.groups[1].colors).size).toBe(2);
+	expect(panelAppearance.groups).toHaveLength(1);
+	expect(new Set(panelAppearance.groups[0].colors).size).toBe(1);
 	for (const group of panelAppearance.groups) {
 		expect(group.borderWidth).toBe('0px');
 		expect(group.shadow).toBe('none');
@@ -290,13 +286,16 @@ test('показники води, їжі, голосу й рації трима
 	const needsBounds = await needsGroup.evaluate((el) => el.getBoundingClientRect().toJSON());
 	const communicationBounds = await communicationGroup.evaluate((el) => el.getBoundingClientRect().toJSON());
 	expect(needsBounds.bottom).toBeCloseTo(panelAppearance.bounds.bottom, 0);
-	expect(needsBounds.top - communicationBounds.bottom).toBeCloseTo(await hudGap(page), 0);
+	const brandBounds = await page.locator('.ui-persistent-header').boundingBox();
+	expect(brandBounds).not.toBeNull();
+	expect(communicationBounds.top).toBeGreaterThanOrEqual(brandBounds!.y);
+	expect(communicationBounds.bottom).toBeLessThanOrEqual(brandBounds!.y + brandBounds!.height);
+	expect(communicationBounds.right).toBeLessThanOrEqual(brandBounds!.x + brandBounds!.width);
 	const inactiveVoiceColor = await voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor);
 	await send(page, 'ui:hud', { visible: true, time: '01:33', playerId: 1, onlineCount: 2, radarLayout: null, voiceActive: true });
 	await expect(voiceStatus).toHaveAttribute('aria-label', 'Голосовий чат активний: мікрофон передає звук');
 	await expect(voiceStatus.locator('iconify-icon')).toHaveAttribute('icon', 'lucide:mic');
-	const activeVoiceColor = await voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor);
-	expect(activeVoiceColor).not.toBe(inactiveVoiceColor);
+	await expect.poll(() => voiceStatus.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(inactiveVoiceColor);
 	await expect(rail).toBeHidden();
 	await send(page, 'ui:hud', {
 		visible: true,
@@ -484,20 +483,14 @@ test('централізовані прив’язки радара врахов
 					.toBeCloseTo(layout.right * viewport.width + (await hudGap(page)), 0);
 				const badgeBounds = await badge.evaluate((el) => el.getBoundingClientRect().toJSON());
 				const railBounds = await rail.evaluate((el) => el.getBoundingClientRect().toJSON());
-				const groupGap = await rail.evaluate((el) => {
-					const groups = el.querySelectorAll('[role="group"]');
-					return groups[1]!.getBoundingClientRect().top - groups[0]!.getBoundingClientRect().bottom;
-				});
-				expect(groupGap).toBeCloseTo(await hudGap(page), 0);
+				await expect(rail.locator('[role="group"]')).toHaveCount(1);
 				expect(badgeBounds.left).toBeCloseTo(Math.max(4, layout.left * viewport.width), 0);
-				const regionBounds = await page.locator('[data-hud-region="radar-top"]').evaluate((el) => el.getBoundingClientRect().toJSON());
-				expect(regionBounds.bottom).toBeCloseTo(layout.top * viewport.height - (await hudGap(page)), 0);
+				await expect
+					.poll(() => page.locator('[data-hud-region="radar-top"]').evaluate((el) => el.getBoundingClientRect().bottom))
+					.toBeCloseTo(Math.min(layout.top * viewport.height, railBounds.top) - (await hudGap(page)), 0);
 				expect(badgeBounds.top).toBeGreaterThanOrEqual(0);
 				expect(badgeBounds.right).toBeLessThanOrEqual(viewport.width);
 				expect(railBounds.bottom).toBeCloseTo(Math.min(layout.bottom * viewport.height, viewport.height - 4), 0);
-				await expect
-					.poll(() => rail.evaluate((el) => el.getBoundingClientRect().top))
-					.toBeGreaterThanOrEqual(layout.top * viewport.height - 1);
 				expect(railBounds.top).toBeGreaterThanOrEqual(0);
 				expect(railBounds.right).toBeLessThanOrEqual(viewport.width);
 				await page.evaluate((rect) => {
@@ -567,11 +560,7 @@ test('адреса наслідує підкладку HUD і змінює пр�
 			await expect(address).toContainText('Joshua Rd');
 			expect(parseFloat(await address.evaluate((el) => getComputedStyle(el).paddingRight))).toBeGreaterThanOrEqual(12);
 			expect(await address.locator('strong').evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap');
-			const contentBounds = await address.evaluate((el) => {
-				const text = el.querySelector('strong')!;
-				return { content: text.scrollWidth, available: text.clientWidth };
-			});
-			expect(contentBounds.content).toBeLessThanOrEqual(contentBounds.available + 1);
+			expect(await address.locator('strong').evaluate((el) => getComputedStyle(el).overflowX)).toBe('hidden');
 			const a = await address.boundingBox();
 			const b = await camera.boundingBox();
 			if (mode === 'normal') {
@@ -630,7 +619,7 @@ test('довга адреса рухається лише при перепов�
 			address.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity).length),
 		)
 		.toBe(2);
-	const result = await address.locator('strong').evaluate((el) => {
+	const result = await address.locator('strong .ui-text-ticker-content').evaluate((el) => {
 		const animation = el.getAnimations()[0]!;
 		const frames = (animation.effect as KeyframeEffect).getKeyframes();
 		animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
@@ -709,6 +698,27 @@ test('компас: центр, шапка, напрямки, підкладка
 	expect(readout.y).toBeGreaterThan(scale.y + scale.height);
 	const panel = await compass.locator('.ui-compass-backdrop').evaluate((el) => getComputedStyle(el).fill);
 	expect(panel).toBe(await page.locator('.ui-persistent-info-panel').evaluate((el) => getComputedStyle(el).backgroundColor));
+	for (const type of ['green', 'yellow', 'normal']) {
+		await send(page, 'ui:hud', { visible: true, zone: { type, id: 'compass-zone' } });
+		await expect(compass).toHaveAttribute('data-zone', type);
+		const fill = await compass.locator('.ui-compass-backdrop').evaluate((el) => getComputedStyle(el).fill);
+		expect(fill).toBe(await page.locator('.ui-address-panel').evaluate((el) => getComputedStyle(el).backgroundColor));
+		if (type !== 'normal') expect(fill).not.toBe(panel);
+	}
+	await send(page, 'ui:hud', {
+		visible: true,
+		radarLayout: { left: 0.05, top: 0.774, right: 0.191, bottom: 0.95, width: 0.141, height: 0.176, mode: 'normal', visible: true },
+	});
+	await expect(page.locator('.ui-address-panel')).toBeVisible();
+	await send(page, 'ui:user-settings', { compassEnabled: false });
+	await expect(compass).toBeHidden();
+	await expect(page.locator('.ui-compass-address-district')).toBeHidden();
+	await expect(page.locator('.ui-compass-address-street')).toBeHidden();
+	await expect(page.locator('.ui-compass')).toHaveAttribute('data-compass-active', 'false');
+	await expect(page.locator('.ui-address-panel')).toBeVisible();
+	await send(page, 'ui:user-settings', { compassEnabled: true });
+	await expect(compass).toBeVisible();
+	await expect(compass).toHaveAttribute('data-compass-active', 'true');
 	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
 	await expect(compass).toHaveAttribute('data-panel-background-enabled', 'false');
 	await expect(compass.locator('.ui-compass-backdrop')).toBeHidden();
@@ -1318,7 +1328,7 @@ test('вибір емодзі відкривається українською 
 		.toBe('rgba(0, 0, 0, 0)');
 	await expect
 		.poll(() => picker.evaluate((element) => getComputedStyle(element.closest('.chat-emoji-picker')!).backgroundColor))
-		.toBe('rgb(28, 40, 55)');
+		.toBe('rgba(8, 15, 27, 0.5)');
 	await expect
 		.poll(() => picker.evaluate((element) => getComputedStyle(element.closest('.chat-emoji-picker')!).borderBottomLeftRadius))
 		.toBe('0px');
@@ -1366,7 +1376,7 @@ test('вибір емодзі відкривається українською 
 		.toBe('rgba(0, 0, 0, 0)');
 	await expect
 		.poll(() => picker.evaluate((element) => getComputedStyle(element.closest('.chat-emoji-picker')!).backgroundColor))
-		.toBe('rgb(48, 32, 43)');
+		.toBe('rgba(8, 15, 27, 0.5)');
 });
 
 test('відкат доступний лише для підтверджених повідомлень автора, а подія не змінює порядок чи прокрутку', async ({ page }) => {
@@ -1765,7 +1775,8 @@ test('історія чату має стабільне компонування
 	const oocMessage = history.locator('article').last();
 	await expect(oocMessage).toHaveAttribute('data-chat-type', 'ooc');
 	const senderId = oocMessage.locator('.chat-message-sender-id');
-	await expect(senderId).toHaveText('#1');
+	await expect(senderId).toHaveText('1');
+	await expect(senderId.locator('iconify-icon')).toHaveAttribute('icon', 'fluent-emoji-high-contrast:id-button');
 	await expect(senderId).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	const oocRailAppearance = await oocMessage.locator('.chat-message-type-rail').evaluate((element) => ({
 		background: getComputedStyle(element).backgroundColor,
@@ -2614,6 +2625,7 @@ test('пізні підтверджені результати використ�
 		const original = window.fetch;
 		let outcome: object = { ok: true };
 		window.fetch = async (_input, options) => {
+			if (String(_input).endsWith('/ui-operation-clock')) return Response.json({ ok: true, epochMs: Date.now() });
 			const packet = JSON.parse(String(options?.body));
 			const message = {
 				type: 'ui:operation-result',
@@ -2722,7 +2734,8 @@ test('панелі редактора залишають місце для гл�
 		]) {
 			await send(page, 'ui:screen', screen, { visible: true, revision: revision++ });
 			await expect(page.locator('#active-screen aside').first()).toBeVisible();
-			await expect(page.locator('#active-screen aside').first()).toHaveCSS('background-color', 'rgb(8, 15, 27)');
+			await expect(page.locator('#active-screen aside').first()).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.9)');
+			await expect(page.locator('#active-screen aside').first()).toHaveCSS('border-width', '0px');
 			await expect
 				.poll(() =>
 					page.evaluate(() => {
@@ -2926,9 +2939,10 @@ for (const [width, height] of responsiveViewports)
 						const fuelDial = document.querySelector('.ui-speedometer-fuel-dial')!.getBoundingClientRect();
 						if (fuel.left < fuelDial.left + 8 || fuel.right > fuelDial.right - 8) errors.push('Текст пального наближений до дуги');
 						const speed = document.querySelector('[data-vehicle-speed]')!.getBoundingClientRect();
-						const gear = document.querySelector('[data-vehicle-gear]')!.getBoundingClientRect();
+						const gear = document.querySelector('.ui-speedometer-gears')!.getBoundingClientRect();
 						if (speed.bottom + 4 > gear.top) errors.push('Швидкість перекриває передачу');
 						for (const element of document.querySelectorAll('.ui-speedometer strong, .ui-speedometer kbd, .ui-speedometer iconify-icon')) {
+							if (element.closest('.sr-only') || element.getClientRects().length === 0) continue;
 							const b = element.getBoundingClientRect();
 							if (b.left < speedometer.left || b.right > speedometer.right || b.top < speedometer.top || b.bottom > speedometer.bottom)
 								errors.push('Вміст спідометра обрізаний');
@@ -3139,11 +3153,12 @@ test('спідометр: посадка, вихід, дані, індикато
 	}
 	await send(page, 'ui:vehicle-hud', sample);
 	await expect(panel.locator('.ui-speedometer-units')).toHaveText('км/год');
-	await expect(panel.locator('[data-turn-indicator]')).toHaveCount(0);
-	await expect(panel.locator('[data-vehicle-indicator]')).toHaveCount(4);
+	await expect(panel.locator('[data-vehicle-indicator="turnLeft"]')).toHaveAttribute('data-active', 'false');
+	await expect(panel.locator('[data-vehicle-indicator="turnRight"]')).toHaveAttribute('data-active', 'false');
+	await expect(panel.locator('[data-vehicle-indicator]')).toHaveCount(6);
 	for (const key of ['engine', 'seatbelt', 'locks', 'fuel'])
 		await expect(panel.locator(`[data-vehicle-indicator="${key}"]`)).toHaveAttribute('data-active', 'true');
-	await expect(panel.locator('kbd')).toHaveText(['E', 'Tab', 'L']);
+	await expect(panel.locator('kbd')).toHaveText(['Q', 'Tab', 'L']);
 	for (const [speed, offset] of [
 		[0, 100],
 		[120, 50],
@@ -3384,7 +3399,7 @@ test('тимчасовий режим зберігає віртуалізаці�
 test('видимість серверних відігровок зберігається окремо від ручного RP, а приватна невдача показує toast', async ({ page }) => {
 	await game(page);
 	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
-	const toggle = page.getByRole('switch', { name: 'Приховувати серверні відігровки', exact: true });
+	const toggle = page.getByRole('switch', { name: 'Приховувати автоматичні повідомлення', exact: true });
 	await expect(toggle).toHaveAttribute('aria-checked', 'false');
 	await toggle.click();
 	await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -3414,7 +3429,7 @@ test('видимість серверних відігровок зберіга�
 		serverTime: '12:00:01',
 		type: 'try',
 		text: 'автоматично сісти за кермо.',
-		serverRoleplay: true,
+		automatic: true,
 		author: { playerId: 2, displayName: 'Гравець' },
 		metadata: { result: 'failure' },
 	});
@@ -3454,7 +3469,7 @@ test('видимість серверних відігровок зберіга�
 		serverTime: '12:00:02',
 		type: 'me',
 		text: 'прихована тимчасова відігровка.',
-		serverRoleplay: true,
+		automatic: true,
 		author: { playerId: 2, displayName: 'Гравець' },
 		metadata: {},
 	});
@@ -3463,6 +3478,23 @@ test('видимість серверних відігровок зберіга�
 	await expect(history).not.toContainText('прихована тимчасова відігровка.');
 	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
 	await expect(history).toContainText('прихована тимчасова відігровка.');
+});
+
+test('сповіщення про стан у HUD фільтруються разом з автоматичним RP, службові результати залишаються', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
+	const base = { serverTime: '12:00:00', type: 'system', author: { playerId: 0, displayName: 'Система' }, metadata: {} };
+	await sendChat(page, { ...base, messageId: 'hud-state:1', sequence: 1, text: 'Ви в зеленій зоні.', automatic: true });
+	await sendChat(page, { ...base, messageId: 'service:2', sequence: 2, text: 'Каталог збережено.' });
+	const history = page.locator('[data-chat-history]');
+	await expect(history).not.toContainText('Ви в зеленій зоні.');
+	await expect(history).toContainText('Каталог збережено.');
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect(history).not.toContainText('Ви в зеленій зоні.');
+	await expect(history).toContainText('Каталог збережено.');
+	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
+	await expect(history).toContainText('Ви в зеленій зоні.');
+	await expect(history).toHaveAttribute('data-chat-history-count', '2');
 });
 
 test('приховані серверні відігровки не залишають прогалин у великій історії та не зсувають ручну прокрутку', async ({ page }) => {
@@ -3477,7 +3509,7 @@ test('приховані серверні відігровки не залиша
 			serverTime: '12:00:00',
 			type: 'me',
 			text: (i % 2 === 0 ? 'Автоматична дія ' : 'Ручна дія ') + i,
-			...(i % 2 === 0 ? { serverRoleplay: true } : {}),
+			...(i % 2 === 0 ? { automatic: true } : {}),
 			author: { playerId: 2, displayName: 'Гравець' },
 			metadata: {},
 		})),
@@ -3503,7 +3535,7 @@ test('приховані серверні відігровки не залиша
 		serverTime: '12:00:01',
 		type: 'do',
 		text: 'Нова автоматична дія.',
-		serverRoleplay: true,
+		automatic: true,
 		author: { playerId: 2, displayName: 'Гравець' },
 		metadata: {},
 	});
@@ -3537,7 +3569,7 @@ test('приховування серверних відігровок збер�
 			serverTime: '12:00:00',
 			type: 'me',
 			text: 'Рядок ' + i,
-			...(i % 2 === 0 ? { serverRoleplay: true } : {}),
+			...(i % 2 === 0 ? { automatic: true } : {}),
 			author: { playerId: 2, displayName: 'Гравець' },
 			metadata: {},
 		})),
@@ -3608,7 +3640,7 @@ test('лічильник непрочитаного перераховуєтьс
 	await page.mouse.wheel(0, -450);
 	await expect(history).toHaveAttribute('data-follow-latest', 'false');
 	const incoming = { serverTime: '12:00:00', type: 'me', author: { playerId: 2, displayName: 'Гравець' }, metadata: {} };
-	await sendChat(page, { ...incoming, messageId: 'unread:auto', sequence: 101, text: 'Автоматична дія.', serverRoleplay: true });
+	await sendChat(page, { ...incoming, messageId: 'unread:auto', sequence: 101, text: 'Автоматична дія.', automatic: true });
 	await expect(history).toHaveAttribute('data-new-message-count', '1');
 	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: false });
 	await expect(history).toHaveAttribute('data-new-message-count', '0');
@@ -3622,4 +3654,490 @@ test('лічильник непрочитаного перераховуєтьс
 	await expect(history).toHaveAttribute('data-new-message-count', '0');
 	await send(page, 'ui:user-settings', { chatServerRoleplayEnabled: true });
 	await expect(history).toHaveAttribute('data-new-message-count', '0');
+});
+
+test('адреса перемикається між компасом і мапою, зони видимі без підкладки', async ({ page }) => {
+	await game(page);
+	const oldAddress = page.locator('.ui-address-panel');
+	const compass = page.locator('.ui-compass');
+	const district = compass.locator('.ui-compass-address-district');
+	await expect(oldAddress).toBeVisible();
+	await expect(district).toBeHidden();
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	const setting = page.getByRole('switch', { name: 'Адреса в компасі', exact: true });
+	await setting.click();
+	await expect(setting).toHaveAttribute('aria-checked', 'true');
+	await page.getByRole('switch', { name: 'Показувати компас', exact: true }).click();
+	await expect(setting).toBeHidden();
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await expect(oldAddress).toBeVisible();
+	await send(page, 'ui:user-settings', { compassEnabled: true, compassAddressEnabled: true, hudPanelBackgroundEnabled: false });
+	await expect(oldAddress).toBeHidden();
+	await expect(district).toBeVisible();
+	const colors: string[] = [];
+	for (const type of ['yellow', 'green', 'normal']) {
+		await send(page, 'ui:hud', { visible: true, zone: { type, id: 'test' } });
+		await expect(compass).toHaveAttribute('data-zone', type);
+		await expect(compass.locator('.ui-compass-backdrop')).toBeHidden();
+		const color = await compass.locator('.ui-compass-heading').evaluate((el) => getComputedStyle(el).color);
+		colors.push(color);
+		if (type !== 'normal') {
+			await expect(district).toHaveCSS('color', color);
+			await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: true });
+			await expect(compass.locator('.ui-compass-backdrop')).toBeVisible();
+			await expect(district).toHaveCSS('color', color);
+			await expect(compass.locator('.ui-compass-address-street')).toHaveCSS('color', color);
+			await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+		}
+	}
+	expect(new Set(colors).size).toBe(3);
+});
+
+test('погода узгоджена з часом, без вигаданої температури та значка рації', async ({ page }) => {
+	await game(page);
+	const weather = page.getByRole('group', { name: 'Поточна погода', exact: true });
+	await expect(weather).toBeHidden();
+	for (const width of [800, 1920, 2560]) {
+		await page.setViewportSize({ width, height: 1080 });
+		await send(page, 'ui:hud', {
+			visible: true,
+			time: '00:25',
+			date: 'Ср 04.11.2026',
+			weather: { label: 'Похмуро', icon: 'lucide:cloud', temperature: '-7 °C' },
+		});
+		await expect(weather).toBeVisible();
+		await expect(weather.locator('strong')).toHaveAttribute('aria-label', '-7 °C');
+		const font = await page
+			.locator('.ui-persistent-info-panel time')
+			.first()
+			.evaluate((el) => getComputedStyle(el).fontSize);
+		await expect(weather.locator('strong')).toHaveCSS('font-size', font);
+		const box = (await page.locator('.ui-persistent-header').boundingBox())!;
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(width);
+	}
+	await send(page, 'ui:hud', { visible: true, weather: { label: 'Похмуро', icon: 'lucide:cloud' } });
+	await expect(weather.locator('strong')).toBeHidden();
+	await expect(page.locator('.ui-persistent-header iconify-icon[icon="lucide:radio-tower"]')).toHaveCount(0);
+});
+
+test('КД операторської дії показується лише тостом', async ({ page }) => {
+	await game(page);
+	const result = await page.evaluate(async () => {
+		const original = window.fetch;
+		window.fetch = async (input, options) =>
+			String(input).endsWith('/operator-action') ? Response.json({ ok: false, cooldown: true }) : original(input, options);
+		const { UiApplication } = await import('/core/application/ui-application.ts');
+		const { NuiBridge } = await import('/core/nui-bridge.ts');
+		let nui: import('../../src/UI/core/ui-module').UiModuleContext['nui'] | undefined;
+		const app = new UiApplication(
+			[
+				{
+					id: 'cooldown-test',
+					register(context) {
+						nui = context.nui;
+					},
+				},
+			],
+			new NuiBridge(),
+		);
+		app.initialize();
+		let notices = 0;
+		app.notifications.route((input) => {
+			if (input.title === 'Оператор') {
+				notices++;
+				return 'chat';
+			}
+		});
+		try {
+			await nui!.post('operator-action', { action: 'zones-debug' });
+			return { notices, toasts: app.notifications.snapshot().map(({ type, title, message }) => ({ type, title, message })) };
+		} finally {
+			app.destroy();
+			window.fetch = original;
+		}
+	});
+	expect(result).toEqual({
+		notices: 0,
+		toasts: [{ type: 'warning', title: 'Дія недоступна', message: 'Зачекайте перед наступною дією.' }],
+	});
+});
+
+test('іконки потреб масштабують сам SVG, а не лише контейнер', async ({ page }) => {
+	await game(page);
+	const icons = page.locator('.ui-need iconify-icon');
+	// Inline icon data makes the actual Iconify shadow SVG independent of its CDN.
+	await icons.evaluateAll((elements) =>
+		elements.forEach((element) => {
+			(element as HTMLElement & { icon: unknown }).icon = { body: '<path d="M2 2h20v20H2z"/>', width: 24, height: 24 };
+		}),
+	);
+	for (const [width, height, size] of [
+		[1280, 720, 30],
+		[1920, 1080, 34.56],
+		[2560, 1440, 44],
+	]) {
+		await page.setViewportSize({ width: width!, height: height! });
+		for (const icon of await icons.all()) {
+			await expect.poll(async () => (await icon.locator('svg').boundingBox())?.width).toBeCloseTo(size!, 0);
+			const svg = (await icon.locator('svg').boundingBox())!;
+			expect(svg.height).toBeCloseTo(size!, 0);
+		}
+	}
+});
+
+test('стиль спідометра зберігається з меню й зберігає всі індикатори', async ({ page }, testInfo) => {
+	await game(page);
+	const panel = page.getByRole('group', { name: 'Спідометр', exact: true });
+	const sample = {
+		visible: true,
+		speed: 128,
+		gear: '4',
+		previousGear: '3',
+		nextGear: '5',
+		fuel: { current: 12, capacity: 65 },
+		status: { engine: true, seatbelt: true, locks: false, fuel: true },
+	};
+	await send(page, 'ui:vehicle-hud', sample);
+	await expect(panel).toHaveAttribute('data-style', 'dial');
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await page.getByRole('button', { name: 'Прямокутний', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Прямокутний', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeVisible();
+	await expect(panel).toHaveAttribute('data-style', 'rectangular');
+	await expect(panel.locator('[data-vehicle-speed]')).toHaveText('128');
+	await expect(panel.locator('[data-vehicle-gear]')).toHaveText('4');
+	await expect(panel.locator('[data-vehicle-fuel-current]')).toHaveText('12');
+	await expect(panel.locator('[data-vehicle-fuel-capacity]')).toHaveText('65 л');
+	await expect(panel.locator('[data-vehicle-indicator="fuel"]')).toHaveCSS('color', 'rgb(255, 101, 104)');
+	for (const [name, active] of [
+		['engine', 'true'],
+		['seatbelt', 'true'],
+		['locks', 'false'],
+	]) {
+		await expect(panel.locator(`[data-vehicle-indicator="${name}"]`)).toHaveAttribute('data-active', active);
+		await expect(panel.locator(`[data-vehicle-indicator="${name}"] kbd`)).not.toBeEmpty();
+	}
+	for (const [width, height] of [
+		[1280, 720],
+		[1920, 1080],
+		[2560, 1440],
+	]) {
+		await page.setViewportSize({ width, height });
+		const overflow = await panel.evaluate((element) => {
+			const panel = element.getBoundingClientRect();
+			return [
+				...element.querySelectorAll('.ui-speedometer-speed, .ui-speedometer-gears, .ui-speedometer-fuel-reading, .ui-speedometer-statuses'),
+			].some((child) => {
+				const box = child.getBoundingClientRect();
+				return box.left < panel.left || box.right > panel.right || box.top < panel.top || box.bottom > panel.bottom;
+			});
+		});
+		expect(overflow).toBe(false);
+	}
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await panel.screenshot({ path: testInfo.outputPath('speedometer-rectangular.png') });
+	await send(page, 'ui:user-settings', { hudPanelBackgroundEnabled: false });
+	await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await send(page, 'ui:vehicle-hud', {
+		...sample,
+		gear: 'R',
+		previousGear: '',
+		nextGear: 'N',
+		status: { ...sample.status, seatbeltSupported: false },
+	});
+	await expect(panel.locator('[data-vehicle-gear]')).toHaveText('R');
+	await expect(panel.locator('[data-vehicle-indicator="seatbelt"]')).toBeHidden();
+	await send(page, 'ui:vehicle-hud', { visible: false });
+	await expect(panel).toBeHidden();
+	await send(page, 'ui:vehicle-hud', sample);
+	await expect(panel).toHaveAttribute('data-style', 'rectangular');
+	await send(page, 'ui:overlay-toggle', { id: 'game-menu' });
+	await page.getByRole('button', { name: 'Круглий', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(panel).toHaveAttribute('data-style', 'dial');
+	await expect(panel.locator('.ui-speedometer-dial')).toBeVisible();
+});
+
+test('спільний ticker рухає лише довгі адреси та оновлюється після зміни тексту', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:user-settings', { compassEnabled: true, compassAddressEnabled: true });
+	const district = page.locator('.ui-compass-address-district');
+	const street = page.locator('.ui-compass-address-street');
+	const long = 'Дуже довга назва місцевості, яку потрібно прочитати повністю '.repeat(3);
+	await send(page, 'ui:hud', { visible: true, address: { district: long, street: long, crossing: null } });
+	for (const line of [district, street]) {
+		await expect(line).toHaveAttribute('data-text-overflow', 'true');
+		await expect.poll(() => line.locator('.ui-text-ticker-content').evaluate((el) => el.getAnimations().length)).toBe(1);
+		await expect(line).toHaveText(long.trim());
+	}
+	const start = await district
+		.locator('.ui-text-ticker-content')
+		.evaluate((el) => (el.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[0].transform);
+	expect(start).not.toBe('translateX(0px)');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await expect.poll(() => street.locator('.ui-text-ticker-content').evaluate((el) => el.getAnimations().length)).toBe(0);
+	await expect(street).toHaveCSS('overflow-x', 'auto');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await expect.poll(() => street.locator('.ui-text-ticker-content').evaluate((el) => el.getAnimations().length)).toBe(1);
+	await send(page, 'ui:hud', { visible: true, address: { district: 'Центр', street: 'Мирна', crossing: null } });
+	for (const line of [district, street]) {
+		await expect(line).toHaveAttribute('data-text-overflow', 'false');
+		await expect(line).toHaveCSS('overflow-x', 'visible');
+		await expect.poll(() => line.locator('.ui-text-ticker-content').evaluate((el) => el.getAnimations().length)).toBe(0);
+	}
+});
+
+test('обидва стилі спідометра показують лівий, правий поворотники й аварійку', async ({ page }, testInfo) => {
+	await game(page);
+	const panel = page.getByRole('group', { name: 'Спідометр', exact: true });
+	for (const style of ['dial', 'rectangular']) {
+		await send(page, 'ui:user-settings', { speedometerStyle: style });
+		for (const [turnLeft, turnRight] of [
+			[true, false],
+			[false, true],
+			[true, true],
+			[false, false],
+		]) {
+			await send(page, 'ui:vehicle-hud', {
+				visible: true,
+				speed: 87,
+				gear: '3',
+				fuel: { current: 48, capacity: 65 },
+				status: { engine: true, turnLeft, turnRight },
+			});
+			await expect(panel.locator('[data-vehicle-indicator="turnLeft"]')).toHaveAttribute('data-active', String(turnLeft));
+			await expect(panel.locator('[data-vehicle-indicator="turnRight"]')).toHaveAttribute('data-active', String(turnRight));
+			for (const side of ['turnLeft', 'turnRight']) {
+				const indicator = panel.locator(`[data-vehicle-indicator="${side}"]`);
+				await expect(indicator).toBeVisible();
+				const bounds = (await indicator.boundingBox())!;
+				const parent = (await panel.boundingBox())!;
+				expect(bounds.x).toBeGreaterThanOrEqual(parent.x);
+				expect(bounds.x + bounds.width).toBeLessThanOrEqual(parent.x + parent.width);
+				expect(bounds.y).toBeGreaterThanOrEqual(parent.y);
+			}
+		}
+		await send(page, 'ui:vehicle-hud', {
+			visible: true,
+			speed: 87,
+			gear: '3',
+			fuel: { current: 48, capacity: 65 },
+			status: { engine: true, turnLeft: true, turnRight: true },
+		});
+		await expect(panel.locator('[data-vehicle-indicator="turnLeft"]')).toHaveCSS('color', 'rgb(94, 233, 181)');
+		const signals = panel.locator('.ui-speedometer-signals');
+		await expect(signals).toHaveCSS('animation-name', 'ui-turn-signal');
+		for (const [time, opacity] of [
+			[0, '1'],
+			[600, '0.2'],
+		] as const) {
+			await signals.evaluate((el, time) => {
+				const animation = el.getAnimations()[0];
+				animation.pause();
+				animation.currentTime = time;
+			}, time);
+			for (const side of ['turnLeft', 'turnRight'])
+				await expect(panel.locator(`[data-vehicle-indicator="${side}"]`)).toHaveCSS('opacity', opacity);
+		}
+		if (style === 'dial') {
+			const gap = await panel.evaluate((el) => {
+				const text = el.querySelector('.ui-speedometer-units')!;
+				const unitBounds = text.getBoundingClientRect();
+				for (const arrow of el.querySelectorAll('.ui-speedometer-signal')) {
+					const bounds = arrow.getBoundingClientRect();
+					if (Math.abs(bounds.y + bounds.height / 2 - unitBounds.y - unitBounds.height / 2) > 1)
+						throw new Error('Signal/unit centers differ');
+				}
+
+				const range = document.createRange();
+				range.selectNodeContents(text);
+				const unit = range.getBoundingClientRect();
+				const left = el.querySelector('[data-vehicle-indicator="turnLeft"]')!.getBoundingClientRect();
+				const right = el.querySelector('[data-vehicle-indicator="turnRight"]')!.getBoundingClientRect();
+				return Math.min(unit.left - left.right, right.left - unit.right);
+			});
+			expect(gap).toBeGreaterThan(4);
+		}
+		await signals.evaluate((el) => {
+			const animation = el.getAnimations()[0];
+			animation.currentTime = 0;
+		});
+		await panel.screenshot({ path: testInfo.outputPath(`signals-${style}.png`) });
+		const engineHint = panel.locator('[data-vehicle-indicator="engine"] kbd');
+		await expect(engineHint).toHaveText('Q');
+		await expect(engineHint).toHaveAttribute('title', 'Утримуйте, щоб заглушити двигун');
+		await send(page, 'ui:vehicle-hud', { visible: true, speed: 0, status: { engine: false } });
+		await expect(engineHint).toHaveText('E');
+		await expect(engineHint).toHaveAttribute('title', 'Запустити двигун');
+		await send(page, 'ui:vehicle-hud', { visible: true, speed: 0, engineKey: 'J', status: { engine: true } });
+		await expect(engineHint).toHaveText('J');
+	}
+});
+
+test('стан фокусу повторно доставляється після збою, а новий стан скасовує застаріле повторення', async ({ page }) => {
+	await game(page);
+	await page.evaluate(() => {
+		const original = window.fetch;
+		const state = { failClose: false, focus: [] as boolean[] };
+		Object.assign(window, { focusDeliveryTest: state });
+		window.fetch = async (input, options) => {
+			if (String(input).endsWith('/ui-interaction-state')) {
+				const { focus } = JSON.parse(String(options?.body));
+				state.focus.push(focus);
+				if (!focus && state.failClose) {
+					state.failClose = false;
+					throw new TypeError('Temporary NUI transport failure');
+				}
+			}
+			return original(input, options);
+		};
+	});
+	const values = () => page.evaluate(() => (window as unknown as { focusDeliveryTest: { focus: boolean[] } }).focusDeliveryTest.focus);
+	const arm = () =>
+		page.evaluate(() => {
+			const state = (window as unknown as { focusDeliveryTest: { failClose: boolean; focus: boolean[] } }).focusDeliveryTest;
+			state.focus = [];
+			state.failClose = true;
+		});
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	const input = page.getByRole('textbox', { name: 'Текст повідомлення' });
+	await expect.poll(async () => (await values()).at(-1)).toBe(true);
+	await arm();
+	await input.press('Escape');
+	await expect.poll(values).toEqual([false, false]);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect.poll(async () => (await values()).at(-1)).toBe(true);
+	await arm();
+	await input.press('Escape');
+	await expect.poll(values).toEqual([false]);
+	await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+	await expect.poll(values).toEqual([false, true]);
+	await page.waitForTimeout(700);
+	expect(await values()).toEqual([false, true]);
+});
+
+test('ticker reaches both edges and keeps its animation through HUD updates', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:user-settings', { compassEnabled: true, compassAddressEnabled: true });
+	const address = { district: 'Дуже довга назва району Маленький Сеул', street: 'Автострада Дель-Перро з довгою назвою', crossing: null };
+	await send(page, 'ui:hud', { visible: true, address });
+	for (const selector of ['.ui-compass-address-district', '.ui-compass-address-street']) {
+		const line = page.locator(selector);
+		await expect(line).toHaveAttribute('data-text-overflow', 'true');
+		const result = await line.evaluate(async (el) => {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			const text = el.firstElementChild as HTMLElement;
+			const animation = text.getAnimations()[0];
+			animation.pause();
+			const frames = (animation.effect as KeyframeEffect).getKeyframes();
+			const duration = Number(animation.effect!.getTiming().duration);
+			const positions = [];
+			for (const index of [1, 2]) {
+				animation.currentTime = duration * frames[index].computedOffset;
+				await new Promise(requestAnimationFrame);
+				const box = el.getBoundingClientRect(),
+					content = text.getBoundingClientRect();
+				const scale = box.width / (el as HTMLElement).offsetWidth;
+				const css = getComputedStyle(el);
+				positions.push({
+					left: (content.left - box.left) / scale - parseFloat(css.paddingLeft),
+					right: (content.right - box.right) / scale + parseFloat(css.paddingRight),
+				});
+			}
+			for (let i = 0; i < 10; i++) {
+				window.postMessage(
+					{
+						type: 'ui:hud',
+						payload: {
+							visible: true,
+							address: {
+								district: 'Дуже довга назва району Маленький Сеул',
+								street: 'Автострада Дель-Перро з довгою назвою',
+								crossing: null,
+							},
+						},
+					},
+					'*',
+				);
+				await new Promise((resolve) => setTimeout(resolve, 30));
+			}
+			return { positions, same: text.getAnimations()[0] === animation };
+		});
+		expect(result.same).toBe(true);
+		expect(Math.min(...result.positions.map((p) => Math.abs(p.left)))).toBeLessThan(1);
+		expect(Math.min(...result.positions.map((p) => Math.abs(p.right)))).toBeLessThan(1);
+	}
+});
+
+test('ticker keeps its progress when its container is resized', async ({ page }) => {
+	await game(page);
+	await send(page, 'ui:user-settings', { compassEnabled: true, compassAddressEnabled: true });
+	await send(page, 'ui:hud', {
+		visible: true,
+		address: { district: 'Центр', street: 'Автострада Дель-Перро з дуже довгою назвою', crossing: null },
+	});
+	const line = page.locator('.ui-compass-address-street');
+	await expect(line).toHaveAttribute('data-text-overflow', 'true');
+	const result = await line.evaluate(async (el) => {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		const text = el.firstElementChild as HTMLElement;
+		const animation = text.getAnimations()[0];
+		animation.pause();
+		const frames = (animation.effect as KeyframeEffect).getKeyframes();
+		const timing = Number(animation.effect!.getTiming().duration);
+		animation.currentTime = (timing * (frames[1].computedOffset + frames[2].computedOffset)) / 2;
+		await new Promise(requestAnimationFrame);
+		const before = new DOMMatrix(getComputedStyle(text).transform).m41;
+		(el as HTMLElement).style.width = `${(el as HTMLElement).clientWidth - 4}px`;
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		const after = new DOMMatrix(getComputedStyle(text).transform).m41;
+		return { before, after };
+	});
+	expect(result.before).toBeLessThan(-10);
+	expect(Math.abs(result.after - result.before)).toBeLessThan(8);
+});
+
+test('speed restriction and unfastened belt are red in both speedometer styles', async ({ page }, testInfo) => {
+	await game(page);
+	const panel = page.getByRole('group', { name: 'Спідометр', exact: true });
+	const sample = {
+		visible: true,
+		speed: 125,
+		gear: '3',
+		previousGear: '2',
+		nextGear: '4',
+		fuel: { current: 48, capacity: 65 },
+		status: { engine: true, seatbelt: false, seatbeltSupported: true, locks: true },
+		speedDebuff: { percent: 25, limitKmh: 150 },
+	};
+	for (const style of ['dial', 'rectangular']) {
+		await send(page, 'ui:user-settings', { speedometerStyle: style });
+		await send(page, 'ui:vehicle-hud', sample);
+		const debuff = panel.locator('[data-vehicle-speed-debuff]');
+		const belt = panel.locator('[data-vehicle-indicator="seatbelt"]');
+		await expect(debuff).toBeVisible();
+		await expect(debuff).toContainText('−25% · 150 км/год');
+		const color = await debuff.evaluate((el) => getComputedStyle(el).color);
+		await expect(belt).toHaveCSS('color', color);
+		const boxes = await panel.evaluate((el) => {
+			const rect = (selector: string) => el.querySelector(selector)!.getBoundingClientRect().toJSON();
+			return {
+				panel: el.getBoundingClientRect().toJSON(),
+				badge: rect('[data-vehicle-speed-debuff]'),
+				speed: rect('[data-vehicle-speed]'),
+				gears: rect('.ui-speedometer-gears'),
+			};
+		});
+		expect(boxes.badge.top).toBeGreaterThanOrEqual(boxes.speed.bottom);
+		expect(boxes.badge.right).toBeLessThanOrEqual(boxes.panel.right);
+		if (style === 'dial') expect(boxes.badge.bottom).toBeLessThanOrEqual(boxes.gears.top);
+		await panel.screenshot({ path: testInfo.outputPath(`speed-debuff-${style}.png`) });
+		await send(page, 'ui:vehicle-hud', { ...sample, speedDebuff: null, status: { ...sample.status, seatbelt: true } });
+		await expect(debuff).toBeHidden();
+		await expect(belt).not.toHaveCSS('color', color);
+		await send(page, 'ui:vehicle-hud', { ...sample, speedDebuff: null, status: { ...sample.status, seatbeltSupported: false } });
+		await expect(belt).toBeHidden();
+	}
 });

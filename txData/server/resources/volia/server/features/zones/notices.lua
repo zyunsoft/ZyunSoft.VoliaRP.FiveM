@@ -14,5 +14,5 @@ AddEventHandler('volia:zones:changed', function(player, current, previous)
 	if sameCharacter and current.type == previous.type then return end
 	local message = messages[current.type]
 	if not message and sameCharacter then message = exits[previous.type] end
-	if message then Volia.Player.Chat.notice(player, message, 'Зони') end
+	if message then Volia.Player.Chat.notice(player, message, 'Зони', false, {automatic=true}) end
 end)

@@ -25,7 +25,7 @@
 	>
 		<span class='block text-sm font-semibold text-slate-400'>{{ label }}</span>
 		{{ heritagePortrait('heritageOption(' + field + ')') }}
-		<span class='mt-1 block truncate text-base font-semibold' x-text='heritageOption({{ field }}).label'></span>
+		<span class='mt-1 block truncate text-base font-semibold' x-ticker='heritageOption({{ field }}).label'></span>
 		<span class='block text-base font-bold text-volia' x-text='{{ share }} + "%"'></span>
 	</button>
 {% endmacro %}
@@ -58,8 +58,8 @@
 				{{ sliderArrowButtons('blend.mixField') }}
 			</div>
 			<span class='flex min-w-0 justify-between gap-3 text-sm text-slate-400'>
-				<span class='truncate' x-text='heritageOption(blend.firstField).label'></span>
-				<span class='truncate' x-text='heritageOption(blend.secondField).label'></span>
+				<span class='truncate' x-ticker='heritageOption(blend.firstField).label'></span>
+				<span class='truncate' x-ticker='heritageOption(blend.secondField).label'></span>
 			</span>
 		</div>
 	</div>

@@ -60,7 +60,7 @@ RegisterNetEvent(contract.messageEvent, function(envelope)
 		or type(message.sequence) ~= 'number' or message.sequence < 0 or message.sequence % 1 ~= 0
 		or type(message.serverTime) ~= 'string' or not message.serverTime:match('^%d%d:%d%d:%d%d$')
 		or type(message.text) ~= 'string'
-		or (message.serverRoleplay ~= nil and message.serverRoleplay ~= true)
+		or (message.automatic ~= nil and message.automatic ~= true)
 		or type(message.canRollback) ~= 'boolean'
 		or type(message.rollbackRemainingMs) ~= 'number' or message.rollbackRemainingMs < 0
 		or message.rollbackRemainingMs > contract.rollback.windowSeconds * 1000

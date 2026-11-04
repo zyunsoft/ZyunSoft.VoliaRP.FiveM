@@ -32,13 +32,13 @@ function Hud.placeholders()
 	return { seatbelt = true, locks = true, fuel = true }
 end
 
-function Hud.fuelPlaceholder()
-	-- TODO(vehicle-fuel): під'єднати джерело поточного об'єму й місткості бака.
-	return { current = 48, capacity = 65 }
+function Hud.fuel(vehicle)
+	return Volia.Vehicle.State.get(vehicle,'fuel') or Volia.Vehicle.State.Native.fuel(vehicle) or {current=0,capacity=0}
 end
 
-function Hud.status(vehicle)
+function Hud.status(vehicle,fuel)
 	local status = Hud.placeholders()
+	status.fuel=(fuel or Hud.fuel(vehicle)).current>0
 	local running = GetIsVehicleEngineRunning(vehicle)
 	local indicators = GetVehicleIndicatorLights(vehicle)
 	local belt = Volia.Vehicle and Volia.Vehicle.Seatbelt and Volia.Vehicle.Seatbelt.state(PlayerPedId(), vehicle)
@@ -56,13 +56,19 @@ function Hud.status(vehicle)
 end
 
 function Hud.sample(vehicle)
+ local fuel=Hud.fuel(vehicle)
+ local status = Hud.status(vehicle,fuel)
+ local control = status.engine and Volia.Vehicle.Controls.radioWheel or Volia.Vehicle.Controls.context
+ local hints = Volia.UI.Contracts.hud.vehicle.keyHints
 	local speed = Hud.speedKmh(GetEntitySpeed(vehicle))
 	local gear = Hud.gear(GetVehicleCurrentGear(vehicle), GetEntitySpeedVector(vehicle, true).y, speed, GetVehicleClass(vehicle))
 	local previousGear, nextGear = Hud.adjacentGears(gear, GetVehicleHighGear(vehicle))
 	return {
 		speed = speed,
-		status = Hud.status(vehicle),
-		fuel = Hud.fuelPlaceholder(),
+		speedDebuff = Volia.Vehicle.SpeedLimits and Volia.Vehicle.SpeedLimits.status(vehicle) or nil,
+		status = status,
+        engineKey = Volia.UI.controlKey(control, status.engine and hints.engineStop or hints.engine),
+		fuel = fuel,
 		gear = gear,
 		previousGear = previousGear,
 		nextGear = nextGear,

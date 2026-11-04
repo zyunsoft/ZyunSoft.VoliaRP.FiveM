@@ -24,7 +24,7 @@ e.GetVehiclePedIsIn=function() return occupied end
 e.GetPedInVehicleSeat=function() return seatOccupant end
 e.GetVehicleDoorLockStatus=function() return lockStatus end
 e.GetEntityCoords=function(entity) return entity==4 and {x=0,y=0,z=0} or position end
-r.load('server/features/vehicle/entry.lua')
+r.load('server/core/player/context.lua');dofile('tests/lua/vehicle-state-fixture.lua')(r,'server');r.load('server/features/vehicle/entry.lua')
 local function request(data)
 	local value
 	handlers['vehicle-enter-request'](1,data,function(result) value=result end,{id='entry:1'})
@@ -63,3 +63,14 @@ occupied=20;seatOccupant=4
 local passengerResult
 handlers['vehicle-enter-confirm'](1,{token=passenger.token,seated=true},function(value) passengerResult=value end)
 assert(passengerResult.ok and notices[#notices].seat==2 and notices[#notices].outcome, 'Passenger entry passes the original seat to the shared RP publisher')
+
+occupied=0;seatOccupant=0;lockStatus=2;data.seat=-1;allowed=true
+local S=e.Volia.Vehicle.State
+S.set(20,'condition',{doors={{index=0,broken=true},{index=1,broken=false}}},'physics')
+assert(request(data).allowed,'Missing driver door permits the driver seat despite global locks')
+data.seat=0;assert(not request(data).allowed,'A missing driver door does not unlock an intact passenger door')
+S.set(20,'condition',{doors={}},'physics');data.seat=-1;data.missingDoor=true
+assert(not request(data).allowed,'A client claim or missing model door cannot bypass authoritative locks')
+S.set(20,'condition',{doors={{index=0,broken=false}}},'physics')
+assert(not request(data).allowed,'Repaired driver door blocks locked entry again')
+print('PASS: centralized door access, locked driver entry, intact passenger isolation and untrusted claims')

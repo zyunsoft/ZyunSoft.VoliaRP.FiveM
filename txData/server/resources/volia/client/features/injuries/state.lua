@@ -10,6 +10,7 @@ local pendingReportId
 local recoveryFailure,notifiedRecovery,recoveryPrepared
 local lastPublish=0
 local transitionUntil=0
+local vehicleExit
 local ownProtection={['injuries:knock']=true,['injuries:pending']=true}
 local function yes(value)return value==true or value==1 end
 local function notify(message)UI.send({type='ui:notification',payload={type='error',title='Тяжкі ушкодження',message=message}})end
@@ -19,7 +20,24 @@ function I.groundContext(target)
   and not yes(IsEntityInWater(target))and not yes(IsEntityInAir(target))and not yes(IsPedRagdoll(target))
   and not yes(IsPedFalling(target))
 end
+local function clearVehicleExit()
+ local previous=vehicleExit;vehicleExit=nil
+ if previous and previous.ped==PlayerPedId() and yes(DoesEntityExist(previous.ped))
+  and GetVehiclePedIsIn(previous.ped,false)==previous.vehicle then ClearPedTasks(previous.ped)end
+end
+local function leaveKnockedVehicle(current)
+ if not yes(IsPedInAnyVehicle(current,false))then vehicleExit=nil;return end
+ local vehicle=GetVehiclePedIsIn(current,false)
+ if vehicle==0 or not yes(DoesEntityExist(vehicle))then return end
+ if vehicleExit and vehicleExit.ped==current and vehicleExit.vehicle==vehicle then return end
+ -- Incapacitation owns this forced exit, independently of voluntary exit/seatbelt input.
+ -- GTA's bail-out task handles the occupied seat and moving or stationary vehicles.
+ Volia.Player.Protection.setCanRagdoll(current,true)
+ TaskLeaveVehicle(current,vehicle,4160)
+ vehicleExit={ped=current,vehicle=vehicle}
+end
 local function clearOwn(stand)
+ clearVehicleExit()
  if releaseForced then releaseForced(stand and 'standing' or nil);releaseForced=nil end
  if releaseProtection then releaseProtection();releaseProtection=nil end
  if pendingProtection then pendingProtection();pendingProtection=nil end
@@ -109,6 +127,7 @@ receive=function(value)
    end
    if not releaseForced then releaseForced=Volia.Player.Stance.force('injuries:knock',{skipEnter=true})end
   elseif value.phase=='recovering'then
+   clearVehicleExit()
    if not releaseProtection then releaseProtection=Volia.Player.Protection.acquire('injuries:recovery')end
    recovery(value.recovery)
   end
@@ -259,6 +278,7 @@ CreateThread(function()
    if characterId and Volia.Clock.elapsed(lastGround)>=1000 then report()end
    if transitionUntil~=0 and Volia.Clock.elapsed(transitionUntil)<C.transitionProtectionMs then DisablePlayerFiring(PlayerId(),true);for _,key in ipairs({24,25,140,141,142,257,263,264})do DisableControlAction(0,key,true)end end
    if state.active then
+    if state.phase=='knocked'then leaveKnockedVehicle(current)end
     if state.phase=='recovering'or yes(IsPedInAnyVehicle(current,true))then UI.blockGameplayControlsWithCamera()end
     -- Explicit controls for incapacitation; crawling axes and OOC stay available.
     for _,control in ipairs({21,22,23,24,25,37,44,45,47,58,140,141,142,143,257,263,264,69,70,75,91,92})do DisableControlAction(0,control,true)end

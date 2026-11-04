@@ -116,7 +116,7 @@ for (const hasClothing of [false, true]) {
 		await expect(page.getByRole('radio', { name: 'Стартовий одяг', exact: true })).toHaveCount(hasClothing ? 0 : 1);
 		for (const name of ['Тіло', 'Косметика', 'Шкіра']) await expect(page.getByRole('radio', { name, exact: true })).toHaveCount(0);
 		const panel = page.locator('#active-screen aside').first();
-		await expect(panel).toHaveCSS('background-color', 'rgb(8, 15, 27)');
+		await expect(panel).toHaveCSS('background-color', 'rgba(8, 15, 27, 0.9)');
 		await page.getByRole('radio', { name: 'Волосся', exact: true }).locator('..').click();
 		const brow = panel
 			.locator('[id^="appearance-section-"]')

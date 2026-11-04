@@ -1,0 +1,219 @@
+.ui-speedometer-fuel-icon,
+.ui-speedometer-fuel-bar {
+	display: none;
+}
+
+/* Both styles use the same telemetry, gear motion and indicator elements. */
+.ui-speedometer[data-style='rectangular'] {
+	width: clamp(320px, 21vw, 440px);
+	aspect-ratio: auto;
+	display: grid;
+	gap: 16px;
+	padding: 20px;
+	border-radius: 14px;
+}
+.ui-speedometer[data-style='rectangular'][data-panel-background-enabled='true'] {
+	background: var(--ui-hud-glass-background);
+}
+.ui-speedometer[data-style='rectangular'] :is(.ui-speedometer-backdrop, .ui-speedometer-dial, .ui-speedometer-fuel-dial) {
+	display: none;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-main {
+	position: relative;
+	inset: auto;
+	grid-row: 1;
+	height: auto;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-center {
+	position: static;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-speed {
+	display: flex;
+	align-items: baseline;
+	gap: 3cqw;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-speed strong {
+	position: static;
+	width: auto;
+	font-size: 20cqw;
+	order: -1;
+	text-align: left;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-units {
+	position: static;
+	width: auto;
+	font-size: 4cqw;
+	white-space: nowrap;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-gears {
+	position: relative;
+	inset: auto;
+	width: 30cqw;
+	flex: none;
+	height: 10cqw;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel {
+	position: static;
+	width: auto;
+	height: auto;
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 3cqw;
+	grid-row: 2;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel[data-low-fuel='true'] {
+	color: var(--color-red-400);
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel-icon {
+	display: block;
+	font-size: 6cqw;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel-bar {
+	display: block;
+	height: 5px;
+	grid-column: 2;
+	grid-row: 1;
+	background: rgb(148 163 184 / 30%);
+	border-radius: 2px;
+	overflow: hidden;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel-bar span {
+	display: block;
+	height: 100%;
+	background: currentColor;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel-reading {
+	position: static;
+	display: flex;
+	align-items: baseline;
+	gap: 1cqw;
+	grid-column: 3;
+	grid-row: 1;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel strong {
+	width: auto;
+	padding: 0;
+	border: 0;
+	font-size: 5cqw;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel-reading > span {
+	font-family: var(--font-sans);
+	font-size: 4cqw;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-fuel-reading > span::before {
+	content: '/ ';
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-statuses {
+	position: static;
+	display: flex;
+	justify-content: space-between;
+	grid-row: 3;
+	padding-top: 14px;
+	border-top: 1px solid rgb(148 163 184 / 20%);
+}
+
+.ui-speedometer-signals {
+	position: absolute;
+	z-index: 1;
+	top: 27%;
+	height: 6.45cqw;
+	align-items: center;
+	left: 42%;
+	width: 39%;
+	display: flex;
+	justify-content: space-between;
+	font-size: 5cqw;
+	line-height: 1;
+}
+.ui-speedometer-signal {
+	color: rgb(148 163 184 / 65%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 6cqw;
+	height: 6cqw;
+}
+.ui-speedometer-signal[data-active='true'] {
+	color: var(--color-volia);
+	opacity: var(--signal-opacity, 1);
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-signals {
+	height: auto;
+	position: static;
+	grid-row: 3;
+	grid-column: 1;
+	width: 100%;
+	align-items: center;
+	padding-top: 14px;
+	border-top: 1px solid rgb(148 163 184 / 20%);
+	pointer-events: none;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-statuses {
+	grid-column: 1;
+	margin-inline: 8cqw;
+	border-top-color: transparent;
+}
+.ui-speedometer[data-style='rectangular'] {
+	grid-template-columns: minmax(0, 1fr);
+}
+.ui-speedometer-indicator {
+	position: relative;
+}
+
+/* One clock on the pair keeps hazard indicators in phase without telemetry timers. */
+.ui-speedometer-signals[data-active='true'] {
+	animation: ui-turn-signal 900ms step-end infinite;
+}
+@keyframes ui-turn-signal {
+	0%,
+	100% {
+		--signal-opacity: 1;
+	}
+	50% {
+		--signal-opacity: 0.2;
+	}
+}
+
+.ui-speedometer[data-style='dial'] .ui-speedometer-units {
+	height: 6.45cqw;
+	line-height: 1.5;
+}
+
+.ui-speedometer-indicator[data-vehicle-indicator='seatbelt'][data-active='false'] {
+	color: var(--color-red-400);
+}
+.ui-speedometer-debuff {
+	position: absolute;
+	top: 68%;
+	left: 38%;
+	width: 40%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 1cqw;
+	color: var(--color-red-400);
+	font-size: 3.1cqw;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.ui-speedometer-debuff iconify-icon {
+	flex: none;
+}
+.ui-speedometer[data-style='rectangular'] .ui-speedometer-debuff {
+	position: static;
+	grid-row: 2;
+	width: auto;
+	justify-content: flex-start;
+	font-size: 3.8cqw;
+}
+.ui-speedometer[data-style='rectangular'][data-speed-limited='true'] .ui-speedometer-fuel {
+	grid-row: 3;
+}
+.ui-speedometer[data-style='rectangular'][data-speed-limited='true'] :is(.ui-speedometer-statuses, .ui-speedometer-signals) {
+	grid-row: 4;
+}

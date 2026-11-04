@@ -14,8 +14,9 @@ local closeStrip, startStripInput
 -- GTA routes the same mouse buttons through different actions for drivers, passengers and pilots.
 local mouseSelect={237,24,69,92,106,122,135,257,329}
 local mouseBack={238,25,68,70,91,114,330,331}
+local numberControls={157,158,160,164,165}
 local stripControls={241,242,14,15,16,17,81,82,96,97,99,115,261,262,200,322}
-for _,controls in ipairs({mouseSelect,mouseBack}) do for _,control in ipairs(controls) do stripControls[#stripControls+1]=control end end
+for _,controls in ipairs({mouseSelect,mouseBack,numberControls}) do for _,control in ipairs(controls) do stripControls[#stripControls+1]=control end end
 local function justPressed(controls)
  for _,control in ipairs(controls) do if yes(IsDisabledControlJustPressed(0,control)) then return true end end
  return false
@@ -200,14 +201,19 @@ startStripInput = function()
 				if not Volia.UI.isGameplayInputAvailable() or not allowed(stripMenuId) then closeStrip() end
 			end
 			if stripMenuId then
-				local action
+				local action,index
 				if yes(IsDisabledControlJustPressed(0,200)) or yes(IsDisabledControlJustPressed(0,322)) then
 					Volia.UI.consumePausePress();closeStrip()
 				elseif justPressed(mouseSelect) then action='activate'
 				elseif justPressed(mouseBack) then action='back'
 				elseif yes(IsDisabledControlJustPressed(0,241)) then action='previous'
 				elseif yes(IsDisabledControlJustPressed(0,242)) then action='next' end
-				if action and stripMenuId then Volia.UI.send({type='ui:context-menu-input',payload={menuId=stripMenuId,action=action}}) end
+				if not action then
+     for slot,control in ipairs(numberControls) do
+      if yes(IsDisabledControlJustPressed(0,control)) then action='select';index=slot;break end
+     end
+    end
+    if action and stripMenuId then Volia.UI.send({type='ui:context-menu-input',payload={menuId=stripMenuId,action=action,index=index}}) end
 			end
 		end
 		Wait(0)

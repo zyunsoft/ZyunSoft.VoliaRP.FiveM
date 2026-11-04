@@ -1,6 +1,9 @@
+import { uiContracts } from '../../../core/ui-contracts';
 export interface VehicleHudState {
 	visible: boolean;
+	engineKey: string;
 	speed: number;
+	speedDebuff: { percent: number; limitKmh: number } | null;
 	gear: string;
 	previousGear: string | null;
 	nextGear: string | null;
@@ -25,7 +28,9 @@ export function getGearShiftDirection(previousGear: string, nextGear: string): G
 
 export const emptyVehicleHud = (): VehicleHudState => ({
 	visible: false,
+	engineKey: uiContracts.hud.vehicle.keyHints.engine,
 	speed: 0,
+	speedDebuff: null,
 	gear: 'N',
 	previousGear: null,
 	nextGear: null,
@@ -39,6 +44,16 @@ export function vehicleHudState(value: unknown): VehicleHudState {
 	const candidate = value as Partial<VehicleHudState>;
 	if (candidate.visible !== true || typeof candidate.speed !== 'number' || !Number.isFinite(candidate.speed)) return emptyVehicleHud();
 	const fuel = candidate.fuel;
+	const debuff = candidate.speedDebuff;
+	const validDebuff =
+		debuff &&
+		typeof debuff.percent === 'number' &&
+		Number.isFinite(debuff.percent) &&
+		debuff.percent > 0 &&
+		debuff.percent <= 100 &&
+		typeof debuff.limitKmh === 'number' &&
+		Number.isFinite(debuff.limitKmh) &&
+		debuff.limitKmh > 0;
 	const validFuel =
 		fuel &&
 		typeof fuel.current === 'number' &&
@@ -49,6 +64,13 @@ export function vehicleHudState(value: unknown): VehicleHudState {
 	const adjacent = (value: unknown): string | null => (typeof value === 'string' && /^(?:N|R|[1-9]|1[0-9]|20)$/.test(value) ? value : null);
 	return {
 		visible: true,
+		speedDebuff: validDebuff ? { percent: Math.round(debuff.percent), limitKmh: Math.round(debuff.limitKmh) } : null,
+		engineKey:
+			typeof candidate.engineKey === 'string' && candidate.engineKey.length > 0 && candidate.engineKey.length <= 32
+				? candidate.engineKey
+				: candidate.status?.engine === true
+					? uiContracts.hud.vehicle.keyHints.engineStop
+					: uiContracts.hud.vehicle.keyHints.engine,
 		previousGear: adjacent(candidate.previousGear),
 		nextGear: adjacent(candidate.nextGear),
 		fuel: validFuel ? { current: Math.max(0, Math.min(fuel.current, fuel.capacity)), capacity: fuel.capacity } : null,

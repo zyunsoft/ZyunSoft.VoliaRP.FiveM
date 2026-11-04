@@ -17,11 +17,18 @@ e.DoesEntityExist = function(entity) return entity == vehicle end
 e.GetEntitySpeed = function(entity) assert(entity == vehicle); samples = samples + 1; return speed end
 e.GetEntitySpeedVector = function(entity, relative) assert(entity == vehicle and relative == true); return { y = forward } end
 e.GetVehicleCurrentGear = function() return gear end
+local fuel=48
+e.GetVehicleFuelLevel=function()return fuel end
+e.GetVehicleHandlingFloat=function()return 65 end
 e.GetVehicleHighGear = function() return 6 end
 e.GetVehicleClass = function() return class end
 e.GetIsVehicleEngineRunning = function(entity) assert(entity == vehicle); return engine end
 e.GetVehicleIndicatorLights = function(entity) assert(entity == vehicle); return indicatorLights end
-r.load('client/features/vehicle/hud-state.lua')
+r.load('shared/player/vehicle.lua')
+r.load('client/core/ui/control-labels.lua')
+local stopKey = 't_Q'
+e.GetControlInstructionalButton = function(_,control) return control==85 and stopKey or 't_E' end
+dofile('tests/lua/vehicle-state-fixture.lua')(r,'client');r.load('client/features/vehicle/hud-state.lua')
 local Hud = e.Volia.VehicleHud
 assert(Hud.speedKmh(10) == 36 and Hud.speedKmh(-1) == 0 and Hud.speedKmh(0/0) == 0)
 for _, sample in ipairs({
@@ -45,7 +52,8 @@ r.advance(250)
 local payload = r.sent[#r.sent].payload
 assert(payload.previousGear == '1' and payload.nextGear == '3')
 assert(payload.visible and payload.speed == 36 and payload.gear == '2')
-assert(payload.fuel.current == 48 and payload.fuel.capacity == 65, 'Числові значення пального поки надходять зі спільної заглушки')
+assert(payload.engineKey == 'Q')
+assert(payload.fuel.current == 48 and payload.fuel.capacity == 65, 'Fuel comes from native state until a server snapshot arrives')
 assert(payload.status.engine and payload.status.seatbelt and payload.status.locks and payload.status.fuel)
 assert(not payload.status.turnLeft and not payload.status.turnRight)
 local signalCount = #r.sent
@@ -65,21 +73,23 @@ assert(#r.sent == signalCount + 4, 'Зміна лише поворотників
 local sent = #r.sent
 r.advance(500)
 assert(#r.sent == sent, 'Незмінний стан не породжує NUI-повідомлення')
+stopKey = 't_J'; r.advance(50)
+assert(r.sent[#r.sent].payload.engineKey == 'J' and #r.sent == sent+1, 'Changed bindings update stationary HUD')
+sent = #r.sent
 engine = false
 r.advance(50)
+assert(r.sent[#r.sent].payload.engineKey == 'E')
 assert(r.sent[#r.sent].payload.status.engine == false and #r.sent == sent + 1, 'Зміна лише двигуна надсилається одразу')
 assert(r.sent[#r.sent].payload.status.seatbelt == true and r.sent[#r.sent].payload.status.fuel == true)
 engine = 1
 r.advance(50); assert(r.sent[#r.sent].payload.status.engine == true, 'Native boolean підтримує 1')
-local fuelPlaceholder = Hud.fuelPlaceholder
-Hud.fuelPlaceholder = function() return {current=25,capacity=65} end
+fuel=25
 r.advance(50); assert(r.sent[#r.sent].payload.fuel.current == 25, 'Зміна об’єму оновлює HUD без зміни швидкості')
-Hud.fuelPlaceholder = fuelPlaceholder
+fuel=48
 r.advance(50)
-local placeholders = Hud.placeholders
-Hud.placeholders = function() local state = placeholders(); state.fuel = false; return state end
+fuel=0
 r.advance(50); assert(r.sent[#r.sent].payload.status.fuel == false, 'Окрема зміна стану надсилається без зміни швидкості')
-Hud.placeholders = placeholders
+fuel=48
 r.advance(50); sent = #r.sent
 local before = samples
 r.emit('volia:ui:ready', 0); r.emit('volia:ui:ready', 0); r.advance(100)
@@ -107,6 +117,15 @@ screen = 'game'; r.advance(500); assert(r.sent[#r.sent].payload.visible)
 
 driver=8;r.advance(250);assert(not r.sent[#r.sent].payload.visible, 'Passengers never see the speedometer')
 driver=7;r.advance(250);assert(r.sent[#r.sent].payload.visible, 'Driver HUD returns after an explicit seat change')
+
+
+-- A restriction change must publish even when speed and other indicators stay fixed.
+local debuff={percent=25,limitKmh=150}
+e.Volia.Vehicle.SpeedLimits={status=function()return debuff end}
+sent=#r.sent;r.advance(50)
+assert(#r.sent==sent+1 and r.sent[#r.sent].payload.speedDebuff.percent==25)
+sent=#r.sent;debuff=nil;r.advance(50)
+assert(#r.sent==sent+1 and r.sent[#r.sent].payload.speedDebuff==nil)
 
 r.emit('onClientResourceStop', 0, 'other'); r.advance(50); assert(r.sent[#r.sent].payload.visible)
 r.emit('onClientResourceStop', 0, 'volia'); before = samples; r.advance(500)

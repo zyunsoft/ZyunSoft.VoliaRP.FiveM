@@ -81,9 +81,11 @@ export function registerContextMenuStrip(context: UiModuleContext) {
 				);
 				releases.push(
 					context.nui.on('ui:context-menu-input', (message) => {
-						const value = message.payload as { menuId: string; action: string };
+						const value = message.payload as { menuId: string; action: string; index?: number };
 						if (session.context?.menuId !== value?.menuId) return;
-						if (value.action === 'next') session.move(1);
+						if (value.action === 'select' && Number.isInteger(value.index) && value.index! >= 1 && value.index! <= 5)
+							session.selectVisible(value.index! - 1);
+						else if (value.action === 'next') session.move(1);
 						else if (value.action === 'previous') session.move(-1);
 						else if (value.action === 'back') session.back();
 						else if (value.action === 'favorite') void session.toggleFavorite();

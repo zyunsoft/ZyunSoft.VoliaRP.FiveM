@@ -68,6 +68,7 @@ env.Volia.Player.Spawn = { isSpawning = env.Volia.Player.CharacterAppearance.isS
 	return spawning
 end }
 dofile('tools/tests/ui-contracts.lua')(env)
+assert(loadfile('txData/server/resources/volia/client/core/animations/poses.lua', 't', env))()
 assert(loadfile('txData/server/resources/volia/client/features/player/character-creation.lua', 't', env))()
 screen.onState({ id = 'character-creation', data = { character = { gender = 2 } } })
 local result

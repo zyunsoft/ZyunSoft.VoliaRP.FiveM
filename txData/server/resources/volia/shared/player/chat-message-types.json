@@ -56,7 +56,7 @@
 			"authorGender",
 			"authorPlayerId",
 			"metadata",
-			"serverRoleplay"
+			"automatic"
 		],
 		"recipientAuthorSignature": ["playerId", "displayName"],
 		"recipientMessage": [
@@ -70,7 +70,7 @@
 			"canRollback",
 			"rollbackRemainingMs",
 			"rollbackStatus",
-			"serverRoleplay"
+			"automatic"
 		],
 		"recipientEnvelope": ["recipientCharacterId", "serverSessionId", "requestId", "message", "messages", "history"],
 		"rollbackRequest": ["messageId", "characterId", "serverSessionId"],
@@ -107,7 +107,7 @@
 			"rollbackDeadline",
 			"rollbackStatus",
 			"rolledBackAt",
-			"serverRoleplay"
+			"automatic"
 		],
 		"uiDeliveryStates": ["pending", "accepted", "failed", "unknown"]
 	},

@@ -1,3 +1,5 @@
+import { registerExtractionMenu } from '../vehicle-extraction/menu';
+import { registerDoorMenu } from '../vehicle-doors/menu';
 import type { UiModule } from '../../core/ui-module';
 const menuId = 'vehicle-interior';
 function status(data: Readonly<Record<string, unknown>>, seat: number) {
@@ -7,6 +9,8 @@ function status(data: Readonly<Record<string, unknown>>, seat: number) {
 export const vehicleInteriorMenuModule: UiModule = {
 	id: 'vehicle-interior-menu',
 	register(context) {
+		registerDoorMenu(context, menuId, 'vehicle-interior.access', 'driver');
+		registerExtractionMenu(context, menuId, 'vehicle.interior.extract', 'vehicle-interior.access', 'driver');
 		context.contextMenus.registerPolicy(
 			'vehicle-interior.access',
 			({ data }) => Number.isSafeInteger(data.networkId) && Array.isArray(data.seats),
@@ -17,6 +21,20 @@ export const vehicleInteriorMenuModule: UiModule = {
 			title: ({ data }) => (typeof data.vehicleLabel === 'string' ? data.vehicleLabel : 'Транспорт'),
 			policy: 'vehicle-interior.access',
 			favorites: true,
+		});
+		context.contextMenus.register({
+			id: 'vehicle.interior.hotwire',
+			menuId,
+			kind: 'action',
+			label: 'Зламати запалювання',
+			icon: 'lucide:cable',
+			order: 1,
+			favoritable: true,
+			description: 'Спробувати запустити двигун без ключа.',
+			visible: ({ data }) => data.hotwire === true,
+			run: async ({ data }) => {
+				await context.nui.post('vehicle-hotwire-start', { networkId: data.networkId });
+			},
 		});
 		context.contextMenus.register({
 			id: 'vehicle.interior.seats',

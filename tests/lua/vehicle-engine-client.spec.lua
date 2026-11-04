@@ -59,7 +59,7 @@ e.IsDisabledControlPressed=function(_,control) return control==85 and radio or c
 r.load('shared/core/cooldowns.lua')
 r.load('client/core/cooldowns.lua')
 r.load('shared/player/vehicle.lua')
-r.load('client/features/vehicle/engine.lua')
+dofile('tests/lua/vehicle-state-fixture.lua')(r,'client');r.load('client/features/vehicle/engine.lua')
 r.advance(5)
 assert(keep==1 and disabled[85] and disabled[86], 'У водія вимкнене радіоколесо і сигнал при непрацюючому двигуні')
 context=true; r.advance(5)
@@ -154,3 +154,27 @@ denyStart=false;context=true;r.advance(10)
 assert(engine,'The next distinct context press starts the engine after a seat transfer')
 hornBefore=disabled[86]or 0;r.advance(20)
 assert((disabled[86]or 0)>hornBefore,'Starting after a seat transfer keeps the horn blocked until key release')
+
+context=false;driver=false;vehicle=0;engine=false;r.advance(100)
+e.Volia.Vehicle.Engine.captureEntry(10,-1)
+driver=true;vehicle=10;hasControl=true;delayStart=false;r.advance(100)
+assert(e.Volia.Vehicle.Engine.isReady(10)and not engine)
+local owner={};local featureCurrent=true;local featureResult
+local beforeGrant=#operations
+e.Volia.UI.isGameplayInputAvailable=function(token)return token==owner end
+deferConfirmation=true
+local grant={ok=true,allowed=true,token='hotwire:1'}
+e.Volia.Vehicle.Engine.applyGrant(10,grant,{inputOwner=owner,isCurrent=function()return featureCurrent end},function(result)featureResult=result end)
+r.advance(1)
+assert(engine and #operations==beforeGrant+1 and operations[#operations].name=='vehicle-engine-confirm',
+ 'A feature grant uses shared ignition without requesting a second random authorization')
+r.advance(100)
+assert(engine and not e.Volia.Vehicle.Engine.isReady(10),'The desired-off loop cannot undo a feature start while confirmation is pending')
+confirmationCallback({ok=true});assert(featureResult.ok and e.Volia.Vehicle.Engine.isReady(10))
+
+featureResult=nil;hasControl=false;featureCurrent=true
+local beforeCancelled=changes
+e.Volia.Vehicle.Engine.applyGrant(10,grant,{inputOwner=owner,isCurrent=function()return featureCurrent end},function(result)featureResult=result end)
+r.advance(1);featureCurrent=false;hasControl=true;r.advance(2)
+assert(featureResult.cancelled and changes==beforeCancelled,'Stale feature authorization cannot mutate the engine after ownership arrives')
+print('PASS: shared feature ignition, input ownership, no second authorization and cancellation before mutation')

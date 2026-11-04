@@ -14,6 +14,7 @@ e.Volia.UI={Requests={register=function(name,fn) handlers[name]=fn end},Screens=
 e.Volia.Player={State={getSelectedCharacterId=function() return 'c1' end}}
 e.Volia.ServiceClient={Server={PlayerConnection={get=function() return connection end}}}
 e.Volia.Vehicle={checkPolicy=function(action,_,_,context)assert(action=='seatbelt' and type(context.fastened)=='boolean');return beltAllowed end,resolve=function(id) return {entity=id} end,actionCooldownKey='vehicle:actions',actionCooldownMilliseconds=1000,
+	publishCompleted=function(_,action,character) messages[#messages+1]={action=action,gender=character.gender,success=true,kind='me'} end,
 	publishAttempt=function(_,action,character,_,success) messages[#messages+1]={action=action,gender=character.gender,success=success} end}
 e.Volia.Cooldowns={try=function() return allow end}
 e.GetPlayerPed=function() return 4 end
@@ -24,7 +25,7 @@ e.GetPlayerRoutingBucket=function() return 0 end
 e.GetEntityRoutingBucket=function() return 0 end
 e.GetVehiclePedIsIn=function() return vehicle end
 e.GetVehicleType=function() return kind end
-r.load('server/features/vehicle/seatbelt.lua')
+r.load('server/core/player/context.lua');r.load('server/features/vehicle/seatbelt.lua')
 assert(windscreenEnabled, 'Ресурс вимикає конкуруючий штатний виліт через скло')
 local function toggle(fastened, player)
 	local result
@@ -35,7 +36,7 @@ local first=toggle(false)
 assert(first.ok and first.fastened and messages[1].action=='seatbeltOn' and messages[1].gender==2)
 screenListener(1,{id='game'})
 local stale=toggle(false)
-assert(stale.ok and stale.resync and stale.fastened and #messages==1, 'Повтор старого стану синхронізується без дубля TRY')
+assert(stale.ok and stale.resync and stale.fastened and #messages==1, 'Повтор старого стану синхронізується без дубля відігровки')
 allow=false; local cooldown=toggle(true)
 assert(cooldown.cooldown and cooldown.fastened and #messages==1)
 allow=true; local second=toggle(true)
@@ -56,7 +57,7 @@ assert(passenger.ok and passenger.fastened, 'Пасажир може прист�
 local passengerOff=toggle(true,2)
 assert(passengerOff.ok and not passengerOff.fastened, 'Пасажир керує власним паском')
 assert(toggle(false,1).resync, 'Стан пасажира не змінює пасок водія')
-print('Успішно: серверний стан паска, TRY, повтори, КД та очищення сесії')
+print('Успішно: серверний стан паска, ME, повтори, КД та очищення сесії')
 
 model=101
 local replacement=toggle(false,1)
@@ -104,17 +105,10 @@ connection={characters={{id='c1',status=2,gender=2}}};r.advance(100)
 assert(stale().ok==false and #exitMessages==0,'Replacement connections cannot inherit exit results')
 print('PASS: exit TRY/DO, belt refusal, delayed success, blocked doors, repeated presses and stale sessions')
 
-beltAllowed=true
 e.Volia.Vehicle.SeatbeltServer.reset(1)
-assert(toggle(false,1).fastened==true)
-beltAllowed=false
-local before=#messages
-local deniedBelt=toggle(true,1)
-assert(deniedBelt.ok and deniedBelt.fastened==true and #messages==before+1 and messages[#messages].action=='seatbeltOff' and not messages[#messages].success,
- 'Failed unbuckling TRY preserves the fastened state')
-beltAllowed=true
-assert(toggle(true,1).fastened==false)
-beltAllowed=false
-local failedOn=toggle(false,1)
-assert(failedOn.ok and failedOn.fastened==false and messages[#messages].action=='seatbeltOn' and not messages[#messages].success,
- 'Failed buckling TRY preserves the unfastened state')
+e.Volia.Vehicle.checkPolicy=function()error('Seatbelt must not roll a random TRY')end
+assert(toggle(false,1).fastened==true and messages[#messages].kind=='me')
+assert(toggle(true,1).fastened==false and messages[#messages].kind=='me')
+e.Volia.Player.Actions={allows=function()return false end}
+assert(not toggle(false,1).ok,'Knocked occupant cannot change the belt')
+print('PASS: deterministic belt completion uses ME and rejects blocked characters')

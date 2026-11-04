@@ -408,6 +408,7 @@ test(
 		active = true
 		commands.volia_chat()
 		assert(mappings.volia_chat == 'T' and mappings.volia_game_menu == nil)
+		assert(mappings.volia_inventory == 'I', 'Inventory uses the shared I key mapping')
 		assert(mappings.volia_pointing == 'TAB' and mappings.volia_seatbelt == nil and commands.volia_seatbelt == nil, 'One Tab binding serves both on-foot and vehicle actions')
 		gameplayInputAvailable = true
 		local beforeTab = #events
@@ -468,6 +469,9 @@ test(
 		assert(#events == eventCount, 'A press is scoped to the screen and gameplay input')
 		commands['-volia_stance']()
 		assert(events[#events] == 'volia:player:stance:released', 'A held binding releases even after focus is lost')
+		local togglesBeforeInventory = #toggles
+		commands.volia_inventory(); assert(#toggles == togglesBeforeInventory, 'Inventory cannot open outside gameplay')
+		active = true; commands.volia_inventory(); assert(toggles[#toggles] == 'inventory')
 	end
 )
 print(('Успішно: %s перевірок'):format(count))

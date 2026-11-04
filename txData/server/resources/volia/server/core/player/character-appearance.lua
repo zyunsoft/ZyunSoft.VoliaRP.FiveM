@@ -67,6 +67,7 @@ function CharacterAppearance.createPreview(character, appearanceOverrides, previ
 		dateOfBirth = character.dateOfBirth,
 		gender = gender,
 		outfit = useSavedAppearance and character.outfit or nil,
+		inventory = useSavedAppearance and character.inventory or nil,
 		appearanceTattooCodes = useSavedAppearance and character.appearanceTattooCodes or {},
 	}
 	for _, field in ipairs(VisualState.getCharacterAppearanceFields()) do

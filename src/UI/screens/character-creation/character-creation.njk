@@ -38,9 +38,7 @@
 			flex-col
 			overflow-hidden
 			rounded-(--ui-radius)
-			border
-			border-(--ui-editor-border)
-			bg-(--ui-editor-panel-background)
+			ui-editor-panel
 			shadow-none
 			backdrop-blur-none
 			max-[800px]:left-[var(--creation-panel-left)]
@@ -545,11 +543,11 @@
 					<p
 						class='m-0 truncate text-base font-semibold text-slate-300'
 						x-show='activeColorPicker?.section'
-						x-text='activeColorPicker?.section'
+						x-ticker='activeColorPicker?.section'
 					></p>
 					<h2
 						class='m-0 truncate font-display text-2xl font-bold text-white'
-						x-text='activeColorPicker ? activeColorPicker.label : "Колір"'
+						x-ticker='activeColorPicker ? activeColorPicker.label : "Колір"'
 					></h2>
 				</div>
 				{{ modalClose('closePicker()', 'Закрити вибір кольору') }}

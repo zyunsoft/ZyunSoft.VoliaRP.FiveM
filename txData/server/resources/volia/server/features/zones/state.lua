@@ -2,15 +2,9 @@ local Zones = Volia.World.Zones
 local State = Volia.Player.State
 local states, stopped = {}, false
 local function resolvePlayer(playerSource)
-	local screen = Volia.UI.Screens.get(playerSource)
-	local characterId = State.getSelectedCharacterId(playerSource)
-	local connection = Volia.ServiceClient.Server.PlayerConnection.get(playerSource)
-	if not screen or screen.id ~= 'game' or characterId == nil or not connection then return nil end
-	local playing = false
-	for _, character in ipairs(connection.characters or {}) do
-		if tostring(character.id) == tostring(characterId) and tonumber(character.status) == 2 then playing = true; break end
-	end
-	if not playing then return nil end
+	local character = Volia.Player.Context.getPlaying(playerSource)
+	if not character then return nil end
+	local characterId = character.id
 	local ped = GetPlayerPed(playerSource)
 	if ped == 0 or not DoesEntityExist(ped) then return nil end
 	local bucket = GetPlayerRoutingBucket(playerSource)

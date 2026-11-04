@@ -1,4 +1,3 @@
-using ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 using ZyunSoft.VoliaRP.FiveM.Service.Features.Core.Inventories.Models;
 
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Modules.Outfits.Models;
@@ -22,7 +21,7 @@ public sealed record ClothingOutfitInventoryModel : InventoryItemModel
 			Name = outfit.Name.Value,
 			Slots = factory.MapSlots(
 				outfit,
-				Enum.GetValues<ClothingType>().Select(static type => (int)type))
+				ClothingOutfit.SlotTypes.Select(static type => (int)type))
 		};
 	}
 }

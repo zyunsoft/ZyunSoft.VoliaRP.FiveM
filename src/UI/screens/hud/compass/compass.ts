@@ -60,9 +60,10 @@ function createCompass(context: UiModuleContext) {
 			tape = element.querySelector('[data-compass-tape]');
 			label = element.querySelector('[data-compass-heading]');
 			const shape = element.querySelector('[data-compass-backdrop-shape]');
+			const backdrop = element.querySelector('.ui-compass-backdrop');
 			const resize = new ResizeObserver(() => {
 				const width = element.clientWidth;
-				const height = element.clientHeight;
+				const height = backdrop ? Number.parseFloat(getComputedStyle(backdrop).height) : 0;
 				if (!width || !height || !shape) return;
 				const shoulder = height * 0.64;
 				const left = (width - 140) / 2;

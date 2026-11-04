@@ -24,6 +24,7 @@ end
 function Settings.update(name,value,callback)
 	Volia.UI.requestServer('user-setting-update',{settingName=name,value=value,valueIsNull=value==nil},function(result)
 		if result.ok and not apply(result.settings) then return callback({ok=false,error='Некоректна відповідь налаштувань.'}) end
+		if result.ok then TriggerEvent('volia:user-settings:saved', name, Settings.get(name)) end
 		callback(result)
 	end)
 end

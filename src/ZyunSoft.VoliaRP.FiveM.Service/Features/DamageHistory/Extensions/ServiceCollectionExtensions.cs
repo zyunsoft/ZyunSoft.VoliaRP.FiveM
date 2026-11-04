@@ -5,8 +5,8 @@ namespace ZyunSoft.VoliaRP.FiveM.Service.Features.DamageHistory.Extensions;
 
 internal static class ServiceCollectionExtensions
 {
-	internal static IServiceCollection AddDamageHistory(this IServiceCollection services)
+	internal static IServiceCollection AddDamageHistory(this IServiceCollection services, IConfiguration configuration)
 	{
-		return services.AddPersistence().AddUseCases();
+		return services.AddPersistence().AddUseCases(configuration);
 	}
 }

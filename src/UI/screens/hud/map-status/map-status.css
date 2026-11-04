@@ -1,0 +1,105 @@
+.ui-needs-rail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-layout-gap);
+}
+.ui-hud-glass-panel.ui-needs-panel {
+	--ui-hud-glass-background: var(--ui-required-panel-background);
+	height: auto;
+	padding: 4px;
+	border-radius: var(--ui-radius);
+}
+.ui-need {
+	--ui-need-icon-size: clamp(30px, 3.2vh, 44px);
+	display: flex;
+	min-height: calc(var(--ui-need-icon-size) + var(--ui-text-secondary) + 22px);
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding: 6px 2px;
+}
+.ui-need + .ui-need {
+	border-top: 1px solid rgb(255 255 255 / 10%);
+}
+.ui-need-water {
+	color: var(--color-sky-300);
+}
+.ui-need-food {
+	color: var(--color-amber-200);
+}
+.ui-need-value {
+	font-size: var(--ui-text-secondary);
+	font-weight: 600;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	color: var(--color-slate-200);
+}
+.ui-communication-panel {
+	display: flex;
+	width: max-content;
+	margin-left: auto;
+	gap: 4px;
+}
+.ui-communication-state {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	color: inherit;
+	transition:
+		color 120ms ease,
+		background-color 120ms ease;
+}
+.ui-communication-state[data-state='transmitting'] {
+	color: var(--color-volia);
+	background-color: rgb(82 226 181 / 14%);
+}
+.ui-communication-state[data-state='muted'] {
+	background-color: rgb(251 113 133 / 12%);
+}
+
+.ui-need iconify-icon {
+	font-size: var(--ui-need-icon-size);
+	width: var(--ui-need-icon-size);
+	height: var(--ui-need-icon-size);
+}
+.ui-header-weather {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+	color: var(--color-slate-200);
+}
+.ui-header-weather-primary {
+	color: #fff;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ui-header-weather strong {
+	font-family: var(--font-display);
+	font-size: var(--ui-text-primary);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: 0.025em;
+	white-space: nowrap;
+}
+.ui-header-weather > span {
+	font-size: var(--ui-text-secondary);
+	font-weight: 700;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.ui-header-temperature {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+.ui-header-temperature iconify-icon {
+	flex: none;
+	font-size: 0.7em;
+	width: 1em;
+	height: 1em;
+}

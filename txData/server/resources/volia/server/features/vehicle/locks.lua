@@ -1,10 +1,16 @@
 local Vehicle = Volia.Vehicle
 local Connection = Volia.ServiceClient.Server.PlayerConnection
 local State = Volia.Player.State
-local busy = {}
+local busy, reservations = {}, {}
 local Locks = {}
 Vehicle.Locks = Locks
-function Locks.isBusy(entity) return busy[entity] == true end
+function Locks.isBusy(entity) return busy[entity] == true or reservations[entity] ~= nil end
+-- Opaque server-owned reservations serialize longer interactions with L toggles.
+function Locks.reserve(entity)
+ if Locks.isBusy(entity) then return nil end
+ local reservation={};reservations[entity]=reservation
+ return reservation,function()if reservations[entity]==reservation then reservations[entity]=nil end end
+end
 
 -- Server-only entry point. Features may supply a specific target and their own
 -- policy after a future operation (for example a lockpick) has completed.
@@ -18,17 +24,14 @@ function Locks.change(player, data, options, done)
 		if type(done) == 'function' then done({ok=false,error='Некоректні параметри замка.'}) end
 		return
 	end
-	local connection = Connection.get(player)
-	local screen = Volia.UI.Screens.get(player)
-	if not connection or not screen or screen.id ~= 'game' or type(data) ~= 'table' or type(data.networkId) ~= 'number'
-		or data.networkId < 1 or data.networkId % 1 ~= 0 then return done({ok=false,error='Транспорт недоступний.'}) end
-	local selected = State.getSelectedCharacterId(player)
-	local character
-	for _, item in ipairs(connection.characters or {}) do
-		if item.id == selected and tonumber(item.status) == 2 then character = item; break end
+	local character, connection = Volia.Player.Context.getPlaying(player)
+	if Volia.Player.Actions and not Volia.Player.Actions.allows('vehicle',{player=player,character=character}) then
+		return done({ok=false,cancelled=true})
 	end
+	if not character or type(data) ~= 'table' or type(data.networkId) ~= 'number'
+		or data.networkId < 1 or data.networkId % 1 ~= 0 then return done({ok=false,error='Транспорт недоступний.'}) end
 	local ped, entity = GetPlayerPed(player), NetworkGetEntityFromNetworkId(data.networkId)
-	if not character or not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
+	if not ped or ped == 0 or not entity or entity == 0 or not DoesEntityExist(ped) or not DoesEntityExist(entity)
 		or (type(GetEntityHealth)=='function' and GetEntityHealth(ped)<=0)
 		or GetEntityType(entity) ~= 2 or GetPlayerRoutingBucket(player) ~= GetEntityRoutingBucket(entity) then
 		return done({ok=false,error='Транспорт недоступний.'})
@@ -39,7 +42,8 @@ function Locks.change(player, data, options, done)
 	end
 	local a,b=GetEntityCoords(ped),GetEntityCoords(entity)
 	if (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 > 64 then return done({ok=false,error='Транспорт надто далеко.'}) end
-	if busy[entity] then return done({ok=false,error='Попередня дія із замком ще триває.'}) end
+	if busy[entity] or (reservations[entity] and reservations[entity]~=options.reservation)
+		or (options.reservation and reservations[entity]~=options.reservation) then return done({ok=false,error='Попередня дія із замком ще триває.'}) end
 	local vehicle = Vehicle.resolve(entity)
 	if not vehicle then return done({ok=false,error='Транспорт недоступний.'}) end
 	if Vehicle.ManeuversServer and Vehicle.ManeuversServer.isBusy(entity) then return done({ok=false,error='З транспортом уже виконують іншу дію.'}) end
@@ -47,6 +51,9 @@ function Locks.change(player, data, options, done)
 	local readOk, status = pcall(GetVehicleDoorLockStatus, entity)
 	if not readOk or type(status) ~= 'number' then return done({ok=false,error='Не вдалося перевірити стан замків.'}) end
 	local locked = status >= 2
+	if data.expectedLocked~=nil and (type(data.expectedLocked)~='boolean' or data.expectedLocked~=locked)then
+		return done({ok=false,cancelled=true,error='Стан замків змінився. Повторіть дію.'})
+	end
 	local target = options.targetLocked
 	if target == nil then target = not locked end
 	if target == locked then return done({ok=true,unchanged=true,locked=locked}) end
@@ -66,10 +73,13 @@ function Locks.change(player, data, options, done)
 	end
 	local model = GetEntityModel(entity)
 	busy[entity] = true
-	local applied = pcall(SetVehicleDoorsLocked, entity, target and 2 or 1)
+	local applied = Vehicle.State.setLocks(entity, target and 2 or 1)
 	if not applied then busy[entity]=nil; return done({ok=false,error='Не вдалося змінити стан замків.'}) end
 	local started = GetGameTimer()
 	local function check()
+		if Volia.Player.Actions and not Volia.Player.Actions.allows('vehicle',{player=player,character=character}) then
+			busy[entity]=nil; return done({ok=false,cancelled=true})
+		end
 		local active = Connection.get(player)
 		local currentScreen = Volia.UI.Screens.get(player)
 		if not active or active ~= connection or not currentScreen or currentScreen.id ~= 'game'
@@ -92,6 +102,7 @@ function Locks.change(player, data, options, done)
 		end
 		local actual = status >= 2
 		if actual == target then
+			Vehicle.State.set(entity,'lockStatus',status)
 			busy[entity]=nil
 			return done({ok=true,allowed=true,locked=target}, details)
 		end

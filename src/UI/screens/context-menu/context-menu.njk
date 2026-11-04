@@ -54,7 +54,7 @@
 							<span
 								class='ui-radial-slot-label'
 								x-show='!/^[0-9]+$/.test(row.shortLabel ?? "") && (row.shortLabel ?? row.label).length > 0'
-								x-text='row.shortLabel ?? row.label'
+								x-ticker='row.shortLabel ?? row.label'
 							></span>
 							<span class='ui-radial-slot-meta' x-show='row.kind === "category" || !row.enabled' aria-hidden='true'>
 								<iconify-icon x-show='row.kind === "category"' icon='lucide:chevron-right'></iconify-icon>
@@ -65,16 +65,16 @@
 				</template>
 			</div>
 			<section class='ui-radial-hub' aria-label='Поточний вибір'>
-				<p class='ui-radial-category' :title='session.title' x-text='session.title'></p>
+				<p class='ui-radial-category' :title='session.title' x-ticker='session.title'></p>
 				<div class='ui-radial-heading'>
 
-					<h2 x-text='session.selected?.label ?? "Немає доступних дій"'></h2>
+					<h2 x-ticker='session.selected?.label ?? "Немає доступних дій"'></h2>
 				</div>
 				<p
 					class='ui-radial-description'
 					:title='session.selected?.description'
 					:aria-hidden='!session.selected?.description'
-					x-text='session.selected?.description ?? ""'
+					x-ticker='session.selected?.description ?? ""'
 				></p>
 				<span class='ui-radial-unavailable' x-show='session.selected && !session.selected.enabled'>Недоступно</span>
 				<div class='ui-radial-controls'>

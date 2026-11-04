@@ -93,10 +93,10 @@ export function radialLayout(count: number): readonly RadialSlot[] {
 	return result;
 }
 
-const arcLayouts = new Map<number, readonly { path: string; contentStyle: string }[]>();
+const arcLayouts = new Map<number, readonly { path: string; contentStyle: string; shortcutStyle: string }[]>();
 
 /** Equal-size cards follow a shallow arc; menu state stays in the shared session. */
-export function vehicleArcLayout(count: number): readonly { path: string; contentStyle: string }[] {
+export function vehicleArcLayout(count: number): readonly { path: string; contentStyle: string; shortcutStyle: string }[] {
 	if (!Number.isInteger(count) || count < 1 || count > 5) return [];
 	const cached = arcLayouts.get(count);
 	if (cached) return cached;
@@ -120,6 +120,7 @@ export function vehicleArcLayout(count: number): readonly { path: string; conten
 				`Q ${left} ${top} ${left + radius} ${top} Z`,
 			].join(' '),
 			contentStyle: `left:${(x / 640) * 100}%;top:${((top + height / 2) / 160) * 100}%;`,
+			shortcutStyle: `left:${((right - 8) / 640) * 100}%;top:${((top + 8) / 160) * 100}%;`,
 		};
 	});
 	arcLayouts.set(count, slots);

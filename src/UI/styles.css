@@ -1,7 +1,13 @@
 @import 'tailwindcss';
 @import './screens/context-menu/context-menu.css';
+@import './screens/inventory/inventory.css';
+@import './screens/hud/game-menu/game-menu.css';
+@import './components/fullscreen-menu.css';
 @import './core/application/interactions.css';
 @import './screens/hud/chat/chat.css';
+@import './screens/hud/map-status/map-status.css';
+@import './screens/hud/speedometer/speedometer.css';
+@import './features/hud-panel/hud-panel.css';
 @source './screens/hud/map-status/map-status.njk';
 
 @source './**/*.{html,njk,ts}';
@@ -36,6 +42,8 @@
 		radial-gradient(ellipse at 15% 20%, rgb(94 233 181 / 12%), transparent 48%),
 		linear-gradient(135deg, rgb(var(--ui-surface-rgb) / 28%), rgb(var(--ui-surface-rgb) / 12%));
 	--ui-panel-opacity: 50%;
+	--ui-panel-border: 0;
+	--ui-menu-heading-size: clamp(26px, 2.96vh, 44px);
 	--ui-panel-background: rgb(var(--ui-surface-rgb) / var(--ui-panel-opacity));
 	--ui-hud-glass-opacity: var(--ui-panel-opacity);
 	--ui-hud-glass-background: var(--ui-panel-background);
@@ -45,7 +53,8 @@
 	--ui-interaction-hint: clamp(13px, 1.3vh, 18px);
 	--ui-interaction-icon: clamp(30px, 3.1vh, 44px);
 	--ui-interaction-padding: clamp(12px, 1.4vh, 20px);
-	--ui-editor-panel-background: rgb(var(--ui-surface-rgb));
+	--ui-editor-panel-background: rgb(var(--ui-surface-rgb) / 90%);
+	--ui-popover-background: rgb(var(--ui-surface-rgb) / 98%);
 	--ui-editor-dialog-background: var(--ui-panel-background);
 	--ui-editor-control-background: var(--ui-panel-background);
 	--ui-editor-inset-background: var(--ui-panel-background);
@@ -146,9 +155,16 @@ kbd {
 }
 
 /* Required surfaces retain the shared style when optional HUD panels are off. */
+.ui-panel-surface {
+	border: var(--ui-panel-border);
+}
 .ui-panel-surface,
 .ui-panel-backdrop {
 	background-color: var(--ui-panel-background);
+}
+.ui-editor-panel {
+	border: var(--ui-panel-border);
+	background-color: var(--ui-editor-panel-background);
 }
 .ui-context-menu,
 .ui-menu-strip,
@@ -346,8 +362,8 @@ body {
 	width: var(--ui-chat-width, min(780px, 45vw));
 }
 .ui-hud-region[data-hud-region='top-right'] {
-	right: var(--ui-layout-edge);
-	top: calc(var(--ui-persistent-height, 82px) + var(--ui-layout-edge) + var(--ui-layout-gap));
+	right: var(--ui-hud-edge-inset);
+	top: calc(var(--ui-persistent-height, 82px) + var(--ui-hud-edge-inset) + var(--ui-layout-gap));
 }
 .ui-hud-region[data-hud-region='bottom-left'] {
 	left: var(--ui-layout-edge);
@@ -368,7 +384,7 @@ body {
 }
 .ui-hud-region[data-hud-region='radar-top'] {
 	left: max(var(--ui-radar-edge), var(--ui-radar-left));
-	bottom: calc(100% - var(--ui-radar-top) + var(--ui-radar-gap));
+	bottom: calc(100% - var(--ui-radar-stack-top, var(--ui-radar-top)) + var(--ui-radar-gap));
 	width: max-content;
 	max-width: var(--ui-radar-top-available, calc(100vw - 32px));
 	gap: var(--ui-layout-gap);
@@ -385,11 +401,13 @@ body {
 	--ui-radar-group-gap: var(--ui-layout-gap);
 }
 
-.ui-address-panel[data-zone='yellow'] {
+.ui-address-panel[data-zone='yellow'],
+.ui-compass[data-zone='yellow'] {
 	--ui-hud-glass-background: rgb(69 48 8 / var(--ui-hud-glass-opacity));
 	--ui-address-accent: var(--color-amber-200);
 }
-.ui-address-panel[data-zone='green'] {
+.ui-address-panel[data-zone='green'],
+.ui-compass[data-zone='green'] {
 	--ui-hud-glass-background: rgb(8 52 39 / var(--ui-hud-glass-opacity));
 	--ui-address-accent: var(--color-volia);
 }
@@ -426,9 +444,13 @@ body {
 }
 .ui-compass {
 	--ui-compass-font-size: clamp(16px, 1.5vh, 22px);
+	--ui-compass-height: clamp(70px, 6.4vh, 94px);
 	position: relative;
 	width: 100%;
-	height: clamp(70px, 6.4vh, 94px);
+	height: auto;
+	min-height: var(--ui-compass-height);
+	padding-top: calc(var(--ui-compass-height) - var(--ui-compass-font-size) * 1.2 - 5px);
+	padding-bottom: 5px;
 	background-color: transparent;
 	overflow: visible;
 }
@@ -436,7 +458,7 @@ body {
 	position: absolute;
 	inset: 0;
 	width: 100%;
-	height: 100%;
+	height: var(--ui-compass-height);
 	fill: var(--ui-hud-glass-background);
 	pointer-events: none;
 }
@@ -446,7 +468,7 @@ body {
 .ui-compass-viewport {
 	position: absolute;
 	inset: 6px 12px auto;
-	height: calc(64% - 12px);
+	height: calc(var(--ui-compass-height) * 0.64 - 12px);
 	overflow: hidden;
 	mask-image: linear-gradient(to right, transparent, black 18%, black 82%, transparent);
 }
@@ -488,7 +510,7 @@ body {
 .ui-compass-pointer {
 	position: absolute;
 	left: 50%;
-	top: calc(64% - 16px);
+	top: calc(var(--ui-compass-height) * 0.64 - 16px);
 	width: 2px;
 	height: 10px;
 	transform: translateX(-50%);
@@ -498,11 +520,17 @@ body {
 	color: var(--color-volia);
 }
 
+.ui-compass-location {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
+	grid-template-areas: 'district heading street';
+	align-items: start;
+	column-gap: 14px;
+}
 .ui-compass-heading {
-	position: absolute;
-	bottom: 5px;
-	left: 50%;
-	transform: translateX(-50%);
+	grid-area: heading;
+	text-align: center;
 	font-size: var(--ui-compass-font-size);
 	line-height: 1.2;
 	font-weight: 700;
@@ -512,6 +540,24 @@ body {
 }
 .ui-compass[data-panel-background-enabled='false'] {
 	text-shadow: 0 1px 2px rgb(0 0 0 / 65%);
+}
+.ui-compass-address {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	white-space: normal;
+	font-size: clamp(12px, 1.3vh, 18px);
+	line-height: 1.4;
+	font-weight: 600;
+	color: rgb(226 232 240 / 90%);
+	text-shadow: 0 1px 2px rgb(0 0 0 / 65%);
+}
+.ui-compass-address-district {
+	grid-area: district;
+	text-align: right;
+}
+.ui-compass-address-street {
+	grid-area: street;
+	text-align: left;
 }
 
 /* Спільні розміри вмісту; компоненти не визначають власних breakpoint-масштабів. */
@@ -577,31 +623,6 @@ body {
 .ui-persistent-info-panel time {
 	white-space: nowrap;
 }
-.ui-hud-region[data-hud-region='radar-right'] aside {
-	height: min(244px, calc(var(--ui-radar-height) - var(--ui-radar-edge)));
-	gap: var(--ui-layout-gap);
-}
-.ui-hud-region[data-hud-region='radar-right'] [role='group'] {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	min-height: 0;
-	border-radius: var(--ui-radius);
-}
-.ui-hud-region[data-hud-region='radar-right'] [role='group'] > div {
-	flex: 1;
-	min-height: 0;
-	padding: 2px 4px;
-	gap: 4px;
-}
-.ui-hud-region[data-hud-region='radar-right'] iconify-icon {
-	font-size: clamp(16px, 1.8vh, 23px);
-	width: clamp(16px, 1.8vh, 23px);
-	height: clamp(16px, 1.8vh, 23px);
-}
-.ui-hud-region[data-hud-region='radar-right'] .font-display {
-	font-size: clamp(13px, 1.3vh, 18px);
-}
 [data-hud-mode='compact'] .ui-persistent-header {
 	flex-wrap: wrap;
 }
@@ -637,20 +658,6 @@ body {
 		--ui-layout-compact: 1;
 	}
 }
-[data-status-mode='compact'] .ui-hud-region[data-hud-region='radar-right'] [role='group'] > div {
-	flex-direction: row;
-	gap: 2px;
-	padding: 2px;
-}
-
-[data-status-mode='compact'] .ui-hud-region[data-hud-region='radar-right'] [role='group'] > div {
-	gap: 4px;
-}
-.ui-hud-region[data-hud-region='radar-right'] [role='group'] {
-	box-shadow: none;
-	border-radius: 12px;
-}
-
 /* Спільний компактніший пресет інформаційних панелей навколо радара. */
 .ui-hud-region[data-hud-region^='radar-'],
 .ui-speedometer {
@@ -916,6 +923,7 @@ body {
 	font-weight: 700;
 }
 .ui-button-mash-meter {
+	position: relative;
 	height: 10px;
 	overflow: hidden;
 	border-radius: 9px;
@@ -999,7 +1007,7 @@ body {
 	margin-inline: auto;
 	padding: var(--ui-interaction-padding);
 	border-radius: var(--ui-radius);
-	border: 1px solid rgb(255 255 255 / 9%);
+	border: var(--ui-panel-border);
 	border-left: 3px solid var(--injury-accent);
 	background-color: var(--ui-hud-glass-background);
 	color: #f1f5f9;
@@ -1256,7 +1264,7 @@ body {
 }
 .ui-injury-recovery-details {
 	padding: clamp(18px, 2vw, 28px);
-	border: 1px solid rgb(255 255 255 / 10%);
+	border: var(--ui-panel-border);
 	border-radius: var(--ui-radius);
 	background: var(--ui-hud-glass-background);
 	overflow-wrap: anywhere;
@@ -1430,4 +1438,81 @@ body {
 		padding-top: 0.6rem;
 		gap: 0.5rem;
 	}
+}
+
+.ui-compass[data-panel-background-enabled='false'][data-zone='yellow'],
+.ui-compass[data-panel-background-enabled='false'][data-zone='green'] {
+	--ui-compass-zone-text: var(--ui-address-accent);
+}
+.ui-compass[data-panel-background-enabled='false']:is([data-zone='yellow'], [data-zone='green']) .ui-compass-tick,
+.ui-compass[data-panel-background-enabled='false']:is([data-zone='yellow'], [data-zone='green']) .ui-compass-tick-cardinal span,
+.ui-compass[data-panel-background-enabled='false']:is([data-zone='yellow'], [data-zone='green']) .ui-compass-heading,
+.ui-compass[data-panel-background-enabled='false']:is([data-zone='yellow'], [data-zone='green']) .ui-compass-address {
+	color: var(--ui-compass-zone-text);
+}
+
+.ui-compass:is([data-zone='yellow'], [data-zone='green']) .ui-compass-address {
+	color: var(--ui-address-accent);
+}
+
+/* Shared text-only overflow binding; layout and typography stay with the owning component. */
+.ui-text-ticker[x-ticker] {
+	display: block;
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+	white-space: nowrap;
+	overflow-wrap: normal;
+	text-overflow: clip;
+	-webkit-line-clamp: unset;
+	line-clamp: unset;
+}
+.ui-text-ticker[x-ticker] > .ui-text-ticker-content {
+	display: block;
+	width: max-content;
+	min-width: 100%;
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+	.ui-text-ticker[x-ticker][data-text-overflow='true'] {
+		overflow-x: auto;
+	}
+}
+
+.ui-button-mash-threshold {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: #fff;
+	transform: translateX(-50%);
+}
+.ui-button-mash-hold {
+	display: grid;
+	gap: 8px;
+	margin-top: 10px;
+	font-size: var(--ui-interaction-hint);
+	color: #c1ccd5;
+}
+.ui-button-mash-completion {
+	height: 6px;
+}
+.ui-button-mash-hold[data-counting='true'] {
+	color: var(--color-volia);
+}
+
+/* Give address glyphs/shadows breathing room; fade only genuinely overflowing labels. */
+.ui-compass-address.ui-text-ticker[x-ticker] {
+	padding: 4px 12px;
+	margin-block: -4px;
+}
+.ui-compass-address.ui-text-ticker[data-text-overflow='false'] {
+	overflow: visible;
+}
+.ui-compass-address.ui-text-ticker[data-text-overflow='true'] {
+	mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
 }

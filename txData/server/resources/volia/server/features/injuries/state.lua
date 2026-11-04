@@ -2,11 +2,10 @@ local I=Volia.Player.Injuries
 local C=I.Config
 local History=I.History
 local EventKind=Volia.Player.DamageHistoryCodes.kind
-local Connection=Volia.ServiceClient.Server.PlayerConnection
 local State=Volia.Player.State
 local records,bindings={},{}
-local dirty=false
-function I.markDirty()dirty=true end
+local dirty={}
+function I.markDirty(actor)assert(actor and actor.characterId,'Injury changes require an actor');dirty[actor.characterId]=true end
 local serial,lastUnix,lastTick=0,os.time()*1000,GetGameTimer()
 function I.now()
  local tick=GetGameTimer();lastUnix=math.max(os.time()*1000,lastUnix+Volia.Clock.elapsed(lastTick,tick));lastTick=tick
@@ -20,16 +19,12 @@ function I.position(value)
  return {x=value.x,y=value.y,z=value.z,heading=value.heading%360}
 end
 function I.actor(player)
- local connection=Connection.get(player);local id=State.getSelectedCharacterId(player)
- local screen=Volia.UI.Screens.get(player);local ped=GetPlayerPed(player)
- if not connection or not id or not screen or screen.id~='game' or not ped or ped==0 or not DoesEntityExist(ped)then return end
- for _,character in ipairs(connection.characters or {})do
-  if character.id==id and tonumber(character.status)==2 then
-   local persistence=Volia.Player.CharacterStatePersistence
-   return {player=player,character=character,characterId=tostring(id),connection=connection,ped=ped,bucket=GetPlayerRoutingBucket(player),
-    sessionId=persistence and persistence.sessionId(player)}
-  end
- end
+ local character,connection=Volia.Player.Context.getPlaying(player)
+ local ped=GetPlayerPed(player)
+ if not character or not ped or ped==0 or not DoesEntityExist(ped)then return end
+ local persistence=Volia.Player.CharacterStatePersistence
+ return {player=player,character=character,characterId=tostring(character.id),connection=connection,ped=ped,bucket=GetPlayerRoutingBucket(player),
+  sessionId=persistence and persistence.sessionId(player)}
 end
 function I.current(actor)
  local value=I.actor(actor.player)
@@ -41,7 +36,7 @@ function I.record(actor)
  if type(stored)=='table'and type(stored.version)=='number'and type(stored.sequence)=='number'
   and type(stored.phase)=='number'and stored.phase%1==0 and stored.phase>=0 and stored.phase<=3
   and (not value or(value.syncObservedAt and (actor.character.stateObservedAt or 0)>value.syncObservedAt))then
-  value=History.restore(stored,tonumber(actor.character.healthPercent)or 100);value.syncObservedAt=actor.character.stateObservedAt;records[actor.characterId]=value
+  value=History.restore(stored,tonumber(actor.character.healthPercent)or 100);value.syncObservedAt=actor.character.stateObservedAt;History.load(actor.characterId,value);records[actor.characterId]=value
  end
  if not value then value={history={},sequence=0,version=0,recoveredHealth=tonumber(actor.character.healthPercent)or 100};records[actor.characterId]=value end
  return value
@@ -58,12 +53,20 @@ function I.forEachRecord(callback)for id,record in pairs(records)do callback(id,
 function I.releaseRecord(id,player)
  if player and bindings[player]and bindings[player].characterId==id then bindings[player]=nil end
  for _,binding in pairs(bindings)do if binding.characterId==id then return end end
+ if dirty[id]and records[id]then History.save(id,records[id]);dirty[id]=nil end
  records[id]=nil
  return true
 end
-function I.persist()
- dirty=false
- TriggerEvent('volia:injuries:changed')
+function I.persist(actor)
+ if actor then I.markDirty(actor)end
+ if not next(dirty)then return end
+ local changed=dirty
+ for id in pairs(changed)do
+  local record=records[id]
+  if record then History.save(id,record)end
+ end
+ dirty={}
+ TriggerEvent('volia:injuries:changed',changed)
 end
 local pointProvider=function()return {}end
 function I.setRespawnProvider(provider)assert(type(provider)=='function');pointProvider=provider end
@@ -131,7 +134,7 @@ function I.addDamage(actor,observation,duringKnock)
  contributors=observation.contributors,vehicleModel=observation.vehicleModel,vehicleNetworkId=observation.vehicleNetworkId,position=observation.position}
  record.lastDamage=item
  History.append(actor,item,EventKind.damage,record.episode)
- I.markDirty()
+ I.markDirty(actor)
  record.history[#record.history+1]=item
  if duringKnock then
   local episode=record.episode
@@ -160,7 +163,7 @@ function I.knock(actor,cause,observedAt)
  if #history==0 or history[#history].id~=cause.id then history[#history+1]=cause end
  record.episode.damageHistory=history
  History.episodeStarted(actor)
- I.persist();I.publish(actor.player)
+ I.persist(actor);I.publish(actor.player)
  TriggerEvent('volia:injuries:knocked',actor.player,record.episode.id)
  chat(actor.player,'me',tonumber(actor.character.gender)==2 and 'втратила сили від отриманих ушкоджень.' or 'втратив сили від отриманих ушкоджень.',nil,record.episode.id)
  return record.episode
@@ -185,7 +188,7 @@ function I.recover(actor,mode,completion)
   TriggerEvent('volia:injuries:episode-completed',e.closedSnapshot)
  end
  if I.cancelTarget then I.cancelTarget(actor.characterId,'resolved',completion and completion.id)end
- I.persist();I.publish(actor.player)
+ I.persist(actor);I.publish(actor.player)
  return true
 end
 function I.loseConsciousness(actor,mode,completion)
@@ -207,7 +210,7 @@ function I.applyKnockDamage(actor,damage)
   local ok=I.loseConsciousness(actor,'damage',{action='damage',actorIdentity=item.attacker,cause=item})
   if ok then return end
  end
- I.persist();I.publish(actor.player)
+ I.persist(actor);I.publish(actor.player)
 end
 function I.adminHeal(player)
  local actor=I.actor(player)
@@ -243,7 +246,7 @@ Volia.UI.Requests.register('injury-recovery-ack',function(player,data,done)
   record.episode=nil;record.recoveredHealth=10;record.version=record.version+1;record.protectedUntil=I.now()+C.transitionProtectionMs
   record.history={};record.historyFrom=(e.completedAt or I.now())+1
   if I.resetDamageSample then I.resetDamageSample(actor)end
-  I.persist();I.publish(player)
+  I.persist(actor);I.publish(player)
   TriggerEvent('volia:injuries:recovered',player)
   if completion and completion.action=='firstAid' and I.reportCareCompletion then I.reportCareCompletion(completion) end
   done({ok=true,state=I.snapshot(player)})
@@ -253,7 +256,7 @@ end)
 Volia.UI.Requests.register('injury-recovery-dismiss',function(player,data,done)
  local actor=I.actor(player);local record=actor and I.record(actor)
  if not record or not record.recoveryNotice or data.id~=record.recoveryNotice.id then return done({ok=false,error='Підсумок відновлення вже змінився.'})end
- record.recoveryNotice=nil;record.version=record.version+1;I.persist();I.publish(player)
+ record.recoveryNotice=nil;record.version=record.version+1;I.persist(actor);I.publish(player)
  done({ok=true,state=I.snapshot(player)})
 end)
 Volia.UI.Requests.register('injury-history',function(player,data,done)
@@ -356,7 +359,7 @@ CreateThread(function()
     I.publish(player)
    end
   end
-  if dirty then I.persist()end
+  if next(dirty)then I.persist()end
   Wait(1000)
  end
 end)

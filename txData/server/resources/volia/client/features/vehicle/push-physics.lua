@@ -36,7 +36,7 @@ function Physics.new(vehicle)
 end
 function Physics.step(state,input,now)
  local vehicle=state.vehicle
- if Physics.driverTakingOver(vehicle) then return false end
+ if not Vehicle.isUnlocked(vehicle) or Physics.driverTakingOver(vehicle) then return false end
  local frame=math.min(0.1,Volia.Clock.elapsed(state.previous,now)/1000)
  state.previous=now
  if Physics.driverHandbrake(vehicle) then

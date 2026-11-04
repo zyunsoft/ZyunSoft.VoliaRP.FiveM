@@ -87,8 +87,8 @@ Volia.UI.callback('injury-interaction-start',function(data,done)
     finish(session,'cancelled',true);return notify('Анімація взаємодії недоступна.')
    end
    local game=C.minigames[session.action]
-   session.game=Volia.Minigames.start('button-mash',{control=51,title='Перша медична допомога',
-    description='Швидко натискайте',increment=game.increment,decay=game.decay,timeout=game.timeout,minimumDurationMs=C.minimumInteractionMs,inputOwner=session.token},function(outcome)
+   session.game=Volia.Minigames.start('button-mash',{title='Перша медична допомога',
+    description='Швидко натискайте',increment=game.increment,decay=game.decay,timeout=game.timeout,holdThreshold=game.holdThreshold,holdDuration=game.holdDuration,minimumDurationMs=C.minimumInteractionMs,inputOwner=session.token},function(outcome)
     if active~=session then return end
     session.game=nil
     if outcome~='success'or not available(session)then return finish(session,'cancelled',true)end

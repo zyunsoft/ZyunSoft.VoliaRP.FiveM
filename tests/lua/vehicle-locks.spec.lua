@@ -20,7 +20,7 @@ e.GetEntityRoutingBucket=function() return bucket end
 e.GetEntityCoords=function() return {x=0,y=0,z=0} end
 e.GetVehicleDoorLockStatus=function() return lockState end
 e.SetVehicleDoorsLocked=function(_,state) lockState=state end
-r.load('server/features/vehicle/locks.lua')
+r.load('server/core/player/context.lua');dofile('tests/lua/vehicle-state-fixture.lua')(r,'server');r.load('server/features/vehicle/locks.lua')
 local function toggle()
 	local result
 	handlers['vehicle-locks-toggle'](1,{networkId=10},function(value) result=value end)
@@ -61,3 +61,19 @@ handlers['vehicle-locks-toggle'](1,{networkId=10},function(value) delayed=value 
 assert(delayed==nil)
 bucket=1; lockState=2; r.advance(100)
 assert(not delayed.ok and not e.Volia.Vehicle.Locks.isBusy(20), 'Bucket changes invalidate pending confirmation and release the lock')
+bucket=0;lockState=2;e.SetVehicleDoorsLocked=function(_,value)lockState=value end
+local token,release=e.Volia.Vehicle.Locks.reserve(20)
+assert(token and not e.Volia.Vehicle.Locks.reserve(20)and not toggle().ok)
+e.Volia.Vehicle.Locks.change(1,{networkId=10},{targetLocked=false,reservation={}},function(value)future=value end)
+assert(not future.ok and lockState==2,'A different reservation cannot authorize a lock mutation')
+e.Volia.Vehicle.Locks.change(1,{networkId=10},{targetLocked=false,reservation=token,authorize=function()return true end},function(value)future=value end)
+assert(future.ok and future.allowed and lockState==1 and e.Volia.Vehicle.Locks.isBusy(20))
+release();local replacement,releaseNext=e.Volia.Vehicle.Locks.reserve(20);release()
+assert(replacement and e.Volia.Vehicle.Locks.isBusy(20),'An old disposer cannot release a new reservation')
+releaseNext();assert(not e.Volia.Vehicle.Locks.isBusy(20))
+
+local before=#messages
+handlers['vehicle-locks-toggle'](1,{networkId=10,expectedLocked=true},function(value)future=value end)
+assert(not future.ok and future.cancelled and lockState==1 and #messages==before,
+ 'A lock changed during the minigame cannot be inverted by its stale completion')
+print('PASS: stale minigame lock state rejected without mutation or roleplay')

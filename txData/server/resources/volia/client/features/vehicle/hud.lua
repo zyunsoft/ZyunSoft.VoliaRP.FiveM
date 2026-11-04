@@ -11,6 +11,9 @@ local function publish(payload)
 			tostring(status.turnLeft), tostring(status.turnRight),
 			payload.fuel.current, payload.fuel.capacity, tostring(payload.previousGear), tostring(payload.nextGear), tostring(status.seatbeltSupported)
 		)
+        signature = signature .. ':' .. payload.engineKey
+		local debuff=payload.speedDebuff
+		signature=signature..':'..(debuff and (debuff.percent..':'..debuff.limitKmh) or 'none')
 	end
 	if force or signature ~= lastSignature then
 		Volia.UI.send({ type = 'ui:vehicle-hud', payload = payload })
@@ -47,7 +50,7 @@ CreateThread(function()
 				if sample.speed < 0.5 and smoothed < 0.5 then shownSpeed = 0 end
 			end
 			lastVehicle, lastTime = vehicle, now
-			publish({ visible = true, speed = shownSpeed, gear = sample.gear, previousGear = sample.previousGear, nextGear = sample.nextGear, status = sample.status, fuel = sample.fuel })
+			publish({ visible = true, speed = shownSpeed, gear = sample.gear, previousGear = sample.previousGear, nextGear = sample.nextGear, status = sample.status, engineKey = sample.engineKey, fuel = sample.fuel, speedDebuff=sample.speedDebuff })
 			Wait(50)
 		else
 			reset()

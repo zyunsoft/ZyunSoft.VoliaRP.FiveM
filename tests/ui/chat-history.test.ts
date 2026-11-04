@@ -229,9 +229,9 @@ test('серверне підтвердження повторного надс�
 test('automatic RP filtering retains the archive and gives virtualization a contiguous visible index', () => {
 	const history = new ChatHistory(4);
 	history.upsert(message(1, { type: 'me' }));
-	const automatic = message(2, { type: 'me', serverRoleplay: true });
+	const automatic = message(2, { type: 'me', automatic: true });
 	assert.equal(isRecipientChatMessage(automatic), true);
-	assert.equal(isRecipientChatMessage({ ...automatic, serverRoleplay: false }), false);
+	assert.equal(isRecipientChatMessage({ ...automatic, automatic: false }), false);
 	history.upsert(automatic);
 	history.upsert(message(3, { type: 'do' }));
 	assert.deepEqual(
@@ -248,7 +248,7 @@ test('automatic RP filtering retains the archive and gives virtualization a cont
 	history.markRolledBack('session:3', 10);
 	assert.equal(history.visible(false)[1]?.rollbackStatus, 'rolledBack');
 	history.upsert(message(4));
-	history.upsert(message(5, { serverRoleplay: true }));
+	history.upsert(message(5, { automatic: true }));
 	assert.deepEqual(
 		history.visible(false).map((item) => item.sequence),
 		[3, 4],

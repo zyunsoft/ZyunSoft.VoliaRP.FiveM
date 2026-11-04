@@ -17,7 +17,11 @@ local function fixture(saved,wall)
  e.GlobalState={};e.GetResourceKvpString=function()return nil end
  local encoded,serial={},0
  e.json={encode=function(value)serial=serial+1;local key=tostring(serial);encoded[key]=clone(value);return key end,decode=function(key)return clone(encoded[key])end}
- e.SetResourceKvp=function()end;e.DeleteResourceKvp=function()end
+ local snapshots=clone(saved and saved.__snapshots or{})
+ e.GetResourceKvpString=function(key)return snapshots[key]and e.json.encode(snapshots[key])end
+ e.SetResourceKvp=function(key,value)s.snapshotWrites=s.snapshotWrites or{};s.snapshotWrites[key]=(s.snapshotWrites[key]or 0)+1;snapshots[key]=e.json.decode(value)end
+ e.DeleteResourceKvp=function(key)snapshots[key]=nil end
+ r.load('server/core/persistence/snapshots.lua')
  e.GetPlayerPed=function(player)return player+100 end
  e.DoesEntityExist=function(ped)return s.health[ped]~=nil end
  e.GetEntityMaxHealth=function()return 200 end
@@ -43,9 +47,9 @@ local function fixture(saved,wall)
   end}}
  r.load('server/features/injuries/history.lua')
  e.AddEventHandler('volia:injuries:changed',function()
-  s.journal={};e.Volia.Player.Injuries.forEachRecord(function(id,record)s.journal[id]=e.Volia.Player.Injuries.History.export(record)end);s.journal.__damageEvents=clone(historyQueue)
+  s.journal={};e.Volia.Player.Injuries.forEachRecord(function(id,record)s.journal[id]=e.Volia.Player.Injuries.History.export(record)end);s.journal.__damageEvents=clone(historyQueue);s.journal.__snapshots=clone(snapshots)
  end)
- r.load('server/core/player/identity.lua');r.load('server/features/injuries/state.lua');r.load('server/features/injuries/interactions.lua');r.load('server/features/injuries/damage.lua')
+ r.load('server/core/player/identity.lua');r.load('server/core/player/context.lua');r.load('server/features/injuries/state.lua');r.load('server/features/injuries/interactions.lua');r.load('server/features/injuries/damage.lua')
  s.I=e.Volia.Player.Injuries
  function s.surface()for player=1,3 do s.I.contexts[player]={ped=player+100,ground=not s.water,at=r.now}end end
  function s.advance(ms)for _=1,math.ceil(ms/100)do s.surface();r.advance(math.min(100,ms));ms=ms-100 end end
@@ -72,24 +76,25 @@ assert(s.rng==0 and #s.chat==2 and s.chat[2].kind=='me' and episode.deadline==de
 assert(s.start().ok,'Cancellation releases target reservation')
 r,e,s=fixture();I=s.I;episode=s.knock();started=s.start();I.setFirstAidChanceProvider(function()return 0 end);s.advance(3100)
 assert(s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true}).status=='failure')
-assert(s.rng==1 and #s.chat==4 and s.chat[2].kind=='me' and s.chat[3].result=='failure' and s.chat[4].kind=='do' and not episode.careRetryAt)
+assert(s.rng==0 and #s.chat==4 and s.chat[2].kind=='me' and s.chat[3].result=='failure' and s.chat[4].kind=='do' and not episode.careRetryAt)
 assert(s.chat[3].feedback==false and s.chat[4].feedback.type=='error' and s.chat[4].feedback.message=='Стан пораненого не вдалося стабілізувати.','Only the terminal first-aid outcome supplies factual private feedback')
-s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true});assert(s.rng==1,'Completed care rolls once')
+s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true});assert(s.rng==0,'A fixed failure and repeated completion never roll')
 assert(s.call('injury-target',2,{target=1}).injury.firstAid,'A failed attempt does not lock the context-menu action')
 started=s.start();assert(started.ok,'The same helper can retry immediately after a completed failure')
 assert(not s.start('firstAid',3).ok,'Retries still reserve the target against simultaneous helpers')
 s.advance(3100)
-assert(s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true}).status=='failure'and s.rng==2)
+assert(s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true}).status=='failure'and s.rng==0)
 I.setFirstAidChanceProvider(function()return 100 end)
 started=s.start();assert(started.ok,'Repeated failures do not exhaust attempts or extend the original injury deadline')
 s.advance(3100)
-assert(s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true}).status=='committed'and s.rng==3)
+assert(s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true}).status=='committed'and s.rng==0)
 r,e,s=fixture();episode=s.knock();started=s.start()
 s.call('injury-interaction-cancel',2,{id=started.id})
 assert(not s.start().ok,'Start/cancel spam remains blocked by the shared interaction cooldown')
 s.advance(3001);assert(s.start().ok,'The shared cooldown allows another attempt after its interval')
-r,e,s=fixture();I=s.I;episode=s.knock();started=s.start();I.setFirstAidChanceProvider(function()return 100 end);s.advance(3100)
+r,e,s=fixture();I=s.I;episode=s.knock();started=s.start();s.advance(3100)
 assert(s.call('injury-interaction-result',2,{id=started.id,success=true,clearLos=true}).status=='committed')
+assert(s.rng==0,'Default aid succeeds without a random roll')
 assert(s.call('injury-interaction-cancel',2,{id=started.id}).status=='committed','Late cancel never rolls back accepted recovery')
 local state=I.snapshot(1);assert(state.phase=='recovering' and not state.recovery.position and #state.history==1)
 s.health[101]=110
@@ -432,7 +437,7 @@ do
 end
 
 do
- local r,e,s=fixture();local I=s.I;local episode=s.knock();episode.careRetryAt=I.now()+30000;I.persist()
+ local r,e,s=fixture();local I=s.I;local episode=s.knock();episode.careRetryAt=I.now()+30000;I.persist(I.actor(1))
  local saved=clone(s.journal);assert(saved.char1.phase==1 and saved.char1.initialDamageId==episode.cause.id and not saved.char1.episode and not saved.char1.history)
  local rr,ee,ss=fixture(saved);rr.advance(1)
  local restored=ss.I.record(ss.I.actor(1)).episode
@@ -509,3 +514,55 @@ do
   'The next episode does not contain injuries from a previous recovery')
 end
 print('PASS: immediate cached report, no duplicate recovery read and separate episode histories')
+
+do
+ local r,e,s=fixture();local I=s.I;local actor=I.actor(1)
+ local hit=I.addDamage(actor,{category='fall',healthDelta=20,confidence='server-observed'})
+ local episode=I.knock(actor,hit)
+ I.applyKnockDamage(actor,{category='fire',healthDelta=5,confidence='server-observed'})
+ I.persist()
+ local saved=clone(s.journal);saved.__damageEvents={} -- ACK removed all delivered facts.
+ local rr,ee,ss=fixture(saved)
+ local restored=ss.I.record(ss.I.actor(1))
+ local page=ss.call('injury-history',1,{id=episode.id,offset=0})
+ assert(page.ok and #page.items==2 and page.items[1].category=='fall'and page.items[2].category=='fire',
+  'Local evidence must restore all environmental hits after outbox ACK and resource restart')
+ assert(restored.episode.cause.category=='fall'and restored.episode.knockHealth==95 and not ss.historyReads,
+  'State references hydrate locally without an administrative archive request')
+ assert(ss.I.recover(ss.I.actor(1),'administrative'))
+ local recovery=ss.I.snapshot(1).recovery;ss.health[101]=110
+ assert(ss.call('injury-recovery-ack',1,{id=recovery.id,version=recovery.version,success=true}).ok)
+ saved=clone(ss.journal);saved.__damageEvents={}
+ local rrr,eee,sss=fixture(saved)
+ sss.I.History.ensure(sss.I.actor(1))
+ assert(#sss.I.record(sss.I.actor(1)).history==0,'A recovered life must not restore old environmental history')
+ print('PASS: full local history survives ACK/restart without archive reads; confirmed recovery starts an empty history')
+end
+
+
+do
+ local r,e,s=fixture();s.advance(1);local I=s.I
+ s.snapshotWrites={}
+ I.addDamage(I.actor(1),{category='fall',healthDelta=5});I.persist()
+ local writes=0;for key,count in pairs(s.snapshotWrites)do
+  assert(key=='snapshot:injury-history.v1:char1','One changed character must not rewrite other histories');writes=writes+count
+ end
+ assert(writes==1)
+ I.persist();assert(s.snapshotWrites['snapshot:injury-history.v1:char1']==1,'A clean checkpoint must not rewrite history')
+ I.record(I.actor(1)).recoveredHealth=95;I.persist(I.actor(1))
+ assert(s.snapshotWrites['snapshot:injury-history.v1:char1']==1,'A health-only state update must not rewrite unchanged evidence')
+ I.History.ensure(I.actor(1));I.persist()
+ assert(s.snapshotWrites['snapshot:injury-history.v1:char1']==1,'Reading a hydrated history must not rewrite it')
+ I.addDamage(I.actor(2),{category='fire',healthDelta=2});I.persist()
+ assert(s.snapshotWrites['snapshot:injury-history.v1:char1']==1 and s.snapshotWrites['snapshot:injury-history.v1:char2']==1)
+ print('PASS: injury persistence writes only changed characters and skips clean checkpoints')
+end
+
+do
+ local r,e,s=fixture();s.knock()
+ for _,action in ipairs({'vehicle','vehicle:lockpick','vehicle:hotwire','vehicle:extract','vehicle:doors'})do
+  assert(not e.Volia.Player.Actions.allows(action,{player=1}),'Knock blocks '..action..' through the core policy')
+  assert(e.Volia.Player.Actions.allows(action,{player=2}),'Knock does not block a different healthy actor')
+ end
+end
+print('PASS: core knock policy covers vehicle interactions')

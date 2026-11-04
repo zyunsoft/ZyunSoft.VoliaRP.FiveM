@@ -49,8 +49,7 @@ local function teleportEntryTask(task)
 		or (GetVehiclePedIsIn(task.ped, false) ~= 0 and GetVehiclePedIsIn(task.ped, false) ~= task.vehicle)
 		or not yes(DoesEntityExist(task.vehicle)) or NetworkGetNetworkIdFromEntity(task.vehicle) ~= task.networkId or GetEntityModel(task.vehicle) ~= task.model
 		or not nearVehicle(task.ped, task.vehicle) or not Vehicle.Seats.isAvailableTo(task.ped, task.vehicle, task.seat) then return false end
-	local locked = GetVehicleDoorLockStatus(task.vehicle)
-	if type(locked) ~= 'number' or locked >= 2 then return false end
+	if not Vehicle.State.canAccessSeat(task.vehicle,task.seat) then return false end
 	stopEntryTask()
 	task.fallbackAt = GetGameTimer()
 	entryTask = task

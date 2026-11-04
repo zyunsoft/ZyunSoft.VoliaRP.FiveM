@@ -1,7 +1,6 @@
 local Vehicle, UI, Menus = Volia.Vehicle, Volia.UI, Volia.ContextMenus
 local menuId='vehicle-interior'
 local activeSteps={}
-local challenge, lastChallengeId
 local function yes(value) return value==true or value==1 end
 local binding
 for _,item in ipairs(UI.Contracts.keyBindings) do if item.event=='volia:context-menu:personal:toggle' then binding=item;break end end
@@ -15,6 +14,8 @@ local function context()
 	end
 	local data=Vehicle.presentation(vehicle)
 	data.networkId=NetworkGetNetworkIdFromEntity(vehicle);data.seats=seats
+	data.driver=GetPedInVehicleSeat(vehicle,-1)==ped
+	data.hotwire=Vehicle.Hotwiring and Vehicle.Hotwiring.available(vehicle) or false
 	return data
 end
 Menus.register(menuId,{
@@ -35,60 +36,12 @@ Volia.UI.callback('vehicle-seat-transfer',function(data,done)
 	if Vehicle.Seatbelt.state(ped,vehicle)==true then return done({ok=false,error='Спочатку відстебніть пасок безпеки.'}) end
 	if not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey,Vehicle.actionCooldownMilliseconds) then return done({ok=true,cooldown=true}) end
 	data.seatLimit=Vehicle.Seats.limit(vehicle)
+	Menus.close()
 	UI.requestServer('vehicle-seat-transfer-request',data,done)
 end)
-local function cancelChallenge()
-	local previous=challenge
-	challenge=nil
-	if previous and previous.gameId then Volia.Minigames.cancel(previous.gameId) end
-end
-RegisterNetEvent('volia:vehicle:seat-transfer:minigame',function(data)
-	if source~=65535 or type(data)~='table' or type(data.id)~='string' or type(data.networkId)~='number'
-		or type(data.from)~='number' or type(data.target)~='number' then return end
-	if lastChallengeId==data.id then return end
-	if challenge then
-		return -- A live operation is never replaced by a late delivery.
-	end
-	local ped=PlayerPedId()
-	local vehicle=NetworkGetEntityFromNetworkId(data.networkId)
-	local function valid()
-		return PlayerPedId()==ped and UI.isScreenActive('game') and not yes(IsEntityDead(ped))
-			and yes(DoesEntityExist(vehicle)) and GetEntityModel(vehicle)==data.model
-			and Vehicle.Seats.isSeated(ped,vehicle,data.from) and data.target>=-1 and data.target<=Vehicle.Seats.limit(vehicle)
-			and Vehicle.Seatbelt.state(ped,vehicle)~=true and GetEntitySpeed(vehicle)<=UI.Contracts.vehicleSeats.maximumTransferSpeed
-	end
-	local function report(success)
-		UI.requestServer('vehicle-seat-transfer-minigame',{id=data.id,success=success},function() end)
-	end
-	if not valid() then report(false);return end
-	local session={id=data.id}
-	challenge=session
-	lastChallengeId=data.id
-	local config=UI.Contracts.vehicleSeats.minigame
-	session.gameId=Volia.Minigames.start('button-mash',{
-		control=Vehicle.Controls.context,title='Пересісти',description='Швидко натискайте',
-		minimum=0,maximum=100,initial=0,increment=config.increment,decay=config.decay,timeout=config.timeoutMs/1000,
-	},function(result)
-		if challenge~=session then return end
-		challenge=nil
-		report(result=='success' and valid())
-	end)
-	if not session.gameId then challenge=nil;report(false);return end
-	CreateThread(function()
-		while challenge==session do
-			if not valid() then
-				cancelChallenge();report(false);return
-			end
-			Wait(100)
-		end
-	end)
-end)
-AddEventHandler('volia:player:character:loading',function()
-	activeSteps={}
-	cancelChallenge()
-end)
+AddEventHandler('volia:player:character:loading',function() activeSteps={} end)
 AddEventHandler('onClientResourceStop',function(resource)
-	if resource==GetCurrentResourceName() then cancelChallenge() end
+ if resource==GetCurrentResourceName() then activeSteps={} end
 end)
 RegisterNetEvent('volia:vehicle:seat-transfer:step',function(data)
 	if source~=65535 or type(data)~='table' or type(data.id)~='string' or type(data.sequence)~='number' then return end
@@ -98,28 +51,30 @@ RegisterNetEvent('volia:vehicle:seat-transfer:step',function(data)
 		if activeSteps[data.id]==marker then activeSteps[data.id]=nil end
 	end)
 	local received=GetGameTimer()
-	local function valid()
+	local function valid(waitingForInput)
 		return activeSteps[data.id]==marker and Volia.Clock.elapsed(received)<UI.Contracts.vehicleSeats.stepTimeoutMs
-			and PlayerPedId()==ped and UI.isScreenActive('game') and not yes(IsEntityDead(ped))
+			and PlayerPedId()==ped and UI.isScreenActive('game') and (waitingForInput or UI.isGameplayInputAvailable()) and not yes(IsEntityDead(ped))
 			and yes(DoesEntityExist(vehicle)) and GetEntityModel(vehicle)==data.model
 			and GetEntitySpeed(vehicle)<=UI.Contracts.vehicleSeats.maximumTransferSpeed
 			and Vehicle.Seats.isSeated(ped,vehicle,data.from) and data.target>=-1 and data.target<=Vehicle.Seats.limit(vehicle)
 			and GetPedInVehicleSeat(vehicle,data.target)==0 and yes(IsVehicleSeatFree(vehicle,data.target))
 			and Vehicle.Seatbelt.state(ped,vehicle)~=true
 	end
-	if not valid() then return end
-	UI.requestServer('vehicle-seat-transfer-step',{id=data.id,sequence=data.sequence},function(result)
-		if not result or not result.ok or not valid() then return end
-		-- Both endpoints are actual seats in the occupied vehicle. Never eject or move outside.
-		Vehicle.Engine.captureEntry(vehicle,data.target)
-		SetPedIntoVehicle(ped,vehicle,data.target)
-		Menus.refresh(menuId)
+	CreateThread(function()
+		while valid(true) and not UI.isGameplayInputAvailable() do Wait(0)end
+		if not valid() then return end
+		UI.requestServer('vehicle-seat-transfer-step',{id=data.id,sequence=data.sequence},function(result)
+			if not result or not result.ok or not valid() then return end
+			-- Both endpoints are actual seats in the occupied vehicle. Never eject or move outside.
+			Vehicle.Engine.captureEntry(vehicle,data.target)
+			SetPedIntoVehicle(ped,vehicle,data.target)
+			Menus.refresh(menuId)
+		end)
 	end)
 end)
 RegisterNetEvent('volia:vehicle:seat-transfer:end',function(data)
 	if source==65535 and type(data)=='table' then
 		activeSteps[data.id]=nil
-		if challenge and challenge.id==data.id then cancelChallenge() end
 	end
 end)
 CreateThread(function()

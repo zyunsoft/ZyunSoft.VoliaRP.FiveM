@@ -27,16 +27,7 @@ local presentationProfile = {
 	ped = {
 		freeze = true,
 		stopVelocity = true,
-		pose = {
-			kind = 'animation',
-			dictionary = 'amb@world_human_stand_impatient@male@no_sign@base',
-			name = 'base',
-			flags = 9,
-			speed = 0.0,
-			frame = 0.0,
-			lockAmbient = true,
-			skipInWater = true,
-		},
+		pose = Volia.Animations.Poses.neutralStanding,
 	},
 }
 

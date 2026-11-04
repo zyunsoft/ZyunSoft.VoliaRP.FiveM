@@ -74,8 +74,10 @@ export class UiScreenManager {
 			throw new Error(`Екран UI '${id}' не зареєстровано.`);
 		}
 		const entering = this.activeScreen !== definition;
-		if (entering) this.closeActiveScreen();
-		this.actionPendingState = false;
+		if (entering) {
+			this.closeActiveScreen();
+			this.actionPendingState = false;
+		}
 		this.activeScreenData = state;
 		this.activeScreen = definition;
 		if (entering) {

@@ -18,12 +18,14 @@ export interface UiOverlayDefinition {
 	allowOverExclusive?: boolean;
 	focus?: boolean;
 	hideRadar?: boolean;
+	hideHudPanelBackground?: boolean;
 	hudVisibility: UiHudVisibility;
 	closeOnBackdrop?: boolean;
 	closeOnEscape?: boolean;
 }
 
 export interface UiOverlayState {
+	hideHudPanelBackground: boolean;
 	instanceId: string;
 	definitionId: string;
 	template?: string;
@@ -153,6 +155,17 @@ export class UiOverlayManager {
 		return false;
 	}
 
+	/** Change presentation for an editor mode while retaining its instance and focus ownership. */
+	setPresentation(
+		instanceId: string,
+		presentation: Partial<Pick<UiOverlayState, 'presentation' | 'hideRadar' | 'hudVisibility' | 'hideHudPanelBackground'>>,
+	): void {
+		const index = this.overlays.findIndex((value) => value.instanceId === instanceId);
+		if (index < 0) return;
+		this.overlays[index] = { ...this.overlays[index]!, ...presentation };
+		this.notify();
+	}
+
 	get current(): UiOverlayState | null {
 		return this.overlays.at(-1) ?? null;
 	}
@@ -194,6 +207,7 @@ export class UiOverlayManager {
 		return {
 			instanceId,
 			definitionId: definition.id,
+			hideHudPanelBackground: definition.hideHudPanelBackground ?? false,
 			template: definition.template,
 			presentation: definition.presentation,
 			focus: definition.focus ?? true,

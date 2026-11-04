@@ -36,33 +36,28 @@ assert(result().cancelled and opened==1 and character.status==2,'A closed operat
 
 r=Runtime.new();e=r.env
 r.load('shared/core/cooldowns.lua')
-local allowed,id=true,'character'
-local completion, gameCalls, serverCalls, cancelled, closed= nil,0,0,0,0
-e.Volia.Player.State={getPlayer=function()error('Selected character is server-only')end}
+local id,active='character',true
+local serverCalls,closed=0,0
 e.Volia.Player.CharacterSession={getId=function()return id end}
-e.PlayerId=function()return 0 end;e.GetPlayerServerId=function()return 1 end;e.PlayerPedId=function()return 101 end
 e.Volia.ContextMenus={registerContextProvider=function()end,close=function()closed=closed+1 end}
 e.Volia.Cooldowns={tryAction=function()return true end}
 e.Volia.UI.serverCallback=function()end
-e.Volia.UI.isScreenActive=function()return true end;e.Volia.UI.isGameplayInputAvailable=function()return true end
+e.Volia.UI.isScreenActive=function()return active end
 e.Volia.UI.requestServer=function(name,data,done,metadata)
- serverCalls=serverCalls+1;assert(name=='operator-action' and data.characterId=='character' and metadata.id=='operation');done({ok=true})
+ serverCalls=serverCalls+1;assert(name=='operator-action' and data.action=='recreate-character' and data.characterId=='character' and metadata.id=='operation');done({ok=true})
 end
-e.Volia.Minigames={start=function(kind,config,done)
- gameCalls=gameCalls+1;completion=done;assert(kind=='button-mash' and config.minimumDurationMs>=1000);return 'game'
-end,cancel=function()cancelled=cancelled+1;completion('cancelled')end}
+e.Volia.Minigames={start=function()error('Recreation uses the shared confirmation dialog, never a minigame')end}
 r.load('client/features/admin/operator.lua')
-r.emit('volia:operator:access',65535,true)
 local function confirm()
  local result
  r.call(r.callbacks['operator-recreate-confirm'],{},function(value)result=value end,{id='operation'})
- r.advance(1)
- return function()return result end
+ return result
 end
-result=confirm();completion('cancelled')
-assert(result().cancelled and serverCalls==0,'Escape confirmation does not change character state')
-result=confirm();completion('success')
-assert(result().ok and serverCalls==1 and closed>=2,'Confirmed actions use the central operation route after releasing menu input')
-result=confirm();r.emit('volia:operator:access',65535,false)
-assert(result().cancelled and cancelled==1 and serverCalls==1,'Revocation cancels the live confirmation')
-print('PASS: operator recreation service outcomes, ownership, stale callbacks, button-mash confirmation, cancellation and revocation')
+assert(not confirm().ok and serverCalls==0,'An untrusted caller cannot bypass txAdmin access')
+r.emit('volia:operator:access',65535,true)
+assert(confirm().ok and serverCalls==1 and closed==1,'Confirmed UI actions use the central operation route directly')
+active=false;assert(not confirm().ok and serverCalls==1);active=true
+id=nil;assert(not confirm().ok and serverCalls==1);id='character'
+r.emit('volia:operator:access',65535,false)
+assert(not confirm().ok and serverCalls==1,'Revocation is rechecked after the UI dialog')
+print('PASS: operator recreation service outcomes, ownership, stale callbacks, shared dialog dispatch and revocation')

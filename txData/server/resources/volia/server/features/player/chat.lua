@@ -553,11 +553,7 @@ local function selectedCharacter(player)
 		if character.id == selected and tonumber(character.status)==2 then return character end
 	end
 end
-local function playing(player)
-	local screen = Volia.UI.Screens.get(player)
-	if not screen or screen.id ~= 'game' then return nil end
-	return selectedCharacter(player)
-end
+local playing = Volia.Player.Context.getPlaying
 
 local function ownAuthor(player, character)
 	if not character then return nil end
@@ -753,7 +749,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 		authorPlayerId=player,
 		metadata=type(json.object) == 'function' and json.object() or {},
 	}
-	if trustedOutcome ~= nil then canonical.serverRoleplay = true end
+	if trustedOutcome ~= nil then canonical.automatic = true end
 	if not Chat.hasOnlyModelFields(canonical, 'serverCanonicalMessage')
 		or not Chat.hasRequiredModelFields(canonical, 'serverCanonicalMessage') then
 		return done({ok=false,error='Некоректна серверна модель повідомлення.'})
@@ -793,7 +789,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 					text=canonical.text,
 					author={playerId=canonical.authorPlayerId,displayName=displayName},
 					metadata=canonical.metadata,
-					serverRoleplay=canonical.serverRoleplay,
+					automatic=canonical.automatic,
 					canRollback=allowRollback and recipientCharacterId == canonical.authorCharacterId,
 					rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
 					rollbackStatus='active',
@@ -822,7 +818,7 @@ local function sendMessage(player, data, done, metadata, trustedOutcome)
 	if not authorMessage then
 		local displayName=canonical.authorFirstName..' '..canonical.authorLastName
 		authorMessage={messageId=canonical.messageId,sequence=canonical.sequence,serverTime=canonical.serverTime,type=canonical.type,
-			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata,serverRoleplay=canonical.serverRoleplay,
+			text=canonical.text,author={playerId=canonical.authorPlayerId,displayName=displayName},metadata=canonical.metadata,automatic=canonical.automatic,
 			canRollback=allowRollback,
 			rollbackRemainingMs=math.max(0, rollbackPolicy.windowSeconds * 1000 - elapsedGameMilliseconds(GetGameTimer(), rollbackCreatedAt)),
 			rollbackStatus='active'}
@@ -901,7 +897,7 @@ function Chat.publishAction(player, kind, text, outcome, options)
 	return acknowledged
 end
 
-function Chat.notice(player, text, title, personalAction)
+function Chat.notice(player, text, title, personalAction, options)
 	-- Personal service notices also belong to the selected character while an operator tool is open.
 	local character=selectedCharacter(player)
 	if not character or type(text)~='string' or #text==0 then return false end
@@ -912,6 +908,7 @@ function Chat.notice(player, text, title, personalAction)
 		recipientCharacterId=tostring(character.id),serverSessionId=serverSessionId,
 		message={messageId=('system:%s:%s'):format(serverSessionId,sequence),sequence=sequence,
 			serverTime=os.date('%H:%M:%S'),type='system',text=text,
+			automatic=type(options)=='table' and options.automatic==true or nil,
 			author=personalAction and ownAuthor(player,character) or {playerId=0,displayName=title or 'Система'},metadata=type(json.object)=='function' and json.object() or {},
 			canRollback=false,rollbackRemainingMs=0,rollbackStatus='active'},
 	})

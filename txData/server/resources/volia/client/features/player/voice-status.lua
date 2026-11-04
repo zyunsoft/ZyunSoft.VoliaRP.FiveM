@@ -79,3 +79,37 @@ CreateThread(function()
 		Wait(Voice.Config.statusPollMilliseconds)
 	end
 end)
+
+-- Operator-only sampling reads local input/state; it never changes voice permissions.
+local diagnostic
+RegisterNetEvent('volia:operator:voice-inspect', function()
+	if source ~= 65535 or diagnostic or not Volia.UI.isScreenActive('game') then return end
+	Volia.ContextMenus.close()
+	local report = { build = GetGameBuildNumber(), samples = 0, inputSamples = 0,
+		blockedInputSamples = 0, talkingSamples = 0, transmittingSamples = 0, initial = Voice.getState() }
+	diagnostic = report
+	CreateThread(function()
+		local started = GetGameTimer()
+		while diagnostic == report and GetGameTimer() - started < 10000 do
+			if not Volia.UI.isScreenActive('game') then diagnostic = nil; return end
+			local state = Voice.getState()
+			local pressed = IsControlPressed(0, 249)
+			local disabledPressed = IsDisabledControlPressed(0, 249)
+			local controlEnabled = IsControlEnabled(0, 249)
+			report.samples = report.samples + 1
+			if pressed == true or pressed == 1 or disabledPressed == true or disabledPressed == 1 then
+				report.inputSamples = report.inputSamples + 1
+				if controlEnabled == false or controlEnabled == 0 then report.blockedInputSamples = report.blockedInputSamples + 1 end
+			end
+			if state.talking then report.talkingSamples = report.talkingSamples + 1 end
+			if state.transmitting then report.transmittingSamples = report.transmittingSamples + 1 end
+			Wait(Voice.Config.statusPollMilliseconds)
+		end
+		if diagnostic ~= report then return end
+		diagnostic = nil
+		report.final = Voice.getState()
+		print('[Volia voice] '..json.encode(report))
+		Volia.UI.send({type='ui:notification',payload={type='info',title='Оператор',message='Перевірку голосу завершено. Результат [Volia voice] у F8.'}})
+	end)
+end)
+AddEventHandler('volia:player:character:loading', function() diagnostic = nil end)

@@ -3,6 +3,7 @@ local r=Runtime.new();local e=r.env
 r.load('shared/player/vehicle.lua')
 local s={owner=true,driver=2,running=false,gas=0,speed=0,writes=0,steering=0,available=true,
  marker={id='push:1',action='push',player=1}}
+e.GetVehicleDoorLockStatus=function()return s.lockStatus or 1 end
 e.PlayerPedId=function()return 2 end
 e.GetVehiclePedIsIn=function()return 20 end
 e.GetPedInVehicleSeat=function()return s.driver end
@@ -146,3 +147,9 @@ for _,frameMs in ipairs({7,16,33})do
  end
 end
 print('PASS: starts through resting friction forwards and backwards at 30, 60 and 144 FPS')
+
+s.lockStatus=2
+local lockedWrites=s.writes
+assert(not physics.step(physics.new(20),{direction=1,steering=0,sprinting=false,reverse=false},r.now+20))
+assert(s.writes==lockedWrites,'The network owner cannot apply pushing physics to a locked vehicle')
+print('PASS: owner physics rejects locked vehicles')

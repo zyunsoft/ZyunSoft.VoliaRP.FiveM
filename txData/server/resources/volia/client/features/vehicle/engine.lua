@@ -102,68 +102,82 @@ AddEventHandler('volia:player:character:loading', function()
 		ignitionSounds[soundId] = nil
 	end
 end)
-local function attempt(ped, vehicle, target)
-	if pending then Volia.Cooldowns.checkAction(Vehicle.actionCooldownKey); return end
-	if not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds) then return end
-	if target then
-		playIgnitionAttempt(ped, vehicle)
-	end
-	local networkId = NetworkGetNetworkIdFromEntity(vehicle)
-	if not networkId or networkId == 0 then return notify('Транспорт недоступний для синхронізації.') end
-	pending = true
-	local version = generation
-	local startIssued = false
-	local timeout
-	local function sameDriver() return version == generation and PlayerPedId() == ped and isDriver(ped, vehicle)
-		and NetworkGetNetworkIdFromEntity(vehicle) == networkId end
-	local function valid() return sameDriver() and Volia.UI.isGameplayInputAvailable() end
-	local function restoreOffIfNeeded()
-		if startIssued and sameDriver() and not running(vehicle) then desiredOff = true end
-	end
-	local function cancel()
-		ClearTimeout(timeout)
-		if version == generation then pending = false end
-	end
-	-- This bounds the native ignition task, not delivery of a durable setting.
-	timeout = SetTimeout(12000, function()
-		if version == generation and pending then
-			restoreOffIfNeeded()
-			pending = false; generation = generation + 1; notify('Сервер не підтвердив дію з двигуном.')
-		end
-	end)
-	Volia.UI.requestServer('vehicle-engine-request', {networkId=networkId, running=target}, function(result)
-		if not valid() then cancel(); return end
-		if type(result) ~= 'table' or not result.ok or not result.allowed then
-			ClearTimeout(timeout); pending = false
-			if type(result) == 'table' and result.cooldown then Volia.Cooldowns.notifyBlocked(); return end
-			if type(result) ~= 'table' or not result.ok then notify(type(result)=='table' and result.error or 'Не вдалося виконати дію.') end
-			return
-		end
-		CreateThread(function()
-			local started = GetGameTimer()
-			while valid() and not yes(NetworkHasControlOfEntity(vehicle)) and Volia.Clock.elapsed(started) < 1000 do
-				NetworkRequestControlOfEntity(vehicle)
-				Wait(0)
-			end
-			if not valid() then cancel(); return end
-			if not yes(NetworkHasControlOfEntity(vehicle)) then
-				ClearTimeout(timeout); pending = false; notify('Не вдалося отримати керування транспортом.'); return
-			end
-			-- Let GTA perform the model's normal start sequence; stopping remains immediate.
-			SetVehicleEngineOn(vehicle, target, not target, true)
-			startIssued = target
-			desiredOff = not target
-			if target then hornLatch = true end
-			Volia.UI.requestServer('vehicle-engine-confirm', {token=result.token}, function(confirmation)
-				if version ~= generation then return end
-				ClearTimeout(timeout); pending = false
-				if type(confirmation) ~= 'table' or not confirmation.ok then
-					restoreOffIfNeeded()
-					notify(type(confirmation)=='table' and confirmation.error or 'Не вдалося підтвердити стан двигуна.')
-				end
-			end)
-		end)
-	end)
+-- The same executor applies normal ignition and server-authorized feature grants.
+-- It owns desiredOff so a successful feature cannot be undone by the engine loop.
+function Vehicle.Engine.isReady(vehicle)
+ return configured and current==vehicle and not pending and Vehicle.State.isReady(vehicle) and isDriver(PlayerPedId(),vehicle)
+end
+local function attempt(ped, vehicle, target, options)
+ options=options or {}
+ if pending then
+  if options.complete then options.complete({ok=false,error='Інша дія з двигуном ще триває.'})
+  else Volia.Cooldowns.checkAction(Vehicle.actionCooldownKey) end
+  return
+ end
+ if not options.grant and not Volia.Cooldowns.tryAction(Vehicle.actionCooldownKey, Vehicle.actionCooldownMilliseconds) then return end
+ local networkId=NetworkGetNetworkIdFromEntity(vehicle)
+ if not networkId or networkId==0 then
+  if options.complete then options.complete({ok=false,error='Транспорт недоступний для синхронізації.'})
+  else notify('Транспорт недоступний для синхронізації.') end
+  return
+ end
+ if target then playIgnitionAttempt(ped,vehicle) end
+ pending=true
+ local version, startIssued, finished, timeout=generation,false,false,nil
+ local function sameDriver()
+  return version==generation and PlayerPedId()==ped and isDriver(ped,vehicle) and NetworkGetNetworkIdFromEntity(vehicle)==networkId
+ end
+ local function valid()
+  return sameDriver() and Volia.UI.isGameplayInputAvailable(options.inputOwner) and (not options.isCurrent or options.isCurrent())
+ end
+ local function finish(result)
+  if finished then return end
+  finished=true
+  if timeout then ClearTimeout(timeout) end
+  if version==generation then pending=false end
+  if not result.ok and startIssued and sameDriver() and not running(vehicle) then desiredOff=true end
+  if options.complete then options.complete(result)
+  elseif result.cooldown then Volia.Cooldowns.notifyBlocked()
+  elseif not result.ok and not result.cancelled then notify(result.error or 'Не вдалося виконати дію.') end
+ end
+ timeout=SetTimeout(12000,function()finish({ok=false,error='Сервер не підтвердив дію з двигуном.'})end)
+ local function authorized(result)
+  if finished then return end
+  if not valid() then return finish({ok=false,cancelled=true}) end
+  if type(result)~='table' or not result.ok or not result.allowed then
+   return finish(type(result)=='table' and result or {ok=false,error='Не вдалося виконати дію.'})
+  end
+  CreateThread(function()
+   local ok,error=xpcall(function()
+    local started=GetGameTimer()
+    while not finished and valid() and not yes(NetworkHasControlOfEntity(vehicle)) and Volia.Clock.elapsed(started)<1000 do
+     NetworkRequestControlOfEntity(vehicle);Wait(0)
+    end
+    if finished then return end
+    if not valid() then return finish({ok=false,cancelled=true}) end
+    if not yes(NetworkHasControlOfEntity(vehicle)) then return finish({ok=false,error='Не вдалося отримати керування транспортом.'}) end
+    Vehicle.State.applyEngine(vehicle,target,not target)
+    startIssued=target;desiredOff=not target
+    if target then hornLatch=true end
+    Volia.UI.requestServer('vehicle-engine-confirm',{token=result.token},function(confirmation)
+     if finished then return end
+     if not valid() then return finish({ok=false,cancelled=true}) end
+     finish(type(confirmation)=='table' and confirmation or {ok=false,error='Не вдалося підтвердити стан двигуна.'})
+    end)
+   end,debug.traceback)
+   if not ok then Volia.Logger.error('Engine execution failed: '..tostring(error));finish({ok=false,error='Дію з двигуном перервано.'}) end
+  end)
+ end
+ if options.grant then authorized(options.grant)
+ else Volia.UI.requestServer('vehicle-engine-request',{networkId=networkId,running=target},authorized) end
+end
+function Vehicle.Engine.applyGrant(vehicle, grant, options, complete)
+ if type(complete)~='function' then return end
+ if not Vehicle.Engine.isReady(vehicle) or type(grant)~='table' or grant.ok~=true or grant.allowed~=true
+  or type(grant.token)~='string' or type(options)~='table' or type(options.isCurrent)~='function' then
+  return complete({ok=false,error='Транспорт не готовий до запуску.'})
+ end
+ attempt(PlayerPedId(),vehicle,true,{grant=grant,inputOwner=options.inputOwner,isCurrent=options.isCurrent,complete=complete})
 end
 
 CreateThread(function()
@@ -195,10 +209,11 @@ CreateThread(function()
 			end
 			if not configured and yes(NetworkHasControlOfEntity(vehicle)) then
 				local initial = entrySnapshot
+				local saved=Vehicle.State.get(vehicle,'engineRunning')
+				if saved~=nil then initial=saved end
 				if initial == nil then initial = running(vehicle) end
 				desiredOff = not initial
-				SetVehicleEngineOn(vehicle, initial, true, true)
-				SetVehicleKeepEngineOnWhenAbandoned(vehicle, true)
+				Vehicle.State.applyEngine(vehicle, initial, true)
 				configured, entrySnapshot = true, nil
 			elseif not configured and Volia.Clock.elapsed(ownershipStarted) < 2000
 				and (lastOwnershipRequest == nil or Volia.Clock.elapsed(lastOwnershipRequest) >= 250) then
@@ -208,7 +223,7 @@ CreateThread(function()
 			local enabled = Volia.UI.isGameplayInputAvailable()
 			local engineOn = running(vehicle)
 			if desiredOff and engineOn and yes(NetworkHasControlOfEntity(vehicle)) then
-				SetVehicleEngineOn(vehicle, false, true, true)
+				Vehicle.State.applyEngine(vehicle, false, true)
 				engineOn = false
 			end
 			if desiredOff or not engineOn then
@@ -227,7 +242,7 @@ CreateThread(function()
 				local start = yes(IsControlJustPressed(0, controls.context)) or yes(IsDisabledControlJustPressed(0, controls.context))
 				local stop = Vehicle.Hold.update(stopHold, radioPressed, GetGameTimer())
 				if (not engineOn and start) or (engineOn and stop) then
-					if configured then attempt(ped, vehicle, not engineOn)
+					if configured and Vehicle.State.isReady(vehicle) then attempt(ped, vehicle, not engineOn)
 					else notify('Зачекайте, поки транспорт буде готовий до керування.') end
 				end
 			else
@@ -236,4 +251,8 @@ CreateThread(function()
 			Wait(0)
 		end
 	end
+end)
+
+AddEventHandler('volia:vehicle:state:applied',function(vehicle,name,value)
+ if name=='engineRunning' and vehicle==current and type(value)=='boolean' and not pending then desiredOff=not value end
 end)

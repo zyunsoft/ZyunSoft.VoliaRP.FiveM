@@ -1,0 +1,5 @@
+<template x-if='gameplayHud && !$store.uiLoading.active && $store.hudPanel.render'>
+	<div class='ui-hud-panel' x-data='hudPanelView' :style='box($store.hudPanel.config.layout)' inert aria-hidden='true'>
+		<div class='ui-hud-panel-viewport' x-init='mount($el)' x-effect='update($store.hudPanel.config)'></div>
+	</div>
+</template>

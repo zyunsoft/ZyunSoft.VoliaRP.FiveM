@@ -32,8 +32,10 @@ function Animations.isAvailable(ped, options)
 		and (type(options)~='table' or not options.requireGrounded
 			or (yes(IsPedOnFoot(ped)) and not yes(IsPedFalling(ped)) and not yes(IsPedJumping(ped))))
 		and not yes(IsPedClimbing(ped)) and waterAllows(ped,options)
-		and not yes(IsPedInMeleeCombat(ped)) and not yes(IsPedInAnyVehicle(ped, true))
-		and not yes(IsPedGettingIntoAVehicle(ped)) and not yes(IsPlayerSwitchInProgress())
+		and not yes(IsPedInMeleeCombat(ped))
+		and (type(options)=='table' and options.allowVehicle==true or not yes(IsPedInAnyVehicle(ped, true)))
+		and (type(options)=='table' and options.allowVehicleEntry==true or not yes(IsPedGettingIntoAVehicle(ped)))
+		and not yes(IsPlayerSwitchInProgress())
 end
 function Scope:isActive() return owners[self.ped] == self end
 local function cleanup(scope, callback, ...)

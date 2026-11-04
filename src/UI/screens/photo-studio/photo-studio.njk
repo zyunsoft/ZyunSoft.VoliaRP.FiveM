@@ -44,9 +44,7 @@
 			flex-col
 			overflow-hidden
 			rounded-(--ui-radius)
-			border
-			border-(--ui-editor-border)
-			bg-(--ui-editor-panel-background)
+			ui-editor-panel
 			shadow-none
 		'
 	>
@@ -113,8 +111,8 @@
 							<iconify-icon icon='lucide:chevron-left'></iconify-icon>
 						</button>
 						<div class='min-w-0 flex-1 text-center'>
-							<p class='m-0 truncate text-base font-semibold' x-text='optionLabel'></p>
-							<p class='m-0 truncate text-xs text-slate-400' x-text='code'></p>
+							<p class='m-0 truncate text-base font-semibold' x-ticker='optionLabel'></p>
+							<p class='m-0 truncate text-xs text-slate-400' x-ticker='code'></p>
 						</div>
 						<button
 							class='grid size-10 shrink-0 place-items-center rounded-lg border border-(--ui-editor-border) hover:border-volia disabled:opacity-30'
@@ -184,7 +182,7 @@
 										:aria-pressed='selectedScenarioId === item.id'
 										x-on:click='previewScenario(item.id)'
 									>
-										<span class='block truncate text-sm font-bold text-slate-100' x-text='getScenarioLabel(item)'></span>
+										<span class='block truncate text-sm font-bold text-slate-100' x-ticker='getScenarioLabel(item)'></span>
 										<span
 											class='mt-1 block text-xs text-slate-400'
 											x-text='item.variantCount === null ? "Перегляньте сценарій для підрахунку варіантів" : item.variantCount + " варіантів · натисніть для перегляду"'

@@ -14,6 +14,7 @@ export class UiRuntime {
 	private renderedTemplate: string | null = null;
 	private latestInteractionRevision = 0;
 	private interactionQueue: Promise<void> = Promise.resolve();
+	private interactionRetry: ReturnType<typeof setTimeout> | undefined;
 	private screenMessage: NuiMessage | null = null;
 	private failedRevision: number | undefined;
 	private lastScreenRevision = -1;
@@ -179,8 +180,29 @@ export class UiRuntime {
 		if (serialized === this.lastInteraction) return;
 		this.lastInteraction = serialized;
 		const revision = ++this.latestInteractionRevision;
+		clearTimeout(this.interactionRetry);
+		this.interactionRetry = undefined;
+		this.queueInteraction(revision, state);
+	}
+
+	private queueInteraction(revision: number, state: object, retryDelay = 500): void {
 		this.interactionQueue = this.interactionQueue.then(async () => {
-			if (!this.disposed && revision === this.latestInteractionRevision) await this.application.bridge.post('ui-interaction-state', state);
+			if (this.disposed || revision !== this.latestInteractionRevision) return;
+			let failed = false;
+			try {
+				const response = await this.application.bridge.post('ui-interaction-state', state, this.scope.controller.signal);
+				failed = response.transportFailure === true;
+			} catch (error) {
+				console.error('Не вдалося доставити стан введення UI.', error);
+				failed = true;
+			}
+			if (!failed || this.disposed || revision !== this.latestInteractionRevision) return;
+			// Focus/HUD snapshots are idempotent. Retry only the latest revision;
+			// a lost close acknowledgement must not leave gameplay controls locked.
+			this.interactionRetry = setTimeout(() => {
+				this.interactionRetry = undefined;
+				this.queueInteraction(revision, state, Math.min(retryDelay * 2, 5000));
+			}, retryDelay);
 		});
 	}
 
@@ -267,6 +289,7 @@ export class UiRuntime {
 		if (this.disposed) return;
 		this.disposed = true;
 		this.latestInteractionRevision++;
+		clearTimeout(this.interactionRetry);
 		cancelAnimationFrame(this.acknowledgement);
 		this.scope.destroy();
 		Alpine.destroyTree(this.host);

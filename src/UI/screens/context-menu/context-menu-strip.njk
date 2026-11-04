@@ -3,7 +3,7 @@
 		<section class='ui-menu-strip' aria-label='Контекстне меню'>
 			<header>
 				<iconify-icon icon='lucide:car-front' aria-hidden='true'></iconify-icon>
-				<strong x-text='session.title'></strong>
+				<strong x-ticker='session.title'></strong>
 				<span
 					class='ui-context-page'
 					x-show='session.pageCount > 1'
@@ -30,6 +30,7 @@
 						<svg viewBox='0 0 640 160' preserveAspectRatio='none' aria-hidden='true'>
 							<path :d='layout[index]?.path'></path>
 						</svg>
+						<kbd class='ui-menu-arc-key' :style='layout[index]?.shortcutStyle' x-text='index + 1' aria-hidden='true'></kbd>
 						<div class='ui-menu-arc-content' :style='layout[index]?.contentStyle'>
 							<span class='ui-menu-arc-symbol'>
 								<iconify-icon :icon='row.icon' aria-hidden='true'></iconify-icon>
@@ -48,17 +49,27 @@
 									aria-hidden='true'
 								></iconify-icon>
 							</span>
-							<span class='ui-menu-arc-caption' x-show='!/^[0-9]+$/.test(row.shortLabel ?? "")' x-text='row.shortLabel || row.label'></span>
+							<span
+								class='ui-menu-arc-caption'
+								x-show='!/^[0-9]+$/.test(row.shortLabel ?? "")'
+								x-ticker='row.shortLabel || row.label'
+							></span>
 						</div>
 					</div>
 				</template>
 			</div>
 			<div class='ui-menu-arc-selection' role='status'>
-				<strong x-text='session.selected?.label || "Немає доступних дій"'></strong>
-				<p class='ui-menu-arc-description' x-text='session.selected?.description || (session.visibleRows.length ? "Оберіть дію" : "")'></p>
+				<strong x-ticker='session.selected?.label || "Немає доступних дій"'></strong>
+				<p
+					class='ui-menu-arc-description'
+					x-ticker='session.selected?.description || (session.visibleRows.length ? "Оберіть дію" : "")'
+				></p>
 			</div>
 			<footer class='ui-context-hints'>
-				<span>Колесо Вибір</span>
+				<span>
+					<kbd>1–5</kbd>
+					/ колесо Вибір
+				</span>
 				<span>
 					<kbd x-text='activateKey'></kbd>
 					Обрати

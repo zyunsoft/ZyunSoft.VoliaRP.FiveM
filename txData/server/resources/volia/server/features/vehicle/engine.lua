@@ -1,11 +1,26 @@
 local Vehicle = Volia.Vehicle
 local Requests = Volia.UI.Requests
 local Connection = Volia.ServiceClient.Server.PlayerConnection
-local State = Volia.Player.State
-local grants = {}
+local grants, reservations = {}, {}
 AddEventHandler('volia:injuries:knocked',function(player)grants[player]=nil end)
 local Engine = {}
 Vehicle.Engine = Engine
+function Engine.isBusy(entity)
+ if reservations[entity] then return true end
+ for _,grant in pairs(grants) do
+  if grant.vehicle==entity and Volia.Clock.elapsed(grant.issued)<=10000 then return true end
+ end
+ return false
+end
+function Engine.reserve(entity)
+ if Engine.isBusy(entity) then return nil end
+ local token={};reservations[entity]=token
+ return token,function()if reservations[entity]==token then reservations[entity]=nil end end
+end
+function Engine.cancel(player,token)
+ local grant=grants[player]
+ if grant and grant.token==token then grants[player]=nil end
+end
 local function engineState(entity)
 	local value = GetIsVehicleEngineRunning(entity)
 	if value == true or value == 1 then return true end
@@ -13,15 +28,7 @@ local function engineState(entity)
 	return nil
 end
 
-local function characterFor(player)
-	local connection = Connection.get(player)
-	local screen = Volia.UI.Screens.get(player)
-	if not connection or not screen or screen.id ~= 'game' then return nil end
-	local id = State.getSelectedCharacterId(player)
-	for _, character in ipairs(connection.characters or {}) do
-		if character.id == id and tonumber(character.status) == 2 then return character end
-	end
-end
+local characterFor = Volia.Player.Context.getPlaying
 
 local function resolveDriver(player, networkId)
 	if Volia.Player.Actions and not Volia.Player.Actions.allows('vehicle',{player=player})then return nil end
@@ -49,6 +56,10 @@ function Engine.request(player, data, metadata, options, done)
 	local character = characterFor(player)
 	local vehicle = type(data) == 'table' and resolveDriver(player, data.networkId) or nil
 	if not character or not vehicle or type(data.running) ~= 'boolean' then return done({ok=false, error='Транспорт або водій недоступний.'}) end
+	if (reservations[vehicle.entity] and reservations[vehicle.entity]~=options.reservation)
+		or (options.reservation and reservations[vehicle.entity]~=options.reservation) then
+		return done({ok=false,error='З двигуном уже виконують іншу дію.'})
+	end
 	if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(player) end
 	local previous = grants[player]
 	if previous and Volia.Clock.elapsed(previous.issued) <= 10000 then
@@ -108,7 +119,7 @@ Requests.register('vehicle-engine-confirm', function(player, data, done)
 		if Volia.Clock.elapsed(started) >= timeout then
 			if not grant.reported then
 				grant.reported=true
-				if grant.report then pcall(grant.report,false,character,vehicle,grant.running)
+				if grant.report then pcall(grant.report,false,character,vehicle,grant.running,{unconfirmed=true})
 				else Vehicle.publishAttempt(player,grant.running and 'startEngine' or 'stopEngine',character,vehicle,false,nil,grant.token,{unconfirmed=true}) end
 			end
 			return finish({ok=false, error='Не вдалося підтвердити стан двигуна.'})
@@ -117,11 +128,13 @@ Requests.register('vehicle-engine-confirm', function(player, data, done)
 	end
 	check()
 end)
-AddEventHandler('playerDropped', function() grants[source] = nil end)
+AddEventHandler('playerDropped', function() grants[tonumber(source)] = nil end)
 
 function Engine.report(player,grant,character,vehicle)
  if grant.reported then return end
  grant.reported=true
+ Vehicle.State.set(vehicle.entity,'engineRunning',grant.running)
+ if grant.running and Vehicle.Alarm then Vehicle.Alarm.stop(vehicle.entity) end
  if grant.report then pcall(grant.report,true,character,vehicle,grant.running)
  elseif grant.running then
   Vehicle.publishAttempt(player,'startEngine',character,vehicle,true,nil,grant.token)

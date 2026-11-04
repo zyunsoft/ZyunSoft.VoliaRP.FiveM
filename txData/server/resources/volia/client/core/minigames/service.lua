@@ -24,7 +24,9 @@ end
 local function snapshot(session)
 	if not session then return {visible=false} end
 	return {visible=true, id=session.id, type=session.kind, title=session.title, description=session.description,
-		key=Volia.UI.controlKey(session.control, 'E'), progress=session.game.progress, status=session.status}
+		key=Volia.UI.controlKey(session.control, session.control==24 and 'ЛКМ' or 'E'), progress=session.game.progress, status=session.status,
+		holdThreshold=session.game.holdThreshold,
+		holdProgress=session.game.holdDuration and session.game.heldSeconds/session.game.holdDuration*100 or nil}
 end
 local function publish(session)
 	local ok, err = pcall(function() Volia.UI.send({type='ui:minigame', payload=snapshot(session)}) end)
@@ -61,7 +63,15 @@ function Minigames.start(kind, config, complete)
 	if stopped or active or type(config) ~= 'table' or type(complete) ~= 'function' then return nil end
 	local definition = types[kind]
 	if not definition then return nil end
-	local control = config.control or 51
+	local ped = PlayerPedId()
+	local control = config.control
+	if control == nil then
+		control = 51
+		for _, binding in ipairs(Volia.UI.Contracts.keyBindings) do
+			if binding.event == 'volia:context-menu:target:toggle' then control = binding.control; break end
+		end
+		if kind == 'button-mash' and GetVehiclePedIsIn(ped, false) ~= 0 then control = 24 end
+	end
 	if type(control) ~= 'number' or control % 1 ~= 0 or control < 0 or control > 400 then return nil end
 	if config.minimumDurationMs ~= nil and (type(config.minimumDurationMs) ~= 'number'
 		or config.minimumDurationMs ~= config.minimumDurationMs or config.minimumDurationMs < 0
@@ -75,7 +85,7 @@ function Minigames.start(kind, config, complete)
 	local session = {id=('%s:%d'):format(GetCurrentResourceName(), sequence), kind=kind, control=control,
 		title=type(config.title)=='string' and config.title or '',
 		description=type(config.description)=='string' and config.description or '',
-		game=game, complete=complete, token=token, releaseInput=release, ped=PlayerPedId(),startedAt=GetGameTimer()}
+		game=game, complete=complete, token=token, releaseInput=release, ped=ped,startedAt=GetGameTimer()}
 	active = session
 	if not publish(session) then
 		active = nil

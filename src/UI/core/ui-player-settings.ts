@@ -1,9 +1,13 @@
 import type { NuiBridge } from './nui-bridge';
 import type { UiNotificationManager } from './ui-notification-manager';
+import { defaultHudPanel, readHudPanel, type HudPanelSettings } from './ui-hud-panel';
 
 export interface PlayerSettingValues {
+	hudReferencePanel: HudPanelSettings;
 	hudPanelBackgroundEnabled: boolean;
+	speedometerStyle: 'dial' | 'rectangular';
 	compassEnabled: boolean;
+	compassAddressEnabled: boolean;
 	chatAutoCloseAfterSend: boolean;
 	chatServerRoleplayEnabled: boolean;
 	chatTransientEnabled: boolean;
@@ -29,6 +33,18 @@ export interface PlayerSettingsStore extends PlayerSettingValues {
 	subscribe(listener: () => void): () => void;
 }
 
+export function settingValuesEqual(left: unknown, right: unknown): boolean {
+	if (left === right) return true;
+	if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right))
+		return false;
+	const a = left as Record<string, unknown>,
+		b = right as Record<string, unknown>;
+	return (
+		Object.keys(a).length === Object.keys(b).length &&
+		Object.keys(a).every((key) => Object.hasOwn(b, key) && settingValuesEqual(a[key], b[key]))
+	);
+}
+
 /** The same confirmed user snapshot serves every feature and the OOC settings form. */
 export function createPlayerSettingsStore(bridge: Pick<NuiBridge, 'post'>, notifications: UiNotificationManager): PlayerSettingsStore {
 	const listeners = new Set<() => void>();
@@ -37,8 +53,11 @@ export function createPlayerSettingsStore(bridge: Pick<NuiBridge, 'post'>, notif
 		for (const listener of listeners) listener();
 	};
 	return {
+		hudReferencePanel: defaultHudPanel(),
 		hudPanelBackgroundEnabled: true,
+		speedometerStyle: 'dial',
 		compassEnabled: true,
+		compassAddressEnabled: false,
 		chatAutoCloseAfterSend: false,
 		chatServerRoleplayEnabled: true,
 		chatTransientEnabled: false,
@@ -49,6 +68,11 @@ export function createPlayerSettingsStore(bridge: Pick<NuiBridge, 'post'>, notif
 		applySnapshot(value) {
 			if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
 			const settings = value as Record<string, unknown>;
+			const panel = readHudPanel(settings.hudReferencePanel);
+			this.hudReferencePanel = panel ?? defaultHudPanel();
+			if (settings.speedometerStyle === 'dial' || settings.speedometerStyle === 'rectangular')
+				this.speedometerStyle = settings.speedometerStyle;
+			if (typeof settings.compassAddressEnabled === 'boolean') this.compassAddressEnabled = settings.compassAddressEnabled;
 			if (typeof settings.compassEnabled === 'boolean') this.compassEnabled = settings.compassEnabled;
 			if (typeof settings.hudPanelBackgroundEnabled === 'boolean') this.hudPanelBackgroundEnabled = settings.hudPanelBackgroundEnabled;
 			if (typeof settings.chatAutoCloseAfterSend === 'boolean') this.chatAutoCloseAfterSend = settings.chatAutoCloseAfterSend;
@@ -78,7 +102,7 @@ export function createPlayerSettingsStore(bridge: Pick<NuiBridge, 'post'>, notif
 			try {
 				const response = await bridge.post<{ settings?: unknown }>('player-setting-update', { settingName: name, value });
 				const settings = response.settings as Record<string, unknown> | undefined;
-				if (response.ok === true && settings && JSON.stringify(settings[name]) === JSON.stringify(value)) {
+				if (response.ok === true && settings && settingValuesEqual(settings[name], value)) {
 					// A broadcast may already contain a newer snapshot than this reply.
 					if (revision === startedRevision) this.applySnapshot(settings);
 					return true;

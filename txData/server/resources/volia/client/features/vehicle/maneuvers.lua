@@ -33,11 +33,12 @@ RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,mod
 	local completed=completedPlacements[sessionId]
 	local placementOrigin=anchor or (completed and completed.origin) or GetEntityCoords(vehicle)
 	if not placementOrigin or type(placementOrigin.x)~='number' or type(placementOrigin.y)~='number' or type(placementOrigin.z)~='number' then return end
+	local hasPlaced=false
 	local function current()
 		if stopped or not yes(DoesEntityExist(vehicle)) or not yes(IsEntityAVehicle(vehicle))
 			or NetworkGetNetworkIdFromEntity(vehicle)~=networkId or GetEntityModel(vehicle)~=model
 			or not yes(NetworkHasControlOfEntity(vehicle)) or not flipWaterAllowed(vehicle)
-			or GetEntitySpeed(vehicle)>1.5 then return false end
+			or (not hasPlaced and GetEntitySpeed(vehicle)>1.5) then return false end
 		local state=Entity(vehicle).state['volia:vehicle:maneuver']
 		if type(state)~='table' or state.id~=sessionId or state.action~='flip' then return false end
 		local player=GetPlayerFromServerId(state.player)
@@ -55,22 +56,16 @@ RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,mod
 	end
 	placementJobs[vehicle]=true
 	CreateThread(function()
+		local failureReason='cancelled'
 		local ok,result=xpcall(function()
 			if not flipNeeded(vehicle) then
 				-- A previous owner may have placed the vehicle before losing its acknowledgement.
 				return type(anchor)=='table' and yes(IsVehicleOnAllWheels(vehicle))
 			end
-			local target,origin=Vehicle.findFlipPlacement(vehicle,current)
-			if not target or not current() then return end
-			local latest=GetEntityCoords(vehicle)
-			if (latest.x-origin.x)^2+(latest.y-origin.y)^2+(latest.z-origin.z)^2>0.04 then return end
-			if not flipNeeded(vehicle) then return end
-			-- Apply the verified pose together on the owner, without disabling
-			-- collision, freezing physics, or evicting passengers.
-			SetEntityCoordsNoOffset(vehicle,target.x,target.y,target.z,false,false,true)
-			SetEntityRotation(vehicle,0.0,0.0,target.heading,2,true)
-			ActivatePhysics(vehicle)
-			return true
+			hasPlaced=true
+			local success,reason=Vehicle.placeOnWheels(vehicle,current)
+			failureReason=reason or 'wheel_support'
+			return success
 		end,debug.traceback)
 		placementJobs[vehicle]=nil
 		if ok and result==true then
@@ -80,7 +75,8 @@ RegisterNetEvent('volia:vehicle:maneuver:place-on-ground',function(networkId,mod
 				if completedPlacements[sessionId]==completed then completedPlacements[sessionId]=nil end
 			end)
 		end
-		if current() then TriggerServerEvent('volia:vehicle:maneuver:placed',networkId,sessionId,ok and result==true) end
+		local success=ok and result==true
+		if current() then TriggerServerEvent('volia:vehicle:maneuver:placed',networkId,sessionId,success,not success and (ok and failureReason or 'internal') or nil) end
 		if not ok then Volia.Logger.error(('Vehicle placement failed: %s'):format(tostring(result))) end
 	end)
 end)
@@ -115,7 +111,7 @@ local function available(vehicle, action, ped, ignoreActive)
 			or height>math.max(1.5,maximum.z-minimum.z+0.5) then return false end
 	end
 	if action=='push' then
-		if up<0.75 or not yes(IsThisModelACar(GetEntityModel(vehicle))) then return false end
+		if not Vehicle.isUnlocked(vehicle) or up<0.75 or not yes(IsThisModelACar(GetEntityModel(vehicle))) then return false end
 		local minimum,maximum=GetModelDimensions(GetEntityModel(vehicle))
 		local position=GetEntityCoords(ped)
 		if not minimum or not maximum or not position then return false end
@@ -288,8 +284,8 @@ local function startFlip(session)
 	if not valid(session) or not Volia.UI.isGameplayInputAvailable(token)
 		or not yes(IsEntityPlayingAnim(session.ped,dictionary,animation,3)) then return finish(session,'Не вдалося почати перевертання.') end
 	session.releaseInput();session.releaseInput=nil
-	session.gameId=Volia.Minigames.start('button-mash',{control=51,title='Перевернути транспорт',
-		description='Швидко натискайте',minimum=0,maximum=100,initial=0,increment=12,decay=15,timeout=20},function(result)
+	session.gameId=Volia.Minigames.start('button-mash',{title='Перевернути транспорт',
+		description='Швидко натискайте',minimum=0,maximum=100,initial=0,increment=12,decay=30,timeout=20},function(result)
 			session.gameId=nil
 			if active~=session then return end
 			if result~='success' then return finish(session, result=='failure' and 'Не вдалося перевернути транспорт.' or nil) end
@@ -398,6 +394,7 @@ local function startPush(session)
 		while valid(session) and Volia.UI.isGameplayInputAvailable(token) and elapsed(GetGameTimer(),started)<4000 do
 			Volia.UI.blockGameplayControlsWithCamera()
 			if cancelPushRequested(session) then return finish(session) end
+		if not Vehicle.isUnlocked(session.vehicle) then return finish(session,'Штовхання припинено: транспорт заблоковано.') end
 			position=GetEntityCoords(session.ped)
 			if (position.x-destination.x)^2+(position.y-destination.y)^2+(position.z-destination.z)^2<1.2 then
 				ClearPedTasks(session.ped)
@@ -424,6 +421,7 @@ local function startPush(session)
 		SetEntityNoCollisionEntity(session.ped,session.vehicle,true)
 		Volia.UI.blockGameplayControlsWithCamera()
 		if cancelPushRequested(session) then return finish(session) end
+		if not Vehicle.isUnlocked(session.vehicle) then return finish(session,'Штовхання припинено: транспорт заблоковано.') end
 		Wait(0)
 	end
 	if not valid(session) or not Volia.UI.isGameplayInputAvailable(token) or not yes(IsEntityAttachedToEntity(session.ped,session.vehicle))
@@ -447,6 +445,7 @@ local function startPush(session)
 		SetEntityNoCollisionEntity(session.ped,session.vehicle,true)
 		Volia.UI.blockGameplayControlsWithCamera()
 		if cancelPushRequested(session) then return finish(session) end
+		if not Vehicle.isUnlocked(session.vehicle) then return finish(session,'Штовхання припинено: транспорт заблоковано.') end
 		if (not yes(NetworkHasControlOfEntity(session.vehicle)) and GetPedInVehicleSeat(session.vehicle,-1)==0)
 			or Vehicle.PushPhysics.driverTakingOver(session.vehicle) or GetEntityUprightValue(session.vehicle)<0.75
 			or yes(IsEntityInWater(session.vehicle)) or GetEntitySpeed(session.vehicle)>Vehicle.pushSprintSpeed+1.2

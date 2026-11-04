@@ -75,7 +75,9 @@ local screens = {[1]='game',[2]='game'}
 local screenHandler, dimensionHandler, command
 local cancelled, changes = false, 0
 local notices = {}
-e.Volia.Player.Chat = { notice=function(player, text, title) notices[#notices+1]={player=player,text=text,title=title} end }
+e.Volia.Player.Chat = { notice=function(player, text, title, personalAction, options)
+	notices[#notices+1]={player=player,text=text,title=title,personalAction=personalAction,options=options}
+end }
 r.players[1],r.players[2] = 'one','two'
 e.GlobalState = {}
 e.Volia.Player.Dimension = {StateKey='dimension'}
@@ -100,7 +102,7 @@ e.IsPlayerAceAllowed = function() return true end
 Zones.Provider = {list=function() return definitions end}
 e.AddEventHandler('volia:zones:changed',function() changes=changes+1 end)
 e.Volia.Admin={Operator={register=function(_,run)command=run end}}
-r.load('server/features/zones/state.lua')
+r.load('server/core/player/context.lua');r.load('server/features/zones/state.lua')
 r.load('server/features/zones/notices.lua')
 r.load('server/features/zones/damage.lua')
 r.advance(1)
@@ -132,6 +134,10 @@ assert(#notices==2 and notices[2].text:find('жовтій'), 'Green to yellow an
 positions[101]={x=200,y=0,z=0}
 assert(Zones.get(1).type=='normal')
 assert(#notices==3 and notices[3].text:find('залишили жовту'), 'Leaving a zone is visible')
+for _,notice in ipairs(notices) do
+	assert(notice.personalAction==false and notice.options.automatic==true,
+		'Notices duplicating HUD state use the central automatic-message filter')
+end
 positions[101]={x=0,y=0,z=0}; buckets[1]=10
 dimensionHandler(1);r.advance(1)
 assert(Zones.get(1).type=='normal', 'Приватний вимір не успадковує зони загального світу')

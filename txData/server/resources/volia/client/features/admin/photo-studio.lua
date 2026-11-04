@@ -18,14 +18,7 @@ local photoSubjects = { hair = true, eyebrows = true, beard = true, chestHair = 
 local defaultHeritageByGender = { [1] = 0, [2] = 21 }
 local activeCapture
 local captureSequence = 0
-local staticPose = {
-	kind = 'animation',
-	dictionary = 'amb@world_human_stand_impatient@male@no_sign@base',
-	name = 'base',
-	flags = 9,
-	frame = 0,
-	speed = 0,
-}
+local staticPose = Volia.Animations.Poses.neutralStanding
 
 local function requestServer(action, data, callback)
 	Volia.UI.requestServer('photo-studio-request', { sessionId = sessionId, action = action, data = data }, callback)

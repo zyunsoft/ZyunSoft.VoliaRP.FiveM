@@ -11,6 +11,7 @@ import '@fontsource-variable/montserrat';
 import '@fontsource-variable/oswald';
 
 import Alpine from 'alpinejs';
+import { registerTextTicker } from './core/ui-text-ticker';
 import mask from '@alpinejs/mask';
 import 'iconify-icon';
 
@@ -21,6 +22,7 @@ import { characterSelectionModule } from './screens/character-selection/characte
 import { characterCreationModule } from './screens/character-creation/character-creation';
 import { photoStudioModule } from './screens/photo-studio/photo-studio';
 import { gameplayModule } from './screens/hud/hud';
+import { inventoryModule } from './screens/inventory/inventory';
 import { gameMenuModule } from './screens/hud/game-menu/game-menu';
 import { chatModule } from './screens/hud/chat/chat';
 import { mapStatusModule } from './screens/hud/map-status/map-status';
@@ -32,11 +34,14 @@ import { reticlesModule } from './screens/hud/reticles/reticles';
 import { injuriesModule } from './features/injuries/injuries';
 import { twoFactorModule } from './features/two-factor/two-factor';
 import { buttonMashModule } from './features/minigames/button-mash';
+import { hudPanelModule } from './features/hud-panel/hud-panel';
 
 Alpine.plugin(mask);
+registerTextTicker(Alpine);
 
 const application = new UiApplication([
 	gameplayModule,
+	hudPanelModule,
 	injuriesModule,
 	twoFactorModule,
 	contextMenuModule,
@@ -48,6 +53,7 @@ const application = new UiApplication([
 	targetVehicleMenuModule,
 	targetVehicleSeatsMenuModule,
 	gameMenuModule,
+	inventoryModule,
 	chatModule,
 	mapStatusModule,
 	bodycamModule,

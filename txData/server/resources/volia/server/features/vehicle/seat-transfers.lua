@@ -1,23 +1,16 @@
 local Vehicle, UI = Volia.Vehicle, Volia.UI
-local Connection, State = Volia.ServiceClient.Server.PlayerConnection, Volia.Player.State
+local Connection = Volia.ServiceClient.Server.PlayerConnection
 local config = UI.Contracts.vehicleSeats
 local operations, actors, reservations = {}, {}, {}
 local sequence=0
 local Transfers = {}
 Vehicle.SeatTransfers = Transfers
 local function elapsed(time) return Volia.Clock.elapsed(time) end
-local function character(player)
-	local connection=Connection.get(player)
-	local selected=State.getSelectedCharacterId(player)
-	for _,item in ipairs(connection and connection.characters or {}) do
-		if item.id==selected and tonumber(item.status)==2 then return item,connection end
-	end
-end
+local character = Volia.Player.Context.getPlaying
 local function actor(player,vehicle)
 	local value,connection=character(player)
 	local ped=GetPlayerPed(player)
-	local screen=UI.Screens.get(player)
-	if not value or not screen or screen.id~='game' or not ped or ped==0 or not DoesEntityExist(ped)
+	if not value or not ped or ped==0 or not DoesEntityExist(ped)
 		or GetEntityHealth(ped)<=0 or GetVehiclePedIsIn(ped,false)~=vehicle
 		or GetPlayerRoutingBucket(player)~=GetEntityRoutingBucket(vehicle) then return nil end
 	return {player=player,ped=ped,character=value,connection=connection}
@@ -184,43 +177,15 @@ local function execute(op)
 	 end)
 	end)
 end
--- One challenge per transfer, after consent and before any seat movement.
-local function beginChallenge(op)
-	if not valid(op,true) then return finish(op,'Контекст пересадки змінився.') end
-	if GetEntitySpeed(op.vehicle)>config.maximumTransferSpeed then return finish(op,'Для пересадки зменште швидкість транспорту.') end
-	for _,person in ipairs(op.actors) do if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(person.player) end end
-	Vehicle.publishCompleted(op.actors[1].player,op.actors[2] and 'seatSwapStart' or 'seatTransferStart',op.actors[1].character,Vehicle.resolve(op.vehicle),op.id)
-	op.narrated=true
-	op.phase='minigame'
-	op.challengeStarted=GetGameTimer()
-	TriggerClientEvent('volia:vehicle:seat-transfer:minigame',op.actors[1].player,{
-		id=op.id,networkId=op.networkId,model=op.model,from=op.actors[1].original,target=op.target,
-	})
-	local function watch()
-		if operations[op.id]~=op or op.phase~='minigame' then return end
-		local expected=op.actors[2] and op.actors[2].ped or 0
-		if not valid(op,true) or GetEntitySpeed(op.vehicle)>config.maximumTransferSpeed
-			or GetPedInVehicleSeat(op.vehicle,op.target)~=expected then
-			return finish(op,'Контекст пересадки змінився.')
-		end
-		if elapsed(op.challengeStarted)>=config.minigame.timeoutMs+1000 then return finish(op,'Час пересадки вичерпано.') end
-		SetTimeout(250,function() guarded(op,watch) end)
-	end
-	watch()
+-- Consent and physical validation precede direct execution; no minigame gate.
+local function beginTransfer(op)
+ if not valid(op,true) then return finish(op,'Контекст пересадки змінився.') end
+ if GetEntitySpeed(op.vehicle)>config.maximumTransferSpeed then return finish(op,'Для пересадки зменште швидкість транспорту.') end
+ for _,person in ipairs(op.actors) do if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(person.player) end end
+ Vehicle.publishCompleted(op.actors[1].player,op.actors[2] and 'seatSwapStart' or 'seatTransferStart',op.actors[1].character,Vehicle.resolve(op.vehicle),op.id)
+ op.narrated=true
+ execute(op)
 end
-Volia.UI.Requests.register('vehicle-seat-transfer-minigame',function(player,data,done)
-	local op=type(data)=='table' and operations[data.id]
-	if not op or op.actors[1].player~=player or op.phase~='minigame' or type(data.success)~='boolean' then
-		return done({ok=false,error='Пересадка вже завершена.'})
-	end
-	if not data.success then finish(op);return done({ok=true}) end
-	if elapsed(op.challengeStarted)>=config.minigame.timeoutMs+1000 then
-		finish(op,'Час пересадки вичерпано.');return done({ok=false,error='Час пересадки вичерпано.'})
-	end
-	op.phase='ready'
-	local ok=guarded(op,function() execute(op) end)
-	done(ok and {ok=true} or {ok=false,error='Не вдалося завершити пересадку.'})
-end)
 Volia.ConfirmationRequests.register('vehicle.seat-swap',{
 	validate=function(request)
 		local op=request.data
@@ -229,7 +194,7 @@ Volia.ConfirmationRequests.register('vehicle.seat-swap',{
 	complete=function(request,result)
 		local op=request.data
 		if operations[op.id]~=op then return end
-		if result=='accepted' then guarded(op,function() beginChallenge(op) end)
+		if result=='accepted' then guarded(op,function() beginTransfer(op) end)
 		else finish(op,result=='declined' and 'Обмін місцями відхилено.' or result=='expired' and 'Час очікування відповіді вичерпано.' or 'Обмін місцями скасовано.') end
 	end,
 })
@@ -249,7 +214,7 @@ Volia.UI.Requests.register('vehicle-seat-transfer-request',function(player,data,
 	a.original=seatOf(vehicle,a.ped)
 	if a.original==nil or a.original==data.seat then return done({ok=false,error='Ви вже на цьому місці.'}) end
 	if Vehicle.SeatbeltServer.isFastened(player,vehicle) then return done({ok=false,error='Спочатку відстебніть пасок безпеки.'}) end
-	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey,Vehicle.actionCooldownMilliseconds,player) then return done({ok=false,error='Зачекайте перед наступною дією.'}) end
+	if not Volia.Cooldowns.try(Vehicle.actionCooldownKey,Vehicle.actionCooldownMilliseconds,player) then return done({ok=false,cooldown=true}) end
 	local occupant=GetPedInVehicleSeat(vehicle,data.seat)
 	local b
 	if occupant~=0 then
@@ -277,7 +242,7 @@ Volia.UI.Requests.register('vehicle-seat-transfer-request',function(player,data,
 			title='Обмін місцями',message=name..' пропонує помінятися місцями у транспорті.',data=op})
 		if not request then finish(op);return done({ok=false,error=error}) end
 		op.request=request
-	else beginChallenge(op) end
+	else beginTransfer(op) end
 	completed=true
 	done({ok=true})
 	end)

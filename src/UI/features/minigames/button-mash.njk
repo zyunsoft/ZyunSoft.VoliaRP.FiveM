@@ -4,7 +4,7 @@
 	x-init='mount()'
 	x-show='state && gameplayHud && hud.visible && hudVisibility === "all"'
 	x-cloak
-	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
+	data-panel-background-enabled='true'
 	:data-complete='state?.status === "success" ? "true" : "false"'
 	aria-live='polite'
 >
@@ -16,11 +16,35 @@
 	<div
 		class='ui-button-mash-meter'
 		role='progressbar'
+		aria-label='Зусилля'
 		aria-valuemin='0'
 		aria-valuemax='100'
 		:aria-valuenow='Math.round(state?.progress ?? 0)'
 	>
 		<span :style='`width: ${state?.progress ?? 0}%`'></span>
+		<i
+			class='ui-button-mash-threshold'
+			x-show='state?.holdProgress != null'
+			:style='`left: ${state?.holdThreshold ?? 100}%`'
+			aria-hidden='true'
+		></i>
+	</div>
+	<div
+		class='ui-button-mash-hold'
+		x-show='state?.holdProgress != null'
+		:data-counting='(state?.progress ?? 0) >= (state?.holdThreshold ?? 100)'
+	>
+		<span>Тримайте шкалу вище позначки</span>
+		<div
+			class='ui-button-mash-meter ui-button-mash-completion'
+			role='progressbar'
+			aria-label='Виконання'
+			aria-valuemin='0'
+			aria-valuemax='100'
+			:aria-valuenow='Math.round(state?.holdProgress ?? 0)'
+		>
+			<span :style='`width: ${state?.holdProgress ?? 0}%`'></span>
+		</div>
 	</div>
 	<small>
 		<kbd>Esc</kbd>

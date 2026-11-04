@@ -30,7 +30,7 @@ end)
 Volia.UI.Requests.register('operator-state',function(player,_,done) done({ok=true,allowed=Operator.allowed(player)}) end)
 Volia.UI.Requests.register('operator-action',function(player,data,done,operation)
 	if not Operator.allowed(player) then return done({ok=false,error='Доступно лише операторам txAdmin.'}) end
-	if not Volia.Cooldowns.try('operator:action',1000,player) then return done({ok=false,error='Зачекайте перед наступною дією.'}) end
+	if not Volia.Cooldowns.try('operator:action',1000,player) then return done({ok=false,cooldown=true}) end
 	local run=type(data.action)=='string' and Operator.actions[data.action]
 	if not run then return done({ok=false,error='Дія оператора недоступна.'}) end
 	run.run(player,data,done,operation)
@@ -40,4 +40,13 @@ end)
 Operator.register('appearance-inspect',function(player)
 	TriggerClientEvent('volia:operator:appearance-inspect',player)
 	Operator.notice(player,'Дані зовнішності виведено у F8.')
+end)
+
+Operator.register('voice-inspect',function(player)
+	TriggerClientEvent('volia:operator:voice-inspect',player)
+	Operator.notice(player,'Перевірка голосу: протягом 10 секунд утримуйте кнопку голосового чату. Результат буде у F8.')
+end)
+
+Operator.register('vehicle-inspect',function(player)
+	TriggerClientEvent('volia:operator:vehicle-inspect',player)
 end)

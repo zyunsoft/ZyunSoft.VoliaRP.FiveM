@@ -218,7 +218,7 @@
 	height: auto;
 	margin-inline: auto;
 	padding: 18px 20px 16px;
-	border: 1px solid rgb(255 255 255 / 10%);
+	border: var(--ui-panel-border);
 	border-radius: 18px;
 	background: var(--ui-hud-glass-background);
 	box-shadow: 0 8px 28px rgb(0 0 0 / 12%);
@@ -336,7 +336,7 @@
 	max-width: 100%;
 	margin: 8px auto 0;
 	padding: 9px 13px;
-	border: 1px solid rgb(255 255 255 / 8%);
+	border: var(--ui-panel-border);
 	border-radius: 12px;
 	background: var(--ui-hud-glass-background);
 	font-size: 12px;
@@ -357,7 +357,7 @@
 	position: relative;
 	width: min(520px, calc(100vw - 32px));
 	padding: 28px;
-	border: 1px solid rgb(255 255 255 / 12%);
+	border: var(--ui-panel-border);
 	border-radius: 22px;
 	background: var(--ui-panel-background);
 	box-shadow: 0 24px 80px rgb(0 0 0 / 30%);
@@ -450,6 +450,12 @@
 [data-lower-hud-mode='compact'] .ui-request p {
 	margin: 9px 0;
 }
+[data-lower-hud-columns='true'] .ui-request.ui-hud-glass-panel {
+	padding-block: 8px;
+}
+[data-lower-hud-columns='true'] .ui-request p {
+	margin-block: 4px;
+}
 [data-lower-hud-columns='true'] .ui-request-symbol {
 	flex-basis: 34px;
 	height: 34px;
@@ -467,11 +473,24 @@
 	font-size: 8px;
 	letter-spacing: 0.07em;
 }
+/* Preserve text and controls; the icon area takes the remaining shared HUD space. */
+[data-lower-hud-columns='true'] .ui-menu-strip {
+	display: flex;
+	flex-direction: column;
+	max-height: var(--ui-lower-available-height);
+}
+[data-lower-hud-columns='true'] .ui-menu-strip header,
+[data-lower-hud-columns='true'] .ui-menu-arc-selection,
+[data-lower-hud-columns='true'] .ui-menu-strip footer {
+	flex-shrink: 0;
+}
 [data-lower-hud-columns='true'] .ui-menu-strip header {
 	height: 22px;
 }
 [data-lower-hud-columns='true'] .ui-menu-strip-items {
 	height: 72px;
+	flex: 1 1 72px;
+	min-height: var(--ui-context-large-icon-size);
 }
 [data-lower-hud-columns='true'] .ui-menu-arc-content {
 	gap: 3px;

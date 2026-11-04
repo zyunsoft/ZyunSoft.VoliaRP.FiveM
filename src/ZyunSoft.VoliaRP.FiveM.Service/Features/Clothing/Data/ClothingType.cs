@@ -1,7 +1,7 @@
 namespace ZyunSoft.VoliaRP.FiveM.Service.Features.Clothing.Data;
 
 /// <summary>
-/// Тип предмета одягу та відповідний слот аутфіта.
+/// Тип предмета в каталозі одягу. Рюкзак є окремим спорядженням персонажа.
 /// Числові значення є внутрішніми номерами слотів, а не ID компонентів GTA.
 /// </summary>
 public enum ClothingType
@@ -15,7 +15,7 @@ public enum ClothingType
 	/// <summary>Штани.</summary>
 	Trousers = 3,
 
-	/// <summary>Рюкзак або парашут.</summary>
+	/// <summary>Рюкзак; не є слотом аутфіта.</summary>
 	Backpack = 4,
 
 	/// <summary>Взуття.</summary>

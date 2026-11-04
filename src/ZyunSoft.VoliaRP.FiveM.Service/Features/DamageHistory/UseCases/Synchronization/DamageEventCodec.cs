@@ -131,6 +131,9 @@ public static class DamageEventCodec
 			Contributors = a[30].ValueKind == JsonValueKind.Null ? null : a[30].Deserialize<DamageContributor[]>(JsonSerializerOptions.Web)
 		};
 		if (victim == Guid.Empty || !Enum.IsDefined(item.Cause) || item.Cause == DamageCause.Custom != (item.CauseKey is not null)
+		 || (item.Kind != DamageEventKind.Damage && item.EpisodeId is null)
+		 || (item.Kind is DamageEventKind.Damage or DamageEventKind.Knock && item.Resolution != DamageResolution.None)
+		 || (item.Kind is DamageEventKind.ConsciousnessLost or DamageEventKind.Recovery && item.Resolution == DamageResolution.None)
 		 || (item.AttackerId is null) != (item.AttackerPlayerId is null)
 		 || (item.AttackerX is null) != (item.AttackerY is null) || (item.AttackerX is null) != (item.AttackerZ is null))
 		{

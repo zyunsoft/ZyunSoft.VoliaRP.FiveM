@@ -17,6 +17,8 @@ return function()
  e.IsEntityDead=function() return false end
  e.IsPedRagdoll=function() return false end
  e.IsPedGettingIntoAVehicle=function() return s.getting or false end
+ e.GetIsDoorValid=function(_,door)return door>=0 and door<=3 end
+ e.IsVehicleDoorDamaged=function(_,door)return s.missingDoor==door end
  e.GetVehicleDoorLockStatus=function() return s.lockStatus or 1 end
  e.IsPauseMenuActive=function() return false end
  e.SetPedConfigFlag=function(_,flag,value) assert(flag==184 and value);s.shuffleBlocked=true end
@@ -31,6 +33,7 @@ return function()
  e.GetEntityCoords=function(entity) return {x=entity==1 and s.x or 0,y=entity==1 and (s.y or 0) or 0,z=0} end
  e.GetEntityBoneIndexByName=function(_,name)return s.bones and s.bones[name] or -1 end
  e.GetWorldPositionOfEntityBone=function(_,bone)return assert(s.bonePositions[bone])end
+ e.GetEntryPositionOfDoor=function(_,door)return s.entryPoints and s.entryPoints[door] end
  e.GetOffsetFromEntityInWorldCoords=function(_,x,y,z)return {x=x,y=y,z=z}end
  e.GetOffsetFromEntityGivenWorldCoords=function(_,x,y,z) return {x=x,y=y,z=z} end
  e.GetModelDimensions=function() return {x=-1,y=-2,z=-1},{x=1,y=2,z=1} end
@@ -56,7 +59,7 @@ return function()
  r.load('shared/core/cooldowns.lua');r.load('client/core/cooldowns.lua');r.load('shared/player/vehicle.lua')
  e.Volia.Vehicle.Engine={captureEntry=function() s.captures=s.captures+1 end,cancelEntry=function() s.cancelled=s.cancelled+1 end}
  r.load('client/core/ui/control-labels.lua')
- r.load('client/core/context-menu/registry.lua');r.load('client/features/vehicle/seats.lua');r.load('client/features/vehicle/entry.lua')
+ r.load('client/core/context-menu/registry.lua');r.load('client/features/vehicle/seats.lua');dofile('tests/lua/vehicle-state-fixture.lua')(r,'client');r.load('client/features/vehicle/entry.lua')
  function s.tap() s.held=true;s.pressed=true;r.advance(1);s.held=false;s.released=true;r.advance(1) end
  function s.reply(result) assert(s.response);s.response(result) end
  r.advance(1)

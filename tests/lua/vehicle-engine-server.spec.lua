@@ -27,7 +27,7 @@ e.GetEntityRoutingBucket=function() return bucket end
 e.GetVehiclePedIsIn=function() return 20 end
 e.GetPedInVehicleSeat=function() return driver end
 e.GetIsVehicleEngineRunning=function() return engine end
-r.load('server/features/vehicle/engine.lua')
+r.load('server/core/player/context.lua');dofile('tests/lua/vehicle-state-fixture.lua')(r,'server');r.load('server/features/vehicle/engine.lua')
 local function request(name, data, id)
 	local response
 	handlers[name](1, data, function(result) response=result end, {id=id or 'request:1'})

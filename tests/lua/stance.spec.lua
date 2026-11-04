@@ -486,8 +486,10 @@ do
 end
 
 do
- local r,e,s=fixture();s.ragdoll=true
+ local r,e,s=fixture();s.vehicle=true
  local release=s.stance.force('injuries',{skipEnter=true})
+ r.advance(150);assert(#s.animations==0,'Forced crawl waits for the knocked occupant to leave the vehicle')
+ s.vehicle=false;s.ragdoll=true
  r.advance(150);assert(#s.animations==0,'Forced crawl waits for ragdoll to finish')
  s.ragdoll=false;s.gettingUp=true;r.advance(1)
  assert(s.cancelledGetUp==1,'Forced crawl cancels the native get-up task before it can stand the character')

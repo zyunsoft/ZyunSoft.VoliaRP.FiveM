@@ -5,6 +5,8 @@ Volia.Vehicle = Volia.Vehicle or {}
 Volia.Vehicle.Controls = {
 	context = 51,
 	radioWheel = 85,
+	radioNext = 81,
+	radioPrevious = 82,
 	horn = 86,
 	cinematicSlowmo = 7,
 	cinematicCamera = 80,
@@ -13,18 +15,17 @@ Volia.Vehicle.Controls = {
 Volia.Vehicle.engineHoldMilliseconds = 1000
 Volia.Vehicle.actionCooldownMilliseconds = 1000
 Volia.Vehicle.actionCooldownKey = 'vehicle:actions'
+Volia.Vehicle.Doors = {reachDistance=1.4,reachHeight=1.8,interactionMovement=2.0,timeoutMs=15000,motionTimeoutMs=6000}
 Volia.Vehicle.entryPathTimeoutMilliseconds = 5000
 Volia.Vehicle.entryFallbackTimeoutMilliseconds = 1000
 Volia.Vehicle.seatMenuHoldMilliseconds = 450
 Volia.Vehicle.entryControl = 23 -- Стандартна GTA дія входу в транспорт (F).
--- Allow natural settling onto a slope after verified collision-free placement.
+-- Recover onto supported ground; body tilt alone is not proof of wheel contact.
 Volia.Vehicle.flipEligibilityThreshold = 0.75
-Volia.Vehicle.flipUprightThreshold = 0.8
 Volia.Vehicle.flipMaximumSubmergedLevel = 0.5
-Volia.Vehicle.flipPlacementLift = 3.0
 Volia.Vehicle.flipPlacementTimeoutMilliseconds = 7000
-Volia.Vehicle.flipPlacementSearchMilliseconds = 5000
-Volia.Vehicle.flipPlacementLocalSearchRadius = 12
+Volia.Vehicle.flipPlacementWorkMilliseconds = 5000
+Volia.Vehicle.flipPlacementSettleMilliseconds = 750
 Volia.Vehicle.flipPlacementSearchRadius = 60
 Volia.Vehicle.flipPlacementMaximumHeightDifference = 25.0
 -- Wheel contact belongs to client physics. Unknown contact never means unsupported.
@@ -32,6 +33,13 @@ function Volia.Vehicle.needsFlip(upright, automobile, onAllWheels)
 	return type(upright)=='number' and upright==upright and upright>=-1 and upright<=1
 		and (upright<Volia.Vehicle.flipEligibilityThreshold or (automobile==true and onAllWheels==false))
 end
+-- Native lock state is shared by the server and the current physics owner.
+-- Unknown state cannot authorize moving a locked vehicle.
+function Volia.Vehicle.isUnlocked(vehicle)
+	local ok, status = pcall(GetVehicleDoorLockStatus, vehicle)
+	return ok and (status == 0 or status == 1)
+end
+
 Volia.Vehicle.pushSpeed = 4.8
 Volia.Vehicle.pushSprintSpeed = 7.2
 Volia.Vehicle.pushAcceleration = 2.5

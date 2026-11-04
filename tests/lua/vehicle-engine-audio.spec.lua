@@ -51,7 +51,7 @@ local function setup()
 		state.sounds=state.sounds+1
 	end
 	r.load('shared/player/vehicle.lua')
-	r.load('client/features/vehicle/engine.lua')
+	dofile('tests/lua/vehicle-state-fixture.lua')(r,'client');r.load('client/features/vehicle/engine.lua')
 	return r, state
 end
 

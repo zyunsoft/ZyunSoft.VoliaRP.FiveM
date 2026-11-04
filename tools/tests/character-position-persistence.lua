@@ -9,8 +9,8 @@ local function fixture(journal,offset)
   local s='{';for _,k in ipairs(keys)do s=s..tostring(k)..'='..canonical(v[k])..';'end;return s..'}'
  end
  local encoded={};e.json={encode=function(v)local key=canonical(v);encoded[key]=clone(v);return key end,decode=function(v)return clone(assert(encoded[v]))end}
- local stored={};if journal then stored['synchronization:outbox:v1']=e.json.encode(journal)end
- e.GetResourceKvpString=function(k)return stored[k]end;e.SetResourceKvp=function(k,v)stored[k]=v end;e.DeleteResourceKvp=function(k)stored[k]=nil end
+ local seed=journal and(journal.__kvp or{['synchronization:outbox:v1']=journal})or{}
+ local kvp=dofile('tests/lua/kvp-fixture.lua')(e,seed)
  e.os={time=function()return 1800000000+math.floor(((offset or 0)+r.now)/1000)end}
  e.GetConvar=function(_,default)return default end
  local character={id='one',healthPercent=100};local connection={userId='user',characters={character}}
@@ -23,9 +23,16 @@ local function fixture(journal,offset)
  local record={history={},version=1,sequence=0}
  e.Volia.Player.Injuries={actor=function()return {character=character}end,record=function()return record end,Health={percent=function(raw)return raw-100 end}}
  r.load('server/core/service/outbox.lua');local q=e.Volia.ServiceClient.Core.Outbox
- r.load('shared/player/damage-history.lua');r.load('server/features/injuries/history.lua')
+ r.load('server/core/persistence/snapshots.lua');r.load('shared/player/damage-history.lua');r.load('server/features/injuries/history.lua')
  r.load('server/features/synchronization/characters.lua')
- local function saved()return clone(encoded[stored['synchronization:outbox:v1']])end
+ local function saved()
+  local stored=kvp.snapshot();local result={changes={},__kvp=stored}
+  for key,value in pairs(stored)do
+   if key:sub(1,#'synchronization:outbox:v2:entry:')=='synchronization:outbox:v2:entry:'then result.changes[value.key]=value end
+  end
+  result.nextAttempt=stored['synchronization:outbox:v2:metadata']and stored['synchronization:outbox:v2:metadata'].nextAttempt
+  return result
+ end
  local function ack(index)
   local request=requests[index];local receipts={}
   for _,change in ipairs(request.op.body.changes)do receipts[#receipts+1]={key=change.key,observedAtUnixMilliseconds=change.observedAtUnixMilliseconds}end
@@ -106,3 +113,18 @@ dispose();cq.collect()
 assert(sampled==10,'A stale disposer cannot remove a replacement outbox provider')
 replacement();cq.collect();assert(sampled==10)
 print('PASS: outbox registration cleanup cannot delete a newer provider')
+
+local ar,ae,aq,_,persist=fixture()
+aq.stage('character.session','session:open','one',{sessionId='open',lastSeenAt=100})
+aq.stage('character.session','session:closed','other',{sessionId='closed',lastSeenAt=200,endedAt=200})
+aq.checkpoint()
+local _,_,recovered=fixture(persist())
+assert(recovered.peek('session:open').data.endedAt==100,'Character synchronization closes interrupted sessions at their last observation')
+assert(recovered.peek('session:closed').data.endedAt==200,'Already closed sessions are unchanged')
+local visited=0
+recovered.forEach('character.session',nil,function(item)
+ visited=visited+1
+ recovered.stage(item.kind,item.key,item.characterId,item.data)
+end)
+assert(visited==2,'Cross-character reads use a stable snapshot while callbacks stage replacements')
+print('PASS: feature-owned interrupted session recovery and stable cross-character outbox traversal')

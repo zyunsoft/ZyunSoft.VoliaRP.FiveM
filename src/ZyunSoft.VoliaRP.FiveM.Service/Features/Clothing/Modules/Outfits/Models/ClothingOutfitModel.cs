@@ -17,8 +17,6 @@ public sealed record ClothingOutfitModel
 
 	public string? TrousersCode { get; init; }
 
-	public string? BackpackCode { get; init; }
-
 	public string? FootwearCode { get; init; }
 
 	public string? NeckAccessoryCode { get; init; }
@@ -52,7 +50,6 @@ public sealed record ClothingOutfitModel
 			MaskCode = GetItemCode(outfit, ClothingType.Mask),
 			UpperBodyCode = GetItemCode(outfit, ClothingType.UpperBody),
 			TrousersCode = GetItemCode(outfit, ClothingType.Trousers),
-			BackpackCode = GetItemCode(outfit, ClothingType.Backpack),
 			FootwearCode = GetItemCode(outfit, ClothingType.Footwear),
 			NeckAccessoryCode = GetItemCode(outfit, ClothingType.NeckAccessory),
 			UndershirtCode = GetItemCode(outfit, ClothingType.Undershirt),

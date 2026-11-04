@@ -1,4 +1,5 @@
 export const hudRegions = [
+	'foreground',
 	'top-center',
 	'top-left',
 	'top-right',

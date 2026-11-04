@@ -25,7 +25,7 @@
 		x-text='$store.twoFactor.mode === "setup" ? "Відскануйте QR-код у застосунку автентифікатора та введіть код." : $store.twoFactor.mode === "disable" ? "Введіть поточний код, щоб вимкнути захист." : "Введіть код із застосунку автентифікатора."'
 	></p>
 	<template x-if='$store.twoFactor.mode === "setup" && $store.twoFactor.secret'>
-		<div class='grid justify-items-center gap-4 rounded-xl border border-white/10 bg-(--ui-panel-background) p-4'>
+		<div class='ui-panel-surface grid justify-items-center gap-4 rounded-xl bg-(--ui-panel-background) p-4'>
 			<img
 				class='h-44 w-44 max-w-full rounded-xl bg-white p-2 sm:h-48 sm:w-48'
 				:src='$store.twoFactor.qr'

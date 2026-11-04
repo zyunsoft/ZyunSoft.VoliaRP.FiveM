@@ -19,6 +19,34 @@ const setup = (t: TestContext) => {
 	return bridge;
 };
 
+test('скасування під час спільної синхронізації часу завершує лише свого отримувача', async (t) => {
+	const bridge = setup(t);
+	let resolveClock!: (response: Response) => void;
+	let clockCalls = 0;
+	const commands: string[] = [];
+	t.mock.method(globalThis, 'fetch', async (url) => {
+		if (String(url).endsWith('/ui-operation-clock')) {
+			clockCalls++;
+			return new Promise<Response>((resolve) => {
+				resolveClock = resolve;
+			});
+		}
+		commands.push(String(url));
+		return Response.json({ ok: true });
+	});
+	const controller = new AbortController();
+	const cancelled = bridge.post('character-selection-play', {}, controller.signal);
+	const surviving = bridge.post('chat-send', { text: 'test' });
+	await flush();
+	controller.abort();
+	assert.deepEqual(await cancelled, { ok: false, cancelled: true });
+	assert.equal(commands.length, 0);
+	resolveClock(Response.json({ ok: true, epochMs: 1000000 }));
+	assert.equal((await surviving).ok, true);
+	assert.equal(clockCalls, 1);
+	assert.deepEqual(commands, ['https://volia/chat-send']);
+});
+
 test('рейтліміт завершує очікування одразу після toast без наступного опитування', async (t) => {
 	const bridge = setup(t);
 	let id = '';

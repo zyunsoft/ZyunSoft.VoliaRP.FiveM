@@ -48,6 +48,20 @@ export class NuiBridge {
 			});
 		return this.clockRequest;
 	}
+	private waitForClock(signal?: AbortSignal): Promise<boolean> {
+		if (!signal) return this.ensureClock();
+		return new Promise((resolve) => {
+			const finish = (ready: boolean) => {
+				signal.removeEventListener('abort', cancel);
+				resolve(ready);
+			};
+			const cancel = () => finish(false);
+			if (signal.aborted) return cancel();
+			signal.addEventListener('abort', cancel, { once: true });
+			// Cancelling one caller must not cancel the shared clock request.
+			void this.ensureClock().then(finish, cancel);
+		});
+	}
 	private pageRevision = -1;
 	private page: UiPageContext | undefined;
 	get pageContext(): UiPageContext | undefined {
@@ -69,6 +83,9 @@ export class NuiBridge {
 	readonly isGame = typeof GetParentResourceName === 'function';
 
 	private readonly receive = (event: MessageEvent<unknown>): void => {
+		// Embedded content is not a game event producer, even for a known message type.
+		// FiveM root.html forwards native messages from the parent frame; previews post from this window.
+		if (event.source !== null && event.source !== window && !(this.isGame && event.source === window.parent)) return;
 		this.dispatch(event.data);
 	};
 
@@ -160,10 +177,11 @@ export class NuiBridge {
 		if (!Object.hasOwn(uiContracts.operations, endpoint) || !this.isGame)
 			return this.exchange<T>(endpoint, page ? { ...(payload as object), __page: page } : payload, signal);
 		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
-		if (!(await this.ensureClock()) || !this.clock)
+		const clockReady = await this.waitForClock(signal);
+		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
+		if (!clockReady || !this.clock)
 			return { ok: false, transportFailure: true, error: 'Не вдалося синхронізувати інтерфейс із грою. Спробуйте ще раз.' } as T &
 				NuiResponse;
-		if (this.disposed || signal?.aborted) return { ok: false, cancelled: true } as T & NuiResponse;
 		const fingerprint = JSON.stringify(payload);
 		let operation = this.operations.get(endpoint);
 		if (operation && operation.fingerprint !== fingerprint && (!operation.result || operation.result.pending === true)) {

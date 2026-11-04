@@ -1,6 +1,5 @@
 import { chatTransientDuration } from '../../../core/ui-player-settings';
 import { uiContracts } from '../../../core/ui-contracts';
-import './game-menu.css';
 import Alpine from 'alpinejs';
 
 import type { UiModule, UiModuleContext } from '../../../core/ui-module';
@@ -165,6 +164,7 @@ export const gameMenuModule: UiModule = {
 			screens: ['game'],
 			template,
 			presentation: 'subpage',
+			hideHudPanelBackground: true,
 			exclusive: true,
 			focus: true,
 			hideRadar: true,

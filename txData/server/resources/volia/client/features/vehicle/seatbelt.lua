@@ -73,6 +73,7 @@ AddEventHandler('volia:vehicle:seatbelt:toggle', function()
 	end
 	pending = true
 	local version = generation
+	if not Volia.Player.Actions.allows('vehicle:seatbelt') then pending=false;return end
 	-- The shared transport retries this same operation until its terminal result.
 	Volia.UI.requestServer('vehicle-seatbelt-toggle', {networkId=networkId,fastened=value}, function(result)
 		if version ~= generation then return end
@@ -85,7 +86,7 @@ AddEventHandler('volia:vehicle:seatbelt:toggle', function()
 		end
 		if result.cooldown then Volia.Cooldowns.notifyBlocked(); return end
 		fastened = result.fastened
-        if not fastened and Vehicle.Impact then Vehicle.Impact.prepareOccupant(ped)end
+		if not fastened and Vehicle.Impact then Vehicle.Impact.prepareOccupant(ped)end
 		Seatbelt.state(ped, vehicle)
 	end)
 end)

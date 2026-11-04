@@ -22,7 +22,7 @@
 	>
 		<div
 			class='ui-hud-glass-panel ui-page-title-panel flex w-fit max-w-full items-center rounded-xl px-3 py-0'
-			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !$store.uiLoading.active && !screenActionPending && !overlays.some(overlay => overlay.definitionId === 'game-menu')) ? 'true' : 'false'"
+			:data-panel-background-enabled="($store.playerSettings.hudPanelBackgroundEnabled && !$store.uiLoading.active && !screenActionPending && !overlays.some(overlay => overlay.hideHudPanelBackground)) ? 'true' : 'false'"
 		>
 			<h1 class='ui-hud-primary m-0 text-[42px] text-slate-50' x-text='pageTitle'></h1>
 		</div>
@@ -34,7 +34,7 @@
 		:style='{ visibility: gameplayHud && hud.visible && hudVisibility === "all" ? "inherit" : "hidden" }'
 		x-cloak
 	>
-		<template x-for='region in hudRegions' :key='region'>
+		<template x-for='region in hudRegions.filter(value => value !== "foreground")' :key='region'>
 			<div
 				class='ui-hud-region'
 				:data-hud-region='region'
@@ -53,6 +53,11 @@
 		</template>
 	</div>
 	<div id='screen-loading-layer' class='relative z-[140] [grid-area:1/1] pointer-events-none'></div>
+	<div id='hud-foreground-layer' class='absolute inset-0 z-[300] pointer-events-none' x-data='uiHudRegion("foreground")'>
+		<template x-for='component in components' :key='component.id'>
+			<div class='pointer-events-none' :data-hud-component='component.id' x-init='mountComponent($el, component.template)'></div>
+		</template>
+	</div>
 	<div id='persistent-hud-layer' class='relative z-[150] [grid-area:1/1] pointer-events-none'>
 		{% include 'core/application/persistent-hud.njk' %}
 	</div>
@@ -69,9 +74,9 @@
 					x-on:click='if ($event.target === $event.currentTarget && overlay.closeOnBackdrop) closeOverlay(overlay.instanceId)'
 				>
 					<div
-						class='max-h-full max-w-full'
+						class='min-h-0 min-w-0 max-h-full max-w-full'
 						:class="{ 'h-full w-full': overlay.presentation === 'subpage' || overlay.presentation === 'floating' }"
-						x-html='overlay.template'
+						x-init='mountOverlay($el, overlay.template)'
 					></div>
 				</section>
 			</template>

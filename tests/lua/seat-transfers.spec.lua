@@ -23,7 +23,7 @@ local function fixture()
  e.GetPedInVehicleSeat=function(_,seat)return state.seats[seat] or 0 end
  e.GetEntitySpeed=function()return state.speed end
  e.GetVehicleModelNumberOfSeats=function()return state.count or 4 end
- r.load('shared/core/cooldowns.lua');r.load('server/core/cooldowns.lua');r.load('server/core/ui/confirmation-requests.lua');r.load('server/core/player/action-feedback.lua');r.load('server/features/vehicle/seat-transfers.lua')
+ r.load('shared/core/cooldowns.lua');r.load('server/core/cooldowns.lua');r.load('server/core/ui/confirmation-requests.lua');r.load('server/core/player/action-feedback.lua');r.load('server/core/player/context.lua');r.load('server/features/vehicle/seat-transfers.lua')
  local handlers=e.Volia.UI.Requests.handlers
  local sequence=0
  function state.call(name,player,data)
@@ -34,11 +34,9 @@ local function fixture()
  local original=e.TriggerClientEvent
  e.TriggerClientEvent=function(event,player,data)
   original(event,player,data)
-  if event=='volia:vehicle:seat-transfer:minigame' then
-   state.challenge=data;state.challenges=(state.challenges or 0)+1
-   if not state.pauseChallenge then state.call('vehicle-seat-transfer-minigame',player,{id=data.id,success=true}) end
-  end
+  assert(event~='volia:vehicle:seat-transfer:minigame','Transfers must not request a minigame')
   if event=='volia:vehicle:seat-transfer:step' then
+   state.lastStep=data
    if state.expectPushStop and data.target==-1 then assert(state.pushStopped,'Push must stop before driver move is issued') end
    state.steps=(state.steps or 0)+1
    if state.onStep then state.onStep(data,state.steps) end
@@ -93,21 +91,18 @@ assert(#s.messages==1 and s.messages[1].outcome==false,'Decline reports the actu
 s.call('confirmation-answer',2,{id=prompt.id,accepted=false})
 assert(#s.messages==1,'Repeated decline cannot duplicate chat')
 
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok)
-assert(s.challenge and s.seats[-1]==101 and not s.steps,'No move before successful minigame')
-assert(not s.call('vehicle-seat-transfer-minigame',2,{id=s.challenge.id,success=true}).ok,'Only initiator can finish challenge')
-assert(s.call('vehicle-seat-transfer-minigame',1,{id=s.challenge.id,success=false}).ok)
-assert(s.seats[-1]==101 and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'Cancelled challenge releases transfer without movement')
-assert(not s.call('vehicle-seat-transfer-minigame',1,{id=s.challenge.id,success=true}).ok,'Late success cannot resurrect cancelled transfer')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(0).ok)
-assert(not s.challenge,'Occupied seat requires consent before minigame')
-assert(s.accept().ok);assert(s.challenge and s.challenges==1)
-s.blocked[2]=true;r.advance(300)
-assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and not s.steps,'Passenger belt change cancels challenge')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok);s.seats[1]=103;r.advance(300)
-assert(not s.steps and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'New occupant cancels challenge without evicting anyone')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok);r.advance(17000)
-assert(not s.steps and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'Silent client cannot hold actor forever')
+assert(not e.Volia.UI.Requests.handlers['vehicle-seat-transfer-minigame'],'Removed minigame endpoint cannot authorize a transfer')
+r,e,s=fixture();s.failStep=true;assert(s.request(1).ok);r.advance(1)
+assert(s.lastStep and s.seats[-1]==101,'Free transfer goes directly to the authorized step')
+assert(not s.call('vehicle-seat-transfer-step',2,{id=s.lastStep.id,sequence=s.lastStep.sequence}).ok,'Only the selected actor may authorize a step')
+e.Volia.Vehicle.SeatTransfers.cancelActor(1)
+assert(not s.call('vehicle-seat-transfer-step',1,{id=s.lastStep.id,sequence=s.lastStep.sequence}).ok,'Late step cannot resurrect a cancelled operation')
+r,e,s=fixture();assert(s.request(0).ok);s.blocked[2]=true;r.advance(1000)
+assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and not s.steps,'Passenger belt change cancels pending consent')
+r,e,s=fixture();assert(s.request(1).ok);s.seats[1]=103;r.advance(300)
+assert(not s.steps and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'New occupant before execution cannot be evicted')
+r,e,s=fixture();s.failStep=true;assert(s.request(1).ok);r.advance(17000)
+assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'Silent client cannot hold actor forever')
 
 r,e,s=fixture();s.seats[-1]=nil;s.seats[0]=101;s.seats[1]=102
  e.Volia.Vehicle.ManeuversServer={canEnter=function()return true end,onEntryAllowed=function(vehicle,seat)
@@ -120,18 +115,16 @@ assert(s.driverEntry and not s.pushStopped and s.seats[-1]==101,'Passenger takin
 r,e,s=fixture();s.onStep=function()s.speed=20 end
 assert(s.request(1).ok);r.advance(6000)
 assert(s.seats[-1]==101 and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'Acceleration before step authorization cancels safely')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok)
-e.GetEntitySpeed=function()error('injected native failure')end
-assert(not s.call('vehicle-seat-transfer-minigame',1,{id=s.challenge.id,success=true}).ok)
-assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and e.Volia.Vehicle.SeatTransfers.canEnter(10,1),'Synchronous failure releases actor and reservations')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok)
+r,e,s=fixture();s.onStep=function()e.GetEntitySpeed=function()error('injected native failure')end end
+assert(s.request(1).ok);r.advance(300)
+assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and e.Volia.Vehicle.SeatTransfers.canEnter(10,1),'Native failure releases actor and reservations')
+r,e,s=fixture();s.failStep=true;assert(s.request(1).ok);r.advance(1)
 local original=e.TriggerClientEvent
 e.TriggerClientEvent=function(event,...)if event=='volia:vehicle:seat-transfer:end' then error('delivery failure')end;return original(event,...)end
-s.call('vehicle-seat-transfer-minigame',1,{id=s.challenge.id,success=false})
+e.Volia.Vehicle.SeatTransfers.cancelActor(1)
 assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and e.Volia.Vehicle.SeatTransfers.canEnter(10,1),'Delivery failures cannot retain locks')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok)
-s.seats[-1]=nil;r.advance(300)
-assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and not s.steps,'Forced driver removal cancels the challenge')
+r,e,s=fixture();assert(s.request(1).ok);s.seats[-1]=nil;r.advance(300)
+assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and not s.steps,'Forced driver removal cancels queued movement')
 r,e,s=fixture();s.onStep=function()s.seats[-1]=nil end
 assert(s.request(1).ok);r.advance(300)
 assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1) and s.seats[1]==nil,'Forced removal before authorization never teleports driver back inside')
@@ -139,13 +132,12 @@ r,e,s=fixture();e.Volia.Vehicle.ManeuversServer={canEnter=function()return not s
 s.onStep=function()s.flipping=true end
 assert(s.request(1).ok);r.advance(6000)
 assert(s.seats[-1]==101 and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'A conflicting maneuver before step authorization prevents the move')
-r,e,s=fixture();s.pauseChallenge=true;assert(s.request(1).ok)
+r,e,s=fixture();s.failStep=true;assert(s.request(1).ok);r.advance(1)
 e.GetEntitySpeed=function()error('watch failure')end;r.advance(300)
 assert(not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'A failed asynchronous watcher releases the operation')
 r,e,s=fixture()
-e.TriggerClientEvent=function(event)if event=='volia:vehicle:seat-transfer:minigame' then error('challenge delivery failure')end end
-assert(not s.request(1).ok and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'Failed challenge startup cannot retain actor ownership')
-
+e.Volia.Vehicle.publishCompleted=function()error('narration failure')end
+assert(not s.request(1).ok and not e.Volia.Vehicle.SeatTransfers.isActorBusy(1),'Failed startup cannot retain actor ownership')
 
 -- Exercise real vehicle narration and shared feedback together with transfer completion.
 local function feedbackFixture(hidden)
@@ -178,7 +170,7 @@ for _,hidden in ipairs({true,false})do
  assert(#messages==1 and messages[1].title=='Пересадка','A failed transfer has one shared outcome regardless of RP visibility')
  assert(messages[1].message=='Не вдалося завершити пересадку. Місця перевірено повторно.','Keep the actual reason rather than a generic RP summary')
  assert(messages[1].characterId=='char1' and #feedbackFor(r,e,2)==0,'Only actual participants receive feedback')
- assert(not s.call('vehicle-seat-transfer-minigame',1,{id=s.challenge.id,success=true}).ok)
+ assert(not s.call('vehicle-seat-transfer-step',1,{id=s.lastStep.id,sequence=s.lastStep.sequence}).ok)
  assert(#feedbackFor(r,e,1)==1,'Late completion cannot repeat feedback')
 end
 r,e,s=feedbackFixture(true);assert(s.request(0).ok)

@@ -8,10 +8,10 @@
 			<strong>Тяжкі ушкодження</strong>
 		</header>
 		<div class='ui-injury-cause'>
-			<strong :title="state?.cause?.label??'Причина уточнюється'" x-text="state?.cause?.label??'Причина уточнюється'"></strong>
+			<strong :title="state?.cause?.label??'Причина уточнюється'" x-ticker="state?.cause?.label??'Причина уточнюється'"></strong>
 			<span
 				x-show='state?.cause?.attacker'
-				x-text="state?.cause?.attacker ? state.cause.attacker.label+' #'+state.cause.attacker.publicId : ''"
+				x-ticker="state?.cause?.attacker ? state.cause.attacker.label+' #'+state.cause.attacker.publicId : ''"
 			></span>
 		</div>
 		<small x-show='state?.interaction' x-text="state?.interaction?.action==='firstAid'?'Вам надають допомогу':'З вами взаємодіють'"></small>
@@ -55,7 +55,7 @@
 			<template x-for='item in history' :key='item.id'>
 				<li>
 					<iconify-icon class='ui-injury-hit-icon' :icon='damageIcon(item)' aria-hidden='true'></iconify-icon>
-					<span :title="item.label+(item.attacker?' · '+item.attacker.label+' #'+item.attacker.publicId:'')" x-text='item.label'></span>
+					<span :title="item.label+(item.attacker?' · '+item.attacker.label+' #'+item.attacker.publicId:'')" x-ticker='item.label'></span>
 					<span x-show='item.healthDelta>0' x-text="'−'+item.healthDelta+' HP'"></span>
 				</li>
 			</template>

@@ -34,7 +34,7 @@ local function fixture()
  return r,e,s
 end
 local r,e,s=fixture();s.begin();r.advance(2)
-assert(s.config.minimumDurationMs==3000 and s.input==1)
+assert(s.config.minimumDurationMs==3000 and s.config.holdDuration==3 and s.config.holdThreshold==70 and s.input==1)
 s.escapeNow();assert(s.input==0 and s.releases==1 and s.cancelledGame==1 and s.count('injury-interaction-cancel')==1 and s.consumed==1)
 assert(s.count('injury-interaction-result')==0,'Escape must not publish a completed medical result')
 r,e,s=fixture();s.deferStart=true;s.begin();s.escapeNow();s.started({ok=true,id='care'})

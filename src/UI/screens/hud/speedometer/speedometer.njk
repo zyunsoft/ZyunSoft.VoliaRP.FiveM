@@ -1,7 +1,9 @@
 <aside
 	class='ui-speedometer text-slate-100'
+	:data-style='$store.playerSettings.speedometerStyle'
 	:data-panel-background-enabled='$store.playerSettings.hudPanelBackgroundEnabled ? "true" : "false"'
 	:data-engine-running='vehicle.status.engine ? "true" : "false"'
+	:data-speed-limited='vehicle.speedDebuff ? "true" : "false"'
 	x-data='hudSpeedometer'
 	x-init='$nextTick(() => mountGearMotion($el))'
 	x-show='vehicle.visible'
@@ -14,7 +16,24 @@
 		></path>
 	</svg>
 	<div
+		class='ui-speedometer-signals'
+		:data-active='vehicle.status.turnLeft || vehicle.status.turnRight ? "true" : "false"'
+		aria-label='Поворотники'
+	>
+		{% for id, icon, label in [['turnLeft', 'mdi:arrow-left-bold', 'Лівий поворотник'], ['turnRight', 'mdi:arrow-right-bold', 'Правий поворотник']] %}
+			<span
+				class='ui-speedometer-signal'
+				data-vehicle-indicator='{{ id }}'
+				:data-active='vehicle.status.{{ id }} ? "true" : "false"'
+				:aria-label='"{{ label }}: " + (vehicle.status.{{ id }} ? "увімкнено" : "вимкнено")'
+			>
+				<iconify-icon icon='{{ icon }}' width='1em' height='1em' aria-hidden='true'></iconify-icon>
+			</span>
+		{% endfor %}
+	</div>
+	<div
 		class='ui-speedometer-fuel'
+		:data-low-fuel='vehicle.fuel && vehicle.fuel.current / vehicle.fuel.capacity <= lowFuelRatio ? "true" : "false"'
 		data-vehicle-indicator='fuel'
 		:data-active='vehicle.status.fuel ? "true" : "false"'
 		:aria-label='"Пальне: " + (vehicle.status.fuel ? "доступне" : "відсутнє")'
@@ -31,6 +50,7 @@
 				></path>
 			</g>
 		</svg>
+		<iconify-icon class='ui-speedometer-fuel-icon' icon='lucide:fuel' width='1em' height='1em' aria-hidden='true'></iconify-icon>
 		<div class='ui-speedometer-fuel-reading'>
 			<strong
 				class='font-display tabular-nums'
@@ -42,6 +62,9 @@
 				data-vehicle-fuel-capacity
 				x-text='vehicle.fuel ? Math.round(vehicle.fuel.capacity) + " л" : "Пальне"'
 			></span>
+		</div>
+		<div class='ui-speedometer-fuel-bar' aria-hidden='true'>
+			<span :style='"width:" + (vehicle.fuel ? vehicle.fuel.current / vehicle.fuel.capacity * 100 : 0) + "%"'></span>
 		</div>
 	</div>
 	<div class='ui-speedometer-main'>
@@ -80,6 +103,15 @@
 			</div>
 		</div>
 	</div>
+	<div
+		class='ui-speedometer-debuff'
+		x-show='vehicle.speedDebuff'
+		data-vehicle-speed-debuff
+		:aria-label='vehicle.speedDebuff ? `Обмеження швидкості: мінус ${vehicle.speedDebuff.percent}%, максимум ${vehicle.speedDebuff.limitKmh} км/год` : ""'
+	>
+		<iconify-icon icon='lucide:gauge' width='1em' height='1em' aria-hidden='true'></iconify-icon>
+		<span x-text='vehicle.speedDebuff ? `−${vehicle.speedDebuff.percent}% · ${vehicle.speedDebuff.limitKmh} км/год` : ""'></span>
+	</div>
 	<div class='ui-speedometer-statuses' aria-label='Стан транспорту'>
 		{% for id,
 			icon,
@@ -112,7 +144,11 @@
 				title='{{ label }}'
 			>
 				<iconify-icon icon='{{ icon }}' width='1em' height='1em' aria-hidden='true'></iconify-icon>
-				<kbd x-text='keyHints.{{ id }}'></kbd>
+				{% if id == 'engine' %}
+					<kbd :title='vehicle.status.engine ? "Утримуйте, щоб заглушити двигун" : "Запустити двигун"' x-text='vehicle.engineKey'></kbd>
+				{% else %}
+					<kbd x-text='keyHints.{{ id }}'></kbd>
+				{% endif %}
 			</div>
 		{% endfor %}
 	</div>

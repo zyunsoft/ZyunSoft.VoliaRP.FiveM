@@ -9,6 +9,8 @@ interface Snapshot {
 	description: string;
 	key: string;
 	progress: number;
+	holdThreshold?: number;
+	holdProgress?: number;
 	status?: string;
 }
 
@@ -46,6 +48,8 @@ export const buttonMashModule: UiModule = {
 						key: next.key ?? 'E',
 						progress: Math.max(0, Math.min(100, next.progress)),
 						status: next.status,
+						holdThreshold: Number.isFinite(next.holdThreshold) ? Math.max(0, Math.min(100, next.holdThreshold!)) : undefined,
+						holdProgress: Number.isFinite(next.holdProgress) ? Math.max(0, Math.min(100, next.holdProgress!)) : undefined,
 					};
 				},
 				mount() {

@@ -1,90 +1,16 @@
-<div class='ui-game-menu relative h-full max-h-full min-h-0 w-full overflow-hidden p-6 max-[640px]:p-4' x-data='gameMenu'>
+{% from 'components/fullscreen-menu.njk' import fullscreenMenuHeader, fullscreenMenuFooter %}
+<div
+	class='ui-game-menu relative h-full max-h-full min-h-0 w-full overflow-hidden p-6 max-[640px]:p-4'
+	x-data='gameMenu'
+	:style='{ visibility: $store.hudPanel.editing ? "hidden" : "visible" }'
+>
 	<div class='ui-screen-gradient pointer-events-none absolute inset-0'></div>
 	<div class='relative z-10 flex h-full min-h-0 flex-col overflow-hidden'>
-		<header
-			class='
-				relative
-				flex
-				min-h-[116px]
-				shrink-0
-				justify-between
-				gap-6
-				px-2
-				py-2
-				items-start
-				max-[640px]:min-h-[96px]
-				max-[640px]:px-4
-				max-[640px]:py-4
-			'
-		>
-			<div
-				class='
-					ui-hud-shadow
-					absolute
-					left-[calc(clamp(190px,20vw,280px)+24px)]
-					top-2
-					flex
-					max-w-[min(1000px,calc(100vw-clamp(190px,20vw,280px)-780px))]
-					items-start
-					gap-4
-					max-[1200px]:hidden
-				'
-				x-cloak
-				x-show="activeTab === 'settings'"
-			>
-				<div class='grid h-14 w-14 shrink-0 place-items-center text-volia'>
-					<iconify-icon icon='lucide:settings-2' width='28' height='28' aria-hidden='true'></iconify-icon>
-				</div>
-				<div>
-					<h2 class='ui-hud-primary m-0 uppercase'>Налаштування</h2>
-					<p class='ui-hud-secondary mb-0 mt-1 leading-relaxed text-white/70'>Налаштуйте гру під себе</p>
-				</div>
-			</div>
-			<div
-				class='
-					ui-hud-shadow
-					absolute
-					left-[calc(clamp(190px,20vw,280px)+24px)]
-					top-2
-					flex
-					max-w-[min(1000px,calc(100vw-clamp(190px,20vw,280px)-780px))]
-					items-start
-					gap-4
-					max-[1200px]:hidden
-				'
-				x-cloak
-				x-show="activeTab === 'help'"
-			>
-				<div class='grid h-14 w-14 shrink-0 place-items-center text-volia'>
-					<iconify-icon icon='lucide:circle-help' width='28' height='28' aria-hidden='true'></iconify-icon>
-				</div>
-				<div>
-					<h2 class='ui-hud-primary m-0 uppercase'>Допомога</h2>
-					<p class='ui-hud-secondary mb-0 mt-1 leading-relaxed text-white/70'>Швидкі клавіші та корисні підказки для гри</p>
-				</div>
-			</div>
-			<div class='ui-hud-shadow flex shrink-0 flex-col items-start gap-1.5'>
-				<h1 class='ui-hud-primary m-0 uppercase'>OOC меню</h1>
-				<button
-					class='
-						inline-flex
-						min-h-0
-						items-center
-						gap-1.5
-						ui-hud-secondary
-						transition
-						hover:text-white/85
-					'
-					type='button'
-					aria-label='Закрити меню'
-					x-on:click='close()'
-				>
-					<kbd class='font-sans text-lg font-bold leading-none tracking-wide text-white/90'>ESC</kbd>
-					<span>ЗАКРИТИ</span>
-				</button>
-			</div>
-			<div class='w-[min(520px,44vw)] shrink-0' aria-hidden='true'></div>
-		</header>
+		{{ fullscreenMenuHeader(
+			'OOC меню',
+			'activeTab === "settings" ? "Налаштування" : "Допомога"',
+			'activeTab === "settings" ? "Налаштуйте гру під себе" : "Клавіші та корисні підказки"'
+		) }}
 
 		<div class='flex min-h-0 flex-1'>
 			<aside
@@ -227,28 +153,9 @@
 						x-cloak
 						x-show="activeTab === 'settings'"
 					>
-						<header class='hidden max-w-3xl items-start gap-3 max-[1200px]:flex max-[640px]:gap-2'>
-							<div
-								class='
-									grid
-									h-14
-									w-14
-									shrink-0
-									place-items-center
-									text-volia
-									max-[640px]:h-12
-									max-[640px]:w-12
-								'
-							>
-								<iconify-icon icon='lucide:settings-2' width='28' height='28' aria-hidden='true'></iconify-icon>
-							</div>
-							<div>
-								<h2 class='ui-hud-primary m-0 uppercase max-[640px]:text-2xl'>Налаштування</h2>
-								<p class='ui-hud-secondary mb-0 mt-2 leading-relaxed text-white/70 max-[640px]:text-base'>Налаштуйте гру під себе</p>
-							</div>
-						</header>
+						{% include 'features/hud-panel/settings.njk' %}
 
-						<section class='mb-6 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
+						<section class='mb-6 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex flex-wrap items-center gap-4'>
 								<iconify-icon class='text-volia' icon='lucide:shield-check' width='28' height='28' aria-hidden='true'></iconify-icon>
 								<div class='min-w-0 flex-1'>
@@ -268,7 +175,7 @@
 							</div>
 						</section>
 						<section
-							class='mt-0 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[1200px]:mt-8 max-[640px]:mt-6 max-[640px]:p-4'
+							class='mt-0 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[1200px]:mt-8 max-[640px]:mt-6 max-[640px]:p-4'
 						>
 							<header class='mb-6 flex items-start gap-4'>
 								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -315,7 +222,7 @@
 									x-on:click='toggle(); if (isOpen) $nextTick(() => $refs.search.focus({ preventScroll: true }))'
 								>
 									<iconify-icon class='shrink-0 text-volia' icon='lucide:map-pin' width='21' height='21' aria-hidden='true'></iconify-icon>
-									<span class='min-w-0 flex-1 truncate text-base font-bold text-white/90' x-text='selectedLabel'></span>
+									<span class='min-w-0 flex-1 truncate text-base font-bold text-white/90' x-ticker='selectedLabel'></span>
 									<iconify-icon
 										class='shrink-0 text-white/55 transition-transform'
 										:class="isOpen ? 'rotate-180' : ''"
@@ -337,7 +244,7 @@
 										rounded-xl
 										border
 										border-white/15
-										bg-(--ui-panel-background)
+										bg-(--ui-popover-background)
 										shadow-2xl
 										shadow-black/40
 										backdrop-blur-xl
@@ -428,7 +335,7 @@
 							</p>
 						</section>
 
-						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
+						<section class='mt-4 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex items-center justify-between gap-6'>
 								<div class='flex min-w-0 items-start gap-4'>
 									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -455,9 +362,81 @@
 									></span>
 								</button>
 							</div>
+							<div
+								class='mt-5 flex items-center justify-between gap-6 border-t border-white/10 pt-4'
+								x-show='$store.playerSettings.compassEnabled'
+							>
+								<div>
+									<h4 class='m-0 text-base font-bold'>Адреса в компасі</h4>
+									<p class='mb-0 mt-1 text-sm leading-relaxed text-white/60'>
+										Показувати район і вулицю біля напрямку. Блок адреси біля мапи буде приховано.
+									</p>
+								</div>
+								<button
+									class='relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors'
+									:class="$store.playerSettings.compassAddressEnabled ? 'border-volia/50 bg-volia/25' : 'border-white/20 bg-(--ui-panel-background)'"
+									type='button'
+									role='switch'
+									aria-label='Адреса в компасі'
+									:aria-checked='$store.playerSettings.compassAddressEnabled'
+									:disabled="$store.playerSettings.isUpdating('compassAddressEnabled')"
+									x-on:click="$store.playerSettings.set('compassAddressEnabled', !$store.playerSettings.compassAddressEnabled)"
+								>
+									<span
+										class='ml-1 inline-block h-6 w-6 rounded-full transition-transform'
+										:class="$store.playerSettings.compassAddressEnabled ? 'translate-x-6 bg-volia' : 'translate-x-0 bg-white'"
+										aria-hidden='true'
+									></span>
+								</button>
+							</div>
 						</section>
 
-						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
+						<section
+							class='mt-4 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[640px]:p-4'
+							aria-label='Стиль спідометра'
+						>
+							<div class='flex items-start gap-4'>
+								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
+									<iconify-icon icon='lucide:gauge' width='23' height='23' aria-hidden='true'></iconify-icon>
+								</div>
+								<div>
+									<h3 class='m-0 text-xl font-extrabold uppercase tracking-wide'>Спідометр</h3>
+									<p class='mb-0 mt-1 text-base leading-relaxed text-white/60'>Оберіть вигляд панелі транспорту</p>
+								</div>
+							</div>
+							<div class='mt-5 grid grid-cols-2 gap-3'>
+								{% for value, label, icon in [['dial', 'Круглий', 'lucide:gauge'], ['rectangular', 'Прямокутний', 'lucide:panel-bottom']] %}
+									<button
+										class='
+											flex
+											min-w-0
+											flex-wrap
+											items-center
+											justify-center
+											gap-3
+											rounded-xl
+											border
+											px-4
+											py-4
+											text-base
+											font-bold
+											transition-colors
+											disabled:opacity-50
+										'
+										type='button'
+										:class='$store.playerSettings.speedometerStyle === "{{ value }}" ? "border-volia/50 bg-volia/15 text-volia" : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"'
+										:aria-pressed='$store.playerSettings.speedometerStyle === "{{ value }}"'
+										:disabled='$store.playerSettings.isUpdating("speedometerStyle")'
+										x-on:click='$store.playerSettings.set("speedometerStyle", "{{ value }}")'
+									>
+										<iconify-icon icon='{{ icon }}' width='24' height='24' aria-hidden='true'></iconify-icon>
+										{{ label }}
+									</button>
+								{% endfor %}
+							</div>
+						</section>
+
+						<section class='mt-4 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex items-center justify-between gap-6'>
 								<div class='flex min-w-0 items-start gap-4'>
 									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -486,7 +465,7 @@
 							</div>
 						</section>
 
-						<section class='mt-4 max-w-4xl rounded-2xl border border-white/10 bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
+						<section class='mt-4 max-w-4xl ui-panel-surface rounded-2xl bg-(--ui-panel-background) p-6 max-[640px]:p-4'>
 							<div class='flex items-center justify-between gap-6'>
 								<div class='flex min-w-0 items-start gap-4'>
 									<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
@@ -517,10 +496,10 @@
 							</div>
 							<div class='mt-5 flex items-center justify-between gap-6 border-t border-white/10 pt-5'>
 								<div>
-									<h4 class='m-0 text-base font-bold'>Приховувати серверні відігровки</h4>
+									<h4 class='m-0 text-base font-bold'>Приховувати автоматичні повідомлення</h4>
 									<p class='mb-0 mt-1 text-sm leading-relaxed text-white/60'>
-										Автоматичні ME, DO та TRY не показуватимуться в чаті. Невдалі власні дії пояснюватимуться сповіщенням. Ручні відігровки
-										залишаться видимими.
+										Автоматичні ME, DO, TRY та сповіщення, що дублюють інформацію HUD, приховуватимуться навіть у відкритому чаті. Ручні
+										повідомлення залишаться видимими, а невдалі власні дії пояснюватимуться сповіщенням.
 									</p>
 								</div>
 								<button
@@ -528,7 +507,7 @@
 									:class='!$store.playerSettings.chatServerRoleplayEnabled ? "border-volia/50 bg-volia/25" : "border-white/20 bg-(--ui-panel-background)"'
 									type='button'
 									role='switch'
-									aria-label='Приховувати серверні відігровки'
+									aria-label='Приховувати автоматичні повідомлення'
 									:aria-checked='!$store.playerSettings.chatServerRoleplayEnabled'
 									:disabled='$store.playerSettings.isUpdating("chatServerRoleplayEnabled")'
 									x-on:click='$store.playerSettings.set("chatServerRoleplayEnabled", !$store.playerSettings.chatServerRoleplayEnabled)'
@@ -621,7 +600,7 @@
 						</header>
 						<h3 class='mb-4 mt-0 font-display text-2xl font-bold uppercase tracking-wide max-[640px]:text-xl'>Швидкі клавіші</h3>
 						<div class='grid grid-cols-1 gap-3 xl:grid-cols-2'>
-							<article class='flex items-center gap-4 rounded-xl border border-white/10 bg-(--ui-panel-background) p-5'>
+							<article class='flex items-center gap-4 ui-panel-surface rounded-xl bg-(--ui-panel-background) p-5'>
 								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-volia/20 bg-volia/[.08] text-volia'>
 									<iconify-icon icon='lucide:panel-top' width='23' height='23' aria-hidden='true'></iconify-icon>
 								</div>
@@ -634,7 +613,7 @@
 									x-text='menuKey'
 								></kbd>
 							</article>
-							<article class='flex items-center gap-4 rounded-xl border border-white/10 bg-(--ui-panel-background) p-5'>
+							<article class='flex items-center gap-4 ui-panel-surface rounded-xl bg-(--ui-panel-background) p-5'>
 								<div class='grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.05] text-white/75'>
 									<iconify-icon icon='lucide:corner-down-left' width='23' height='23' aria-hidden='true'></iconify-icon>
 								</div>
@@ -652,5 +631,6 @@
 				</div>
 			</main>
 		</div>
+		{{ fullscreenMenuFooter('close()', 'Повернутися до гри') }}
 	</div>
 </div>

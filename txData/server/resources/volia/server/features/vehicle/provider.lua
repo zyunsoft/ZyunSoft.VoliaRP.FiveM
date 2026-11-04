@@ -25,6 +25,6 @@ function Vehicle.resolve(entity)
 		plate = plate,
 		owner = record and record.owner or nil,
 		source = record and 'managed' or 'external',
-		fuel = record and record.fuel or { current = 48, capacity = 65 },
+		fuel = Vehicle.State.get(entity,'fuel') or (record and record.fuel or nil),
 	}
 end
