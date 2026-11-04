@@ -34,7 +34,7 @@ local function fixture()
    load=function(_,_,_,valid)if s.delayAssets then e.Wait(100)end;return valid()end,
    play=function(_,dict,name,_,options)assert(dict=='veh@std@ds@base'and name=='hotwire'and options.flags==49);if not s.noAnimation then return 1000 end end,stopAnimation=function()s.stoppedAnimation=true end,blockAmbient=function()end,maintainAnimation=function()end}
  end}
- e.Volia.Minigames={start=function(_,config,complete)s.config=config;s.complete=complete;return'game'end,
+ e.Volia.Minigames={start=function(kind,config,complete)assert(kind=='timed-action');s.config=config;s.complete=complete;return'game'end,
   cancel=function()s.cancelGame=true;s.complete('cancelled')end}
  e.Volia.Cooldowns={notifyBlocked=function()s.cooldown=true end}
  r.load('client/features/vehicle/hotwiring.lua')
@@ -49,7 +49,7 @@ for _,field in ipairs({'bike','outside','passenger','knocked','running','busy'})
 end
 s.begin(99);assert(not s.response.ok and #s.requests==0)
 s.begin();r.advance(1)
-assert(s.config.holdDuration==4 and s.config.holdThreshold==70 and s.config.control==nil and s.input==1 and s.closedMenu)
+assert(s.config.durationMs==4000 and s.config.holdDuration==nil and s.config.control==nil and s.input==1 and s.closedMenu)
 s.complete('success');s.resultReply({ok=true,allowed=true,token='grant'})
 assert(s.applied.token=='grant' and s.stoppedAnimation and s.engineOptions.inputOwner==s.token and s.engineOptions.isCurrent())
 s.running=true;assert(s.engineOptions.isCurrent(),'The actual ignition must not invalidate a pending confirmation')

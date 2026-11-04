@@ -42,7 +42,7 @@ end
 Volia.UI.callback('injury-interaction-start',function(data,done)
  if active or not Volia.ContextMenus.canAct('target-player')then return done({ok=false,error='Інша дія ще триває.'})end
  local session={ped=PlayerPedId(),target=data.target,episodeId=data.episodeId,action=data.action,requestedAt=GetGameTimer()}
- if type(session.target)~='number'or not C.minigames[session.action]or not available(session)then return done({ok=false,error='Поранений фізично недоступний.'})end
+ if type(session.target)~='number'or not C.interactions[session.action]or not available(session)then return done({ok=false,error='Поранений фізично недоступний.'})end
  active=session
  -- Release menu focus immediately, so Escape also owns the pending-start phase.
  UI.send({type='ui:injury-interaction',payload={active=true}})
@@ -86,9 +86,9 @@ Volia.UI.callback('injury-interaction-start',function(data,done)
    if not session.scope:play(animation.dictionary,animation.name,nil,{flags=1,blendIn=4.0,blendOut=4.0})then
     finish(session,'cancelled',true);return notify('Анімація взаємодії недоступна.')
    end
-   local game=C.minigames[session.action]
-   session.game=Volia.Minigames.start('button-mash',{title='Перша медична допомога',
-    description='Швидко натискайте',increment=game.increment,decay=game.decay,timeout=game.timeout,holdThreshold=game.holdThreshold,holdDuration=game.holdDuration,minimumDurationMs=C.minimumInteractionMs,inputOwner=session.token},function(outcome)
+   local game=C.interactions[session.action]
+   session.game=Volia.Minigames.start('timed-action',{title='Перша медична допомога',
+    durationMs=game.durationMs,inputOwner=session.token},function(outcome)
     if active~=session then return end
     session.game=nil
     if outcome~='success'or not available(session)then return finish(session,'cancelled',true)end

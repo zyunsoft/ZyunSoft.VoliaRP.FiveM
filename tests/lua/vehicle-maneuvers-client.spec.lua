@@ -25,7 +25,7 @@ e.Volia.Animations={isAvailable=function() return s.alive~=false end,acquire=fun
   maintainAnimation=noop,setPlaybackRate=function(_,rate)s.poseRate=rate end,setAnimationProgress=function(_,phase)s.posePhase=phase end,release=function() if s.releaseFails then error('cleanup test') end;onStop() end}
  return scope
 end}
-e.Volia.Minigames={start=function(kind,config,done) assert(kind=='button-mash' and config.control==nil);s.complete=done;s.minigame='game:1';return s.minigame end,
+e.Volia.Minigames={start=function(kind,config,done) assert(kind=='timed-action' and config.durationMs==3000 and config.control==nil);s.complete=done;s.minigame='game:1';return s.minigame end,
  cancel=function() s.minigame=nil end}
 e.Volia.Cooldowns={notifyBlocked=noop}
 e.Volia.Vehicle={}

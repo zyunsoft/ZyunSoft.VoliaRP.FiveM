@@ -106,3 +106,37 @@ assert(e.Volia.Minigames.start('button-mash',{increment=20,decay=10,timeout=10},
 e.Volia.Minigames.cancel()
 assert(completed and not owner and not e.Volia.Minigames.isActive(),'A failed native cleanup cannot retain input or skip the owning domain completion')
 print('PASS: minigame registration, ownership, input, decay, success, cancellation, timeout and cleanup')
+
+r.load('client/core/minigames/timed-action.lua')
+local outcome
+e.Volia.UI.consumeGameplayControl=function()error('A timed action must not consume an unrelated gameplay button')end
+e.IsDisabledControlPressed=function()error('A timed action must not poll a gameplay button')end
+e.IsDisabledControlJustPressed=function(_,control)
+ assert(control==200 or control==322,'Only cancellation is read by a timed action')
+ if control==200 and cancel then cancel=false;return true end
+ return false
+end
+local function timed(duration)
+ outcome=nil
+ return e.Volia.Minigames.start('timed-action',{title='Action',durationMs=duration},function(result)outcome=result end)
+end
+for _,duration in ipairs({3000,4000,6000})do
+ assert(timed(duration) and owner)
+ r.advance(duration/2)
+ local progress=e.Volia.Minigames.getState()
+ assert(progress.type=='timed-action' and progress.key==nil and math.abs(progress.progress-50)<0.1 and not outcome)
+ r.advance(duration/2-1);assert(not outcome,'Cannot complete before the configured duration')
+ r.advance(2);assert(outcome=='success' and not owner and not e.Volia.Minigames.isActive())
+end
+assert(timed(3000));r.advance(1000);cancel=true;r.advance(1)
+assert(outcome=='cancelled' and not owner and not e.Volia.Minigames.getState().visible,'Escape cancels and releases progress and controls')
+r.advance(4000);assert(outcome=='cancelled','An elapsed cancelled timer cannot later succeed')
+assert(timed(3000));alive=false;r.advance(1)
+assert(outcome=='cancelled' and not owner,'Losing gameplay access cancels a timed action')
+alive=true
+for _,duration in ipairs({0,-1,math.huge,0/0,120001,'3000'})do
+ assert(not timed(duration) and not owner,'Invalid durations cannot acquire input')
+end
+assert(timed(3000));r.emit('onClientResourceStop',0,'volia');r.advance(4000)
+assert(outcome=='cancelled' and not owner,'Stopping the resource cannot leave a running timed action')
+print('PASS: automatic progress, exact durations, no action-button input, Escape, access loss and resource-stop cancellation')

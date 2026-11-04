@@ -284,8 +284,8 @@ local function startFlip(session)
 	if not valid(session) or not Volia.UI.isGameplayInputAvailable(token)
 		or not yes(IsEntityPlayingAnim(session.ped,dictionary,animation,3)) then return finish(session,'Не вдалося почати перевертання.') end
 	session.releaseInput();session.releaseInput=nil
-	session.gameId=Volia.Minigames.start('button-mash',{title='Перевернути транспорт',
-		description='Швидко натискайте',minimum=0,maximum=100,initial=0,increment=12,decay=30,timeout=20},function(result)
+	session.gameId=Volia.Minigames.start('timed-action',{title='Перевернути транспорт',
+		durationMs=Vehicle.flipDurationMilliseconds},function(result)
 			session.gameId=nil
 			if active~=session then return end
 			if result~='success' then return finish(session, result=='failure' and 'Не вдалося перевернути транспорт.' or nil) end
@@ -313,7 +313,7 @@ local function startFlip(session)
 				end)
 			end)
 		end)
-	if not session.gameId then return finish(session,'Не вдалося запустити мінігру.') end
+	if not session.gameId then return finish(session,'Не вдалося розпочати дію.') end
 	CreateThread(function()
 		while active==session and session.gameId do
 			if not valid(session) or not available(session.vehicle,'flip',session.ped,true) then return finish(session) end

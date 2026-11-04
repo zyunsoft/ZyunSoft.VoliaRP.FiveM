@@ -55,11 +55,9 @@ local function run(session)
  if not session.scope:play(Hotwiring.dictionary, Hotwiring.animation, nil, {flags=49,blendIn=4.0,blendOut=4.0}) then
   return finish(session, true, 'Анімація злому недоступна.')
  end
- local config = Hotwiring.minigame
- session.game = Volia.Minigames.start('button-mash', {
-  title='Зламати запалювання', description='Швидко натискайте', inputOwner=session.token,
-  increment=config.increment, decay=config.decay, timeout=config.timeout,
-  holdThreshold=config.holdThreshold, holdDuration=config.holdDuration,
+ session.game = Volia.Minigames.start('timed-action', {
+  title='Зламати запалювання', inputOwner=session.token,
+  durationMs=Hotwiring.durationMs,
  }, function(outcome)
   if active ~= session then return end
   session.game = nil

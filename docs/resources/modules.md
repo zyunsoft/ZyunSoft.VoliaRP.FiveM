@@ -23,6 +23,7 @@
 - [client/core/diagnostics/catalogs.lua](../../txData/server/resources/volia/client/core/diagnostics/catalogs.lua)
 
 - [client/core/minigames/service.lua](../../txData/server/resources/volia/client/core/minigames/service.lua)
+- [client/core/minigames/timed-action.lua](../../txData/server/resources/volia/client/core/minigames/timed-action.lua)
 
 - [client/core/player/character-session.lua](../../txData/server/resources/volia/client/core/player/character-session.lua)
 

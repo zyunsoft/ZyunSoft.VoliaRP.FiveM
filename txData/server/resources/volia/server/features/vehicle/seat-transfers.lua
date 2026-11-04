@@ -27,7 +27,8 @@ local function valid(op,initial)
 	if operations[op.id]~=op or not DoesEntityExist(op.vehicle)
 		or GetEntityRoutingBucket(op.vehicle)~=op.bucket or NetworkGetEntityFromNetworkId(op.networkId)~=op.vehicle or GetEntityModel(op.vehicle)~=op.model then return false end
 	for _,a in ipairs(op.actors) do
-		if not current(op,a) or (Vehicle.SeatbeltServer and Vehicle.SeatbeltServer.isFastened(a.player,op.vehicle)) then return false end
+		if not current(op,a) or not Volia.Player.Actions.allows('vehicle:seat-transfer',{player=a.player,character=a.character})
+			or (Vehicle.SeatbeltServer and Vehicle.SeatbeltServer.isFastened(a.player,op.vehicle)) then return false end
 	end
 	if op.expected then
 		for _,a in ipairs(op.actors) do
@@ -177,15 +178,44 @@ local function execute(op)
 	 end)
 	end)
 end
--- Consent and physical validation precede direct execution; no minigame gate.
+-- One shared timed phase per operation, after consent and before any seat moves.
 local function beginTransfer(op)
  if not valid(op,true) then return finish(op,'Контекст пересадки змінився.') end
  if GetEntitySpeed(op.vehicle)>config.maximumTransferSpeed then return finish(op,'Для пересадки зменште швидкість транспорту.') end
+ if not canMove(op) or not reserve(op,{op.actors[1].original,op.target}) then return finish(op,'Місце або транспорт уже зайняті іншою дією.') end
  for _,person in ipairs(op.actors) do if Vehicle.prepareRoleplay then Vehicle.prepareRoleplay(person.player) end end
  Vehicle.publishCompleted(op.actors[1].player,op.actors[2] and 'seatSwapStart' or 'seatTransferStart',op.actors[1].character,Vehicle.resolve(op.vehicle),op.id)
  op.narrated=true
- execute(op)
+ op.phase='progress';op.progressStarted=GetGameTimer();op.progressReady={}
+ for _,person in ipairs(op.actors)do
+  TriggerClientEvent('volia:vehicle:seat-transfer:progress',person.player,{id=op.id,networkId=op.networkId,model=op.model,from=person.original})
+ end
+ local function watch()
+  if operations[op.id]~=op or op.phase~='progress' then return end
+  guarded(op,function()
+   if not valid(op,true) or not canMove(op)
+    or (not op.actors[2] and GetPedInVehicleSeat(op.vehicle,op.target)~=0)then return finish(op,'Умови пересадки змінилися.') end
+   if elapsed(op.progressStarted)>=config.progressTimeoutMs then return finish(op,'Час пересадки вичерпано.') end
+   SetTimeout(100,watch)
+  end)
+ end
+ SetTimeout(100,watch)
 end
+Volia.UI.Requests.register('vehicle-seat-transfer-progress',function(player,data,done)
+ local op=type(data)=='table' and actors[player]
+ if not op or data.id~=op.id or op.phase~='progress' or type(data.success)~='boolean' then return done({ok=false,cancelled=true})end
+ local ok=guarded(op,function()
+  if not data.success then finish(op);return done({ok=true,cancelled=true})end
+  if elapsed(op.progressStarted)<config.progressDurationMs or elapsed(op.progressStarted)>=config.progressTimeoutMs
+   or not valid(op,true) or not canMove(op)then finish(op);return done({ok=false,cancelled=true})end
+  op.progressReady[player]=true
+  local ready=true
+  for _,person in ipairs(op.actors)do if not op.progressReady[person.player]then ready=false end end
+  if ready then execute(op)end
+  done({ok=true})
+ end)
+ if not ok then done({ok=false,cancelled=true})end
+end)
 Volia.ConfirmationRequests.register('vehicle.seat-swap',{
 	validate=function(request)
 		local op=request.data

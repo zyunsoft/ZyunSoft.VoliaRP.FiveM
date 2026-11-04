@@ -23,8 +23,10 @@ end
 
 local function snapshot(session)
 	if not session then return {visible=false} end
+	local key
+	if session.control then key=Volia.UI.controlKey(session.control, session.control==24 and 'ЛКМ' or 'E') end
 	return {visible=true, id=session.id, type=session.kind, title=session.title, description=session.description,
-		key=Volia.UI.controlKey(session.control, session.control==24 and 'ЛКМ' or 'E'), progress=session.game.progress, status=session.status,
+		key=key, progress=session.game.progress, status=session.status,
 		holdThreshold=session.game.holdThreshold,
 		holdProgress=session.game.holdDuration and session.game.heldSeconds/session.game.holdDuration*100 or nil}
 end
@@ -39,8 +41,10 @@ function Minigames.isActive() return active ~= nil end
 finish = function(session, result)
 	if active ~= session then return end
 	active = nil
-	local consumed, consumeError = pcall(Volia.UI.consumeGameplayControl, session.control, 500)
-	if not consumed then Volia.Logger.error('Minigame input consumption failed: '..tostring(consumeError)) end
+	if session.control then
+		local consumed, consumeError = pcall(Volia.UI.consumeGameplayControl, session.control, 500)
+		if not consumed then Volia.Logger.error('Minigame input consumption failed: '..tostring(consumeError)) end
+	end
 	local released, releaseError = pcall(session.releaseInput)
 	if not released then Volia.Logger.error('Minigame input cleanup failed: '..tostring(releaseError)) end
 	if result == 'success' then
@@ -65,14 +69,15 @@ function Minigames.start(kind, config, complete)
 	if not definition then return nil end
 	local ped = PlayerPedId()
 	local control = config.control
-	if control == nil then
+	if definition.input ~= false and control == nil then
 		control = 51
 		for _, binding in ipairs(Volia.UI.Contracts.keyBindings) do
 			if binding.event == 'volia:context-menu:target:toggle' then control = binding.control; break end
 		end
 		if kind == 'button-mash' and GetVehiclePedIsIn(ped, false) ~= 0 then control = 24 end
 	end
-	if type(control) ~= 'number' or control % 1 ~= 0 or control < 0 or control > 400 then return nil end
+	if definition.input == false then control=nil
+	elseif type(control) ~= 'number' or control % 1 ~= 0 or control < 0 or control > 400 then return nil end
 	if config.minimumDurationMs ~= nil and (type(config.minimumDurationMs) ~= 'number'
 		or config.minimumDurationMs ~= config.minimumDurationMs or config.minimumDurationMs < 0
 		or config.minimumDurationMs > 2147483647) then return nil end
@@ -107,8 +112,8 @@ function Minigames.start(kind, config, complete)
 					Volia.UI.consumePausePress()
 					finish(session, 'cancelled'); break
 				end
-				if not yes(IsDisabledControlPressed(0, control)) then armed = true end
-				local pressed = armed and yes(IsDisabledControlJustPressed(0, control))
+				if control and not yes(IsDisabledControlPressed(0, control)) then armed = true end
+				local pressed = control and armed and yes(IsDisabledControlJustPressed(0, control)) or false
 				if pressed then armed = false end
 				local okUpdate, result = pcall(game.update, game, elapsed(now, previous) / 1000, pressed)
 				previous = now

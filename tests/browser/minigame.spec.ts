@@ -83,6 +83,16 @@ test('button mash HUD is centered, responsive and retains its required backgroun
 	expect(await holdPanel.innerText()).not.toMatch(/\d+\s*с\b/);
 	const fit = await holdPanel.evaluate((element) => element.scrollWidth <= element.clientWidth);
 	expect(fit).toBe(true);
+	await page.evaluate(() => window.postMessage({ type: 'ui:minigame', payload: {
+		visible: true, id: 'timed', type: 'timed-action', title: 'Зламати замок', progress: 50,
+	} }, '*'));
+	await expect(holdPanel).toBeVisible();
+	await expect(holdPanel.getByRole('progressbar', { name: 'Виконання' }).filter({ visible: true })).toHaveCount(1);
+	await expect(holdPanel.locator('.ui-button-mash-meter').first()).toHaveAttribute('aria-valuenow', '50');
+	await expect(holdPanel.locator('p')).toBeHidden();
+	await expect(holdPanel.locator('.ui-button-mash-hold')).toBeHidden();
+	await expect(holdPanel.locator('kbd').filter({ visible: true })).toHaveText(['Esc']);
+	await expect(holdPanel).toContainText('Скасувати');
 	await page.evaluate(() => window.postMessage({ type: 'ui:minigame', payload: { visible: false } }, '*'));
 
 	await expect(page.locator('.ui-button-mash[x-data="buttonMashHud"]')).toBeHidden();

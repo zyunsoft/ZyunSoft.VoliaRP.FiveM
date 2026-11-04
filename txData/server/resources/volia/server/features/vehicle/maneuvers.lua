@@ -8,7 +8,7 @@ function Vehicle.setManeuverPolicy(policy)
 	Vehicle.maneuverPolicy = policy
 end
 -- Pushing evaluates its outcome once per attempt. Flipping is deterministic
--- after the minigame; permission and physical placement checks still apply.
+-- after the timed action; permission and physical placement checks still apply.
 local outcomePolicy=function() return true end
 function Vehicle.setManeuverOutcomePolicy(policy)
 	assert(type(policy)=='function','Invalid maneuver outcome policy')
@@ -303,7 +303,7 @@ Volia.UI.Requests.register('vehicle-maneuver-flip', function(player,data,done)
 	end
 	confirm()
 	end
-	local remaining=math.max(0,3000-elapsed(GetGameTimer(),session.created))
+	local remaining=math.max(0,Vehicle.flipDurationMilliseconds-elapsed(GetGameTimer(),session.created))
 	if remaining>0 then SetTimeout(remaining,commit) else commit() end
 end)
 Volia.UI.Requests.register('vehicle-maneuver-end', function(player,data,done)

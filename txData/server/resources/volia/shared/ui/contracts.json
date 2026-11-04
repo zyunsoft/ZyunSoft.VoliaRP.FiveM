@@ -137,6 +137,8 @@
 	},
 	"vehicleSeats": {
 		"maximumTransferSpeed": 5.0,
+		"progressDurationMs": 2000,
+		"progressTimeoutMs": 10000,
 		"stepTimeoutMs": 2500
 	},
 	"keyBindings": [
@@ -506,6 +508,10 @@
 			"latent": true
 		},
 		"vehicle-seat-transfer-step": {
+			"target": "server",
+			"internal": true
+		},
+		"vehicle-seat-transfer-progress": {
 			"target": "server",
 			"internal": true
 		},

@@ -23,6 +23,7 @@ Volia.Vehicle.entryControl = 23 -- Стандартна GTA дія входу в
 -- Recover onto supported ground; body tilt alone is not proof of wheel contact.
 Volia.Vehicle.flipEligibilityThreshold = 0.75
 Volia.Vehicle.flipMaximumSubmergedLevel = 0.5
+Volia.Vehicle.flipDurationMilliseconds = 3000
 Volia.Vehicle.flipPlacementTimeoutMilliseconds = 7000
 Volia.Vehicle.flipPlacementWorkMilliseconds = 5000
 Volia.Vehicle.flipPlacementSettleMilliseconds = 750

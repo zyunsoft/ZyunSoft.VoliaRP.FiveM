@@ -31,7 +31,7 @@ export const buttonMashModule: UiModule = {
 						return;
 					}
 					if (
-						next.type !== 'button-mash' ||
+						(next.type !== 'button-mash' && next.type !== 'timed-action') ||
 						typeof next.id !== 'string' ||
 						typeof next.progress !== 'number' ||
 						!Number.isFinite(next.progress)
@@ -45,7 +45,7 @@ export const buttonMashModule: UiModule = {
 						type: next.type,
 						title: next.title ?? '',
 						description: next.description ?? '',
-						key: next.key ?? 'E',
+						key: next.type === 'timed-action' ? '' : next.key ?? 'E',
 						progress: Math.max(0, Math.min(100, next.progress)),
 						status: next.status,
 						holdThreshold: Number.isFinite(next.holdThreshold) ? Math.max(0, Math.min(100, next.holdThreshold!)) : undefined,

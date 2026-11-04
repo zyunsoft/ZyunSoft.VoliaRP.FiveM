@@ -27,7 +27,10 @@ local function fixture()
  e.SetPedIntoVehicle=function(_,_,seat)
   assert(state.captured and state.captured.seat==seat);state.seat=seat
  end
- e.Volia.Minigames={start=function()error('Seat transfer must not start a minigame')end}
+ e.Volia.Player.Actions={allows=function()return not state.knocked end}
+ e.Volia.Minigames={start=function(kind,config,complete)
+  assert(kind=='timed-action' and config.durationMs==2000);state.starts=state.starts+1;state.complete=complete;return 'progress'
+ end,cancel=function()state.cancelled=true;state.complete('cancelled')end}
  r.load('client/features/vehicle/seat-transfers.lua')
  return r,e,state
 end
@@ -61,4 +64,28 @@ for _,event in ipairs({'volia:player:character:loading','onClientResourceStop'})
  r,e,s=fixture();s.seat=0;step(r);r.emit(event,0,'volia');r.advance(1)
  assert(s.seat==0 and #s.requests==0,'Lifecycle cancels queued steps')
 end
-print('PASS: direct authorized transfers, no minigame, input handoff, physical checks and lifecycle cancellation')
+print('PASS: authorized transfer steps, input handoff, physical checks and lifecycle cancellation')
+
+local function beginProgress(r,source)
+ r.emit('volia:vehicle:seat-transfer:progress',source or 65535,{id='progress',networkId=44,model=123,from=-1})
+ r.advance(1)
+end
+r,e,s=fixture();beginProgress(r,1);assert(s.starts==0,'Only the server may start progress')
+r,e,s=fixture();beginProgress(r);assert(s.starts==1 and s.seat==-1 and #s.requests==0)
+beginProgress(r);assert(s.starts==1,'Repeated progress event cannot restart the timer')
+s.complete('success');assert(s.requests[1].name=='vehicle-seat-transfer-progress' and s.requests[1].data.success and s.seat==-1,'Completion only requests the authorized step; it does not move the actor')
+for _,reason in ipairs({'escape','knock','belt','speed','end','loading','stop'})do
+ r,e,s=fixture();beginProgress(r)
+ if reason=='escape' then s.complete('cancelled')
+ elseif reason=='knock' then s.knocked=true
+ elseif reason=='belt' then s.belt=true
+ elseif reason=='speed' then s.speed=20
+ elseif reason=='end' then r.emit('volia:vehicle:seat-transfer:end',65535,{id='progress'})
+ elseif reason=='loading' then r.emit('volia:player:character:loading',0)
+ else r.emit('onClientResourceStop',0,'volia')end
+ r.advance(2)
+ assert(s.seat==-1 and (reason=='escape' or s.cancelled),'Interrupted progress keeps the original seat: '..reason)
+ assert(reason=='end' and #s.requests==0 or #s.requests==1 and s.requests[1].data.success==false,'Cancellation is reported once without echoing server completion')
+ s.complete('success');assert(s.seat==-1 and #s.requests<=1,'Late completion cannot revive a cancelled progress')
+end
+print('PASS: timed transfer progress, duplicate/forged events, cancellation, knock and lifecycle cleanup')

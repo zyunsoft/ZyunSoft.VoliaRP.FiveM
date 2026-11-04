@@ -50,7 +50,7 @@ Volia.UI.Requests.register('vehicle-hotwire-finish',function(player,data,done)
  local session=sessions[player]
  if not session or type(data)~='table' or data.sessionId~=session.id or session.finishing then return done({ok=false,cancelled=true}) end
  local elapsed=Volia.Clock.elapsed(session.started)
- if elapsed<Config.minigame.holdDuration*1000 or elapsed>Config.timeoutMs or not validate(player,session,session) then
+ if elapsed<Config.durationMs or elapsed>Config.timeoutMs or not validate(player,session,session) then
   close(session,true);return done({ok=false,cancelled=true})
  end
  session.finishing=true

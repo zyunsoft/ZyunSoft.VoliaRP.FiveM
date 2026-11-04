@@ -118,15 +118,13 @@ local function run(session)
  session.positioned=true
  SetEntityHeading(session.ped,heading)
  -- AF_LOOPING | AF_UPPERBODY: the entry clip's full-body root turn must not
- -- rotate or move the ped on every repetition while the minigame is active.
+ -- rotate or move the ped on every repetition while the timed action is active.
  if not session.scope:play(Lockpicking.dictionary, Lockpicking.animation[session.door], nil, {flags=17,blendIn=4.0,blendOut=4.0}) then
   return finish(session, true, 'Анімація злому недоступна.')
  end
- local config = Lockpicking.minigame
- session.game = Volia.Minigames.start('button-mash', {
-  title='Зламати замок', description='Швидко натискайте', inputOwner=session.token,
-  increment=config.increment, decay=config.decay, timeout=config.timeout,
-  holdThreshold=config.holdThreshold, holdDuration=config.holdDuration,
+ session.game = Volia.Minigames.start('timed-action', {
+  title='Зламати замок', inputOwner=session.token,
+  durationMs=Lockpicking.durationMs,
  }, function(outcome)
   if active ~= session then return end
   session.game = nil

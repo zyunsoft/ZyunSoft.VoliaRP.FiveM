@@ -24,7 +24,7 @@ local function fixture()
   return {release=function()s.releases=s.releases+1 end,load=function()if s.delayAssets then e.Wait(100)end;return true end,
    play=function(_,dict,name)if s.missingAnimation then return nil end;s.plays[#s.plays+1]=name;return 650 end,blockAmbient=function()end,maintainAnimation=function()end}
  end}
- e.Volia.Minigames={start=function(_,config,complete)s.config=config;s.complete=complete;return'game'end,
+ e.Volia.Minigames={start=function(kind,config,complete)assert(kind=='timed-action');s.config=config;s.complete=complete;return'game'end,
   cancel=function()s.cancelledGame=(s.cancelledGame or 0)+1;if s.complete then s.complete('cancelled')end end}
  r.load('client/core/targeting/registry.lua');r.load('shared/core/cooldowns.lua')
  r.load('client/features/injuries/interactions.lua')
@@ -34,7 +34,7 @@ local function fixture()
  return r,e,s
 end
 local r,e,s=fixture();s.begin();r.advance(2)
-assert(s.config.minimumDurationMs==3000 and s.config.holdDuration==3 and s.config.holdThreshold==70 and s.input==1)
+assert(s.config.durationMs==3000 and s.config.holdDuration==nil and s.input==1)
 s.escapeNow();assert(s.input==0 and s.releases==1 and s.cancelledGame==1 and s.count('injury-interaction-cancel')==1 and s.consumed==1)
 assert(s.count('injury-interaction-result')==0,'Escape must not publish a completed medical result')
 r,e,s=fixture();s.deferStart=true;s.begin();s.escapeNow();s.started({ok=true,id='care'})

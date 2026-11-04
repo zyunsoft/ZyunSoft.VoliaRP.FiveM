@@ -83,7 +83,7 @@ Volia.UI.Requests.register('injury-interaction-start',function(player,data,done)
   SetTimeout(100,watch)
  end
  SetTimeout(100,watch)
- done({ok=true,id=op.id,episodeId=e.id,target=target.player,action=action,minimumMs=C.minimumInteractionMs})
+ done({ok=true,id=op.id,episodeId=e.id,target=target.player,action=action,minimumMs=C.interactions[action].durationMs})
 end)
 local function owned(player,data)
  local op=type(data.id)=='string' and operations[data.id]
@@ -103,7 +103,7 @@ Volia.UI.Requests.register('injury-interaction-result',function(player,data,done
  if not op then return done({ok=false,error='Сесія взаємодії недоступна.'})end
  if op.result then return done(op.result)end
  if data.success~=true then stop(op,'cancelled');return done(op.result)end
- if not valid(op)or data.clearLos~=true or Volia.Clock.elapsed(op.startedAt)<C.minimumInteractionMs then
+ if not valid(op)or data.clearLos~=true or Volia.Clock.elapsed(op.startedAt)<C.interactions[op.action].durationMs then
   stop(op,'cancelled');return done({ok=false,error='Умови або тривалість взаємодії змінилися.'})
  end
  if op.action=='firstAid' then

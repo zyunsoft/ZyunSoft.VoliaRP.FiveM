@@ -9,14 +9,14 @@
 	aria-live='polite'
 >
 	<strong x-text='state?.title'></strong>
-	<p>
+	<p x-show='state?.description || state?.type === "button-mash"'>
 		<span x-text='state?.description'></span>
-		<kbd x-text='state?.key'></kbd>
+		<kbd x-show='state?.type === "button-mash"' x-text='state?.key'></kbd>
 	</p>
 	<div
 		class='ui-button-mash-meter'
 		role='progressbar'
-		aria-label='Зусилля'
+		:aria-label='state?.type === "timed-action" ? "Виконання" : "Зусилля"'
 		aria-valuemin='0'
 		aria-valuemax='100'
 		:aria-valuenow='Math.round(state?.progress ?? 0)'

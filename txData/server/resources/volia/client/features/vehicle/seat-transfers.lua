@@ -1,7 +1,49 @@
 local Vehicle, UI, Menus = Volia.Vehicle, Volia.UI, Volia.ContextMenus
 local menuId='vehicle-interior'
 local activeSteps={}
+local progress
 local function yes(value) return value==true or value==1 end
+local function finishProgress(session,report)
+ if progress~=session then return end
+ progress=nil
+ if session.game then pcall(Volia.Minigames.cancel,session.game)end
+ if report then UI.requestServer('vehicle-seat-transfer-progress',{id=session.id,success=false},function()end)end
+end
+RegisterNetEvent('volia:vehicle:seat-transfer:progress',function(data)
+ if source~=65535 or type(data)~='table' or type(data.id)~='string' or type(data.from)~='number' then return end
+ if progress then
+  if progress.id==data.id then return end
+  finishProgress(progress,true)
+ end
+ local session={id=data.id,ped=PlayerPedId(),vehicle=NetworkGetEntityFromNetworkId(data.networkId),token={},started=GetGameTimer()}
+ progress=session
+ local function valid()
+  return progress==session and PlayerPedId()==session.ped and UI.isScreenActive('game') and not yes(IsEntityDead(session.ped))
+   and yes(DoesEntityExist(session.vehicle)) and GetEntityModel(session.vehicle)==data.model
+   and GetEntitySpeed(session.vehicle)<=UI.Contracts.vehicleSeats.maximumTransferSpeed
+   and Vehicle.Seats.isSeated(session.ped,session.vehicle,data.from) and Vehicle.Seatbelt.state(session.ped,session.vehicle)~=true
+   and Volia.Player.Actions.allows('vehicle:seat-transfer')
+ end
+ CreateThread(function()
+  local ok,err=xpcall(function()
+   while valid() and not UI.isGameplayInputAvailable() and Volia.Clock.elapsed(session.started)<2000 do Wait(0)end
+   if not valid() or not UI.isGameplayInputAvailable() then return finishProgress(session,true)end
+   session.game=Volia.Minigames.start('timed-action',{title='Пересісти',durationMs=UI.Contracts.vehicleSeats.progressDurationMs,inputOwner=session.token},function(result)
+    if progress~=session then return end
+    session.game=nil
+    if result~='success' or not valid()then return finishProgress(session,true)end
+    progress=nil
+    UI.requestServer('vehicle-seat-transfer-progress',{id=session.id,success=true},function()end)
+   end)
+   if not session.game then return finishProgress(session,true)end
+   while progress==session do
+    if not valid() or not UI.isGameplayInputAvailable(session.token)then return finishProgress(session,true)end
+    Wait(0)
+   end
+  end,debug.traceback)
+  if not ok then Volia.Logger.error('Seat transfer progress failed: '..tostring(err));finishProgress(session,true)end
+ end)
+end)
 local binding
 for _,item in ipairs(UI.Contracts.keyBindings) do if item.event=='volia:context-menu:personal:toggle' then binding=item;break end end
 local function context()
@@ -39,9 +81,9 @@ Volia.UI.callback('vehicle-seat-transfer',function(data,done)
 	Menus.close()
 	UI.requestServer('vehicle-seat-transfer-request',data,done)
 end)
-AddEventHandler('volia:player:character:loading',function() activeSteps={} end)
+AddEventHandler('volia:player:character:loading',function() activeSteps={};if progress then finishProgress(progress,true)end end)
 AddEventHandler('onClientResourceStop',function(resource)
- if resource==GetCurrentResourceName() then activeSteps={} end
+ if resource==GetCurrentResourceName() then activeSteps={};if progress then finishProgress(progress,true)end end
 end)
 RegisterNetEvent('volia:vehicle:seat-transfer:step',function(data)
 	if source~=65535 or type(data)~='table' or type(data.id)~='string' or type(data.sequence)~='number' then return end
@@ -75,6 +117,7 @@ end)
 RegisterNetEvent('volia:vehicle:seat-transfer:end',function(data)
 	if source==65535 and type(data)=='table' then
 		activeSteps[data.id]=nil
+		if progress and progress.id==data.id then finishProgress(progress,false)end
 	end
 end)
 CreateThread(function()

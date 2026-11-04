@@ -148,6 +148,7 @@ client_scripts({
 	'client/core/ui/screens.lua',
 	'client/core/ui/action-feedback.lua',
 	'client/core/minigames/service.lua',
+	'client/core/minigames/timed-action.lua',
 	'client/features/minigames/button-mash.lua',
 	'client/core/ui/key-bindings.lua',
 	'client/core/ui/confirmation-requests.lua',

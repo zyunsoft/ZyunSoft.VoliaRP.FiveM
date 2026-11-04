@@ -41,7 +41,7 @@ local function fixture()
     s.animationOptions=options;if not s.noAnimation then return 1000 end
    end,blockAmbient=function()end,maintainAnimation=function()end}
  end}
- e.Volia.Minigames={start=function(_,config,complete)s.config=config;s.complete=complete;return'game'end,
+ e.Volia.Minigames={start=function(kind,config,complete)assert(kind=='timed-action');s.config=config;s.complete=complete;return'game'end,
   cancel=function()s.cancelGame=true;s.complete('cancelled')end}
  e.Volia.Cooldowns={notifyBlocked=function()s.cooldown=true end}
  dofile('tests/lua/vehicle-state-fixture.lua')(r,'client')
@@ -56,8 +56,8 @@ s.position.x=6;assert(not e.Volia.Vehicle.Lockpicking.options(30).available);s.p
 s.position.x=4.5;s.door.x=4.5;assert(not e.Volia.Vehicle.Lockpicking.options(30).available,'Menu uses the same vehicle distance as the server');s.position.x=0;s.door.x=0
 s.locked=false;assert(not e.Volia.Vehicle.Lockpicking.options(30).available);s.locked=true
 s.begin(99);assert(not s.response.ok and #s.requests==0,'NUI cannot choose a different target')
-s.begin();r.advance(1);assert(s.config.holdDuration==6 and s.config.holdThreshold==70 and s.config.control==nil and s.input==1,
- 'Lockpicking uses the shared threshold minigame and its context-dependent input')
+s.begin();r.advance(1);assert(s.config.durationMs==6000 and s.config.holdDuration==nil and s.config.control==nil and s.input==1,
+ 'Lockpicking uses the shared timed action without a button requirement')
 s.complete('success');s.resultReply({ok=true,success=false})
 assert(s.input==0 and s.releases==1 and not s.cancelGame and s.count('vehicle-lockpick-cancel')==0)
 for _,message in ipairs(s.sent)do assert(message.type~='ui:notification','Failed rolls are narrated by core chat only')end

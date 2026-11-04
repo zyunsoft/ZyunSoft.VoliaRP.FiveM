@@ -56,7 +56,7 @@ Volia.UI.Requests.register('vehicle-lockpick-begin',function(player,data,done)
  sessions[player]=session
  Vehicle.prepareRoleplay(player)
  Vehicle.publishCompleted(player,'lockpickStart',session.character,session.vehicle,session.id)
- done({ok=true,sessionId=session.id,durationMs=Lockpicking.minigame.holdDuration*1000})
+ done({ok=true,sessionId=session.id,durationMs=Lockpicking.durationMs})
 end)
 Volia.UI.Requests.register('vehicle-lockpick-finish',function(player,data,done)
  local session=sessions[player]
@@ -64,7 +64,7 @@ Volia.UI.Requests.register('vehicle-lockpick-finish',function(player,data,done)
   return done({ok=false,error='Спробу злому вже завершено.'})
  end
  local elapsed=Volia.Clock.elapsed(session.started)
- if elapsed<Lockpicking.minigame.holdDuration*1000 or elapsed>Lockpicking.timeoutMs or not validate(player,session,session)then
+ if elapsed<Lockpicking.durationMs or elapsed>Lockpicking.timeoutMs or not validate(player,session,session)then
   close(session,true);return done({ok=false,cancelled=true})
  end
  session.finishing=true
