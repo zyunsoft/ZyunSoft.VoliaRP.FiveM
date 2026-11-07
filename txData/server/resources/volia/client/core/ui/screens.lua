@@ -222,9 +222,9 @@ function Volia.UI.isGameplayInputAvailable(owner, action)
 		and (currentScreenDefinition == nil or currentScreenDefinition.focus ~= true)
 end
 
-function Volia.UI.acquireGameplayInput(owner)
+function Volia.UI.acquireGameplayInput(owner, action)
 	assert(type(owner) == 'table', 'Input ownership requires a unique token')
-	if (gameplayInputOwner ~= nil and gameplayInputOwner~=owner) or not Volia.UI.isGameplayInputAvailable(owner) then return nil end
+	if (gameplayInputOwner ~= nil and gameplayInputOwner~=owner) or not Volia.UI.isGameplayInputAvailable(owner, action) then return nil end
 	gameplayInputOwner = owner;gameplayInputLeaseCount=gameplayInputLeaseCount+1
 	local released=false
 	return function()
@@ -450,7 +450,7 @@ Volia.UI.callback('ui-screen-retry', function(data, callback)
 	currentScreenDefinition = nil
 	applyScreen(screen)
 	callback({ ok = not screenFailed, error = screenFailed and 'Не вдалося відновити сторінку.' or nil })
-end)
+end, {lifecycle=true})
 
 Volia.UI.callback('ui-ready', function(data, callback)
 	if type(data) == 'table' and type(data.sessionId) == 'string' and #data.sessionId > 0 and #data.sessionId <= 96 then
@@ -489,7 +489,7 @@ Volia.UI.callback('ui-ready', function(data, callback)
 	TriggerEvent('volia:ui:ready')
 	sendCurrentScreen(currentScreen)
 	callback({ ok = true })
-end)
+end, {lifecycle=true})
 
 Volia.UI.callback('ui-interaction-state', function(data, callback)
 	if type(data) ~= 'table' or (uiSession == nil or data.sessionId ~= uiSession) then
@@ -504,7 +504,7 @@ Volia.UI.callback('ui-interaction-state', function(data, callback)
 	syncNuiFocus()
 	syncRadar()
 	callback({ ok = true })
-end)
+end, {lifecycle=true})
 
 Volia.UI.callback('ui-screen-displayed', function(data, callback)
 	if
@@ -530,7 +530,7 @@ Volia.UI.callback('ui-screen-displayed', function(data, callback)
 		)
 	end
 	callback({ ok = true })
-end)
+end, {lifecycle=true})
 
 Volia.UI.callback('ui-screen-error', function(data, callback)
 	if
@@ -565,7 +565,7 @@ Volia.UI.callback('ui-screen-error', function(data, callback)
 		closeLoadscreenWhenReady()
 	end
 	callback({ ok = true })
-end)
+end, {lifecycle=true})
 
 AddEventHandler('volia:player:character:loading', function()
 	characterFailed = false

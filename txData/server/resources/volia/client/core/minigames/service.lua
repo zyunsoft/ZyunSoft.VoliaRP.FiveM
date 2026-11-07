@@ -83,8 +83,9 @@ function Minigames.start(kind, config, complete)
 		or config.minimumDurationMs > 2147483647) then return nil end
 	local ok, game = pcall(definition.create, config)
 	if not ok or type(game) ~= 'table' or type(game.update) ~= 'function' then return nil end
+	if config.inputAction ~= nil and (type(config.inputAction) ~= 'string' or config.inputAction == '') then return nil end
 	local token = config.inputOwner or {}
-	local release = Volia.UI.acquireGameplayInput(token)
+	local release = Volia.UI.acquireGameplayInput(token, config.inputAction)
 	if not release then return nil end
 	sequence = sequence + 1
 	local session = {id=('%s:%d'):format(GetCurrentResourceName(), sequence), kind=kind, control=control,
@@ -102,7 +103,7 @@ function Minigames.start(kind, config, complete)
 			local previous, published = GetGameTimer(), GetGameTimer()
 			local armed = false
 			while active == session do
-				if not Volia.UI.isGameplayInputAvailable(token) or PlayerPedId() ~= session.ped
+				if not Volia.UI.isGameplayInputAvailable(token, config.inputAction) or PlayerPedId() ~= session.ped
 					or not yes(DoesEntityExist(session.ped)) or yes(IsEntityDead(session.ped)) then
 					finish(session, 'cancelled'); break
 				end

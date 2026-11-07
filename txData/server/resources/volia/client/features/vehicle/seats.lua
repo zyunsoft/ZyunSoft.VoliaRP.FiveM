@@ -9,6 +9,19 @@ function Seats.limit(vehicle)
 	if not modelOk or type(count)~='number' or count<1 then return -2 end
 	return math.min(15, math.floor(count)-2)
 end
+-- Seat names belong to the vehicle model context, shared by entry and transfers.
+function Seats.label(vehicle,seat)
+	local class=GetVehicleClass(vehicle)
+	if seat==-1 then
+		return (class==15 or class==16) and 'Місце пілота' or 'Водійське місце'
+	end
+	if class==8 or class==13 then return 'Пасажирське місце' end
+	if class==14 or class==15 or class==16 or class==21 then return ('Пасажирське місце %d'):format(seat+1) end
+	if seat==0 then return 'Переднє пасажирське місце' end
+	if seat==1 then return 'Заднє ліве місце' end
+	if seat==2 then return 'Заднє праве місце' end
+	return ('Пасажирське місце %d'):format(seat+1)
+end
 function Seats.available(vehicle)
 	local result={}
 	for seat=-1,Seats.limit(vehicle) do

@@ -31,3 +31,11 @@ test('invalid or unsupported reticles cannot show interaction marker', () => {
 	state.receive(null);
 	assert.equal(state.id, null);
 });
+
+test('aiming dot uses the live range result and hides during pause', () => {
+ const state = new ReticleState(); state.setActive(true);
+ state.receive({visible:true,id:'aiming',danger:true});
+ assert.equal(state.visible,true); assert.equal(state.danger,true);
+ state.receive({visible:true,id:'aiming',danger:false}); assert.equal(state.danger,false);
+ state.paused=true; assert.equal(state.visible,false);
+});

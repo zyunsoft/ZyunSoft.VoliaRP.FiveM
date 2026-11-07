@@ -22,6 +22,11 @@ writeFileSync(
 	chatTypesPath,
 	`return ${literal(JSON.parse(readFileSync('txData/server/resources/volia/shared/player/chat-message-types.json', 'utf8')))}`,
 );
+const photoScenariosPath = join(temporary, 'photo-scenarios.lua');
+writeFileSync(
+	photoScenariosPath,
+	`return ${literal(JSON.parse(readFileSync('txData/server/resources/volia/shared/player/photo-studio-scenarios.json', 'utf8')))}`,
+);
 const paths = (directory, suffix) =>
 	readdirSync(directory, { recursive: true })
 		.filter((path) => path.endsWith(suffix))
@@ -42,7 +47,12 @@ try {
 		const result = spawnSync(process.execPath, ['node_modules/fengari-node-cli/src/lua-cli.js', path], {
 			encoding: 'utf8',
 			timeout: 60000,
-			env: { ...process.env, VOLIA_TEST_CONTRACT: contractPath, VOLIA_TEST_CHAT_TYPES: chatTypesPath },
+			env: {
+				...process.env,
+				VOLIA_TEST_CONTRACT: contractPath,
+				VOLIA_TEST_CHAT_TYPES: chatTypesPath,
+				VOLIA_TEST_PHOTO_SCENARIOS: photoScenariosPath,
+			},
 		});
 		console.log(`\n${path}\n${result.stdout.trim()}`);
 		if (result.error || result.status !== 0 || result.stderr.trim()) {

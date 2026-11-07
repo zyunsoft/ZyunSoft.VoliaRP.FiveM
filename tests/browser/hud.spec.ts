@@ -4141,3 +4141,65 @@ test('speed restriction and unfastened belt are red in both speedometer styles',
 		await expect(belt).toBeHidden();
 	}
 });
+
+for (const transient of [false, true]) {
+	test(`автозакриття чату не скидає позиції рядків (${transient ? 'тимчасовий' : 'постійний'})`, async ({ page }) => {
+		await game(page);
+		await send(page, 'ui:user-settings', {
+			chatAutoCloseAfterSend: true,
+			chatTransientEnabled: transient,
+			chatTransientDurationSeconds: 30,
+		});
+		for (let i = 1; i <= 15; i++)
+			await sendChat(page, {
+				messageId: `jump:${i}`,
+				sequence: i,
+				serverTime: '12:00:00',
+				type: 'ic',
+				text: `Рядок ${i}`,
+				author: { playerId: 2, displayName: 'Тестовий гравець' },
+				metadata: {},
+			});
+		await page.evaluate(() => {
+			(window as unknown as { chatSequence: number }).chatSequence = 15;
+		});
+		await send(page, 'ui:overlay-toggle', { id: 'chat-composer' });
+		const input = page.getByRole('textbox', { name: 'Текст повідомлення' });
+		await expect(input).toBeVisible();
+		await expect
+			.poll(() => page.locator('[data-chat-history]').evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+			.toBeLessThan(2);
+		await input.fill('Повідомлення, що закриває форму');
+		await page.evaluate(() => {
+			const trace: object[] = [];
+			(window as unknown as { chatTrace: Promise<object[]> }).chatTrace = new Promise((resolve) => {
+				let remaining = 45;
+				const sample = () => {
+					const history = document.querySelector<HTMLElement>('[data-chat-history]')!;
+					const feed = document.querySelector<HTMLElement>('[data-chat-transient]')!;
+					const active = getComputedStyle(history).visibility === 'hidden' ? feed : history;
+					const row = active.querySelector<HTMLElement>('[data-chat-message-id="jump:15"]');
+					trace.push({
+						open: !!document.querySelector('[data-chat-composer-input]'),
+						y: row?.getBoundingClientRect().y,
+						historyY: history.getBoundingClientRect().y,
+						h: history.clientHeight,
+						scroll: history.scrollTop,
+						sh: history.scrollHeight,
+						active: active === history ? 'history' : 'feed',
+					});
+					if (--remaining) requestAnimationFrame(sample);
+					else resolve(trace);
+				};
+				requestAnimationFrame(sample);
+			});
+		});
+		await input.press('Enter');
+		await expect(input).toBeHidden();
+		const trace = await page.evaluate(() => (window as unknown as { chatTrace: Promise<object[]> }).chatTrace);
+		const frames = trace as { open: boolean; y?: number; active: string }[];
+		const closed = frames.filter((frame) => !frame.open);
+		expect(closed.length).toBeGreaterThan(0);
+		for (const frame of closed) expect(frame.y).toBeGreaterThan(100);
+	});
+}

@@ -48,11 +48,16 @@ assert(#collected.palettes.hair==66 and collected.palettes.hair[66].id==65,'Nati
 assert(#collected.palettes.makeup==67 and #collected.tattoos==3 and collected.tattoos[3].id==2)
 local final=collected.components[12].drawables[3]
 assert(final.id==2 and final.collection=='customDlc' and final.textures[3].id==2,'Every drawable and texture including custom collections is included')
+assert(final.textures[3].hash==1122,'The complete export retains texture hashes')
 assert(final.textures[2].valid==false,'Invalid individual variants are reported rather than silently dropped')
 assert(#collected.props[13].drawables==2 and collected.heritage[4].first==150)
 e.GetNumHairColors=nil
 local partial=e.Volia.Player.AppearanceInspection.collect(100,3,function()end)
 assert(not partial.complete and #partial.issues>0,'Unavailable APIs explicitly mark a partial export')
+e.GetNumHairColors=function()return 1 end
+e.GetPedHairRgbColor=function()return 999,0,0 end
+local invalidPalette=e.Volia.Player.AppearanceInspection.collect(100,3,function()end)
+assert(not invalidPalette.complete and #invalidPalette.issues>0,'Shared native readers preserve validation of malformed palette samples')
 
 local deprecatedCalls=0
 e.GetPedDecorations=function()deprecatedCalls=deprecatedCalls+1;return {}end

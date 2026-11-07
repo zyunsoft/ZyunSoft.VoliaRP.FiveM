@@ -74,6 +74,8 @@ update(6,'native:0','a')
 assert(e.Volia.Player.CharacterSession.getId()=='b' and resets==1,'A delayed obsolete revision cannot switch back')
 update(9,'native:0','a')
 assert(resets==2 and changes==2 and face==beforeFace+2,'Switching back reapplies the original character through the same lifecycle')
+r.emit('volia:player:character:visuals',0,nil,nil)
+assert(e.Volia.Player.CharacterSession.getId()=='a','A local event cannot clear authoritative character visuals')
 r.emit('volia:player:character:visuals',65535,nil,nil)
 assert(e.Volia.Player.CharacterSession.getId()==nil and resets==3 and not spawned,'Clearing selection releases the current character')
 staleBag={['player:character:model']=model,['player:character:visualCore']={characterId='a',revision=1,model=model,face={1}}}

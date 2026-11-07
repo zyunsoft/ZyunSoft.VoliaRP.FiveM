@@ -9,12 +9,12 @@ e.Volia.UI = {
 	consumePausePress=function() end,
 	consumeGameplayControl=function(control, minimum) assert(control==inputControl and minimum==500);consumedControl=control end,
 	blockGameplayControlsWithCamera=function() e.DisableAllControlActions(0) end,
-	acquireGameplayInput=function(token)
-		if owner then return nil end
+	acquireGameplayInput=function(token,action)
+		if owner or (e.Volia.Player.Actions and not e.Volia.Player.Actions.allows(action or 'gameplay')) then return nil end
 		owner=token
 		return function() if owner==token then owner=nil end end
 	end,
-	isGameplayInputAvailable=function(token) return alive and (owner==nil or owner==token) end,
+	isGameplayInputAvailable=function(token,action) return alive and (owner==nil or owner==token) and (not e.Volia.Player.Actions or e.Volia.Player.Actions.allows(action or 'gameplay')) end,
 	send=function(message) r.sent[#r.sent+1]=message end,
 	callback=function(name,fn) r.callbacks[name]=fn end,
 }
@@ -137,6 +137,13 @@ alive=true
 for _,duration in ipairs({0,-1,math.huge,0/0,120001,'3000'})do
  assert(not timed(duration) and not owner,'Invalid durations cannot acquire input')
 end
+r.load('shared/player/actions.lua')
+local releasePolicy=e.Volia.Player.Actions.register('repair-test',function(action)return action=='vehicle:repair' end)
+assert(not timed(3000),'Actor policy blocks an unrelated timed action')
+assert(e.Volia.Minigames.start('timed-action',{durationMs=4000,inputAction='vehicle:repair'},function(result)outcome=result end))
+r.advance(1000);assert(owner and e.Volia.Minigames.isActive(),'An authorized timed action keeps its domain permission during progress')
+r.advance(3001);assert(outcome=='success' and not owner)
+releasePolicy()
 assert(timed(3000));r.emit('onClientResourceStop',0,'volia');r.advance(4000)
 assert(outcome=='cancelled' and not owner,'Stopping the resource cannot leave a running timed action')
 print('PASS: automatic progress, exact durations, no action-button input, Escape, access loss and resource-stop cancellation')

@@ -18,7 +18,7 @@ e.Entity=function()return {state=setmetatable({set=function(_,key,value)
  maximum=math.max(maximum,wireBound(value));bag[key]=S.copy(value);writes[#writes+1]={key=key,value=S.copy(value)}
 end},{__index=bag})}end
 e.DoesEntityExist=function()return true end;e.GetEntityType=function()return 2 end;e.GetEntityModel=function()return 100 end
-r.load('server/core/vehicle/state.lua')
+r.load('shared/vehicle/synchronization.lua');r.load('server/core/vehicle/state.lua')
 local condition={engine=-3999.123,body=999.123,tank=-3999.123,oil=999.123,dirt=14.123,
  frontBumper=false,rearBumper=true,leftLight=false,rightLight=true,doors={},windows={},tyres={},wheels={},deformation={}}
 for i=0,7 do condition.doors[#condition.doors+1]={index=i,broken=false,ratio=0.123};condition.windows[#condition.windows+1]={index=i,intact=false}end

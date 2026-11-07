@@ -47,6 +47,7 @@ doorBroken=false
 e.GetVehicleDoorAngleRatio=function()return ratio end
 e.SetVehicleDoorOpen=function(_,index,loose,now)assert(index==0 and loose==false);opened=opened+1;ratio=1;instant=now end
 e.SetVehicleDoorShut=function(_,index,now)assert(index==0);closed=closed+1;ratio=0;instant=now end
+N.applySimple(10,'doorMotion',{id='observe',index=0,open=true,task=true});assert(opened==0,'A task observation marker never replaces the actor GTA task with a setter')
 N.applySimple(10,'doorMotion',{id='open',index=0,open=true});assert(opened==1 and ratio==1 and instant==false)
 N.applySimple(10,'doorMotion',{id='close',index=0,open=false});assert(closed==1 and ratio==0 and instant==false)
 local openState={doors={{index=0,broken=false,ratio=1}}}
@@ -88,3 +89,9 @@ for _,index in ipairs({6,7})do
  assert(selected==prior and not doorBroken,'Old extra-panel state cannot move or destroy a regular door')
 end
 print('PASS: duplicate indices excluded from commands, snapshots and old damage replay')
+local repairs=0
+e.SetVehicleFixed=function()repairs=repairs+1;doorBroken=false end
+e.SetVehicleDeformationFixed=function()amount=0 end
+r.call(function()N.applyCondition(10,{engine=1000,body=1000,tank=1000,repairRevision=1},function()return true end,true)end)
+assert(repairs==1 and engine==1000 and body==1000 and not doorBroken and amount==0)
+print('PASS: explicit repair restores detached parts and clears deformation through native state adapter')

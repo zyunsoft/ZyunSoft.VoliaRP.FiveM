@@ -65,6 +65,10 @@ for _,kind in ipairs({'appearance','clothing'}) do
  r.advance(1)
 end
 assert(applied==appliedBeforeRevision,'Partial appearance and clothing revisions must not rebuild a remote face')
+local acknowledged={model=model,face={1},change='face',appearanceRequestId=10}
+r.call(changes['player:character:visualCore'],2,acknowledged,true)
+r.advance(1)
+assert(applied==appliedBeforeRevision,'An acknowledgement of an unchanged face never rebuilds a remote head blend')
 local previousReads=colourReads
 r.advance(1000);assert(colourReads==previousReads,'Stable appearance does not read replicated overlay values repeatedly')
 local beard={appearanceBeardCode='native:0',appearanceBeardColorCode=7,appearanceBeardSecondaryColorCode=12}

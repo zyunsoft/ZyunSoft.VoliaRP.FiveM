@@ -43,3 +43,13 @@ local state = api.getState()
 state.id = 'tampered'
 assert(api.getState().id == 'interaction')
 io.write('PASS: independent reticle selection, priority, distance, aiming, visibility and initial snapshot\n')
+
+local aiming,pointing=false,true
+e.Volia.Player.Pointing={isActive=function()return pointing end}
+e.Volia.Aiming={isAiming=function()return aiming end,livingTarget=function()error('Pointing must not run weapon hit detection')end}
+r.load('client/features/reticles/aiming.lua')
+context.available=true;context.aiming=false;api.update(context)
+assert(api.getState().id=='aiming' and api.getState().danger==false,'An active pointing gesture displays a white center dot')
+pointing=false;api.update(context)
+assert(api.getState().id~='aiming','Stopping the gesture releases the center dot')
+print('PASS: pointing center dot, weapon-independent visibility and reticle priority')

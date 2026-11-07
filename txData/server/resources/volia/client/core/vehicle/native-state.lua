@@ -139,8 +139,9 @@ function Native.applyAppearance(vehicle,value)
 	end
 end
 local function length(value)return math.sqrt(value.x^2+value.y^2+value.z^2)end
-function Native.applyCondition(vehicle,value,valid)
+function Native.applyCondition(vehicle,value,valid,repair)
 	if not valid()then return false end
+	if repair then write('SetVehicleFixed',vehicle);write('SetVehicleDeformationFixed',vehicle)end
 	for field,name in pairs({engine='SetVehicleEngineHealth',body='SetVehicleBodyHealth',tank='SetVehiclePetrolTankHealth',oil='SetVehicleOilLevel',dirt='SetVehicleDirtLevel'})do
 		if value[field]~=nil then write(name,vehicle,value[field])end
 	end
@@ -205,7 +206,7 @@ function Native.applySimple(vehicle,name,value)
 	elseif name=='lockStatus' then write('SetVehicleDoorsLocked',vehicle,value)
 	elseif name=='fuel' then write('SetVehicleFuelLevel',vehicle,value.current)
 	elseif name=='radio' then write('SetVehRadioStation',vehicle,value)
-	elseif name=='doorMotion' and State.hasIntactDoor(vehicle,value.index) then
+	elseif name=='doorMotion' and not value.task and State.hasIntactDoor(vehicle,value.index) then
 		if value.open then write('SetVehicleDoorOpen',vehicle,value.index,false,false)
 		else write('SetVehicleDoorShut',vehicle,value.index,false)end
 	elseif name=='equipment' then

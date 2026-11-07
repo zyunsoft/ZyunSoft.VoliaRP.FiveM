@@ -211,6 +211,14 @@ function VisualState.clearCharacterVisuals(playerSource)
 	return success
 end
 
+local function equal(first, second)
+	if first == second then return true end
+	if type(first) ~= 'table' or type(second) ~= 'table' then return false end
+	for key, value in pairs(first) do if not equal(value, second[key]) then return false end end
+	for key in pairs(second) do if first[key] == nil then return false end end
+	return true
+end
+
 local function copyFields(source, fields)
 	local result = {}
 	for _, field in ipairs(fields) do
@@ -455,12 +463,13 @@ function VisualState.setCharacterAppearanceFields(playerSource, values, requestI
 	if player == nil then
 		return false
 	end
-	local updates = {}
+	local updates, previous = {}, {}
 	for field, value in pairs(values) do
 		local key = appearanceStateKeyByField[field]
 		if updates[key] == nil then
 			updates[key] = {}
 			local current = player.state[State.key(key)]
+			previous[key] = current
 			if type(current) == 'table' then
 				for name, item in pairs(current) do
 					updates[key][name] = item
@@ -472,11 +481,18 @@ function VisualState.setCharacterAppearanceFields(playerSource, values, requestI
 	if next(updates) == nil then
 		return false
 	end
+	local changed = false
 	for key, updated in pairs(updates) do
-		player.state:set(State.key(key), updated, true)
+		if not equal(updated, previous[key]) then
+			player.state:set(State.key(key), updated, true)
+			changed = true
+		end
 	end
 	local visualCore = player.state[State.key(stateKeys.CHARACTER_VISUAL_CORE)]
-	if type(visualCore) == 'table' then
+	-- A repeated preview still needs its request acknowledgement, even with no changes.
+	local needsAcknowledgement = requestId ~= nil and type(visualCore) == 'table'
+		and visualCore.appearanceRequestId ~= requestId
+	if type(visualCore) == 'table' and (changed or needsAcknowledgement) then
 		local face = updates[stateKeys.CHARACTER_FACE]
 		local updatedFace = visualCore.face
 		if face ~= nil then
@@ -509,6 +525,8 @@ end
 ---@param code string|nil
 ---@return boolean
 function VisualState.setCharacterClothingSlot(playerSource, slot, code)
+	local player = Player(playerSource)
+	if player == nil then return false end
 	if clothingSlots[slot] == nil then
 		Volia.Logger.error(('Невідомий слот одягу %s для гравця %s.'):format(slot, tostring(playerSource)))
 		return false
@@ -528,10 +546,11 @@ function VisualState.setCharacterClothingSlot(playerSource, slot, code)
 			return false
 		end
 	end
-	if not State.set(playerSource, ('player:character:clothing:%s'):format(slot), code, true) then
+	local key = ('player:character:clothing:%s'):format(slot)
+	if player.state[State.key(key)] == code then return true end
+	if not State.set(playerSource, key, code, true) then
 		return false
 	end
-	local player = Player(playerSource)
 	local core = player.state[State.key(stateKeys.CHARACTER_VISUAL_CORE)]
 	if type(core) == 'table' then
 		publishVisualCore(playerSource, player, {

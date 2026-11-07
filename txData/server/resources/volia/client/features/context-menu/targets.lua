@@ -124,7 +124,7 @@ AddEventHandler('volia:context-menu:target:vehicle-seats:open', function(request
 	end
 	data.availableSeats = {}
 	for _, seat in ipairs(Volia.Vehicle.Seats.available(target.entity)) do
-		data.availableSeats[#data.availableSeats+1] = {seat=seat}
+		data.availableSeats[#data.availableSeats+1] = {seat=seat,label=Volia.Vehicle.Seats.label(target.entity,seat)}
 	end
 	if #data.availableSeats == 0 then
 		Volia.UI.send({type='ui:notification', payload={type='warning', title='Транспорт', message='У транспорті немає вільних місць.'}})

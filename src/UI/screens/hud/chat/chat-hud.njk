@@ -20,7 +20,8 @@
 		<div
 			class='flex flex-col pt-[var(--ui-hud-edge-inset)]'
 			data-chat-transient
-			x-show='$store.chat.transientMode'
+			:class='{ "chat-transient--hidden": !$store.chat.transientMode }'
+			:aria-hidden='!$store.chat.transientMode'
 			x-cloak
 			:aria-label='$store.chat.transientEnabled ? "Нові повідомлення чату" : "Повідомлення чату"'
 			role='log'

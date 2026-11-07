@@ -27,6 +27,20 @@ export const targetVehicleMenuModule: UiModule = {
 			title: ({ data }) => (typeof data.vehicleLabel === 'string' ? data.vehicleLabel : 'Меню транспорту'),
 			policy: accessPolicy,
 		});
+		context.contextMenus.register({
+			id: 'target.vehicle.repair',
+			menuId,
+			kind: 'action',
+			label: 'Відремонтувати',
+			icon: 'lucide:wrench',
+			order: 20,
+			policy: accessPolicy,
+			visible: ({ data }) => Number.isSafeInteger(data.networkId) && Number(data.networkId) > 0,
+			run: async ({ data }) => {
+				const result = await context.nui.post<{ cooldown?: boolean }>('vehicle-repair-start', { networkId: data.networkId });
+				if (result.ok && !result.cooldown) context.overlays.closeByDefinition('context-menu');
+			},
+		});
 		for (const [kind, label, icon, order] of [
 			['flip', 'Перевернути', 'lucide:rotate-ccw', 1],
 			['push', 'Штовхати', 'lucide:hand', 2],

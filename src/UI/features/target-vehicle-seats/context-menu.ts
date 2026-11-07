@@ -1,15 +1,15 @@
+import { seatLabel } from '../vehicle-seats/presentation';
 import type { UiModule } from '../../core/ui-module';
 
 const menuId = 'target-vehicle-seats';
 const accessPolicy = `${menuId}.access`;
 
 const seats = [
-	{ seat: -1, id: 'driver', label: 'Водійське місце', icon: 'mdi:steering', order: 10 },
-	{ seat: 0, id: 'front-passenger', label: 'Пасажирське місце 1', icon: 'lucide:armchair', order: 20 },
+	{ seat: -1, id: 'driver', icon: 'mdi:steering', order: 10 },
+	{ seat: 0, id: 'front-passenger', icon: 'lucide:armchair', order: 20 },
 	...Array.from({ length: 15 }, (_, index) => ({
 		seat: index + 1,
 		id: `passenger-${index + 1}`,
-		label: `Пасажирське місце ${index + 2}`,
 		icon: 'lucide:armchair',
 		order: (index + 2) * 10,
 	})),
@@ -31,8 +31,7 @@ export const targetVehicleSeatsMenuModule: UiModule = {
 				kind: 'action',
 				id: `target.vehicle.seat.${item.id}`,
 				menuId,
-				label: item.label,
-				shortLabel: item.seat === -1 ? '' : String(item.seat + 1),
+				label: ({ data }) => seatLabel(data.availableSeats, item.seat),
 				description: item.seat === -1 ? 'Сісти за кермо транспорту.' : 'Сісти на це місце в транспорті.',
 				icon: item.icon,
 				order: item.order,

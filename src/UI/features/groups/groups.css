@@ -1,0 +1,133 @@
+.ui-groups-panel {
+	max-width: 980px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	color: #fff;
+}
+.ui-groups-panel h2 {
+	font-size: 24px;
+	font-weight: 800;
+}
+.ui-groups-panel > p {
+	color: #c3cdd3;
+	font-size: 14px;
+}
+.ui-group-card {
+	background: var(--ui-panel-background, #13212aee);
+	border: 1px solid #ffffff20;
+	border-left: 3px solid var(--group-color);
+	border-radius: 14px;
+	padding: 14px;
+}
+.ui-group-card header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.ui-group-heading {
+	flex: 1;
+	min-width: 120px;
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+.ui-group-heading small,
+.ui-group-card li small {
+	color: #aab8c1;
+}
+.ui-group-card button {
+	padding: 6px;
+	border-radius: 6px;
+	display: inline-flex;
+}
+.ui-group-card button:hover {
+	background: #ffffff18;
+}
+.ui-group-card button:disabled {
+	opacity: 0.3;
+}
+.ui-group-drag {
+	cursor: grab;
+}
+.ui-group-color input {
+	width: 32px;
+	height: 32px;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+}
+.ui-group-card ul {
+	margin-top: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.ui-group-card li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+}
+.ui-group-card li > span:nth-child(2) {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ui-group-card li button {
+	margin-left: auto;
+	color: #ff7f8d;
+}
+.ui-group-online {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #63707a;
+	flex-shrink: 0;
+}
+.ui-group-online[data-online='true'] {
+	background: #55e6b1;
+}
+.ui-group-world {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+}
+.ui-group-marker {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	flex-direction: column;
+	left: 0;
+	top: 0;
+	transition: transform 16ms linear;
+	font-size: 13px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px #000;
+	filter: drop-shadow(0 1px 1px #0009);
+}
+.ui-group-marker small {
+	font-size: 10px;
+	color: #fff;
+}
+.ui-group-compass {
+	position: absolute;
+	bottom: 100%;
+	left: 0;
+	right: 0;
+	height: 16px;
+	pointer-events: none;
+	overflow: hidden;
+}
+.ui-group-compass > span {
+	position: absolute;
+	top: 0;
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 800;
+	text-shadow: 0 1px 3px #000;
+	transform: translateX(-50%);
+}

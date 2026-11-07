@@ -9,6 +9,6 @@ return function(r,realm)
  end
  e.GetEntityType=e.GetEntityType or function()return 2 end
  r.load('shared/vehicle/state.lua')
- if realm=='server' then r.load('server/core/vehicle/state.lua')
+ if realm=='server' then r.load('shared/vehicle/synchronization.lua');r.load('server/core/vehicle/state.lua')
  else r.load('client/core/vehicle/native-state.lua');e.Volia.Vehicle.State.isReady=function()return true end end
 end

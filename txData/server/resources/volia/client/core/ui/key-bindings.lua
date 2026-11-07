@@ -36,7 +36,7 @@ for _, binding in ipairs(Volia.UI.Contracts.keyBindings) do
 			-- A release must reach its owner even if focus or the screen changed while held.
 			RegisterCommand('-' .. binding.command, function() TriggerEvent(binding.releaseEvent) end, false)
 		end
-		RegisterKeyMapping(command, binding.label, 'keyboard', binding.key)
+		RegisterKeyMapping(command, binding.label, binding.mapper or 'keyboard', binding.key)
 	end
 
 	if type(binding.blockedControl) == 'number' then

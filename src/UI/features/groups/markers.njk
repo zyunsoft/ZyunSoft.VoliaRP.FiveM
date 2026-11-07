@@ -1,0 +1,14 @@
+<div class='ui-group-world' x-show='gameplayHud && hud.visible && hudVisibility === "all"' aria-hidden='true'>
+	<template x-for='marker in $store.groups.markers' :key='marker.id'>
+		<div
+			class='ui-group-marker'
+			x-show='marker.onScreen'
+			:data-kind='marker.kind'
+			:style='`transform:translate3d(${marker.x*100}vw,${marker.y*100}vh,0) translate(-50%,-100%);color:${marker.color}`'
+		>
+			<iconify-icon :icon='marker.kind === "ping" ? "lucide:map-pin" : "lucide:chevron-down"' width='20' height='20'></iconify-icon>
+			<span x-text='`#${marker.publicId}`'></span>
+			<small x-text='`${marker.distance} м`'></small>
+		</div>
+	</template>
+</div>

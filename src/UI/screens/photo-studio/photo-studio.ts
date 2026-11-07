@@ -4,6 +4,7 @@ import { CameraControls, type CameraKeyboardAction } from '../../core/camera-con
 import type { UiModule, UiModuleContext } from '../../core/ui-module';
 import type { UiNotificationManager } from '../../core/ui-notification-manager';
 import template from './photo-studio.njk?template';
+import scenarioCatalog from '../../../../txData/server/resources/volia/shared/player/photo-studio-scenarios.json';
 
 interface CameraState {
 	focus?: string;
@@ -43,6 +44,8 @@ interface CharacterScenarioDefinition {
 	icon: string;
 	subject: string;
 	genderOptions: number[];
+	assetKind?: string;
+	focus?: string;
 }
 interface VehicleScenarioDefinition {
 	kind: 'vehicle';
@@ -58,6 +61,7 @@ interface CharacterBatchScenario {
 	definitionId: string;
 	gender: number;
 	subject: string;
+	camera?: CameraState;
 	variantCount: number | null;
 }
 interface VehicleBatchScenario {
@@ -75,13 +79,7 @@ class PhotoStudioController {
 		return this.bridge.post<StudioResponse>(endpoint, payload, this.requests.signal);
 	}
 
-	readonly scenarioDefinitions: ScenarioDefinition[] = [
-		{ kind: 'character', id: 'hair', label: 'Зачіски', icon: 'lucide:scissors', subject: 'hair', genderOptions: [1, 2] },
-		{ kind: 'character', id: 'eyebrows', label: 'Брови', icon: 'lucide:eye', subject: 'eyebrows', genderOptions: [1, 2] },
-		{ kind: 'character', id: 'beard', label: 'Бороди', icon: 'lucide:user-round', subject: 'beard', genderOptions: [1] },
-		{ kind: 'character', id: 'chestHair', label: 'Волосся на грудях', icon: 'lucide:shirt', subject: 'chestHair', genderOptions: [1] },
-		{ kind: 'character', id: 'ageing', label: 'Вікові зміни', icon: 'lucide:clock', subject: 'ageing', genderOptions: [1, 2] },
-	];
+	readonly scenarioDefinitions: ScenarioDefinition[] = scenarioCatalog.map((item) => ({ ...item, kind: 'character' }));
 	readonly cameraGroups: CameraGroup[] = [
 		{
 			label: 'Кадрування',
@@ -119,6 +117,7 @@ class PhotoStudioController {
 	selectedScenarioId = '';
 	selectedDefinitionId = 'hair';
 	batchRunning = false;
+	batchStopRequested = false;
 	batchProgress = 0;
 	batchTotal = 0;
 	camera: CameraState = { distance: 1.25, horizontalOffset: 0, angle: 0, elevation: 0, fov: 35, height: 0 };
@@ -148,6 +147,10 @@ class PhotoStudioController {
 	get selectedDefinition(): ScenarioDefinition | undefined {
 		return this.scenarioDefinitions.find((item) => item.id === this.selectedDefinitionId);
 	}
+	get selectedCharacterDefinition(): CharacterScenarioDefinition | undefined {
+		const definition = this.selectedDefinition;
+		return definition?.kind === 'character' ? definition : undefined;
+	}
 	get selectedGenderOptions(): number[] {
 		return this.selectedDefinition?.kind === 'character' ? this.selectedDefinition.genderOptions : [];
 	}
@@ -156,7 +159,7 @@ class PhotoStudioController {
 		this.controls = new CameraControls({
 			initialFocus: 'head',
 			focusCycle: [],
-			canControl: () => !this.blocked,
+			canControl: () => !this.blocked && !this.batchRunning,
 			onFocus: () => {},
 			onOrbit: (deltaX, deltaY) => {
 				void this.cameraAction('preview-camera-orbit', { deltaX, deltaY });
@@ -178,7 +181,7 @@ class PhotoStudioController {
 	async refresh(code?: string, preserveCamera = false): Promise<boolean> {
 		if (this.blocked || this.disposed) return false;
 		if (!preserveCamera) {
-			this.controls?.rememberFocus('head');
+			this.controls?.rememberFocus(this.selectedCharacterDefinition?.focus ?? 'head');
 		}
 		this.cancelCameraMotion();
 		this.busy = true;
@@ -189,6 +192,7 @@ class PhotoStudioController {
 			noBlink: this.noBlink,
 			code,
 			preserveCamera,
+			includeOptions: code === undefined,
 		});
 		if (this.disposed) return false;
 		this.busy = false;
@@ -197,11 +201,15 @@ class PhotoStudioController {
 			this.code = '';
 			return false;
 		}
-		this.options = Array.isArray(response.options) ? response.options : [];
+		if (Array.isArray(response.options)) this.options = response.options;
+		else if (code === undefined) this.options = [];
 		this.code = response.code ?? '';
 		this.ready = this.options.length > 0 && this.options.some((option) => option.value === this.code);
 		if (!this.ready) this.notifyError('Сцена повернула некоректні варіанти для зйомки.');
-		if (response.camera !== undefined) this.camera = response.camera;
+		if (response.camera !== undefined) {
+			this.camera = response.camera;
+			this.controls?.rememberFocus(response.camera.focus ?? this.selectedCharacterDefinition?.focus ?? 'head');
+		}
 		return this.ready;
 	}
 	async addScenario(): Promise<void> {
@@ -221,6 +229,7 @@ class PhotoStudioController {
 			definitionId: definition.id,
 			gender: this.gender,
 			subject: this.subject,
+			camera: { ...this.camera },
 			variantCount: this.options.length,
 		};
 		const index = this.batchScenarios.findIndex((item) => item.id === id);
@@ -261,7 +270,10 @@ class PhotoStudioController {
 		if (!(await this.refresh(undefined, true))) return;
 		scenario.variantCount = this.options.length;
 		this.batchScenarios = [...this.batchScenarios];
-		await this.cameraAction('photo-studio-camera', sharedCamera);
+		await this.cameraAction(
+			'photo-studio-camera',
+			scenario.camera ?? (this.selectedCharacterDefinition?.assetKind ? this.camera : sharedCamera),
+		);
 	}
 	async updateScenarioGender(id: string, gender: number): Promise<void> {
 		if (this.batchRunning || (gender !== 1 && gender !== 2)) return;
@@ -284,6 +296,7 @@ class PhotoStudioController {
 		scenario.gender = gender;
 		scenario.id = nextId;
 		scenario.variantCount = null;
+		scenario.camera = undefined;
 		this.batchScenarios = [...this.batchScenarios];
 		const isSelected = this.selectedScenarioId === id;
 		if (isSelected) {
@@ -298,6 +311,7 @@ class PhotoStudioController {
 	async captureBatch(): Promise<void> {
 		if (this.blocked || this.batchRunning || this.batchScenarios.length === 0) return;
 		this.batchRunning = true;
+		this.batchStopRequested = false;
 		this.batchProgress = 0;
 		this.batchTotal = 0;
 		let completed = 0;
@@ -311,7 +325,8 @@ class PhotoStudioController {
 			}
 			const sharedCamera = cameraResponse.camera;
 			this.camera = sharedCamera;
-			for (const scenario of this.batchScenarios) {
+			for (const scenario of [...this.batchScenarios]) {
+				if (this.disposed || this.batchStopRequested) return;
 				switch (scenario.kind) {
 					case 'character':
 						if (
@@ -336,6 +351,7 @@ class PhotoStudioController {
 					}
 				}
 			}
+			if (this.disposed || this.batchStopRequested) return;
 			this.notifications?.success(`Збережено ${completed} знімків у ${this.batchScenarios.length} сценаріях.`, {
 				title: 'Зйомка сценаріїв',
 			});
@@ -343,7 +359,12 @@ class PhotoStudioController {
 			this.notifyError(error instanceof Error ? error.message : 'Не вдалося завершити пакетну зйомку.');
 		} finally {
 			this.batchRunning = false;
+			if (this.batchStopRequested && !this.disposed)
+				this.notifications?.success(`Зйомку зупинено. Збережено ${completed} знімків.`, { title: 'Зйомка сценаріїв' });
 		}
+	}
+	stopBatch(): void {
+		if (this.batchRunning) this.batchStopRequested = true;
 	}
 	private async captureCharacterScenario(
 		scenario: CharacterBatchScenario,
@@ -352,25 +373,34 @@ class PhotoStudioController {
 		markComplete: () => void,
 	): Promise<boolean> {
 		this.selectedDefinitionId = scenario.definitionId;
+		this.selectedScenarioId = scenario.id;
 		this.gender = scenario.gender;
 		this.subject = scenario.subject;
 		if (!(await this.refresh(undefined, true))) {
 			return false;
 		}
-		if (!(await this.cameraAction('photo-studio-camera', sharedCamera))) {
+		if (
+			!(await this.cameraAction(
+				'photo-studio-camera',
+				scenario.camera ?? (this.selectedCharacterDefinition?.assetKind ? this.camera : sharedCamera),
+			))
+		) {
 			return false;
 		}
 		const options = [...this.options];
 		scenario.variantCount = options.length;
 		setTotal(options.length);
+		if (this.disposed || this.batchStopRequested) return false;
 		const initialized = await this.post('photo-studio-batch-start', { subject: scenario.subject, gender: scenario.gender });
 		if (!initialized.ok) return false;
 		for (const option of options) {
+			if (this.disposed || this.batchStopRequested) return false;
 			if (!(await this.refresh(option.value, true))) return false;
 			if (this.code !== option.value) {
 				throw new Error(`Не вдалося застосувати варіант ${option.label}.`);
 			}
 			await new Promise((resolve) => setTimeout(resolve, 300));
+			if (this.disposed || this.batchStopRequested) return false;
 			if (!(await this.capture(scenario.id))) return false;
 			markComplete();
 		}
@@ -412,6 +442,9 @@ class PhotoStudioController {
 		const operation = this.post(endpoint, requestPayload).then((response) => {
 			if (revision === this.cameraRevision && !this.disposed && response.camera !== undefined) {
 				this.camera = response.camera;
+				const scenario = this.batchScenarios.find((item) => item.id === this.selectedScenarioId);
+				if (scenario?.kind === 'character' && scenario.definitionId === this.selectedDefinitionId && scenario.gender === this.gender)
+					scenario.camera = { ...response.camera };
 			}
 			return response.ok;
 		});
@@ -450,26 +483,26 @@ class PhotoStudioController {
 		await this.cameraAction('photo-studio-camera', values);
 	}
 	resetCamera(): void {
-		this.controls?.rememberFocus('head');
+		this.controls?.rememberFocus(this.selectedCharacterDefinition?.focus ?? 'head');
 		void this.cameraAction('preview-camera-reset');
 	}
 	navigate(event: KeyboardEvent, action: CameraKeyboardAction): boolean {
 		return this.controls.navigateWithKey(event, action);
 	}
 	startDrag(event: PointerEvent): void {
-		if (!this.blocked) this.controls.startDrag(event);
+		if (!this.blocked && !this.batchRunning) this.controls.startDrag(event);
 	}
 	moveDrag(event: PointerEvent): void {
-		if (!this.blocked) this.controls.moveDrag(event);
+		if (!this.blocked && !this.batchRunning) this.controls.moveDrag(event);
 	}
 	endDrag(event: PointerEvent): void {
 		this.controls.endDrag(event);
 	}
 	zoom(event: WheelEvent): void {
-		if (!this.blocked) this.controls.zoomWithWheel(event);
+		if (!this.blocked && !this.batchRunning) this.controls.zoomWithWheel(event);
 	}
 	async capture(batchScenarioId?: string): Promise<boolean> {
-		if (this.blocked || !this.ready) return false;
+		if (this.blocked || !this.ready || (this.batchRunning && batchScenarioId === undefined)) return false;
 		await this.flushCamera();
 		if (this.blocked || this.disposed) return false;
 		this.capturing = true;
@@ -539,7 +572,7 @@ class PhotoStudioController {
 	}
 	async close(): Promise<void> {
 		if (this.batchRunning) {
-			this.notifyError('Дочекайтеся завершення пакетної зйомки.');
+			this.stopBatch();
 			return;
 		}
 		if (this.blocked) return;
@@ -559,6 +592,7 @@ class PhotoStudioController {
 	}
 	destroy(): void {
 		if (this.disposed) return;
+		this.batchStopRequested = true;
 		this.requests.abort();
 		this.disposed = true;
 		this.cancelCameraMotion();

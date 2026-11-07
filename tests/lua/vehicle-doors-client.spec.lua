@@ -67,7 +67,9 @@ start('hood')
 assert(result.ok and s.input and s.position.y>3,'Actor steps clear of the lid')
 assert(s.requests[#s.requests].name=='vehicle-door-execute' and not s.task)
 assert(s.clip=='open_trunk_rushed' and s.heading==180,'Hood interaction faces the lid and plays the stock hand gesture')
-s.reply({ok=true,success=true});assert(not s.input and not s.animationOwned,'Confirmed lid motion releases input immediately without waiting for the clip tail')
+local late=s.reply;s.ratio=1;r.advance(1)
+assert(not s.input and not s.animationOwned,'Actual panel completion releases local input before a slow persistence acknowledgement')
+late({ok=true,success=true});s.ratio=0
 -- A valid boot has no named bone on this fixture; it must still appear behind the car.
 s.menu='target-vehicle';s.index=5;s.position={x=0,y=-3,z=0};r.advance(250)
 local bootOptions=s.sent[#s.sent].payload

@@ -1,38 +1,45 @@
 local State, Native=Volia.Vehicle.State,Volia.Vehicle.State.Native
 local entries, stopped, nonce={},false,0
+local Sync,Cache,Registry=State.Sync,State.Cache,Volia.Vehicle.Registry
+local Queue=Sync.Queue
 local activeApplications=0
+local loading=false
 local doorSubscription
 local observe
-local identityKey='volia:vehicle:identity'
 local function yes(value)return value==true or value==1 end
 function State.isReady(entity)
 	local entry=entries[entity]
 	return entry~=nil and entry.ready==true and not entry.applying and entry.owner==PlayerId()
 end
 local function valid(entry)
-	return not stopped and entries[entry.entity]==entry and yes(DoesEntityExist(entry.entity))
+	return not stopped and not loading and entries[entry.entity]==entry and yes(DoesEntityExist(entry.entity))
 		and GetEntityModel(entry.entity)==entry.model and NetworkGetNetworkIdFromEntity(entry.entity)==entry.networkId
 		and NetworkGetEntityOwner(entry.entity)==entry.owner
-		and Entity(entry.entity).state[identityKey]==entry.identity
+		and Cache.identity(entry.entity)==entry.identity
 end
-local function values(entity)
-	local result={}
-	for name,field in pairs(State.fields)do
-		if field.persistent and name~='placement' or name=='doorMotion' then
-			local value,ready=State.read(entity,name);if not ready then return nil end
-			result[name]=value
-		end
-	end
-	return result
-end
+local function values(entity)return Cache.values(entity)end
 local function capture(entry,appearance)
 	local result={condition=Native.condition(entry.entity),fuel=Native.fuel(entry.entity),equipment=Native.equipment(entry.entity)}
+	if result.condition then result.condition.repairRevision=(entry.applied.condition or {}).repairRevision end
 	if appearance then result.appearance=Native.appearance(entry.entity)end
 	return result
 end
-local function send(entry,patch)
-	entry.pending={patch=State.copy(patch),sent=GetGameTimer()}
-	TriggerServerEvent('volia:vehicle:state:observe',entry.networkId,entry.token,patch)
+local function acknowledged(entry)
+ if not entry.pending then return true end
+ for name,value in pairs(entry.pending.patch)do
+  local current,ready=Cache.read(entry.entity,name)
+  if not ready or not State.equal(value,current)then return false end
+ end
+ Queue.cancel(entry);entry.pending=nil;return true
+end
+local function enqueue(entry,pending,priority)
+ Queue.enqueue(entry,'volia:vehicle:state:observe',{entry.networkId,entry.token,pending.patch},function()
+  return valid(entry) and entry.pending==pending and entry.owner==PlayerId() and yes(NetworkHasControlOfEntity(entry.entity))
+ end,function()if entry.pending==pending then pending.sent=GetGameTimer()end end,priority)
+end
+local function send(entry,patch,priority)
+ local pending={patch=State.copy(patch)}
+ entry.pending=pending;enqueue(entry,pending,priority)
 end
 local function watchDoor(entry,command)
  if not command or entry.doorWatch==command.id then return end
@@ -49,12 +56,10 @@ local function watchDoor(entry,command)
       -- Reuse the normal acknowledged snapshot path. Never overwrite an
       -- unacknowledged observation or a newer authoritative restore.
       if entry.pending then
-       local confirmed=true
-       for name,value in pairs(entry.pending.patch)do if not State.equal(value,State.get(entry.entity,name))then confirmed=false;break end end
-       if confirmed then entry.pending=nil end
+       acknowledged(entry)
       end
       local data=not entry.pending and values(entry.entity)
-      if data and State.equal(data,entry.applied)then observe(entry,false);return end
+      if data and State.equal(data,entry.applied)then observe(entry,false,true);return end
      end
     end
     Wait(100)
@@ -73,21 +78,25 @@ local function apply(entry,data,baseline)
 			local isOwner=entry.owner==PlayerId() and yes(NetworkHasControlOfEntity(entry.entity))
 			local doorChanged=not State.equal(data.doorMotion,entry.applied.doorMotion)
 			local appearanceChanged=data.appearance and not State.equal(data.appearance,entry.applied.appearance)
+			local repair=data.condition and data.condition.repairRevision and data.condition.repairRevision~=(entry.applied.condition or {}).repairRevision
 			local conditionChanged=data.condition and (appearanceChanged or not State.equal(data.condition,entry.applied.condition))
 			if appearanceChanged and isOwner then Native.applyAppearance(entry.entity,data.appearance)end
-			if conditionChanged then
-				if not Native.applyCondition(entry.entity,data.condition,function()return valid(entry)end)then return end
+			local restoreCondition=conditionChanged and isOwner and (baseline or not entry.initialized or repair or appearanceChanged)
+			if restoreCondition then
+				if not Native.applyCondition(entry.entity,data.condition,function()return valid(entry)end,repair)then return end
 			end
 			if not valid(entry) then return end
 			for _,name in ipairs({'engineRunning','lockStatus','fuel','radio','equipment'})do
-				if (isOwner or name=='radio') and not State.equal(data[name],entry.applied[name]) then
+				if (isOwner or name=='radio') and (repair or not State.equal(data[name],entry.applied[name])) then
 					Native.applySimple(entry.entity,name,data[name])
 					TriggerEvent('volia:vehicle:state:applied',entry.entity,name,data[name])
 				end
 			end
-			entry.applied=State.copy(data)
+			entry.applied=State.copy(data);entry.replica=data;entry.initialized=true
 			if isOwner then
-				if baseline or conditionChanged or appearanceChanged or not entry.observed then entry.observed=capture(entry,true)end
+				if baseline or restoreCondition or appearanceChanged or not entry.observed then
+					entry.observed=capture(entry,true);entry.sampled=GetGameTimer();entry.appearanceSampled=GetGameTimer()
+				end
 				entry.ready=true
 				-- New external entities have no stored physical sections yet.
 				local initial={}
@@ -139,7 +148,7 @@ RegisterNetEvent('volia:vehicle:state:baseline',function(networkId,request,token
 	-- The state bag can arrive after this event; defer until its identity arrives.
 	entry.baseline={token=token,identity=identity,data=snapshot.values}
 end)
-observe=function(entry,full)
+observe=function(entry,full,priority)
 	local current=capture(entry,full);local patch={}
 	for name,value in pairs(current)do
 		if not State.equal(value,entry.observed[name])then
@@ -157,65 +166,95 @@ observe=function(entry,full)
 		end
 		entry.observed[name]=value
 	end
-	if next(patch)then send(entry,patch)
-	elseif full then TriggerServerEvent('volia:vehicle:state:observe',entry.networkId,entry.token,{})end
+	if next(patch)then send(entry,patch,priority)end
+end
+local function process(record,occupied,target)
+ local entity=record.entity
+ local priority=occupied==entity or target==entity
+ local model,networkId,owner=record.model,record.networkId,record.owner
+ local identity=Cache.identity(entity);local entry=entries[entity]
+ if not entry or entry.model~=model or entry.networkId~=networkId or entry.owner~=owner
+  or (entry.identity~=identity and not (entry.identity==nil and entry.requested) and not (entry.baseline and entry.baseline.identity==identity))then
+  if entry then Queue.cancel(entry)end
+  entry={entity=entity,model=model,networkId=networkId,owner=owner,identity=identity,applied={}}
+  entries[entity]=entry
+ end
+ if entry.identity==nil and entry.requested then entry.identity=identity end
+ if priority and not entry.priority and not entry.ready then entry.requested=nil end
+ entry.priority=priority
+ if owner==PlayerId() and yes(NetworkHasControlOfEntity(entity))then
+  if entry.baseline and entry.baseline.identity==identity then
+   entry.identity=identity;entry.token=entry.baseline.token
+   if apply(entry,entry.baseline.data,true)then entry.baseline=nil end
+  elseif not entry.ready and not entry.applying then
+   if not entry.requested or Volia.Clock.elapsed(entry.requested)>=Sync.config.retryMs then
+    nonce=nonce%2147483646+1;entry.nonce=nonce;entry.requested=GetGameTimer()
+    local request=nonce
+    Queue.enqueue(entry,'volia:vehicle:state:begin',{networkId,request},function()
+     return entries[entity]==entry and entry.nonce==request and not entry.ready and not entry.baseline and valid(entry)
+      and entry.owner==PlayerId() and yes(NetworkHasControlOfEntity(entity))
+    end,function()entry.requested=GetGameTimer()end,priority)
+   end
+  elseif not entry.applying and entry.pending then
+   if not acknowledged(entry)and not entry.pending.sent and priority then enqueue(entry,entry.pending,true)
+   elseif entry.pending and entry.pending.sent and Volia.Clock.elapsed(entry.pending.sent)>=Sync.config.retryMs then
+    entry.pending.sent=nil;enqueue(entry,entry.pending)
+   end
+  elseif not entry.applying then
+   local data=values(entity)
+   if data then
+    if data~=entry.replica and not State.equal(data,entry.applied)then apply(entry,data,false)
+    else
+     entry.replica=data
+     local active=priority or record.speed>0.15
+     local interval=active and Sync.config.activeMs or Sync.config.idleMs
+     if active and not entry.active then entry.sampled=nil end
+     entry.active=active
+     if not entry.sampled or Volia.Clock.elapsed(entry.sampled)>=interval then
+      local full=not entry.appearanceSampled or Volia.Clock.elapsed(entry.appearanceSampled)>=Sync.config.appearanceMs
+      entry.sampled=GetGameTimer();if full then entry.appearanceSampled=GetGameTimer()end
+      observe(entry,full)
+     end
+    end
+   end
+  end
+ elseif not entry.applying then
+  local data=values(entity);if data and data~=entry.replica then
+   if not State.equal(data,entry.applied)then apply(entry,data,false)else entry.replica=data end
+  end
+ end
 end
 CreateThread(function()
-	local cycle=0
-	while not stopped do
-		cycle=cycle+1;local seen={}
-		if Volia.UI.isScreenActive('game')then
-			for _,entity in ipairs(GetGamePool('CVehicle'))do
-				if yes(NetworkGetEntityIsNetworked(entity))then
-					local ok,error=xpcall(function()
-						seen[entity]=true
-						local model,networkId,owner=GetEntityModel(entity),NetworkGetNetworkIdFromEntity(entity),NetworkGetEntityOwner(entity)
-						local identity=Entity(entity).state[identityKey];local entry=entries[entity]
-						if not entry or entry.model~=model or entry.networkId~=networkId or entry.owner~=owner
-							or (entry.identity~=identity and not (entry.identity==nil and entry.requested) and not (entry.baseline and entry.baseline.identity==identity))then
-							entry={entity=entity,model=model,networkId=networkId,owner=owner,identity=identity,applied={}}
-							entries[entity]=entry
-						end
-						if entry.identity==nil and entry.requested then entry.identity=identity end
-						if owner==PlayerId() and yes(NetworkHasControlOfEntity(entity))then
-							if entry.baseline and entry.baseline.identity==identity then
-								entry.identity=identity;entry.token=entry.baseline.token
-								if apply(entry,entry.baseline.data,true)then entry.baseline=nil end
-							elseif not entry.ready and not entry.applying then
-								if not entry.requested or Volia.Clock.elapsed(entry.requested)>=3000 then
-									nonce=nonce%2147483646+1;entry.nonce=nonce;entry.requested=GetGameTimer()
-									TriggerServerEvent('volia:vehicle:state:begin',networkId,nonce)
-								end
-							elseif not entry.applying and entry.pending then
-								local confirmed=true
-								for name,value in pairs(entry.pending.patch)do if not State.equal(value,State.get(entity,name))then confirmed=false;break end end
-								if confirmed then entry.pending=nil
-								elseif Volia.Clock.elapsed(entry.pending.sent)>=3000 then
-									entry.pending.sent=GetGameTimer();TriggerServerEvent('volia:vehicle:state:observe',entry.networkId,entry.token,entry.pending.patch)
-								end
-							elseif not entry.applying then
-								local data=values(entity)
-								if data then
-									if not State.equal(data,entry.applied)then apply(entry,data,false)
-									else observe(entry,cycle%5==0)end
-								end
-							end
-						elseif not entry.applying then
-							local data=values(entity);if data and not State.equal(data,entry.applied)then apply(entry,data,false)end
-						end
-					end,debug.traceback)
-					if not ok then Volia.Logger.error('Vehicle state sampling failed: '..tostring(error))end
-				end
-				Wait(0)
-			end
-		end
-		for entity in pairs(entries)do if not seen[entity]then entries[entity]=nil end end
-		Wait(1000)
-	end
+ while not stopped do
+  if not loading and Volia.UI.isScreenActive('game')then
+   local work,started=0,GetGameTimer()
+   local target=Volia.Targeting and Volia.Targeting.getTarget();target=target and target.entity
+   local occupied=type(GetVehiclePedIsIn)=='function' and GetVehiclePedIsIn(PlayerPedId(),false) or 0
+   for _,record in ipairs(Registry.list())do
+    if stopped or loading or not Volia.UI.isScreenActive('game')then break end
+    local ok,err=xpcall(function()process(record,occupied,target)end,debug.traceback)
+    if not ok and not record.failed then record.failed=true;Volia.Logger.error('Vehicle state sampling failed: '..tostring(err))
+    elseif ok then record.failed=nil end
+    work=work+1
+    if work>=Sync.config.frameItems or Volia.Clock.elapsed(started)>=Sync.config.frameBudgetMs then
+     Wait(0);work=0;started=GetGameTimer()
+    end
+   end
+  end
+  Wait(Sync.config.workerMs)
+ end
 end)
-AddEventHandler('volia:player:character:loading',function() entries={} end)
+Registry.onRemoved('state',function(entity)
+ local entry=entries[entity];if entry then Queue.cancel(entry);entries[entity]=nil end
+end)
+-- The typed damage event wakes parked vehicles; fallback polling covers missing notifications.
+AddEventHandler('entityDamaged',function(entity)
+ local entry=entries[entity];if entry then entry.sampled=nil end
+end)
+AddEventHandler('volia:player:character:loading',function()loading=true;entries={};Queue.clear()end)
+AddEventHandler('volia:player:character:spawned',function()loading=false end)
 AddEventHandler('onClientResourceStop',function(resource)
-	if resource~=GetCurrentResourceName()then return end
-	stopped=true;entries={}
-	if doorSubscription then RemoveStateBagChangeHandler(doorSubscription)end
+ if resource~=GetCurrentResourceName()then return end
+ stopped=true;entries={};Queue.clear()
+ if doorSubscription then RemoveStateBagChangeHandler(doorSubscription)end
 end)

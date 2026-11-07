@@ -35,6 +35,16 @@ local message
 for _,value in ipairs(r.sent)do if value.type=='ui:context-menu' and value.payload.allowed then message=value end end
 assert(message and message.payload.presentation=='strip' and message.payload.menuId=='vehicle-interior','Native Interaction Menu opens interior strip')
 assert(#message.payload.context.seats==4 and message.payload.context.networkId==44)
+for index,label in ipairs({'Водійське місце','Переднє пасажирське місце','Заднє ліве місце','Заднє праве місце'}) do
+	assert(message.payload.context.seats[index].label==label)
+end
+e.GetVehicleClass=function()return 15 end
+assert(e.Volia.Vehicle.Seats.label(10,-1)=='Місце пілота')
+assert(e.Volia.Vehicle.Seats.label(10,1)=='Пасажирське місце 2')
+e.GetVehicleClass=function()return 8 end
+assert(e.Volia.Vehicle.Seats.label(10,0)=='Пасажирське місце')
+e.GetVehicleClass=function()return 0 end
+assert(e.Volia.Vehicle.Seats.label(10,7)=='Пасажирське місце 8')
 assert(not focus,'Interior menu must never capture focus')
 assert(e.Volia.ContextMenus.canAct('vehicle-interior'))
 print('PASS: native M routes through real personal feature, seat context, controls and strip lifecycle')

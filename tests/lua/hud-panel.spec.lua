@@ -30,7 +30,9 @@ input=false;r.emit('volia:hud-panel:toggle',0);assert(#messages==count)
 input=true;screen=false;r.emit('volia:hud-panel:toggle',0);assert(#messages==count)
 screen=true;config.enabled=false;r.emit('volia:hud-panel:toggle',0);assert(#messages==count)
 r.emit('volia:player:character:loading',0);assert(messages[#messages].payload.visible)
-assert(e.Volia.UI.Contracts.keyBindings[#e.Volia.UI.Contracts.keyBindings].key=='CAPITAL')
+local binding
+for _,value in ipairs(e.Volia.UI.Contracts.keyBindings)do if value.command=='volia_hud_panel'then binding=value end end
+assert(binding and binding.key=='CAPITAL')
 print('PASS: HUD panel validation, shared settings bounds, Caps Lock toggle and input/lifecycle ownership')
 
 config.enabled=true

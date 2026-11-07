@@ -154,6 +154,7 @@ env.Volia.UI = {
 dofile('tools/tests/ui-contracts.lua')(env)
 assert(loadfile(root .. 'shared/core/clock.lua', 't', env))()
 assert(loadfile(root .. 'shared/core/cooldowns.lua', 't', env))()
+dofile('tests/lua/photo-studio-definitions-fixture.lua')(env)
 assert(loadfile(root .. 'server/features/admin/photo-studio.lua', 't', env))()
 assert(commands['photo-studio'], 'The feature registers an operator action')
 commands['photo-studio'].handler(2)
@@ -256,3 +257,36 @@ assert(
 	'A resource stop must invalidate its session token'
 )
 print('PASS: admin-only photo studio, session lifecycle, capture validation, bounded image decoding, and same-character return')
+
+local clearCount,writeCount,failBatch=0,0,false
+env.exports={volia={
+ clearPhotoStudioScenario=function(_,id)assert(id=='top_male');clearCount=clearCount+1;return true end,
+ writePhotoStudioBatchCapture=function(_,id,filename,_,item)
+  assert(id=='top_male' and filename:find('top_male_d00002_t00003'))
+  if failBatch then return false end
+  writeCount=writeCount+1;return true
+ end,
+}}
+now=now+2000
+commands['photo-studio'].handler(1)
+local batchSession=currentScreen.data.sessionId
+assert(request(1,30,batchSession,'batch-start',{subject='top',gender=1}).ok and clearCount==1)
+local function batchData(code)
+ return {subject='top',gender=1,code=code or 'd00002_t00003',image=image,batchScenarioId='top_male',
+  asset={collection='customDlc',localIndex=2},build=3788,camera={focus='legs'}}
+end
+now=now+2000
+assert(request(1,31,batchSession,'capture',batchData()).ok and writeCount==1)
+assert(encodedMetadata.metadata.asset.slot==11 and encodedMetadata.metadata.asset.texture==3)
+assert(encodedMetadata.metadata.asset.collection=='customDlc' and encodedMetadata.metadata.build==3788)
+now=now+2000
+assert(not request(1,32,batchSession,'capture',batchData()).ok and writeCount==1,'Duplicate frames are rejected before storage')
+now=now+2000
+assert(not request(1,33,batchSession,'capture',batchData('d2_t3')).ok,'Clothing codes must be canonical drawable/texture pairs')
+assert(request(1,34,batchSession,'batch-start',{subject='top',gender=1}).ok)
+now=now+2000;failBatch=true
+assert(not request(1,35,batchSession,'capture',batchData()).ok)
+now=now+2000;failBatch=false
+assert(request(1,36,batchSession,'capture',batchData()).ok and writeCount==2,'A failed storage append leaves the frame retryable')
+assert(request(1,37,batchSession,'close',{}).ok)
+print('PASS: clothing batch validation, native asset metadata, duplicate rejection and failed append retry')

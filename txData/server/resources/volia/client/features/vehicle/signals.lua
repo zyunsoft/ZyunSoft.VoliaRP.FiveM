@@ -1,4 +1,6 @@
 local Signals, UI = Volia.Vehicle.Signals, Volia.UI
+local Registry=Volia.Vehicle.Registry
+local Cache=Volia.Vehicle.State.Cache
 local applied, pending, stopped = {}, nil, false
 local function yes(value) return value==true or value==1 end
 
@@ -31,11 +33,16 @@ CreateThread(function()
 	while not stopped do
 		if UI.isScreenActive('game') then
 			local seen = {}
-			for _, vehicle in ipairs(GetGamePool('CVehicle')) do
+			local processed, started = 0, GetGameTimer()
+			for _, record in ipairs(Registry.list()) do
+				local vehicle=record.entity
 				if yes(NetworkGetEntityIsNetworked(vehicle)) then
 					seen[vehicle]=true
-					apply(vehicle,Entity(vehicle).state[Signals.stateKey])
+					local mode = Cache.read(vehicle,'signals')
+					if mode ~= nil or applied[vehicle] then apply(vehicle,mode) end
 				end
+				processed=processed+1
+				if processed>=16 or Volia.Clock.elapsed(started)>=2 then Wait(0);processed=0;started=GetGameTimer() end
 			end
 			for vehicle in pairs(applied) do if not seen[vehicle] then applied[vehicle]=nil end end
 		else applied={} end

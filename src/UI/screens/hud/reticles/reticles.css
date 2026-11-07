@@ -24,3 +24,8 @@
 		}
 	}
 }
+
+.ui-aiming-dot { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px 1px #0008; pointer-events: none; }
+.ui-aiming-dot[data-danger='true'] { background: #ff4b55; }
+
+.ui-reticle { position: fixed; left: 50vw; top: 50vh; transform: translate(-50%, -50%); }

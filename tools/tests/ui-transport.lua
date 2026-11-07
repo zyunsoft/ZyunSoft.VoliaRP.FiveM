@@ -65,3 +65,16 @@ local replay
 callbacks['chat-send'](packet(),function(result)replay=result end)
 assert(replay==denied,'A denied action must replay the same terminal result after the policy changes')
 print('PASS: action policy denials are terminal, cached and cannot turn into a later replayed action')
+
+allowed=false
+local maintained=0
+environment.Volia.UI.callback('ui-interaction-state',function(_,finish)maintained=maintained+1;finish({ok=true})end,{lifecycle=true})
+local maintenance
+callbacks['ui-interaction-state']({},function(result)maintenance=result end)
+assert(maintained==1 and maintenance.ok,'Core focus lifecycle is delivered even under a deny-all actor policy')
+assert(not pcall(environment.Volia.UI.callback,'vehicle-repair-start',function()end,{lifecycle=true}),'Domain callbacks cannot claim UI lifecycle status')
+local domainCalls=0
+environment.Volia.UI.callback('vehicle-repair-start',function(_,finish)domainCalls=domainCalls+1;finish({ok=true})end)
+callbacks['vehicle-repair-start']({},function(result)assert(not result.ok)end)
+assert(domainCalls==0,'Local gameplay callbacks still require action permission')
+print('PASS: core lifecycle bypass, strict UI ownership and blocked domain callbacks')

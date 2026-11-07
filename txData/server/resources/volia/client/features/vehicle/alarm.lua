@@ -1,4 +1,6 @@
 local Alarm=Volia.Vehicle.Alarm
+local Registry=Volia.Vehicle.Registry
+local Cache=Volia.Vehicle.State.Cache
 local applied,stopped={},false
 local function yes(value)return value==true or value==1 end
 local function apply(vehicle,value,changed)
@@ -40,10 +42,16 @@ end)
 CreateThread(function()
  while not stopped do
   local seen={}
-  for _,vehicle in ipairs(GetGamePool('CVehicle'))do
+  local processed,started=0,GetGameTimer()
+  for _,record in ipairs(Registry.list())do
+   local vehicle=record.entity
    if yes(NetworkGetEntityIsNetworked(vehicle))then
-    seen[vehicle]=true;apply(vehicle,Entity(vehicle).state[Alarm.stateKey])
+    seen[vehicle]=true
+    local value=Cache.read(vehicle,'alarm')
+    if value~=nil or applied[vehicle]then apply(vehicle,value)end
    end
+   processed=processed+1
+   if processed>=16 or Volia.Clock.elapsed(started)>=2 then Wait(0);processed=0;started=GetGameTimer()end
   end
   for vehicle in pairs(applied)do if not seen[vehicle]then applied[vehicle]=nil end end
   Wait(500)

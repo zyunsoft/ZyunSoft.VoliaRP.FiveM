@@ -30,7 +30,7 @@
 `client/core/ui/transport.lua`, `server/core/ui/requests.lua` володіють ID операцій,
 повторами, дедуплікацією та доставкою фактичного результату.
 
-- `UI.callback(name, handler)` — клієнтський вхід NUI за відомим контрактом.
+- `UI.callback(name, handler, options?)` — клієнтський вхід NUI за відомим контрактом. Службові callbacks ядра UI реєструються з `{lifecycle=true}`: фокус, підтвердження екрана, відновлення сторінки й синхронізація годинника мають працювати незалежно від політики дій персонажа. Цей режим дозволений лише для локальних `ui-*` callbacks без domain operation; перевірки сесії та сторінки зберігаються. Ігрові callbacks проходять звичайну політику `Player.Actions`.
 - `UI.serverCallback(name)` — адаптер NUI → сервер для серверної операції.
 - `UI.requestServer(name, data, callback, metadata?)` — той самий маршрут для Lua-фіч.
 - `UI.Requests.register(name, handler, options?)` — серверний handler; `done()`

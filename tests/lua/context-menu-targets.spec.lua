@@ -160,6 +160,9 @@ e.Volia.Vehicle.Entry={requestSeat=function(entity,seat,callback) entered=entere
 r.emit('volia:context-menu:target:vehicle-seats:open',0,10)
 local seatMenu=messages('ui:context-menu')
 assert(seatMenu[#seatMenu].menuId=='target-vehicle-seats' and #seatMenu[#seatMenu].context.availableSeats==4, 'Seat menu contains all free seats')
+for index,label in ipairs({'Водійське місце','Переднє пасажирське місце','Заднє ліве місце','Заднє праве місце'}) do
+	assert(seatMenu[#seatMenu].context.availableSeats[index].label==label)
+end
 assert(seatMenu[#seatMenu].activateKey=='K', 'Seat selection shares the native Context Action activation')
 interaction('target-vehicle-seats');target=nil
 local result

@@ -6,7 +6,7 @@ import type { UiModule, UiModuleContext } from '../../../core/ui-module';
 import template from './game-menu.njk?template';
 import { getTwoFactor } from '../../../features/two-factor/two-factor';
 
-type GameMenuTab = 'settings' | 'help';
+type GameMenuTab = 'settings' | 'help' | 'groups';
 
 interface AirAlertSettingsStore {
 	locations: string[];
@@ -110,6 +110,7 @@ const createGameMenuController = (context: UiModuleContext): GameMenuController 
 	},
 	setActiveTab(tab) {
 		this.activeTab = tab;
+		if (tab === 'groups') void (Alpine.store('groups') as {refresh(): Promise<void>}).refresh();
 	},
 });
 

@@ -1,3 +1,4 @@
+import { seatLabel } from '../vehicle-seats/presentation';
 import { registerExtractionMenu } from '../vehicle-extraction/menu';
 import { registerDoorMenu } from '../vehicle-doors/menu';
 import type { UiModule } from '../../core/ui-module';
@@ -51,8 +52,7 @@ export const vehicleInteriorMenuModule: UiModule = {
 				parentId: 'vehicle.interior.seats',
 				kind: 'action',
 				order: seat,
-				label: seat === -1 ? 'Водійське місце' : `Пасажирське місце ${seat + 1}`,
-				shortLabel: seat === -1 ? '' : String(seat + 1),
+				label: ({ data }) => seatLabel(data.seats, seat),
 				icon: seat === -1 ? 'mdi:steering' : 'lucide:armchair',
 				favoritable: true,
 				description: ({ data }) =>

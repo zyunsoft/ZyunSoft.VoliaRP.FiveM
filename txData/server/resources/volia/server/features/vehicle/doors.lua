@@ -57,7 +57,7 @@ Volia.UI.Requests.register('vehicle-door-request',function(player,data,done)
  local door=character and S.door(vehicle,data.index)
  if not S.doorBones[data.index] or not door or door.broken or type(door.ratio)~='number' then return done({ok=false,error='Ця деталь транспорту зараз недоступна.'})end
  if data.open and not V.isUnlocked(vehicle)then return done({ok=false,error='Спочатку відімкніть транспорт.'})end
- if actors[player] or pending[vehicle]then return done({ok=false,error='Зачекайте завершення руху дверей.'})end
+ if actors[player] or pending[vehicle] or (V.Repair and V.Repair.isBusy(vehicle))then return done({ok=false,error='Зачекайте завершення руху дверей.'})end
  local owner=NetworkGetEntityOwner(vehicle)
  if not owner or owner<1 then return done({ok=false,error='Транспорт ще не готовий до взаємодії.'})end
  local description=V.resolve(vehicle)
@@ -97,6 +97,9 @@ Volia.UI.Requests.register('vehicle-door-execute',function(player,data,done)
  op.phase,op.started,op.done='moving',GetGameTimer(),done
  if op.mode=='outside' and op.open and op.index<4 then
   op.done=nil
+  if not protect(function()S.set(op.vehicle,'doorMotion',{id=op.id,index=op.index,open=true,task=true})end)then
+   finish(op,false,true);return done({ok=false,cancelled=true})
+  end
   return done({ok=true,task=true}) -- GTA ped task owns physical opening; observation confirms its result.
  end
  if not protect(function()S.set(op.vehicle,'doorMotion',{id=op.id,index=op.index,open=op.open})end)then finish(op,false,true)end

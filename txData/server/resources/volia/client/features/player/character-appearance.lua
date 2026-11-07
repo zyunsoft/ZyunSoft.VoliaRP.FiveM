@@ -86,6 +86,62 @@ local externalPreviews = {}
 local ownerNativeDirty = false
 local applyCharacter
 local applyOwnerSnapshotChanges
+local stopped = false
+-- Only full remote reconstructions are queued. The owner and small field changes stay responsive.
+local remoteJobs, remoteOrder = {}, {}
+local remoteHead, remoteRunning, remoteScheduled = 1, 0, false
+local wakeRemoteQueue
+wakeRemoteQueue = function()
+	if stopped or remoteScheduled or remoteRunning >= 2 or remoteHead > #remoteOrder then return end
+	remoteScheduled = true
+	CreateThread(function()
+		Wait(0)
+		remoteScheduled = false
+		if stopped then return end
+		local started, frameStarted = 0, GetGameTimer()
+		while remoteRunning < 2 and remoteHead <= #remoteOrder and started < 2
+			and Volia.Clock.elapsed(frameStarted) < 2 do
+			local key = remoteOrder[remoteHead]
+			remoteOrder[remoteHead] = false
+			remoteHead = remoteHead + 1
+			local job = remoteJobs[key]
+			remoteJobs[key] = nil
+			if job and generations[key] == job.generation then
+				remoteRunning = remoteRunning + 1
+				CreateThread(function()
+					local ok, failure = xpcall(job.callback, debug.traceback)
+					remoteRunning = remoteRunning - 1
+					if not ok then Volia.Logger.error('Remote appearance failed: '..tostring(failure)) end
+					wakeRemoteQueue()
+				end)
+			end
+			started = started + 1
+		end
+		if remoteHead > #remoteOrder then remoteOrder, remoteHead = {}, 1 end
+		wakeRemoteQueue()
+	end)
+end
+local function scheduleApplication(playerKey, generation, isLocalPlayer, callback)
+	if isLocalPlayer then CreateThread(callback); return end
+	if remoteJobs[playerKey] == nil then remoteOrder[#remoteOrder + 1] = playerKey end
+	remoteJobs[playerKey] = {generation=generation, callback=callback}
+	wakeRemoteQueue()
+end
+
+local function valuesEqual(first, second)
+	if first == second then return true end
+	if type(first) ~= 'table' or type(second) ~= 'table' then return false end
+	for key, value in pairs(first) do if not valuesEqual(value, second[key]) then return false end end
+	for key in pairs(second) do if first[key] == nil then return false end end
+	return true
+end
+local function observedValue(value)
+	if value == nil then return nilState end
+	if type(value) ~= 'table' then return value end
+	local copy = {}
+	for field, item in pairs(value) do copy[field] = observedValue(item) end
+	return copy
+end
 
 local function getPed(playerServerId)
 	local playerIndex = GetPlayerFromServerId(playerServerId)
@@ -123,9 +179,14 @@ local function getAppearanceState(playerServerId, key)
 	end
 	local cached = observedState[tostring(playerServerId)]
 	if cached and cached[key] ~= nil then
-		return cached[key] ~= nilState and cached[key] or nil
+		if cached[key] == nilState then return nil end
+		return cached[key]
 	end
-	return State.getPlayer(playerServerId, key)
+	local value = State.getPlayer(playerServerId, key)
+	cached = cached or {}
+	observedState[tostring(playerServerId)] = cached
+	cached[key] = observedValue(value)
+	return value
 end
 
 local function getExpectedModel(modelName)
@@ -136,15 +197,8 @@ local function getExpectedModel(modelName)
 end
 
 local function isPedCurrent(playerServerId, ped, modelName, generation)
-	return generations[tostring(playerServerId)] == generation and getPed(playerServerId) == ped
+	return not stopped and generations[tostring(playerServerId)] == generation and getPed(playerServerId) == ped
 		and DoesEntityExist(ped) and GetEntityModel(ped) == getExpectedModel(modelName)
-end
-
-local function observedValue(value)
-	if type(value) ~= 'table' then return value == nil and nilState or value end
-	local copy = {}
-	for field, item in pairs(value) do copy[field] = item end
-	return copy
 end
 
 local function loadLocalModel(modelName, generation, visualCore)
@@ -288,6 +342,7 @@ local function failAppearance(playerServerId, reason)
 end
 
 applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnState)
+	if stopped then return end
 	if snapshot == nil and playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualSnapshot ~= nil then
 		visualCore = ownerVisualSnapshot.core
 		snapshot = ownerVisualSnapshot.values
@@ -299,7 +354,7 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 		end
 		return getAppearanceState(playerServerId, key)
 	end
-	visualCore = type(visualCore) == 'table' and visualCore or State.getPlayer(playerServerId, stateKeys.visualCore)
+	visualCore = type(visualCore) == 'table' and visualCore or getAppearanceState(playerServerId, stateKeys.visualCore)
 	local modelName = type(visualCore) == 'table' and visualCore.model or State.getPlayer(playerServerId, stateKeys.model)
 	local gender = getGender(modelName)
 	if gender == nil then
@@ -331,7 +386,8 @@ applyCharacter = function(playerServerId, visualCore, snapshot, preserveSpawnSta
 		CharacterSession.loading()
 	end
 
-	CreateThread(function()
+	scheduleApplication(playerKey, generation, isLocalPlayer, function()
+		if stopped or generations[playerKey] ~= generation then return end
 		local ok, failure = xpcall(function()
 			local startedAt = GetGameTimer()
 			while
@@ -442,6 +498,7 @@ AddEventHandler('volia:player:character:reset', function(_, nextId)
 end)
 
 RegisterNetEvent('volia:player:character:visuals', function(core, snapshot)
+	if stopped or (source ~= 65535 and source ~= '65535') then return end
 	if core == nil and snapshot == nil then
 		ownerVisualAuthority = true
 		CharacterSession.clear()
@@ -528,7 +585,7 @@ local function applyChangedState(playerServerId, kind, group, changedField, appe
 
 	local generation = generations[playerKey]
 	if kind == 'face' then
-		if appearanceOverride == nil and State.getPlayer(playerServerId, stateKeys.visualCore) ~= nil then
+		if appearanceOverride == nil and getAppearanceState(playerServerId, stateKeys.visualCore) ~= nil then
 			return
 		end
 		faceApplyRevisions[playerKey] = (faceApplyRevisions[playerKey] or 0) + 1
@@ -598,25 +655,6 @@ applyOwnerSnapshotChanges = function(previous, current)
 		end
 		appearancePreviewDrafts[key] = next(remaining) ~= nil and remaining or nil
 		newValues[key] = mergeAppearance(confirmed, appearancePreviewDrafts[key])
-	end
-	local function valuesEqual(first, second)
-		if first == second then
-			return true
-		end
-		if type(first) ~= 'table' or type(second) ~= 'table' then
-			return false
-		end
-		for key, value in pairs(first) do
-			if not valuesEqual(value, second[key]) then
-				return false
-			end
-		end
-		for key, value in pairs(second) do
-			if not valuesEqual(value, first[key]) then
-				return false
-			end
-		end
-		return true
 	end
 	local function changed(key)
 		return not valuesEqual(oldValues[key], newValues[key])
@@ -780,9 +818,7 @@ end
 
 local function subscribe(key, handler)
 	State.onPlayerChange(key, function(playerServerId, value, replicated)
-		if not replicated then
-			return
-		end
+		if stopped or not replicated then return end
 		local playerKey = tostring(playerServerId)
 		local previousByKey = observedState[playerKey]
 		if previousByKey == nil then
@@ -790,9 +826,9 @@ local function subscribe(key, handler)
 			observedState[playerKey] = previousByKey
 		end
 		local previous = previousByKey[key]
-		if previous == nilState then
-			previous = nil
-		end
+		local known = previous ~= nil
+		if previous == nilState then previous = nil end
+		if known and valuesEqual(previous, value) then return end
 		local changedField
 		if type(previous) == 'table' and type(value) == 'table' then
 			local changedCount = 0
@@ -810,11 +846,11 @@ local function subscribe(key, handler)
 			end
 		end
 		previousByKey[key] = observedValue(value)
-		handler(playerServerId, value, changedField)
+		handler(playerServerId, value, changedField, previous)
 	end)
 end
 
-subscribe(stateKeys.visualCore, function(playerServerId, value)
+subscribe(stateKeys.visualCore, function(playerServerId, value, _, previous)
 	if playerServerId == GetPlayerServerId(PlayerId()) and ownerVisualAuthority then
 		return
 	end
@@ -828,6 +864,13 @@ subscribe(stateKeys.visualCore, function(playerServerId, value)
 		and appearanceStatus[tostring(playerServerId)]=='ready' then
 		local ped=getPed(playerServerId)
 		if ped and GetEntityModel(ped)==getExpectedModel(value.model) then return end
+	end
+	-- Preview acknowledgements can advance the revision without changing a face.
+	if type(value) == 'table' and value.change == 'face' and type(previous) == 'table'
+		and previous.characterId == value.characterId and previous.model == value.model
+		and valuesEqual(previous.face, value.face) and appearanceStatus[tostring(playerServerId)] == 'ready' then
+		local ped = getPed(playerServerId)
+		if ped and GetEntityModel(ped) == getExpectedModel(value.model) then return end
 	end
 	if type(value) == 'table' and value.change == 'face' and appearanceStatus[tostring(playerServerId)] ~= 'loading' then
 		local ped = getPed(playerServerId)
@@ -864,15 +907,17 @@ end
 
 CreateThread(function()
 	local remotePeds = {}
-	while true do
+	while not stopped do
 		if NetworkIsSessionStarted() and NetworkIsPlayerActive(PlayerId()) then
 			local visible = {}
+			local processed, frameStarted = 0, GetGameTimer()
 			for _, playerIndex in ipairs(GetActivePlayers()) do
+				if stopped then return end
 				if playerIndex ~= PlayerId() then
 					local id = GetPlayerServerId(playerIndex)
-					local ped = getPed(id)
-					local core = State.getPlayer(id, stateKeys.visualCore)
-					local modelName = type(core)=='table' and core.model or State.getPlayer(id, stateKeys.model)
+					local ped = GetPlayerPed(playerIndex)
+					local core = getAppearanceState(id, stateKeys.visualCore)
+					local modelName = type(core)=='table' and core.model or getAppearanceState(id, stateKeys.model)
 					local expected = getExpectedModel(modelName)
 					if ped and DoesEntityExist(ped) and expected and GetEntityModel(ped)==expected then
 						local previous = remotePeds[id]
@@ -882,11 +927,17 @@ CreateThread(function()
 						end
 					end
 				end
+				processed = processed + 1
+				if processed >= 16 or Volia.Clock.elapsed(frameStarted) >= 2 then
+					Wait(0); processed, frameStarted = 0, GetGameTimer()
+				end
 			end
-			for id in pairs(remotePeds) do
-				if not visible[id] then
-					local key = tostring(id)
+			local localKey = tostring(GetPlayerServerId(PlayerId()))
+			-- Includes bags received before their ped: those must not leak after a player leaves scope.
+			for key in pairs(observedState) do
+				if key ~= localKey and not visible[tonumber(key)] then
 					generations[key] = (generations[key] or 0) + 1
+					remoteJobs[key] = nil
 					appearanceStatus[key], pendingReapply[key], observedState[key], faceApplyRevisions[key] = nil, nil, nil, nil
 				end
 			end
@@ -902,4 +953,12 @@ AddEventHandler('volia:player:character:appearance-required', function()
 	if appearanceStatus[tostring(id)] ~= 'loading' and getExpectedModel(State.getPlayer(id, stateKeys.model)) ~= nil then
 		applyCharacter(id)
 	end
+end)
+
+AddEventHandler('onClientResourceStop', function(resource)
+	if resource ~= GetCurrentResourceName() then return end
+	stopped = true
+	remoteJobs, remoteOrder = {}, {}
+	for key, generation in pairs(generations) do generations[key] = generation + 1 end
+	observedState, appearanceStatus, pendingReapply = {}, {}, {}
 end)

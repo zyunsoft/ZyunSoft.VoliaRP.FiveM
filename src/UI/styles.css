@@ -8,6 +8,7 @@
 @import './screens/hud/map-status/map-status.css';
 @import './screens/hud/speedometer/speedometer.css';
 @import './features/hud-panel/hud-panel.css';
+@import './features/groups/groups.css';
 @source './screens/hud/map-status/map-status.njk';
 
 @source './**/*.{html,njk,ts}';

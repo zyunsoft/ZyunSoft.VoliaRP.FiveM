@@ -194,7 +194,7 @@ test('operator and photography feedback goes to personal system chat without dup
 	await expect(page.locator('[data-chat-type="system"]').filter({ hasText: 'Відображення меж зон увімкнено.' })).toBeVisible();
 	await expect(page.locator('.ui-notification-stack')).not.toContainText('Знімок збережено');
 	await expect(page.locator('[data-chat-type="system"] .chat-message-author')).toHaveText(['Ігор Буревій', 'Ігор Буревій']);
-	await expect(page.locator('[data-chat-type="system"] .chat-message-sender-id')).toHaveText(['#1', '#1']);
+	await expect(page.locator('[data-chat-type="system"] .chat-message-sender-id')).toHaveText(['1', '1']);
 	expect(f.errors).toEqual([]);
 });
 
@@ -666,7 +666,7 @@ test('native Context Action rebind applies to personal and seat menus without na
 					allowed: true,
 					toggleKey: 'K',
 					activateKey: 'K',
-					context: { kind: 'vehicle', networkId: 100, availableSeats: [{ seat: -1 }, { seat: 0 }] },
+					context: { kind: 'vehicle', networkId: 100, availableSeats: [{ seat: -1, label: 'Водійське місце' }, { seat: 0, label: 'Переднє пасажирське місце' }] },
 				},
 			},
 			'*',
@@ -675,7 +675,7 @@ test('native Context Action rebind applies to personal and seat menus without na
 	await expect(action(page, 'Водійське місце')).toBeFocused();
 	await expect(page.locator('.ui-radial-pagination')).toBeHidden();
 	await page.keyboard.press('2');
-	await expect(action(page, 'Пасажирське місце 1')).toBeFocused();
+	await expect(action(page, 'Переднє пасажирське місце')).toBeFocused();
 	await page.keyboard.press('K');
 	await expect.poll(() => selectedSeat).toBe(0);
 	await expect(page.locator('.ui-context-menu')).toHaveCount(0);

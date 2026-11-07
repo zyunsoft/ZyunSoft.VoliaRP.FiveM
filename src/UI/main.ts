@@ -1,3 +1,4 @@
+import { groupsModule } from './features/groups/groups';
 import { operatorMenuModule } from './features/operator/context-menu';
 import { confirmationRequestsModule } from './features/confirmation-requests/confirmation-requests';
 import { vehicleInteriorMenuModule } from './features/vehicle-interior/context-menu';
@@ -52,6 +53,7 @@ const application = new UiApplication([
 	targetPlayerMenuModule,
 	targetVehicleMenuModule,
 	targetVehicleSeatsMenuModule,
+	groupsModule,
 	gameMenuModule,
 	inventoryModule,
 	chatModule,

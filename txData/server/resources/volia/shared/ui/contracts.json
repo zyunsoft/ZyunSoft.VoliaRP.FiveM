@@ -65,7 +65,9 @@
 		"ui:injury",
 		"ui:injury-interaction",
 		"ui:injury-history-scroll",
-		"ui:hud-panel-control"
+		"ui:hud-panel-control",
+		"ui:groups",
+		"ui:group-markers"
 	],
 	"callbacks": [
 		"confirmation-state",
@@ -128,7 +130,12 @@
 		"character-selection-return",
 		"inventory-state",
 		"inventory-preview",
-		"inventory-preview-rotate"
+		"inventory-preview-rotate",
+		"groups-snapshot",
+		"groups-invite",
+		"groups-remove",
+		"groups-preferences",
+		"vehicle-repair-start"
 	],
 	"confirmations": {
 		"timeoutMs": 30000,
@@ -284,6 +291,14 @@
 			"key": "CAPITAL",
 			"screen": "game",
 			"event": "volia:hud-panel:toggle"
+		},
+		{
+			"command": "volia_group_ping",
+			"label": "Мiтка для груп",
+			"key": "MOUSE_MIDDLE",
+			"mapper": "MOUSE_BUTTON",
+			"screen": "game",
+			"event": "volia:groups:ping"
 		}
 	],
 	"transport": {
@@ -589,6 +604,46 @@
 			"target": "server",
 			"internal": true,
 			"group": "vehicle-door-cancel"
+		},
+		"groups-snapshot": {
+			"target": "server",
+			"internal": true,
+			"group": "groups-snapshot"
+		},
+		"groups-invite": {
+			"target": "server",
+			"internal": true,
+			"group": "groups-invite"
+		},
+		"groups-remove": {
+			"target": "server",
+			"internal": true,
+			"group": "groups-remove"
+		},
+		"groups-preferences": {
+			"target": "server",
+			"internal": true,
+			"group": "groups-preferences"
+		},
+		"groups-ping": {
+			"target": "server",
+			"internal": true,
+			"group": "groups-ping"
+		},
+		"vehicle-repair-begin": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-repair-begin"
+		},
+		"vehicle-repair-finish": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-repair-finish"
+		},
+		"vehicle-repair-cancel": {
+			"target": "server",
+			"internal": true,
+			"group": "vehicle-repair-cancel"
 		}
 	},
 	"feedback": {

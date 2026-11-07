@@ -61,6 +61,13 @@ local function finish(op,abort,message)
 end
 local function pulse(op)
  if not valid(op) or not UI.isGameplayInputAvailable(op.input)then finish(op,true);return false end
+ if op.executing then
+  local ratio=GetVehicleDoorAngleRatio(op.vehicle,op.index)
+  if type(ratio)=='number' and ((op.open and ratio>=0.9) or (not op.open and ratio<=0.01))then
+   -- Server confirmation/persistence continues independently; physical completion must release local input now.
+   finish(op,false);return false
+  end
+ end
  UI.blockGameplayControlsWithCamera()
  if yes(IsDisabledControlJustPressed(0,200)) or yes(IsDisabledControlJustPressed(0,322))then
   UI.consumePausePress();finish(op,true);return false
@@ -76,6 +83,7 @@ local function completed(op,response)
 end
 local function execute(op)
  if not pulse(op)then return end
+ op.executing=true
  UI.requestServer('vehicle-door-execute',{sessionId=op.id},function(response)
   if active~=op then return end
   if response.ok and response.task then

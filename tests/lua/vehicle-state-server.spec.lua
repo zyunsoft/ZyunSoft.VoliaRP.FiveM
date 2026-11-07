@@ -18,7 +18,7 @@ local function boot()
  e.Volia.Player.Context={getPlaying=function()return {id=s.character},s.connection end}
  e.Volia.Player.Actions={allows=function()return true end}
  e.GetPlayerPed=function()return 11 end;e.GetEntityHealth=function()return 200 end;e.GetVehiclePedIsIn=function()return 20 end
- r.load('server/core/vehicle/state.lua')
+ r.load('shared/vehicle/synchronization.lua');r.load('server/core/vehicle/state.lua')
  function s.begin(player)
   r.advance(1000);r.emit('volia:vehicle:state:begin',player or 1,42,9)
   return r.sent[#r.sent]
@@ -64,3 +64,18 @@ assert(not S.valid('appearance',{mods={{index=100,value=1}}}))
 assert(not S.valid('fuel',{current=80,capacity=65}))
 assert(not S.valid('equipment',{landingGear=2}))
 print('PASS: centralized versioned snapshots, restart baselines, authoritative fields, owner/session/bucket validation, stale leases, false values and expiry')
+local original=S.snapshot(20)
+assert(S.repair(20))
+local repaired=S.snapshot(20)
+assert(repaired.values.condition.engine==1000 and repaired.values.condition.body==1000 and repaired.values.condition.repairRevision==1)
+assert(S.equal(original.values.fuel,repaired.values.fuel) and original.values.engineRunning==repaired.values.engineRunning and original.values.signals==repaired.values.signals,'Repair preserves fuel and operational state')
+local fresh=s.begin()
+r.emit('volia:vehicle:state:observe',1,42,fresh.args[3],{condition={body=800,repairRevision=999}})
+assert(S.get(20,'condition').repairRevision==1,'Physics observations cannot forge a repair revision')
+print('PASS: authoritative physical repair, switch/fuel preservation and repair-revision protection')
+
+-- Native control state is sampled without requiring empty client heartbeats.
+s.engine=false;S.set(20,'engineRunning',false,'physics');s.begin();s.engine=true;r.advance(5100)
+assert(S.get(20,'engineRunning')==true,'Server detects native changes while owner is silent')
+s.engine=false;r.advance(1100);assert(S.get(20,'engineRunning')==false,'Running engine stalls are sampled more frequently')
+print('PASS: server-native control reconciliation without client heartbeat packets')

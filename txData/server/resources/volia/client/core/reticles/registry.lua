@@ -13,7 +13,7 @@ function Reticles.register(definition)
 end
 
 function Reticles.getState()
-	return { visible = current ~= nil, id = current and current.id or '', label = current and current.label or '' }
+	return { visible = current ~= nil, id = current and current.id or '', label = current and current.label or '', danger = current and current.danger or false }
 end
 
 function Reticles.update(context, force)
@@ -33,14 +33,14 @@ function Reticles.update(context, force)
 			else
 				entry.failed = false
 				if type(result) == 'table' then
-					selected = { id = entry.id, label = type(result.label) == 'string' and result.label or '' }
+					selected = { id = entry.id, label = type(result.label) == 'string' and result.label or '', danger = result.danger == true }
 					break
 				end
 			end
 		end
 	end
 	local unchanged = (current == nil and selected == nil)
-		or (current and selected and current.id == selected.id and current.label == selected.label)
+		or (current and selected and current.id == selected.id and current.label == selected.label and current.danger == selected.danger)
 	current = selected
 	if not unchanged or force then TriggerEvent('volia:reticles:changed', Reticles.getState()) end
 end

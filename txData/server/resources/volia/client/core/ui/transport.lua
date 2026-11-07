@@ -173,7 +173,11 @@ local function equal(a, b)
 	end
 	return true
 end
-function UI.callback(name, handler)
+-- Core UI lifecycle keeps focus, page recovery and acknowledgements working under any actor policy.
+-- Domain callbacks retain the action gate, including callbacks without server operations.
+function UI.callback(name, handler, options)
+	local lifecycle = type(options) == 'table' and options.lifecycle == true
+	assert(not lifecycle or (name:match('^ui%-') and not contracts.operations[name]), 'Only core UI lifecycle callbacks may bypass actor policy')
 	assert(callbacks[name] and not registered[name], 'Невідомий або повторний зворотний виклик NUI: ' .. tostring(name))
 	registered[name] = true
 	RegisterNUICallback(name, function(data, callback)
@@ -246,7 +250,7 @@ function UI.callback(name, handler)
 			end)
 		end
 		local ok, failure = xpcall(function()
-			if Volia.Player and Volia.Player.Actions and not Volia.Player.Actions.allows('operation:'..name) then done({ok=false,error='Ця дія зараз недоступна.'});return end
+			if not lifecycle and Volia.Player and Volia.Player.Actions and not Volia.Player.Actions.allows('operation:'..name) then done({ok=false,error='Ця дія зараз недоступна.'});return end
 			handler(data, done, metadata)
 		end, debug.traceback)
 		if not ok then
@@ -282,4 +286,4 @@ end)
 -- Browser and GTA cloud clocks are not authoritative, particularly in dev clients.
 Volia.UI.callback('ui-operation-clock', function(_, done)
 	withServerClock(done)
-end)
+end, {lifecycle=true})

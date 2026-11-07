@@ -1,0 +1,91 @@
+<section
+	id='game-menu-groups-panel'
+	class='ui-groups-panel'
+	role='tabpanel'
+	aria-labelledby='game-menu-groups-tab'
+	x-show='activeTab === "groups"'
+	x-cloak
+>
+	<h2>Ваші групи</h2>
+	<p>Перетягніть групи за значок зліва. Верхня група визначає колір спільного учасника або мітки. Колір і порядок видно лише вам.</p>
+	<p>Запрошуйте персонажів до своєї групи через їхнє контекстне меню.</p>
+	<p class='text-red-300' role='status' x-show='$store.groups.error' x-text='$store.groups.error'></p>
+	<template x-for='(group,index) in $store.groups.groups' :key='group.id'>
+		<article
+			class='ui-group-card'
+			:style='`--group-color:${group.color}`'
+			x-on:dragover='$event.preventDefault()'
+			x-on:drop='$event.preventDefault(); $store.groups.move($store.groups.dragging,group.id)'
+		>
+			<header>
+				<button
+					class='ui-group-drag'
+					type='button'
+					:draggable='!$store.groups.busy'
+					x-on:dragstart='$store.groups.dragging=group.id; $event.dataTransfer.setData("text/plain",group.id)'
+					x-on:dragend='$store.groups.dragging=null'
+					aria-label='Перетягнути групу'
+					:disabled='$store.groups.busy'
+				>
+					<iconify-icon icon='lucide:grip-vertical' width='24'></iconify-icon>
+				</button>
+				<div class='ui-group-heading'>
+					<strong x-text='group.name'></strong>
+					<small x-text='group.own ? "Ваша група" : "Ви учасник"'></small>
+				</div>
+				<label class='ui-group-color' title='Ваш колір групи'>
+					<input
+						type='color'
+						:value='group.color'
+						:disabled='$store.groups.busy'
+						x-on:change='$store.groups.color(group.id,$event.target.value)'
+						aria-label='Колір групи'
+					/>
+				</label>
+				<button
+					type='button'
+					:disabled='index===0 || $store.groups.busy'
+					x-on:click='$store.groups.move(group.id,$store.groups.groups[index-1].id)'
+					aria-label='Вищий пріоритет'
+				>
+					<iconify-icon icon='lucide:arrow-up' width='18'></iconify-icon>
+				</button>
+				<button
+					type='button'
+					:disabled='index===$store.groups.groups.length-1 || $store.groups.busy'
+					x-on:click='$store.groups.move(group.id,$store.groups.groups[index+1].id)'
+					aria-label='Нижчий пріоритет'
+				>
+					<iconify-icon icon='lucide:arrow-down' width='18'></iconify-icon>
+				</button>
+				<button
+					class='ui-group-leave'
+					type='button'
+					x-show='!group.own'
+					:disabled='$store.groups.busy'
+					x-on:click='$store.groups.remove(group)'
+				>Залишити</button>
+			</header>
+			<ul>
+				<template x-for='member in group.members' :key='member.id'>
+					<li>
+						<span class='ui-group-online' :data-online='member.online'></span>
+						<span x-text='member.name'></span>
+						<small x-show='member.publicId' x-text='`#${member.publicId}`'></small>
+						<small x-show='member.owner'>Власник</small>
+						<button
+							type='button'
+							x-show='group.canManage && !member.owner'
+							:disabled='$store.groups.busy'
+							x-on:click='$store.groups.remove(group,member)'
+							:aria-label='`Видалити ${member.name}`'
+						>
+							<iconify-icon icon='lucide:user-minus' width='18'></iconify-icon>
+						</button>
+					</li>
+				</template>
+			</ul>
+		</article>
+	</template>
+	<p x-show='!$store.groups.groups.length'>Завантаження груп…</p>
+</section>

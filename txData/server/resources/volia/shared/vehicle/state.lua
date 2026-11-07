@@ -42,6 +42,7 @@ local function range(low,high) return function(value)return number(value,low,hig
 local function int(low,high) return function(value)return integer(value,low,high)end end
 local rgb=function(value) return list(value,3,int(0,255)) and #value==3 end
 local conditionFields={
+	repairRevision=int(1,2147483647),
 	engine=range(-4000,1000),body=range(0,1000),tank=range(-4000,1000),oil=range(0,1000),dirt=range(0,15),
 	frontBumper=boolean,rearBumper=boolean,leftLight=boolean,rightLight=boolean,
 	wheels=function(value)return list(value,16,function(item)
@@ -83,7 +84,7 @@ define('signals',function(v)return v=='off' or v=='left' or v=='right' or v=='ha
 define('alarm',function(v)return object(v,{id=function(s)return text(s,96)end,expiresAt=int(0,4102444800)}) and v.id~=nil and v.expiresAt~=nil end)
 define('fuel',function(v)return object(v,{current=range(0,10000),capacity=range(0,10000)}) and v.current~=nil and v.capacity~=nil and v.current<=v.capacity end)
 define('radio',function(v)return text(v,64) and v:match('^[%w_]+$')~=nil end)
-define('doorMotion',function(v)return object(v,{id=function(s)return text(s,96)end,index=int(0,7),open=boolean})
+define('doorMotion',function(v)return object(v,{id=function(s)return text(s,96)end,index=int(0,7),open=boolean,task=boolean})
 	and v.id~=nil and v.index~=nil and v.open~=nil end,true)
 define('condition',function(v)return object(v,conditionFields)end)
 define('appearance',function(v)return object(v,appearanceFields)end)
@@ -100,7 +101,7 @@ end
 -- Bounded transport parts; service DTOs retain their original readable shape.
 -- Six deformation samples and ten mods per part fit below 1000 MessagePack bytes.
 State.fields.condition.parts={
-	{fields={'engine','body','tank','oil','dirt','frontBumper','rearBumper','leftLight','rightLight'}},
+	{fields={'repairRevision','engine','body','tank','oil','dirt','frontBumper','rearBumper','leftLight','rightLight'}},
 	{list='doors',first=1,count=8},{list='windows',first=1,count=8},{list='tyres',first=1,count=10},
 	{list='wheels',first=1,count=8},{list='wheels',first=9,count=8},
 }
@@ -130,7 +131,12 @@ end
 function State.read(entity,name)
 	local bag=Entity(entity).state;local header=bag[State.key(name)]
 	local parts=State.fields[name].parts
-	if not parts or header==nil then return header,true end
+	if not parts then return header,true end
+	if header==nil then
+		-- Parts can precede the first commit marker. They do not describe an absent section.
+		for index in ipairs(parts)do if bag[State.partKey(name,index)]~=nil then return nil,false end end
+		return nil,true
+	end
 	if type(header)~='table' then return nil,false end
 	if header.transport==nil then return header,true end
 	if header.transport~=1 or type(header.versions)~='table' or #header.versions~=#parts then return nil,false end

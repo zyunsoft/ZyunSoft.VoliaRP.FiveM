@@ -3,13 +3,16 @@ local r=Runtime.new();local e=r.env
 local s={screen='game',allowed=true,driver=1,occupied=10,owner=1,model=100,networkId=42,streamed=true,mask=0,calls=0,requests={},states={}}
 r.load('shared/player/vehicle.lua');r.load('shared/player/vehicle-signals.lua')
 local Signals=e.Volia.Vehicle.Signals
-local change
-e.AddStateBagChangeHandler=function(key,filter,callback)assert(key==Signals.stateKey and filter==nil);change=callback;return 9 end
-e.RemoveStateBagChangeHandler=function(id)assert(id==9);s.removed=true end
+local change,cacheChange
+local bagReads=0
+e.AddStateBagChangeHandler=function(key,filter,callback)
+ if key==nil then cacheChange=callback;return 8 end
+ assert(key==Signals.stateKey and filter==nil);change=callback;return 9 end
+e.RemoveStateBagChangeHandler=function(id)assert(id==9 or id==8);s.removed=true end
 e.GetEntityFromStateBagName=function()return s.streamed and 10 or 0 end
 e.GetGamePool=function(name)assert(name=='CVehicle');return s.streamed and {10}or{}end
 e.NetworkGetEntityIsNetworked=function()return true end
-e.Entity=function()return {state=s.states}end
+e.Entity=function()return {state=setmetatable({},{__index=function(_,key)bagReads=bagReads+1;return s.states[key]end})}end
 e.DoesEntityExist=function()return s.streamed end
 e.IsEntityAVehicle=function()return true end
 e.GetEntityModel=function()return s.model end
@@ -31,13 +34,15 @@ e.Volia.UI.requestServer=function(name,data,done)
  assert(name=='vehicle-signals-toggle');s.requests[#s.requests+1]=data;s.reply=done
 end
 e.Volia.Cooldowns={notifyBlocked=function()s.cooldown=true end}
-r.load('client/features/vehicle/signals.lua')
+r.load('shared/vehicle/state.lua');r.load('shared/vehicle/synchronization.lua');r.load('client/core/vehicle/registry.lua')
+r.load('client/core/vehicle/state-cache.lua');r.load('client/features/vehicle/signals.lua')
 local function replicate(mode)
- s.states[Signals.stateKey]=mode;change('entity:42',Signals.stateKey,mode)
+ s.states[Signals.stateKey]=mode;cacheChange('entity:42',Signals.stateKey,mode);change('entity:42',Signals.stateKey,mode)
 end
 r.advance(1);assert(s.calls==0,'Unmanaged vehicles retain their native indicators')
 replicate('left');assert(s.mask==1)
 local calls=s.calls;r.advance(1000);assert(s.calls==calls,'Steady state never restarts native blinking')
+local steadyReads=bagReads;r.advance(1500);assert(bagReads==steadyReads,'Indicator reconciliation reuses the event-invalidated cache')
 replicate('right');assert(s.mask==2)
 replicate('hazards');assert(s.mask==3)
 replicate('off');assert(s.mask==0)

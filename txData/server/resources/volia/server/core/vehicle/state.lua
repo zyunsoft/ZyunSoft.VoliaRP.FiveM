@@ -48,10 +48,26 @@ function State.set(entity,name,value,reason)
 		Entity(entity).state:set(identityKey,identity(),true)
 	end
 	publish(entity,name,value)
+	if name=='engineRunning' and leases[entity]then leases[entity].interval=value and 1000 or 5000 end
 	if State.fields[name].persistent then
 		TriggerEvent('volia:vehicle:state:changed',entity,name,State.copy(value),reason or 'feature')
 	end
 	return true
+end
+-- Repair changes only physical condition; fuel, locks, engine switch and cosmetics survive.
+function State.repair(entity)
+ local current=State.get(entity,'condition')
+ if not exists(entity) or not current then return false end
+ local value=State.copy(current)
+ value.repairRevision=(value.repairRevision or 0)%2147483647+1
+ value.engine,value.body,value.tank=1000.0,1000.0,1000.0
+ value.frontBumper,value.rearBumper,value.leftLight,value.rightLight=false,false,false,false
+ for _,door in ipairs(value.doors or {})do door.broken=false;door.ratio=0.0 end
+ for _,window in ipairs(value.windows or {})do window.intact=true end
+ for _,tyre in ipairs(value.tyres or {})do tyre.burst=false;tyre.onRim=false end
+ for _,wheel in ipairs(value.wheels or {})do wheel.broken=false;wheel.health=1000.0 end
+ for _,sample in ipairs(value.deformation or {})do sample.value={x=0.0,y=0.0,z=0.0}end
+ return State.set(entity,'condition',value,'repair')
 end
 function State.ensureIdentity(entity)
 	local value=Entity(entity).state[identityKey]
@@ -66,7 +82,8 @@ function State.sampleServer(entity,seedOnly)
 		State.set(entity,'engineRunning',engine,'physics')
 	end
 	local locks=readNative('GetVehicleDoorLockStatus',entity)
-	if State.valid('lockStatus',locks) and locks~=nil and (not seedOnly or State.get(entity,'lockStatus')==nil) then State.set(entity,'lockStatus',locks,'physics') end
+	if State.valid('lockStatus',locks) and locks~=nil and (not seedOnly or State.get(entity,'lockStatus')==nil)
+  and not (Volia.Vehicle.Locks and Volia.Vehicle.Locks.isBusy(entity))then State.set(entity,'lockStatus',locks,'physics') end
 end
 
 -- Stable, versioned service boundary. No network IDs or interaction leases in DTOs.
@@ -126,7 +143,7 @@ local function owner(player,networkId)
 end
 RegisterNetEvent('volia:vehicle:state:begin',function(networkId,nonce)
 	local player=tonumber(source)
-	if not player or not State.integer(nonce,1,2147483647) or not Volia.Cooldowns.take('vehicle:state:begin',16,8,player) then return end
+	if not player or not State.integer(nonce,1,2147483647) or not Volia.Cooldowns.take('vehicle:state:begin',16,8,player)then return end
 	local entity,characterId,connection=owner(player,networkId);if not entity then return end
 	State.ensureIdentity(entity)
 	-- Surviving entities can still carry the old oversized sections after restart.
@@ -134,13 +151,13 @@ RegisterNetEvent('volia:vehicle:state:begin',function(networkId,nonce)
 		local value=State.get(entity,name);if value~=nil then State.set(entity,name,value,'physics')end
 	end
 	State.sampleServer(entity,true)
-	local lease={player=player,characterId=characterId,connection=connection,model=GetEntityModel(entity),identity=Entity(entity).state[identityKey],token=identity()}
+	local lease={interval=State.get(entity,'engineRunning')==true and 1000 or 5000,networkId=networkId,player=player,characterId=characterId,connection=connection,model=GetEntityModel(entity),identity=Entity(entity).state[identityKey],token=identity()}
 	leases[entity]=lease
 	TriggerClientEvent('volia:vehicle:state:baseline',player,networkId,nonce,lease.token,lease.identity,snapshot(entity))
 end)
 RegisterNetEvent('volia:vehicle:state:observe',function(networkId,token,patch)
 	local player=tonumber(source)
-	if not player or not Volia.Cooldowns.take('vehicle:state:observe',16,8,player) or type(patch)~='table' then return end
+	if not player or not Volia.Cooldowns.take('vehicle:state:observe',16,8,player) or type(patch)~='table'then return end
 	local entity,characterId,connection=owner(player,networkId);local lease=entity and leases[entity]
 	if not lease or lease.player~=player or lease.token~=token or lease.model~=GetEntityModel(entity)
 		or lease.identity~=Entity(entity).state[identityKey] or lease.characterId~=characterId or lease.connection~=connection then return end
@@ -149,8 +166,27 @@ RegisterNetEvent('volia:vehicle:state:observe',function(networkId,token,patch)
 	for name,value in pairs(patch) do
 		if (name~='condition' and name~='appearance' and name~='fuel' and name~='equipment') or not State.valid(name,value) then return end
 	end
+	if patch.condition then patch.condition.repairRevision=(State.get(entity,'condition') or {}).repairRevision end
 	for name,value in pairs(patch) do State.set(entity,name,value,'physics') end
 	State.sampleServer(entity)
+end)
+-- Native stalls/lock changes must still be detected when quiet clients send no packets.
+-- Only vehicles with a validated current owner lease are sampled, with bounded work per tick.
+CreateThread(function()
+ while true do
+  local work,started=0,GetGameTimer()
+  for entity,lease in pairs(leases)do
+   if not lease.sampled or Volia.Clock.elapsed(lease.sampled)>=(lease.interval or 5000)then
+    local current,characterId,connection=owner(lease.player,lease.networkId)
+    if current~=entity or characterId~=lease.characterId or connection~=lease.connection
+     or lease.model~=GetEntityModel(entity) or lease.identity~=Entity(entity).state[identityKey]then leases[entity]=nil
+    else State.sampleServer(entity);lease.sampled=GetGameTimer()end
+   end
+   work=work+1
+   if work>=16 or Volia.Clock.elapsed(started)>=2 then Wait(0);work=0;started=GetGameTimer()end
+  end
+  Wait(1000)
+ end
 end)
 RegisterNetEvent('volia:vehicle:state:radio',function(networkId,station)
 	local player=tonumber(source)

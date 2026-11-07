@@ -98,7 +98,7 @@ for (const [width, height] of [
 		await expect(strip.locator('header strong')).toHaveText('Пересісти');
 		await expect(strip.locator('.ui-menu-arc-selection strong')).toHaveText('Пасажирське місце 1');
 		await expect(strip.locator('.ui-menu-arc-description')).toHaveText('Вільне');
-		await expect(strip.locator('[data-active=true] .ui-menu-arc-label')).toHaveText('1');
+		await expect(strip.locator('[data-active=true] .ui-menu-arc-caption')).toHaveText('Пасажирське місце 1');
 		await expect(strip.locator('.ui-menu-arc-key')).toHaveCount(count);
 		await page.evaluate(() =>
 			window.postMessage({ type: 'ui:context-menu-input', payload: { menuId: 'vehicle-interior', action: 'select', index: 3 } }, '*'),
@@ -110,9 +110,9 @@ for (const [width, height] of [
 		);
 		const panelBefore = await strip.boundingBox();
 		const originalPanel = await strip.elementHandle();
-		const first = await strip.locator('[data-active=true] .ui-menu-arc-label').innerText();
+		const first = await strip.locator('[data-active=true] .ui-menu-arc-caption').innerText();
 		await input('previous');
-		await expect(strip.locator('[data-active=true] .ui-menu-arc-label')).toHaveText(first);
+		await expect(strip.locator('[data-active=true] .ui-menu-arc-caption')).toHaveText(first);
 		for (let i = 0; i < count; i++) await input('next');
 		await expect(strip.locator('.ui-context-page')).toBeVisible();
 		await expect.poll(async () => Math.abs((await strip.boundingBox())!.height - panelBefore!.height)).toBeLessThan(1);

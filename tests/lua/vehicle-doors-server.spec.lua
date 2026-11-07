@@ -108,8 +108,8 @@ print('PASS: outside interaction movement is independently checked on the server
 r,e,s,S=fixture();s.occupied=0;s.condition(0,0)
 local reserved=s.begin({networkId=42,index=0,open=true})()
 local permission=s.execute(reserved.sessionId)()
-assert(permission.ok and permission.task and not S.get(20,'doorMotion'),
- 'Outside door opening grants the GTA ped task without a competing owner door command')
+assert(permission.ok and permission.task and S.get(20,'doorMotion').task==true,
+ 'Outside door opening grants the GTA ped task and an observation-only marker for its network owner')
 assert(#s.messages==0,'Authorization cannot claim a completed opening')
 s.condition(0,1);r.advance(100)
 assert(#s.messages==2 and s.messages[1].kind=='me','Observed native task result produces the factual roleplay')

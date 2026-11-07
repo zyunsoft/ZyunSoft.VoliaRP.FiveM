@@ -1,6 +1,9 @@
 local dictionary = 'anim@mp_point'
 local session
 local stopped = false
+Volia.Player.Pointing = {isActive=function()
+ return session~=nil and session.played and session.ped==PlayerPedId() and IsTaskMoveNetworkActive(session.ped)
+end}
 
 local function available(ped)
 	return not stopped and Volia.Animations.isAvailable(ped)

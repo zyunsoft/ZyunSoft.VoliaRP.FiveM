@@ -8,8 +8,8 @@
 	<div class='relative z-10 flex h-full min-h-0 flex-col overflow-hidden'>
 		{{ fullscreenMenuHeader(
 			'OOC меню',
-			'activeTab === "settings" ? "Налаштування" : "Допомога"',
-			'activeTab === "settings" ? "Налаштуйте гру під себе" : "Клавіші та корисні підказки"'
+			'activeTab === "settings" ? "Налаштування" : activeTab === "groups" ? "Групи" : "Допомога"',
+			'activeTab === "settings" ? "Налаштуйте гру під себе" : activeTab === "groups" ? "Учасники, кольори та пріоритети" : "Клавіші та корисні підказки"'
 		) }}
 
 		<div class='flex min-h-0 flex-1'>
@@ -60,7 +60,7 @@
 						x-ref='settingsTab'
 						data-ui-autofocus
 						x-on:click="setActiveTab('settings')"
-						x-on:keydown="if ($event.key === 'ArrowDown') { setActiveTab('help'); $refs.helpTab.focus() }"
+						x-on:keydown="if ($event.key === 'ArrowDown') { $event.preventDefault(); setActiveTab('help'); $refs.helpTab.focus() }"
 					>
 						<iconify-icon
 							class='shrink-0 transition-colors'
@@ -101,7 +101,7 @@
 						tabindex='0'
 						x-ref='helpTab'
 						x-on:click="setActiveTab('help')"
-						x-on:keydown="if ($event.key === 'ArrowUp') { setActiveTab('settings'); $refs.settingsTab.focus() }"
+						x-on:keydown="if ($event.key === 'ArrowUp') { $event.preventDefault(); setActiveTab('settings'); $refs.settingsTab.focus() } else if ($event.key === 'ArrowDown') { $event.preventDefault(); setActiveTab('groups'); $refs.groupsTab.focus() }"
 					>
 						<iconify-icon
 							class='shrink-0 transition-colors'
@@ -112,6 +112,21 @@
 							aria-hidden='true'
 						></iconify-icon>
 						<span>Допомога</span>
+					</button>
+					<button
+						id='game-menu-groups-tab'
+						class='flex min-h-14 items-center gap-3 rounded-xl border border-white/10 bg-(--ui-panel-background) px-4 text-left font-bold'
+						x-ref='groupsTab'
+						x-on:keydown='if ($event.key === "ArrowUp") { $event.preventDefault(); setActiveTab("help"); $refs.helpTab.focus() }'
+						type='button'
+						role='tab'
+						aria-controls='game-menu-groups-panel'
+						:aria-selected='activeTab === "groups"'
+						x-on:click='setActiveTab("groups")'
+						:class='activeTab === "groups" ? "text-volia" : "text-white/60"'
+					>
+						<iconify-icon icon='lucide:users-round' width='22'></iconify-icon>
+						Групи
 					</button>
 				</nav>
 				<button
@@ -144,6 +159,7 @@
 
 			<main class='flex min-h-0 min-w-0 flex-1 flex-col pb-6 pl-6 pr-2 pt-0 max-[640px]:px-4 max-[640px]:pb-4 max-[640px]:pt-0'>
 				<div class='ui-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain'>
+					{% include 'features/groups/panel.njk' %}
 					<section
 						id='game-menu-settings-panel'
 						class='flex flex-col'

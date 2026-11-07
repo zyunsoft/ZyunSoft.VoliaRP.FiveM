@@ -42,6 +42,6 @@ export const reticlesModule: UiModule = {
 				}
 			})();
 		});
-		context.hudComponents.register({ id: 'reticles', region: 'center', order: 0, template });
+		context.hudComponents.register({ id: 'reticles', region: 'foreground', order: 0, template });
 	},
 };

@@ -152,4 +152,18 @@ function Clothing.applySlot(slotName, code, model, ped)
 	return true
 end
 
+-- Isolated studio baseline; never changes equipped items or the gameplay preview override.
+function Clothing.applyEmptyOutfit(model, ped)
+	local components = emptyComponents[model]
+	if not components then return false end
+	for name, slot in pairs(slots) do
+		if slot.kind == 'prop' then ClearPedProp(ped, slot.id)
+		else
+			local empty = components[name]
+			SetPedComponentVariation(ped, slot.id, empty.drawable, empty.texture, 0)
+		end
+	end
+	return true
+end
+
 Volia.Player.Clothing = Clothing

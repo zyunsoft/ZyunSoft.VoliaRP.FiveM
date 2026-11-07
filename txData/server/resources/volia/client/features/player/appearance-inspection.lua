@@ -6,7 +6,7 @@ Volia.Player.AppearanceInspection = Catalog
 local componentNames = {'head','mask','hair','torso','legs','bags','shoes','accessories','undershirt','armour','decals','tops'}
 local anchorNames = {'head','eyes','ears','mouth','leftHand','rightHand','leftWrist','rightWrist','hip','leftFoot','rightFoot','phLeftHand','phRightHand'}
 
-function Catalog.collect(ped, tattooType, checkpoint)
+local function reader(checkpoint)
 	local issues, seen, calls = {}, {}, 0
 	local function issue(name, message)
 		local key = name..':'..message
@@ -28,6 +28,37 @@ function Catalog.collect(ped, tattooType, checkpoint)
 		end
 		return value
 	end
+	return call, count, issues, function() return calls end, issue
+end
+
+local function variations(ped, slot, prop, call, count, options)
+	local rows={}
+	local drawableCount=count(prop and 'GetNumberOfPedPropDrawableVariations' or 'GetNumberOfPedDrawableVariations',ped,slot)
+	for drawable=0,drawableCount-1 do
+		local row={id=drawable,
+			collection=call(prop and 'GetPedCollectionNameFromProp' or 'GetPedCollectionNameFromDrawable',ped,slot,drawable),
+			localIndex=call(prop and 'GetPedCollectionLocalIndexFromProp' or 'GetPedCollectionLocalIndexFromDrawable',ped,slot,drawable),textures={}}
+		for texture=0,count(prop and 'GetNumberOfPedPropTextureVariations' or 'GetNumberOfPedTextureVariations',ped,slot,drawable)-1 do
+			local item={id=texture}
+			if not options or options.hashes~=false then
+				item.hash=call(prop and 'GetHashNameForProp' or 'GetHashNameForComponent',ped,slot,drawable,texture)
+			end
+			if not prop then item.valid=call('IsPedComponentVariationValid',ped,slot,drawable,texture) end
+			row.textures[#row.textures+1]=item
+		end
+		rows[#rows+1]=row
+	end
+	return rows
+end
+
+function Catalog.variations(ped, slot, prop, checkpoint, options)
+	local call, count, issues, calls = reader(checkpoint)
+	local drawables = variations(ped, slot, prop, call, count, options)
+	return {drawables=drawables, issues=issues, complete=#issues==0, nativeCalls=calls()}
+end
+
+function Catalog.collect(ped, tattooType, checkpoint)
+	local call, count, issues, calls, issue = reader(checkpoint)
 	local function palette(countName, rgbName)
 		local rows={}
 		for id=0,count(countName)-1 do
@@ -55,24 +86,8 @@ function Catalog.collect(ped, tattooType, checkpoint)
 	for id=0,count('GetPedCollectionsCount',ped)-1 do
 		result.collections[#result.collections+1]={id=id,name=call('GetPedCollectionName',ped,id)}
 	end
-	local function variations(slot, prop)
-		local rows={}
-		local drawableCount=count(prop and 'GetNumberOfPedPropDrawableVariations' or 'GetNumberOfPedDrawableVariations',ped,slot)
-		for drawable=0,drawableCount-1 do
-			local row={id=drawable,
-				collection=call(prop and 'GetPedCollectionNameFromProp' or 'GetPedCollectionNameFromDrawable',ped,slot,drawable),
-				localIndex=call(prop and 'GetPedCollectionLocalIndexFromProp' or 'GetPedCollectionLocalIndexFromDrawable',ped,slot,drawable),textures={}}
-			for texture=0,count(prop and 'GetNumberOfPedPropTextureVariations' or 'GetNumberOfPedTextureVariations',ped,slot,drawable)-1 do
-				local item={id=texture,hash=call(prop and 'GetHashNameForProp' or 'GetHashNameForComponent',ped,slot,drawable,texture)}
-				if not prop then item.valid=call('IsPedComponentVariationValid',ped,slot,drawable,texture) end
-				row.textures[#row.textures+1]=item
-			end
-			rows[#rows+1]=row
-		end
-		return rows
-	end
-	for slot,name in ipairs(componentNames) do result.components[#result.components+1]={id=slot-1,name=name,drawables=variations(slot-1,false)} end
-	for slot,name in ipairs(anchorNames) do result.props[#result.props+1]={id=slot-1,name=name,drawables=variations(slot-1,true)} end
+	for slot,name in ipairs(componentNames) do result.components[#result.components+1]={id=slot-1,name=name,drawables=variations(ped,slot-1,false,call,count)} end
+	for slot,name in ipairs(anchorNames) do result.props[#result.props+1]={id=slot-1,name=name,drawables=variations(ped,slot-1,true,call,count)} end
 	for _,overlay in ipairs(Appearance.inspectOverlays(ped,function()end)) do
 		result.overlays[#result.overlays+1]={id=overlay.id,group=overlay.group,palette=overlay.expected.palette,
 			first=0,count=count('GetPedHeadOverlayNum',overlay.id),hidden=255}
@@ -97,7 +112,7 @@ function Catalog.collect(ped, tattooType, checkpoint)
 		else issue('GetTattooShopDlcItemData','item '..id..' unavailable') end
 	end
 	result.complete=#issues==0
-	result.nativeCalls=calls
+	result.nativeCalls=calls()
 	result.summary={collections=#result.collections,components=#result.components,propAnchors=#result.props,overlays=#result.overlays,
 		hairColors=#result.palettes.hair,makeupColors=#result.palettes.makeup,tattoos=#result.tattoos,drawables=0,textures=0}
 	for _,slots in ipairs({result.components,result.props}) do

@@ -52,7 +52,7 @@ local function context()
 	local seats={}
 	for seat=-1,Vehicle.Seats.limit(vehicle) do
 		local occupant=GetPedInVehicleSeat(vehicle,seat)
-		seats[#seats+1]={seat=seat,state=occupant==ped and 'current' or occupant==0 and 'free' or yes(IsPedAPlayer(occupant)) and 'player' or 'npc'}
+		seats[#seats+1]={seat=seat,label=Vehicle.Seats.label(vehicle,seat),state=occupant==ped and 'current' or occupant==0 and 'free' or yes(IsPedAPlayer(occupant)) and 'player' or 'npc'}
 	end
 	local data=Vehicle.presentation(vehicle)
 	data.networkId=NetworkGetNetworkIdFromEntity(vehicle);data.seats=seats

@@ -1,12 +1,14 @@
 <div
-	class='ui-interaction-target'
+	class='ui-reticle'
+	:class='id === "aiming" ? "ui-aiming-dot" : "ui-interaction-target"'
+	:data-danger='danger'
 	x-data='hudReticles'
 	x-init='mount()'
 	x-effect='setActive(gameplayHud && hud.visible && hudVisibility === "all")'
 	x-show='visible'
 	x-cloak
 	role='img'
-	:aria-label='`Доступна взаємодія: ${label}`'
+	:aria-label='id === "aiming" ? (danger ? "Ціль у зоні ураження" : "Приціл") : `Доступна взаємодія: ${label}`'
 >
-	<iconify-icon icon='lucide:pointer' width='28' height='28' aria-hidden='true'></iconify-icon>
+	<iconify-icon x-show='id === "interaction"' icon='lucide:pointer' width='28' height='28' aria-hidden='true'></iconify-icon>
 </div>

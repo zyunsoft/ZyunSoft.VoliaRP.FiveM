@@ -6,6 +6,9 @@
 	visibility: hidden;
 	pointer-events: none;
 }
+.chat-hud [data-chat-transient].chat-transient--hidden {
+	display: none;
+}
 .chat-hud [data-chat-transient] {
 	justify-content: flex-end;
 }

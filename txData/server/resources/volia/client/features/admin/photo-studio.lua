@@ -2,6 +2,9 @@ Volia = Volia or {}
 Volia.Admin = Volia.Admin or {}
 
 local Presentation = Volia.Presentation
+local Studio = Volia.Admin.PhotoStudio
+local optionCache = {}
+local outfitSubject, outfitPed
 local owner = 'photo-studio'
 local active, busy = false, false
 local capturing = false
@@ -14,7 +17,6 @@ local model, catalogs
 local presentationFocus, presentationAllowBlink
 local pageScope
 local overlayFields = { eyebrows = 'Eyebrows', beard = 'Beard', chestHair = 'ChestHair', ageing = 'SkinAgeing' }
-local photoSubjects = { hair = true, eyebrows = true, beard = true, chestHair = true, ageing = true }
 local defaultHeritageByGender = { [1] = 0, [2] = 21 }
 local activeCapture
 local captureSequence = 0
@@ -55,6 +57,10 @@ local function startPresentation(focus, allowBlink, preserveCamera)
 				body = { boneId = 24818, distance = 2.4 },
 				torso = { boneId = 11816, distance = 2.7 },
 				full = { boneId = 11816, distance = 3.6 },
+				legs = { boneId = 36864, distance=2.3 },
+				feet = { boneId = 52301, distance=1.25 },
+				leftWrist = { boneId = 60309, distance=0.85 },
+				rightWrist = { boneId = 28422, distance=0.85 },
 			},
 		},
 		ped = { freeze = true, allowBlink = allowBlink, pose = staticPose },
@@ -82,6 +88,7 @@ local function close()
 	Volia.Player.CharacterAppearance.clearAppearancePreview()
 	Volia.Player.CharacterAppearance.endExternalPreview(owner)
 	catalogs, model, sessionId = nil, nil, nil
+	optionCache, outfitSubject, outfitPed = {}, nil, nil
 	presentationFocus, presentationAllowBlink = nil, nil
 end
 
@@ -139,13 +146,83 @@ local function prepareModel(nextGender, expectedGeneration)
 	return active and generation == expectedGeneration and catalogs ~= nil
 end
 
-local function optionsFor(nextSubject, slot)
-	local options = {}
-	local catalogKey = nextSubject == 'ageing' and 'skinAgeing' or nextSubject
-	for _, item in ipairs(catalogs[catalogKey] or {}) do
-		options[#options + 1] = { value = item.value, label = item.label }
+local function optionsFor(nextSubject, expectedGeneration)
+	local modelCache = optionCache[model]
+	if not modelCache then modelCache={};optionCache[model]=modelCache end
+	if modelCache[nextSubject] then return modelCache[nextSubject] end
+	local definition = Studio.byId[nextSubject]
+	local result = {options={}, byCode={}}
+	if definition.assetKind then
+		local calls, started = 0, GetGameTimer()
+		local catalogStarted=started
+		local function checkpoint()
+			if not active or generation ~= expectedGeneration then error('Studio cancelled') end
+			if Volia.Clock.elapsed(catalogStarted)>15000 then error('Clothing catalog timed out') end
+			calls=calls+1
+			if calls>=256 or Volia.Clock.elapsed(started)>=2 then
+				Wait(0);calls=0;started=GetGameTimer()
+				if not active or generation ~= expectedGeneration then error('Studio cancelled') end
+			end
+		end
+		local data = Volia.Player.AppearanceInspection.variations(PlayerPedId(), definition.slot, definition.assetKind=='prop', checkpoint, {hashes=false})
+		if not data.complete then error('Clothing catalog could not be fully enumerated') end
+		-- The exporter provides drawable order and nested texture order, including DLC collections.
+		for _, drawable in ipairs(data.drawables) do
+			for _, texture in ipairs(drawable.textures) do
+				checkpoint()
+				if texture.valid ~= false and texture.valid ~= 0 then
+					result.options[#result.options+1]={value=Studio.variantCode(drawable.id,texture.id),
+						label=('%s · модель %d · текстура %d'):format(definition.label,drawable.id,texture.id),
+						asset={kind=definition.assetKind,slot=definition.slot,drawable=drawable.id,texture=texture.id,
+							collection=drawable.collection,localIndex=drawable.localIndex}}
+				end
+			end
+		end
+	else
+		local key = nextSubject == 'ageing' and 'skinAgeing' or nextSubject
+		for _, item in ipairs(catalogs[key] or {}) do result.options[#result.options+1]={value=item.value,label=item.label} end
 	end
-	return options
+	result.publicOptions={}
+	for _, option in ipairs(result.options) do
+		result.byCode[option.value]=option
+		result.publicOptions[#result.publicOptions+1]={value=option.value,label=option.label}
+	end
+	modelCache[nextSubject]=result
+	return result
+end
+
+local function applyClothing(definition, option, expectedGeneration)
+	local ped, asset = PlayerPedId(), option.asset
+	if outfitSubject~=definition.id or outfitPed~=ped then
+		if not Volia.Player.Clothing.applyEmptyOutfit(model,ped) then return false end
+		-- Prints are visible on a neutral top, while the photographed decal is varied independently.
+		if definition.id=='decal' then SetPedComponentVariation(ped,11,0,0,0) end
+		outfitSubject, outfitPed = definition.id, ped
+	end
+	local prop=definition.assetKind=='prop'
+	local load=prop and SetPedPreloadPropData or SetPedPreloadVariationData
+	local ready=prop and HasPedPreloadPropDataFinished or HasPedPreloadVariationDataFinished
+	local release=prop and ReleasePedPreloadPropData or ReleasePedPreloadVariationData
+	local ok, result=xpcall(function()
+		local accepted=load(ped,asset.slot,asset.drawable,asset.texture)
+		if prop and (accepted==false or accepted==0) then return false end
+		local started=GetGameTimer()
+		local loaded=ready(ped)
+		while loaded~=true and loaded~=1 do
+			if not active or generation~=expectedGeneration or PlayerPedId()~=ped or Volia.Clock.elapsed(started)>10000 then return false end
+			Wait(0)
+			loaded=ready(ped)
+		end
+		if not active or generation~=expectedGeneration or PlayerPedId()~=ped then return false end
+		if prop then SetPedPropIndex(ped,asset.slot,asset.drawable,asset.texture,true)
+		else SetPedComponentVariation(ped,asset.slot,asset.drawable,asset.texture,0) end
+		local drawable=(prop and GetPedPropIndex or GetPedDrawableVariation)(ped,asset.slot)
+		local texture=(prop and GetPedPropTextureIndex or GetPedTextureVariation)(ped,asset.slot)
+		return drawable==asset.drawable and texture==asset.texture
+	end,debug.traceback)
+	release(ped)
+	if not ok then error(result) end
+	return result
 end
 
 Volia.UI.callback('photo-studio-subject', function(data, callback)
@@ -153,8 +230,7 @@ Volia.UI.callback('photo-studio-subject', function(data, callback)
 		callback({ ok = false, error = 'Режим зйомки зайнятий.' })
 		return
 	end
-	local supported = { hair = true, eyebrows = true, beard = data.gender == 1, chestHair = data.gender == 1, ageing = true }
-	if not supported[data.subject] or (data.gender ~= 1 and data.gender ~= 2) then
+	if not Studio.supports(data.subject,data.gender) then
 		callback({ ok = false, error = 'Некоректний сценарій.' })
 		return
 	end
@@ -174,34 +250,30 @@ Volia.UI.callback('photo-studio-subject', function(data, callback)
 			callback(result)
 		end
 		local success, errorMessage = pcall(function()
-			local savedCamera = data.preserveCamera == true and Presentation.cameraState(owner) or nil
+			local savedCamera = data.preserveCamera == true and (subject == data.subject or not Studio.byId[data.subject].assetKind) and Presentation.cameraState(owner) or nil
 			if not prepareModel(data.gender, expectedGeneration) then
 				finish({ ok = false, error = 'Не вдалося завантажити модель.' })
 				return
 			end
-			local options = optionsFor(data.subject)
+			local variants = optionsFor(data.subject,expectedGeneration)
+			local options = variants.options
+			local definition = Studio.byId[data.subject]
 			if options == nil or #options == 0 then
 				finish({ ok = false, error = 'Для цього сценарію немає варіантів.' })
 				return
 			end
 			local option = options[1]
 			if data.code ~= nil then
-				option = nil
-				for _, item in ipairs(options) do
-					if item.value == data.code then
-						option = item
-						break
-					end
-				end
-				if option == nil then
-					finish({ ok = false, error = 'Варіант відсутній у каталозі.' })
-					return
-				end
+				option = variants.byCode[data.code]
+				if option == nil then finish({ok=false,error='Варіант відсутній у каталозі.'});return end
 			end
 			local ped = PlayerPedId()
 			local previousSubject = subject
 			local applied = true
-			if data.subject == 'hair' then
+			if not definition.assetKind then outfitSubject,outfitPed=nil,nil end
+			if definition.assetKind then
+				applied = applyClothing(definition,option,expectedGeneration)
+			elseif data.subject == 'hair' then
 				applied = Volia.Player.Appearance.applyHair(
 					{ appearanceHairCode = option.value, appearanceHairPrimaryColorCode = 0, appearanceHairHighlightColorCode = 0 },
 					model,
@@ -233,7 +305,8 @@ Volia.UI.callback('photo-studio-subject', function(data, callback)
 			subject = data.subject
 			showPlayer(true)
 			local noBlink = true
-			startPresentation(subject == 'chestHair' and 'body' or 'head', false, previousSubject == subject and data.preserveCamera == true)
+			startPresentation(definition.focus, false, previousSubject == subject and data.preserveCamera == true)
+			if not savedCamera and definition.assetKind then Presentation.configureCamera(owner,{angle=definition.angle or 0}) end
 			if savedCamera ~= nil then
 				Presentation.configureCamera(owner, savedCamera)
 			end
@@ -244,8 +317,10 @@ Volia.UI.callback('photo-studio-subject', function(data, callback)
 				pose = 'neutral',
 				noBlink = noBlink,
 				code = option.value,
+				asset = option.asset,
+				build = type(GetGameBuildNumber)=='function' and GetGameBuildNumber() or nil,
 			}
-			finish({ ok = true, options = options, code = option.value, camera = Presentation.cameraState(owner) })
+			finish({ ok = true, options = data.includeOptions ~= false and variants.publicOptions or nil, code = option.value, camera = Presentation.cameraState(owner) })
 		end)
 		if not success then
 			Volia.Logger.error(
@@ -283,8 +358,7 @@ Volia.UI.callback('photo-studio-batch-start', function(data, callback)
 		or capturing
 		or type(data) ~= 'table'
 		or (data.gender ~= 1 and data.gender ~= 2)
-		or photoSubjects[data.subject] ~= true
-		or ((data.subject == 'beard' or data.subject == 'chestHair') and data.gender ~= 1)
+		or not Studio.supports(data.subject,data.gender)
 	then
 		callback({ ok = false, error = 'Некоректний сценарій пакетної зйомки.' })
 		return

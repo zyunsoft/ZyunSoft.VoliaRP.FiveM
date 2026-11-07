@@ -27,9 +27,10 @@ const postNui = async (endpoint, data) => {
 		});
 	return { ok: true, camera };
 };
-const Controller = new Function('CameraControls', 'postNui', compile(controllerCode) + ';return PhotoStudioController;')(
+const Controller = new Function('CameraControls', 'postNui', 'scenarioCatalog', compile(controllerCode) + ';return PhotoStudioController;')(
 	CameraControls,
 	postNui,
+	JSON.parse(fs.readFileSync('txData/server/resources/volia/shared/player/photo-studio-scenarios.json', 'utf8')),
 );
 global.requestAnimationFrame = (callback) => {
 	callback(0);
@@ -148,6 +149,12 @@ global.HTMLElement = class {};
 	assert.equal(await malformed.capture(), false);
 	assert.equal(notifications.length, beforeMalformed + 2);
 	assert.equal(notifications.at(-1)[0], 'error', 'A missing saved path must not be announced as success');
+	malformed.batchRunning = true;
+	const guardedFeedback = notifications.length;
+	assert.equal(await malformed.capture(), false, 'Enter cannot add a manual screenshot while a batch is running');
+	assert.equal(notifications.length, guardedFeedback);
+	await malformed.close();
+	assert.equal(malformed.batchStopRequested, true, 'Escape requests a graceful stop without leaving an unfinished capture');
 	malformed.destroy();
 	await controller.close();
 	assert.equal(requests.at(-1).endpoint, 'photo-studio-close');

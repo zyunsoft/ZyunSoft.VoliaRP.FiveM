@@ -80,6 +80,9 @@ e.Volia.World = {
 	},
 	Weather = { setPresentationOverride = noop, clearPresentationOverride = noop },
 }
+e.json={object=function()return {}end}
+r.load('shared/player/actions.lua')
+r.load('client/core/ui/transport.lua')
 r.load('client/core/player/protection.lua')
 r.load('client/core/ui/page-scope.lua')
 r.load('client/core/ui/screens.lua')
@@ -185,6 +188,12 @@ assert(releaseInput and not UI.isGameplayInputAvailable() and UI.isGameplayInput
 assert(not UI.acquireGameplayInput(otherOwner) and not UI.toggleOverlay('game-menu'), 'Exclusive gameplay input blocks competing owners and overlays')
 releaseInput();releaseInput()
 assert(UI.isGameplayInputAvailable(), 'Releasing owned gameplay input restores availability exactly once')
+local releasePolicy=e.Volia.Player.Actions.register('repair-test',function(action)return action=='vehicle:repair' end)
+assert(not UI.acquireGameplayInput(inputOwner),'Generic gameplay remains blocked by the actor policy')
+releaseInput=UI.acquireGameplayInput(inputOwner,'vehicle:repair')
+assert(releaseInput and UI.isGameplayInputAvailable(inputOwner,'vehicle:repair') and not UI.isGameplayInputAvailable(inputOwner),'A domain input lease honors its own action without unlocking other gameplay')
+assert(not UI.acquireGameplayInput(otherOwner,'vehicle:repair'),'A permitted action still cannot steal input')
+releaseInput();releasePolicy()
 local interaction = UI.Contracts.callbacks and r.callbacks['ui-interaction-state']
 interaction({ sessionId = 'page-test', focus = true }, function(result)
 	assert(result.ok)
@@ -237,3 +246,55 @@ assert(blocked==released, 'Pause suppression stops after the cancelling press is
 print(
 	'PASS: real page lifecycle, repeated state, reopen, stale work, frame/activation failures, throwing cleanup and resource-stop release'
 )
+
+-- Exercise repair through the real NUI transport, screen focus and timed-action service.
+open('game')
+r.load('shared/player/vehicle.lua');r.load('shared/vehicle/state.lua')
+local menuOpen,beginReply,finished,closeResult,cancelled=true,nil,0,nil,0
+local vector={};vector.__sub=function(a,b)return setmetatable({x=a.x-b.x},vector)end;vector.__len=function(a)return math.abs(a.x)end
+e.GetEntityCoords=function(entity)return setmetatable({x=entity==10 and 0 or 1,y=0,z=0},vector)end
+e.GetEntityModel=function()return 123 end
+e.NetworkGetEntityFromNetworkId=function()return 20 end;e.NetworkGetNetworkIdFromEntity=function()return 44 end
+e.IsEntityDead=function()return false end;e.IsPedInAnyVehicle=function()return false end;e.GetEntitySpeed=function()return 0 end
+e.IsDisabledControlJustPressed=function()return false end
+e.Volia.Cooldowns={tryAction=function()return true end}
+e.Volia.ContextMenus={canAct=function()return menuOpen end,activeTarget=function()return menuOpen and 20 or nil end,close=function()
+ menuOpen=false
+ e.SetTimeout(50,function()interaction({sessionId='page-test',focus=false,gameplayHudVisible=true},function(result)closeResult=result end)end)
+end}
+UI.requestServer=function(name,_,done)
+ if name=='vehicle-repair-begin'then beginReply=done
+ elseif name=='vehicle-repair-finish'then finished=finished+1;done({ok=true})
+ elseif name=='vehicle-repair-cancel'then cancelled=cancelled+1;done({ok=true})
+ else done({ok=true})end
+end
+local animation={}
+dofile('tests/lua/repair-animation-fixture.lua')(r,animation)
+r.load('client/core/minigames/service.lua');r.load('client/core/minigames/timed-action.lua')
+r.load('client/features/vehicle/repair.lua')
+interaction({sessionId='page-test',focus=true,overlayId='context-menu',contextMenuId='target-vehicle'},function(result)assert(result.ok)end)
+local repairReply
+r.callbacks['vehicle-repair-start']({networkId=44},function(result)repairReply=result end)
+assert(beginReply and focus and cursor)
+beginReply({ok=true,sessionId='repair-focus'})
+r.advance(60)
+assert(repairReply.ok and closeResult and closeResult.ok and not focus and not cursor,'Closing the real menu must release NUI focus while repair blocks other actions')
+assert(e.Volia.Minigames.isActive() and animation.playing and not UI.isGameplayInputAvailable(),'Repair progress and shared animation own input after the NUI focus handoff')
+local stale
+interaction({sessionId='old-session',focus=true},function(result)stale=result end)
+assert(not stale.ok and not focus,'Lifecycle classification must preserve the UI session validation')
+r.advance(4001)
+assert(finished==1 and not e.Volia.Minigames.isActive() and not animation.playing and UI.isGameplayInputAvailable(),'The real timed repair completes and releases gameplay once')
+print('PASS: repair through real NUI transport, delayed focus release, domain input ownership, stale session validation and timed completion')
+
+menuOpen=true
+interaction({sessionId='page-test',focus=true},function(result)assert(result.ok)end)
+r.callbacks['vehicle-repair-start']({networkId=44},function(result)assert(result.ok)end)
+beginReply({ok=true,sessionId='repair-escape'});r.advance(60)
+assert(e.Volia.Minigames.isActive())
+local escape=true
+e.IsDisabledControlJustPressed=function(_,control)if escape and control==322 then escape=false;return true end;return false end
+r.advance(2)
+assert(cancelled==1 and not e.Volia.Minigames.isActive() and not animation.playing and not focus and not cursor and UI.isGameplayInputAvailable(),'Escape releases real repair progress, actor policy and input after the handoff')
+r.advance(4001);assert(finished==1,'Cancelled real progress cannot submit a late finish')
+print('PASS: Escape cancellation through real repair input and progress services')

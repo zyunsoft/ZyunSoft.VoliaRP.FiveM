@@ -26,6 +26,17 @@
 			</template>
 		</div>
 	</div>
+	<div class='ui-group-compass' aria-hidden='true'>
+		<template
+			x-for='marker in $store.groups.markers.filter(m => m.kind === "ping" && m.compass && Math.abs(m.delta) < 100)'
+			:key='marker.id'
+		>
+			<span :style='`left:calc(50% + ${marker.delta*3}px);color:${marker.color}`'>
+				<iconify-icon icon='lucide:map-pin' width='14'></iconify-icon>
+				<b x-text='`#${marker.publicId}`'></b>
+			</span>
+		</template>
+	</div>
 	<span class='ui-compass-pointer' aria-hidden='true'></span>
 	<div class='ui-compass-location'>
 		<strong class='ui-compass-heading' data-compass-heading aria-label='Напрямок камери'>—</strong>

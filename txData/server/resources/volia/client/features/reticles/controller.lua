@@ -1,14 +1,15 @@
 local Reticles = Volia.Reticles
 local stopped = false
+local function yes(value) return value==true or value==1 end
 local function refresh(force)
 	local ped = PlayerPedId()
 	Reticles.update({
 		available = not stopped and Volia.UI.isScreenActive('game') and Volia.UI.isGameplayHudVisible()
-			and Volia.UI.isGameplayInputAvailable() and not IsPauseMenuActive() and not IsEntityDead(ped)
-			and not IsPlayerSwitchInProgress(),
+			and Volia.UI.isGameplayInputAvailable() and not yes(IsPauseMenuActive()) and not yes(IsEntityDead(ped))
+			and not yes(IsPlayerSwitchInProgress()),
 		target = Volia.Targeting.getTarget(),
-		aiming = IsPlayerFreeAiming(PlayerId()) or IsAimCamActive(),
-		inVehicle = IsPedInAnyVehicle(ped, false),
+		aiming = yes(IsPlayerFreeAiming(PlayerId())) or yes(IsAimCamActive()),
+		inVehicle = yes(IsPedInAnyVehicle(ped, false)),
 		playerPed = ped,
 	}, force)
 end

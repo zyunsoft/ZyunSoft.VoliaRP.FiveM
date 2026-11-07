@@ -6,7 +6,11 @@ local Connection = Volia.ServiceClient.Server.PlayerConnection
 local Dimension = Volia.Player.Dimension
 local sessions = {}
 local sequence = 0
-local subjects = { hair = true, eyebrows = true, beard = true, chestHair = true, ageing = true }
+local Studio = Volia.Admin.PhotoStudio
+local batchOwners = {}
+local function releaseBatches(session)
+ for id in pairs(session.batchInitialized) do if batchOwners[id]==session then batchOwners[id]=nil end end
+end
 local base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 local base64Values = {}
 for index = 1, #base64Alphabet do
@@ -117,7 +121,7 @@ Volia.Admin.Operator.register('photo-studio', function(playerSource)
 		characterId = characterId,
 		origin = origin,
 		capture = nil,
-		batchManifests = {},
+		batchSeen = {},
 		batchInitialized = {},
 	}
 	sessions[playerSource] = session
@@ -161,6 +165,7 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 			)
 			return
 		end
+		releaseBatches(session)
 		sessions[playerSource] = nil
 		result(playerSource, requestId, { ok = true })
 		return
@@ -176,14 +181,18 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 		end
 		if
 			type(data) ~= 'table'
-			or subjects[data.subject] ~= true
-			or (data.gender ~= 1 and data.gender ~= 2)
-			or ((data.subject == 'beard' or data.subject == 'chestHair') and data.gender ~= 1)
+			or not Studio.supports(data.subject,data.gender)
 		then
 			result(playerSource, requestId, { ok = false, error = 'Некоректний сценарій пакетної зйомки.' })
 			return
 		end
 		local scenarioId = ('%s_%s'):format(data.subject, data.gender == 1 and 'male' or 'female')
+		if batchOwners[scenarioId] and batchOwners[scenarioId]~=session then
+			result(playerSource,requestId,{ok=false,error='Цей сценарій уже знімає інший оператор.'});return
+		end
+		session.batchInitialized[scenarioId]=nil
+		session.batchSeen[scenarioId]=nil
+		batchOwners[scenarioId]=nil
 		local cleared, clearResult = pcall(function()
 			return exports[GetCurrentResourceName()]:clearPhotoStudioScenario(scenarioId)
 		end)
@@ -191,7 +200,8 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 			result(playerSource, requestId, { ok = false, error = 'Не вдалося підготувати каталог сценарію.' })
 			return
 		end
-		session.batchManifests[scenarioId] = {}
+		session.batchSeen[scenarioId] = {}
+		batchOwners[scenarioId] = session
 		session.batchInitialized[scenarioId] = true
 		result(playerSource, requestId, { ok = true, scenarioId = scenarioId })
 		return
@@ -210,21 +220,24 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 		return
 	end
 	if
-		subjects[data.subject] ~= true
+		not Studio.supports(data.subject,data.gender)
 		or type(data.code) ~= 'string'
 		or #data.code < 1
 		or #data.code > 100
 		or (data.gender ~= 1 and data.gender ~= 2)
-		or ((data.subject == 'beard' or data.subject == 'chestHair') and data.gender ~= 1)
 		or type(data.image) ~= 'string'
 	then
 		result(playerSource, requestId, { ok = false, error = 'Не обрано об’єкт зйомки.' })
 		return
 	end
+	local asset = Studio.parseVariant(data.subject,data.code)
+	if Studio.byId[data.subject].assetKind and not asset then
+		result(playerSource,requestId,{ok=false,error='Некоректна модель або текстура одягу.'});return
+	end
 	local batchScenarioId = data.batchScenarioId
 	if batchScenarioId ~= nil then
 		local expectedScenarioId = ('%s_%s'):format(data.subject, data.gender == 1 and 'male' or 'female')
-		if batchScenarioId ~= expectedScenarioId or session.batchInitialized[batchScenarioId] ~= true then
+		if batchScenarioId ~= expectedScenarioId or session.batchInitialized[batchScenarioId] ~= true or batchOwners[batchScenarioId]~=session then
 			result(playerSource, requestId, { ok = false, error = 'Пакетний сценарій не ініціалізований.' })
 			return
 		end
@@ -255,6 +268,12 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 	local relativePath = batchScenarioId ~= nil and ('captures/%s/images/%s.webp'):format(batchScenarioId, imageName)
 		or ('captures/' .. filename .. '.webp')
 	local metadata = { subject = data.subject, code = data.code, gender = data.gender, sessionId = session.id, origin = session.origin }
+	metadata.asset = asset
+	if asset and type(data.asset)=='table' then
+		if type(data.asset.collection)=='string' and #data.asset.collection<=128 then asset.collection=data.asset.collection end
+		if type(data.asset.localIndex)=='number' and data.asset.localIndex%1==0 and data.asset.localIndex>=0 and data.asset.localIndex<=99999 then asset.localIndex=data.asset.localIndex end
+		metadata.build=type(data.build)=='number' and data.build or nil
+	end
 	metadata.pose = 'neutral'
 	if type(data.noBlink) == 'boolean' then
 		metadata.noBlink = data.noBlink
@@ -262,7 +281,8 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 	metadata.camera = {}
 	if type(data.camera) == 'table' then
 		local focus = data.camera.focus
-		if focus == 'head' or focus == 'body' or focus == 'torso' or focus == 'full' then
+		if focus == 'head' or focus == 'body' or focus == 'torso' or focus == 'full'
+			or focus=='legs' or focus=='feet' or focus=='leftWrist' or focus=='rightWrist' then
 			metadata.camera.focus = focus
 		end
 		for _, field in ipairs({ 'distance', 'horizontalOffset', 'angle', 'elevation', 'fov', 'height' }) do
@@ -286,25 +306,21 @@ Volia.UI.Requests.register('photo-studio-request', function(playerSource, reques
 	end
 	metadata.crop = { shape = 'square', width = 1024, height = 1024 }
 	if batchScenarioId ~= nil then
-		local items = session.batchManifests[batchScenarioId]
-		for _, item in ipairs(items) do
-			if item.id == data.code then
-				session.capture = nil
-				result(playerSource, requestId, { ok = false, error = 'Цей варіант уже є в маніфесті сценарію.' })
-				return
-			end
+		local seen = session.batchSeen[batchScenarioId]
+		if seen[data.code] then
+			session.capture=nil
+			result(playerSource,requestId,{ok=false,error='Цей варіант уже є в маніфесті сценарію.'});return
 		end
-		items[#items + 1] = { id = data.code, metadata = metadata, image = ('images/%s.webp'):format(imageName) }
-		local manifest = { version = 1, generatedAt = os.date('!%Y-%m-%dT%H:%M:%SZ'), items = items }
+		local item = {id=data.code, metadata=metadata, image=('images/%s.webp'):format(imageName)}
 		local written, writeResult = pcall(function()
-			return exports[GetCurrentResourceName()]:writePhotoStudioBatchCapture(batchScenarioId, imageName, imageDataUrl, json.encode(manifest))
+			return exports[GetCurrentResourceName()]:writePhotoStudioBatchCapture(batchScenarioId,imageName,imageDataUrl,json.encode(item))
 		end)
 		if not written or writeResult ~= true then
-			items[#items] = nil
 			session.capture = nil
 			result(playerSource, requestId, { ok = false, error = 'Не вдалося зберегти пакетний знімок.' })
 			return
 		end
+		seen[data.code]=true
 	else
 		if not SaveResourceFile(GetCurrentResourceName(), relativePath, image, #image) then
 			session.capture = nil
@@ -321,6 +337,7 @@ AddEventHandler('playerDropped', function()
 	local playerSource = tonumber(source)
 	local session = sessions[playerSource]
 	if session ~= nil then
+		releaseBatches(session)
 		sessions[playerSource] = nil
 	end
 end)
